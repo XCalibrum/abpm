@@ -54,6 +54,20 @@ export interface Related {
   retry_field?: string;
   retry_value?: string;
 }
+export interface FormItemCfg {
+  key: string;
+  /** pusta = etykieta pola obiektu */
+  label: string;
+  help: string;
+}
+export interface FormSectionCfg {
+  title: string;
+  columns: 1 | 2 | 3 | 4;
+  halign: "left" | "center" | "right";
+  valign: "top" | "middle" | "bottom";
+  images: { image_id: string; crop?: { x: number; y: number; w: number; h: number } | null; width?: number; alt?: string }[];
+  fields: FormItemCfg[];
+}
 export interface Component {
   id: string;
   type: ComponentType;
@@ -126,6 +140,8 @@ export interface Component {
   form_mode: FormMode;
   submit_label: string;
   success_text: string;
+  /** formularz: własny układ pól, pusty = układ z obiektu */
+  sections?: FormSectionCfg[];
   param: string;
   key_field: string;
   related: Related[];
@@ -159,7 +175,7 @@ export const CHART_DEFAULTS = { series_by: "", stack: "none", date_unit: "none",
 export const CLOCK_DEFAULTS = { clock_style: "digital", timezone: "", hour12: false, seconds: true, show_date: true } satisfies Partial<Component>;
 
 export const TIMELINE_DEFAULTS = { start_field: "", end_field: "", color_field: "", scale: "auto", orientation: "horizontal", show_now: true, box: [], detail_columns: [] } satisfies Partial<Component>;
-export const EMBED_DEFAULTS = { layout: "", agent_id: "", greeting: "", height: 480, show_history: true, form_mode: "create", submit_label: "", success_text: "" } satisfies Partial<Component>;
+export const EMBED_DEFAULTS = { layout: "", agent_id: "", greeting: "", height: 480, show_history: true, form_mode: "create", submit_label: "", success_text: "", sections: [] } satisfies Partial<Component>;
 
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;

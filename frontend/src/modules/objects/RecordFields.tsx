@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useMemo, useState } from "react";
-import { FormFill, formOf, type Form, type FormField, type Values } from "@/modules/forms";
+import { FormFill, formOf, type CustomInput, type Form, type FormField, type Values } from "@/modules/forms";
 import { api } from "@/shared/api";
 import { layoutOf, type ObjectSection } from "./layout";
 import { FileFieldInput } from "@/modules/forms";
@@ -15,7 +15,7 @@ export function formFor(fields: ObjectField[], refOptions: Record<string, Object
       // odwołanie wybiera się z rekordów obiektu docelowego jak opcję
       type: f.type === "reference" ? "choice" : f.type,
       required: f.required,
-      help: "",
+      help: (f as { help?: string }).help ?? "",
       options: f.type === "reference" ? (refOptions[f.key] ?? []) : f.options,
       source: "manual",
       step: "",
@@ -72,13 +72,13 @@ export function useRefOptions(fields: ObjectField[], enabled = true): Record<str
  * Pola rekordu obiektu: te same kontrolki co formularz rekordu w Danych obiektu (z polem Plik i Odwołanie).
  * Używane w formularzu rekordu i w zadaniu manualnym z formularzem obiektu.
  */
-export function RecordFields({ objectId, fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope, refOptions: given }: { /** zapisany obiekt: etykiety pól i sekcji w języku użytkownika */ objectId?: string; fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string; /** gotowe opcje odwołań (np. z serwera strony), bez pobierania rekordów obiektów docelowych */ refOptions?: Record<string, ObjectOption[]> }) {
+export function RecordFields({ objectId, fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope, refOptions: given, custom }: { /** zapisany obiekt: etykiety pól i sekcji w języku użytkownika */ objectId?: string; fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string; /** gotowe opcje odwołań (np. z serwera strony), bez pobierania rekordów obiektów docelowych */ refOptions?: Record<string, ObjectOption[]>; custom?: Record<string, CustomInput> }) {
   const fetched = useRefOptions(fields, !given);
   const refOptions = given ?? fetched;
   const form = useMemo(() => formFor(fields, refOptions, sections), [fields, refOptions, sections]);
   return (
     <>
-      <FormFill form={form} translateScope={objectId ? `object:${objectId}` : undefined} values={values} onChange={onChange} errors={errors} label={label} readOnly={readOnly} collapseScope={collapseScope} />
+      <FormFill form={form} translateScope={objectId ? `object:${objectId}` : undefined} values={values} onChange={onChange} errors={errors} label={label} readOnly={readOnly} collapseScope={collapseScope} custom={custom} />
       {fields
         .filter((f) => f.type === "file")
         .map((f) =>

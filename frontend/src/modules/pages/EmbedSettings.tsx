@@ -5,7 +5,7 @@ import { Button, ChoiceField, ChoiceList, InputField, PickerDialog, Segmented, S
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Group, Labeled } from "./ChartSettings";
-import { FieldsField, type FieldInfo } from "./FieldsField";
+import type { FieldInfo } from "./FieldsField";
 import { EMBED_DEFAULTS, FORM_MODES, type Component, type FormMode } from "./pagesApi";
 
 type Patch = (patch: Partial<Component>) => void;
@@ -129,10 +129,11 @@ export function ChatSettings({ c, onChange }: { c: Component; onChange: Patch })
   );
 }
 
-/** Ustawienia formularza: tryb, rekord do edycji, pola (układ albo wybór), napis na przycisku i komunikat po zapisie. */
-export function FormSettings({ c, fields, params, onChange }: { c: Component; fields: FieldInfo[]; params: string[]; onChange: Patch }) {
+/** Ustawienia formularza: tryb, rekord do edycji, napis na przycisku i komunikat po zapisie. */
+export function FormSettings({ pageId, c, fields, params, onChange }: { pageId?: string; c: Component; fields: FieldInfo[]; params: string[]; onChange: Patch }) {
   const t = useT();
   const v = { ...EMBED_DEFAULTS, ...c };
+  const ref = (part: string, value: string) => (pageId && value ? `page:${pageId}:c:${c.id}:${part}` : undefined);
   const all: Choice[] = fields.map((f) => ({ value: f.key, label: f.label }));
   return (
     <>
@@ -153,13 +154,9 @@ export function FormSettings({ c, fields, params, onChange }: { c: Component; fi
           </>
         )}
       </Group>
-      <Group title={t("pages.c.form_fields")}>
-        <LayoutField objectId={c.object_id} value={v.layout} onChange={(layout) => onChange({ layout })} />
-        {!v.layout && <FieldsField label={t("pages.c.form_fields")} empty={t("pages.c.form_fields_all")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
-      </Group>
       <Group title={t("pages.c.look")}>
-        <InputField label={t("pages.c.submit_label")} placeholder={t(v.form_mode === "edit" ? "pages.form.save" : "pages.form.create")} value={v.submit_label} onChange={(submit_label) => onChange({ submit_label: submit_label.slice(0, 60) })} />
-        <InputField label={t("pages.c.success_text")} placeholder={t(v.form_mode === "edit" ? "pages.form.saved" : "pages.form.created")} value={v.success_text} onChange={(success_text) => onChange({ success_text: success_text.slice(0, 300) })} />
+        <InputField translateRef={ref("submit", v.submit_label)} label={t("pages.c.submit_label")} placeholder={t(v.form_mode === "edit" ? "pages.form.save" : "pages.form.create")} value={v.submit_label} onChange={(submit_label) => onChange({ submit_label: submit_label.slice(0, 60) })} />
+        <InputField translateRef={ref("success", v.success_text)} label={t("pages.c.success_text")} placeholder={t(v.form_mode === "edit" ? "pages.form.saved" : "pages.form.created")} value={v.success_text} onChange={(success_text) => onChange({ success_text: success_text.slice(0, 300) })} />
       </Group>
     </>
   );

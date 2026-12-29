@@ -84,8 +84,11 @@ class TranslateBody(BaseModel):
 
 
 def _author(p: Principal = Depends(current_user)) -> Principal:
-    """Wartości pól w innych językach zapisuje ten, kto buduje agentów albo procesy."""
-    if not any(p.can(x) for x in (Permission.AGENT_MANAGE, Permission.PROCESS_MANAGE)):
+    """Wartości pól w innych językach zapisuje ten, kto buduje agentów, procesy albo strony."""
+    if not any(
+        p.can(x)
+        for x in (Permission.AGENT_MANAGE, Permission.PROCESS_MANAGE, Permission.OBJECT_MANAGE)
+    ):
         raise DomainError(
             "identity.forbidden", "Nie masz uprawnień do tej operacji.", status_code=403
         )

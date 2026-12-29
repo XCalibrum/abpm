@@ -100,6 +100,8 @@ export interface LayoutMode {
   /** wszystkie pola, które można położyć w układzie; w palecie są te, których jeszcze nie ma na płótnie */
   fields: FormField[];
   preview: () => ReactNode;
+  /** ustawienia pola w układzie (np. własna etykieta): wtedy pole ma ołówek */
+  settings?: (field: FormField, patch: (p: Partial<FormField>) => void) => ReactNode;
 }
 
 /** od tylu wolnych pól paleta układu dostaje szukanie */
@@ -1040,7 +1042,7 @@ function FormBuilderInner({
                             className={cn("flex items-center gap-2 rounded-lg border bg-surface px-2 py-1.5", bad.length ? "border-warning/60" : "border-border")}
                           >
                             <GripVertical size={14} aria-hidden className="shrink-0 cursor-grab text-muted" />
-                            <button type="button" aria-haspopup={layout && f.type !== "image" ? undefined : "dialog"} onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
+                            <button type="button" aria-haspopup={layout && !layout.settings && f.type !== "image" ? undefined : "dialog"} onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
                               <Icon size={15} aria-hidden className="shrink-0 text-accent" />
                               <span className="min-w-0 flex-1 truncate">
                                 {f.label || (f.type === "spacer" || f.type === "image" ? <span className="text-muted">{t(`form.type.${f.type}`)}</span> : <span className="text-warning">{t("form.problem.label")}</span>)}
@@ -1063,7 +1065,7 @@ function FormBuilderInner({
                                   {form.read_only || f.editable === false ? <Lock size={14} aria-hidden /> : <LockOpen size={14} aria-hidden />}
                                 </button>
                               )}
-                              {(!layout || f.type === "image") && (
+                              {(!layout || layout.settings || f.type === "image") && (
                                 <button type="button" aria-label={t("form.field.edit")} title={t("form.field.edit")} onClick={() => setSel({ kind: "field", pos: { s, f: i } })} className={ICON_BTN}>
                                   <Pencil size={14} aria-hidden />
                                 </button>
@@ -1129,7 +1131,7 @@ function FormBuilderInner({
     <div className={cn("grid items-start gap-4", mode !== "sources" && "lg:grid-cols-[13rem_minmax(0,1fr)]")}>
       {mode !== "sources" && palette}
       {canvas}
-      {editing && (!layout || editing.field.type === "image") && (
+      {editing && (!layout || layout.settings || editing.field.type === "image") && (
         <Modal
           open
           onOpenChange={(o) => {
@@ -1153,7 +1155,7 @@ function FormBuilderInner({
             )
           }
         >
-          {layout ? imageSettings(editing.pos, editing.field) : record ? recordSettings(editing.pos, editing.field, record) : fieldSettings(editing.pos, editing.field)}
+          {layout ? (editing.field.type === "image" ? imageSettings(editing.pos, editing.field) : layout.settings?.(editing.field, (p) => onChange(updateField(form, editing.pos, p)))) : record ? recordSettings(editing.pos, editing.field, record) : fieldSettings(editing.pos, editing.field)}
         </Modal>
       )}
       <ConfirmDialog

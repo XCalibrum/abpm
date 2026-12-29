@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.72.0 (2026-12-29)
+- Schemat strony: komponent `form` przyjmuje `sections` (własny układ pól z etykietami i podpowiedziami).
+
 ## 0.71.3 (2026-12-28)
 - `builder_create_trigger` opisuje kontrakt odbiornika SOAP (`config.contract`: operacje albo WSDL z plikami XSD).
 

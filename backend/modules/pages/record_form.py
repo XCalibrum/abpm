@@ -18,8 +18,6 @@ from modules import objects
 from modules.pages.data import Params, _filters, laid_out
 from modules.pages.spec import Component, PageSpec
 
-REF_OPTIONS = 200
-
 
 def component(spec: PageSpec, component_id: str) -> Component:
     c = next((x for x in spec.components if x.id == component_id), None)
@@ -43,10 +41,21 @@ def form_layout(
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """Pola formularza i sekcje. Przy tworzeniu dochodzą wymagane pola spoza układu (bez nich rekord nie powstanie)."""
     fields = objects.to_dict(obj)["fields"]
-    secret = objects.records.confidential_keys(obj)
-    keys, sections = laid_out(
-        obj, c.layout, c.columns, [f["key"] for f in fields if f["key"] not in secret], data
-    )
+    if c.sections:
+        known = {f["key"] for f in fields}
+        sections: list[dict[str, Any]] = [
+            {
+                **sec.model_dump(exclude={"fields"}),
+                "keys": [f.key for f in sec.fields if f.key in known],
+            }
+            for sec in c.sections
+        ]
+        keys = [k for sec in sections for k in sec["keys"]]
+    else:
+        secret = objects.records.confidential_keys(obj)
+        keys, sections = laid_out(
+            obj, c.layout, c.columns, [f["key"] for f in fields if f["key"] not in secret], data
+        )
     if creating:
         missing = [f["key"] for f in fields if f.get("required") and f["key"] not in keys]
         if missing:
@@ -55,25 +64,89 @@ def form_layout(
     return keys, sections
 
 
-async def _ref_options(
-    s: AsyncSession, fields: list[dict[str, Any]]
-) -> dict[str, list[dict[str, str]]]:
-    """Pola „Odwołanie”: rekordy obiektu docelowego do wyboru (nazwa = pierwsze pole tekstowe)."""
-    out: dict[str, list[dict[str, str]]] = {}
-    for f in fields:
-        if f["type"] != "reference" or not f.get("ref_object"):
-            continue
-        try:
-            target = await objects.get_live(s, f["ref_object"])
-        except (NotFound, DomainError):
-            out[f["key"]] = []
-            continue
-        rows, _ = await objects.records.query_records(s, target, limit=REF_OPTIONS)
-        key = objects.records.title_key(target)
-        out[f["key"]] = [
-            {"key": r.id, "label": str((key and r.data.get(key)) or r.id)} for r in rows
-        ]
-    return out
+def _shown(
+    obj: Any, c: Component, keys: list[str], sections: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Pola z własnymi tekstami i sekcje o różnych tytułach: przeglądarka przypisuje pole do sekcji po tytule,
+    więc powtórzony tytuł (także pusty) dostaje niewidoczne dopełnienie."""
+    by_key = {f["key"]: f for f in objects.to_dict(obj)["fields"]}
+    own = {f.key: f for sec in c.sections for f in sec.fields}
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    title_of: dict[str, str] = {}
+    for sec in sections:
+        title = sec["title"]
+        while title in seen:
+            title += "\u200b"
+        seen.add(title)
+        title_of.update({k: title for k in sec["keys"]})
+        out.append({**{k: v for k, v in sec.items() if k != "keys"}, "title": title})
+    fields = []
+    for k in keys:
+        item = own.get(k)
+        fields.append(
+            {
+                **by_key[k],
+                "section": title_of.get(k, ""),
+                **({"label": item.label, "own_label": True} if item and item.label else {}),
+                **({"help": item.help} if item and item.help else {}),
+            }
+        )
+    return fields, out
+
+
+def _title(row: Any, key: str | None) -> str:
+    return str((key and row.data.get(key)) or row.id)
+
+
+async def ref_search(
+    s: AsyncSession,
+    spec: PageSpec,
+    component_id: str,
+    params: Params,
+    field_key: str,
+    *,
+    record_id: str,
+    q: str,
+    ids: list[str],
+    limit: int,
+    offset: int,
+) -> dict[str, Any]:
+    """Pole „Odwołanie”: strona rekordów obiektu docelowego do wyboru. Tylko dla pola, które jest w formularzu."""
+    c = component(spec, component_id)
+    obj = await _object(s, c)
+    editing = c.form_mode == "edit"
+    if editing and c.param:
+        record_id = await _pinned(s, obj, c, params) or ""
+    rec = await _editable(s, obj, c, params, record_id) if editing and record_id else None
+    keys, _ = form_layout(obj, c, creating=not editing, data=rec.data if rec else None)
+    field = next((f for f in objects.to_dict(obj)["fields"] if f["key"] == field_key), None)
+    if field is None or field_key not in keys or field["type"] != "reference":
+        raise NotFound("pole", field_key)
+    try:
+        target = await objects.get_live(s, field.get("ref_object") or "")
+    except (NotFound, DomainError):
+        return {"items": [], "total": 0}
+    key = objects.records.title_key(target)
+    if ids:
+        rows = []
+        for rid in ids[:limit]:
+            try:
+                rows.append(await objects.records.get_record(s, target, rid))
+            except NotFound:
+                continue
+        total = len(rows)
+    else:
+        needle = q.strip()
+        tree = FilterGroup()
+        if needle and key:
+            tree = FilterGroup.model_construct(
+                op="and", items=[Condition(field=key, op="contains", value=needle)]
+            )
+        rows, total = await objects.records.query_records(
+            s, target, filters=tree, sort=key, limit=limit, offset=offset
+        )
+    return {"items": [{"id": r.id, "name": _title(r, key)} for r in rows], "total": total}
 
 
 async def _pinned(s: AsyncSession, obj: Any, c: Component, params: Params) -> str | None:
@@ -118,16 +191,13 @@ async def view(
     # układ z warunkiem zależy od wartości rekordu, więc rekord czytamy przed układem
     rec = await _editable(s, obj, c, params, record_id) if editing and record_id else None
     keys, sections = form_layout(obj, c, creating=not editing, data=rec.data if rec else None)
-    by_key = {f["key"]: f for f in objects.to_dict(obj)["fields"]}
-    title_of = {k: sec["title"] for sec in sections for k in sec["keys"]}
-    fields = [{**by_key[k], "section": title_of.get(k, "")} for k in keys]
+    fields, shown = _shown(obj, c, keys, sections)
     out: dict[str, Any] = {
         "object": obj.name,
         "mode": c.form_mode,
         "pick": editing and not c.param,
         "fields": fields,
-        "sections": [{"title": sec["title"], "columns": sec["columns"]} for sec in sections],
-        "ref_options": await _ref_options(s, fields),
+        "sections": shown,
         "record_id": None,
         "values": {},
     }

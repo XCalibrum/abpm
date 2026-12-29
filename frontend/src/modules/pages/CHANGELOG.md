@@ -1,6 +1,8 @@
 # Changelog: pages (F12)
 
-## Niewydane
+## 0.17.0 (2026-12-29)
+- Formularz na stronie ustawia się na podwidoku w kreatorze (przeciąganie, kolumny, ukrywanie, własne etykiety i podpowiedzi, start z układu obiektu albo szablonu), zamiast „Wybierz pola”.
+- Pole „Odwołanie”: okno z szukaniem i stronami. Teksty formularza w innych językach.
 - Formularz w trybie nowego rekordu nie pokazuje filtrów.
 - Opis automatycznego układu rekordu mówi o warunkach układów (wskazany układ jest pokazywany zawsze).
 

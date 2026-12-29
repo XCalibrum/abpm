@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AlarmClock, BarChart3, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, type LucideIcon } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Button, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -12,6 +12,7 @@ import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, pl
 import { CHART_DEFAULTS, COMPONENT_TYPES, METRICS, newComponent, problem, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
 import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSettings";
 import { FieldsField } from "./FieldsField";
+import { FormDesigner } from "./FormDesigner";
 import { ChatSettings, FormSettings, LayoutField } from "./EmbedSettings";
 import { TimelineSettings } from "./TimelineSettings";
 import { componentTitleRef } from "./localize";
@@ -78,7 +79,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
             {t("pages.c.object")}
             <InfoTip text={t(`pages.c.object_hint.${c.type}`)} label={t("pages.c.object")} />
           </span>
-          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [], layout: "", param: c.type === "form" ? "" : c.param })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
+          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [], layout: "", sections: [], param: c.type === "form" ? "" : c.param })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
           {!c.object_id && <p className="text-xs text-muted">{t("pages.c.object_pick")}</p>}
         </div>
       )}
@@ -93,7 +94,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
           {c.type === "kpi" && <NumberFormatSettings c={c} onChange={onChange} />}
           {c.type === "chart" && <ChartSettings c={c} fields={fields} onChange={onChange} />}
           {c.type === "timeline" && <TimelineSettings c={c} fields={fields} onChange={onChange} />}
-          {c.type === "form" && <FormSettings c={c} fields={fields} params={params} onChange={onChange} />}
+          {c.type === "form" && <FormSettings pageId={pageId} c={c} fields={fields} params={params} onChange={onChange} />}
           {c.type === "record" && <LayoutField objectId={c.object_id} value={c.layout ?? ""} onChange={(layout) => onChange({ layout })} />}
           {(c.type === "table" || (c.type === "record" && !c.layout)) && <FieldsField label={t("pages.c.columns")} fields={fields} value={c.columns} onChange={(columns) => onChange({ columns })} />}
           {c.type === "table" && (
@@ -372,7 +373,8 @@ export function PageEditorPage() {
   const t = useT();
   const navigate = useNavigate();
   const { pageId = "new" } = useParams();
-  const [urlParams] = useSearchParams();
+  const [urlParams, setUrlParams] = useSearchParams();
+  const location = useLocation();
   const editing = pageId !== "new";
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -471,11 +473,28 @@ export function PageEditorPage() {
     const n = Math.max(1, Math.min(4, cols));
     apply((all) => all.map((c, i) => (i === g.headerIndex ? { ...c, layout_columns: n } : i > g.headerIndex && i < g.end && (c.column ?? 0) >= n ? { ...c, column: n - 1 } : c)));
   };
+  /** Formularz ustawia się na podwidoku (`?element=`): kreator pól potrzebuje całej szerokości. */
+  const design = (id: string) =>
+    setUrlParams(
+      (p) => {
+        p.set("element", id);
+        return p;
+      },
+      { state: { fromCanvas: true } },
+    );
+  const canvasUrl = () => {
+    const p = new URLSearchParams(urlParams);
+    p.delete("element");
+    return p.size ? `${location.pathname}?${p}` : location.pathname;
+  };
+  const closeDesign = () => ((location.state as { fromCanvas?: boolean } | null)?.fromCanvas ? navigate(-1) : navigate(canvasUrl(), { replace: true }));
+  const designing = components.find((c) => c.id === urlParams.get("element") && c.type === "form") ?? null;
   /** Wstawia nowy komponent na pozycję listy, w kolumnie sekcji, i od razu otwiera jego właściwości. */
   const insertAt = (target: number, column: number, type: ComponentType) => {
     const made = newComponent(type, components);
     apply((all) => place(all, made, null, target, column));
-    setOpenId(made.id);
+    if (made.type === "form") design(made.id);
+    else setOpenId(made.id);
   };
   /** Upuszczenie (z palety albo przeniesienie karty) na pozycję listy w kolumnie. */
   const dropAt = (target: number, column: number) => {
@@ -528,12 +547,13 @@ export function PageEditorPage() {
   const issueFor = (i: number) => issues.filter((x) => (x.path ?? "").startsWith(`components.${i}`)).map((x) => x.message);
   const openSettings = (id: string | null) => {
     if (id !== null && id !== openId) snapshot();
+    if (id !== null && components.find((c) => c.id === id)?.type === "form") return design(id);
     setOpenId(id);
   };
   const open = components.find((c) => c.id === openId) ?? null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (openId !== null || pickAt !== null || !(e.ctrlKey || e.metaKey)) return;
+      if (openId !== null || pickAt !== null || designing || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, [contenteditable=true]")) return;
       const key = e.key.toLowerCase();
@@ -547,7 +567,7 @@ export function PageEditorPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openId, pickAt, undo, redo]);
+  }, [openId, pickAt, designing, undo, redo]);
 
   const itemCard = ({ c, i }: Cell, column: number) => {
     const Icon = TYPE_ICONS[c.type];
@@ -655,6 +675,32 @@ export function PageEditorPage() {
       </div>
     );
   };
+
+  if (designing)
+    return (
+      <div {...touched.props}>
+        <Page
+          title={designing.title || t("pages.type.form")}
+          crumbs={[
+            { label: t("nav.pages_config"), to: CONFIG },
+            { label: name || t("pages.new"), to: canvasUrl() },
+          ]}
+          actions={
+            <Button variant="primary" onClick={closeDesign}>
+              {t("obj.field.done")}
+            </Button>
+          }
+        >
+          <div className="space-y-4">
+            <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
+            <Card title={t("pages.c.form_settings")} collapseKey="page.form.settings">
+              <ComponentSettings pageId={editing ? pageId : undefined} c={designing} objects={objects} params={params} onChange={(change) => patch(designing.id, change)} />
+            </Card>
+            {designing.object_id && <FormDesigner key={`${sync.epoch}:${designing.id}:${designing.object_id}`} pageId={editing ? pageId : undefined} c={designing} onChange={(change) => patch(designing.id, change)} />}
+          </div>
+        </Page>
+      </div>
+    );
 
   return (
     <>

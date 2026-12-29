@@ -2,13 +2,14 @@
 import { Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, ChoiceList, PickerDialog, type PickerSource } from "@/modules/design_system";
-import type { Values } from "@/modules/forms";
+import type { CustomInput, Values } from "@/modules/forms";
 import type { ObjectSection } from "@/modules/objects/layout";
-import type { ObjectField, ObjectOption } from "@/modules/objects/ObjectsPage";
 import { RecordFields } from "@/modules/objects/RecordFields";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { EMBED_DEFAULTS, type Component } from "./pagesApi";
+import { useFormTexts, type PageFormField } from "./pageFormTexts";
+import { RefField } from "./RefField";
 
 interface FormView {
   object: string;
@@ -16,9 +17,9 @@ interface FormView {
   empty?: boolean;
   missing?: boolean;
   pick?: boolean;
-  fields?: ObjectField[];
+  fields?: PageFormField[];
   sections?: ObjectSection[];
-  ref_options?: Record<string, ObjectOption[]>;
+  ref_labels?: Record<string, Record<string, string>>;
   record_id?: string | null;
   title?: string;
   values?: Values;
@@ -27,6 +28,10 @@ interface PickItem {
   id: string;
   name: string;
 }
+
+/** opcje odwołań nie są pobierane: rekord wybiera się w oknie (`RefField`) */
+const NO_OPTIONS = {};
+const NONE: never[] = [];
 
 const query = (params: Record<string, string>, extra: Record<string, string> = {}): string => {
   const q = new URLSearchParams({ ...(Object.keys(params).length ? { params: JSON.stringify(params) } : {}), ...extra });
@@ -73,6 +78,26 @@ export function PageForm({ pageId, c, params, label }: { pageId: string; c: Comp
   const source = useMemo<PickerSource<PickItem>>(() => ({ path: `${base}/records${query(JSON.parse(paramsKey) as Record<string, string>)}`, toItem: (r) => ({ id: r.id, label: r.name }) }), [base, paramsKey]);
 
   const target = view?.record_id ?? null;
+  const texts = useFormTexts(pageId, c.id, c.object_id, view?.fields ?? NONE, view?.sections ?? NONE);
+  const custom: Record<string, CustomInput> = Object.fromEntries(
+    texts.fields
+      .filter((f) => f.type === "reference")
+      .map((f): [string, CustomInput] => [
+        f.key,
+        ({ value, onChange, error: bad }) => (
+          <RefField
+            path={`${base}/refs/${f.key}${query(params, target ? { record_id: target } : {})}`}
+            label={f.label}
+            required={f.required}
+            value={String(value ?? "")}
+            known={view?.ref_labels?.[f.key]?.[String(value ?? "")]}
+            onChange={onChange}
+            error={bad}
+            help={f.help}
+          />
+        ),
+      ]),
+  );
   const submit = async () => {
     if (!view || busy) return;
     setBusy(true);
@@ -131,16 +156,16 @@ export function PageForm({ pageId, c, params, label }: { pageId: string; c: Comp
       )}
       {(!editing || target) && (
         <>
-          <RecordFields fields={view.fields ?? []} sections={view.sections} values={values} onChange={setValues} errors={errors} label={label} refOptions={view.ref_options ?? {}} />
+          <RecordFields fields={texts.fields} sections={texts.sections} values={values} onChange={setValues} errors={errors} label={label} refOptions={NO_OPTIONS} custom={custom} />
           {error && <Alert>{error}</Alert>}
           {saved && (
             <p role="status" className="text-sm text-success">
-              {cfg.success_text || t(editing ? "pages.form.saved" : "pages.form.created")}
+              {texts.success || cfg.success_text || t(editing ? "pages.form.saved" : "pages.form.created")}
             </p>
           )}
           <div className="flex justify-end">
             <Button variant="primary" busy={busy} onClick={() => void submit()}>
-              {cfg.submit_label || t(editing ? "pages.form.save" : "pages.form.create")}
+              {texts.submit || cfg.submit_label || t(editing ? "pages.form.save" : "pages.form.create")}
             </Button>
           </div>
         </>

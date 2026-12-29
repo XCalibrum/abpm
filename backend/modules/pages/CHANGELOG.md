@@ -3,8 +3,9 @@
 ## 0.15.0 — 2026-12-26
 - Konflikt zapisu: odpowiedzi mają `revision`, a `PUT …?base=` z nieaktualnej wersji kończy się `409 pages.stale` (ta sama treść i zapis bez `base` przechodzą, `app/core/revision.py`).
 
-## Niewydane
+## 0.16.0 (2026-12-29)
 
+- Komponent `form`: własny układ `sections` (kolumny, grafiki, etykiety i podpowiedzi pól). Odczyt formularza nie oddaje `ref_options`, rekordy pola „Odwołanie” dają strony `GET …/form/refs/{pole}`.
 - Okno wyboru rekordu w formularzu szuka i stronicuje w bazie (bez czytania wszystkich rekordów).
 - Formularz w trybie nowego rekordu nie ma filtrów: zapis strony je usuwa.
 - Komponenty rekordu, osi czasu i formularz edycji bez wskazanego układu biorą układ obiektu pasujący warunkiem do rekordu.

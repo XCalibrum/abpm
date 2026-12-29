@@ -109,6 +109,32 @@ class BoxField(_Strict):
     show_label: bool = True
 
 
+class SectionImage(_Strict):
+    """Grafika w sekcji formularza: zdjęcie z biblioteki nad polami."""
+
+    image_id: str = Field(min_length=1, max_length=36)
+    crop: ImageCrop | None = None
+    width: int = Field(default=0, ge=0, le=4000)
+    alt: str = Field(default="", max_length=160)
+
+
+class FormItem(_Strict):
+    """Pole formularza na stronie: klucz pola obiektu i własne teksty (pusta etykieta = etykieta pola obiektu)."""
+
+    key: str = Field(min_length=1, max_length=40)
+    label: str = Field(default="", max_length=120)
+    help: str = Field(default="", max_length=500)
+
+
+class FormSection(_Strict):
+    title: str = Field(default="", max_length=80)
+    columns: int = Field(default=2, ge=1, le=4)
+    halign: Literal["left", "center", "right"] = "left"
+    valign: Literal["top", "middle", "bottom"] = "top"
+    images: list[SectionImage] = Field(default_factory=list, max_length=10)
+    fields: list[FormItem] = Field(default_factory=list, max_length=100)
+
+
 class Component(_Strict):
     id: str = Field(pattern=IDENT)
     type: ComponentType
@@ -190,6 +216,8 @@ class Component(_Strict):
     form_mode: FormMode = "create"
     submit_label: str = Field(default="", max_length=60)
     success_text: str = Field(default="", max_length=300)
+    #: formularz: własny układ pól (sekcje i kolumny). Pusty = układ rekordu (``layout``, ``columns`` albo z obiektu)
+    sections: list[FormSection] = Field(default_factory=list, max_length=30)
     #: filtr strony: nazwa parametru (``param:<nazwa>`` w filtrach), pole obiektu z wartościami do wyboru
     param: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
     #: rekord (Customer 360): pole obiektu, które porównujemy z parametrem strony, i powiązane obiekty
@@ -231,6 +259,13 @@ class Component(_Strict):
             raise ValueError("Pole serii musi być inne niż pole grupujące.")
         if t == "form" and self.form_mode == "create":
             self.filters = FilterGroup()  # nowy rekord nie ma czego filtrować
+        if t != "form":
+            self.sections = []
+        keys = [f.key for sec in self.sections for f in sec.fields]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Pole występuje w formularzu dwa razy.")
+        if self.sections:
+            self.layout, self.columns = "", []
         if t != "image":
             self.image_id, self.crop, self.width = "", None, 0
         return self

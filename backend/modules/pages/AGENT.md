@@ -25,6 +25,8 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 - Komponent `form` (Formularz, `record_form.py`): `form_mode` create albo edit, pola z `layout` albo `columns` (puste =
   wszystkie poza poufnymi, przy tworzeniu dochodzą wymagane). Rekord do edycji z filtra strony (`param`, `key_field`) albo
   z okna wyboru (`…/form/records`), musi spełniać filtr komponentu. Zapis przez `objects.records` (walidacja, audyt).
+- `sections` (form): własny układ z etykietami i podpowiedziami, ma pierwszeństwo przed `layout` i `columns`. Edytor na
+  podwidoku `?element=` (`FormDesigner`). Teksty: `page:<id>:c:<cid>:f:<klucz>:label|help`, `:s:<nr>:title`, `:submit`, `:success`.
 - `layout` (record, form, timeline): nazwany układ rekordu obiektu (`objects.layout_sections`), pusty = domyślny układ,
   gdy nie wybrano pól (`data.laid_out`).
 - Komponent `image` (Grafika): zdjęcie z biblioteki, kadr i szerokość, bez obiektu i bez danych z serwera.

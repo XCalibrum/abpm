@@ -957,6 +957,69 @@ async def test_form_edit_from_page_filter_param(client, world):
     ).status_code == 404
 
 
+async def test_form_own_layout_texts_and_saved_fields(client, world):
+    sections = [
+        {
+            "title": "",
+            "columns": 3,
+            "fields": [{"key": "obrot", "label": "Ile", "help": "W tysiącach"}],
+        },
+        {"title": "", "columns": 1, "fields": [{"key": "segment"}]},
+    ]
+    pid = await _form_page(client, world, sections=sections, columns=["od"])
+    view = (await client.get(f"/api/pages/{pid}/components/f/form?draft=true")).json()
+    # wymagane pole spoza układu dochodzi na końcu, sekcje bez tytułu nie zlewają się w jedną
+    assert [f["key"] for f in view["fields"]] == ["obrot", "segment", "nazwa_firmy"]
+    assert view["fields"][0]["label"] == "Ile" and view["fields"][0]["own_label"] is True
+    assert view["fields"][0]["help"] == "W tysiącach"
+    assert [x["columns"] for x in view["sections"]] == [3, 1, 2]
+    assert len({x["title"] for x in view["sections"]}) == 3
+    assert [f["section"] for f in view["fields"]] == [x["title"] for x in view["sections"]]
+    page = (await client.get(f"/api/pages/{pid}?draft=true")).json()
+    assert page["components"][0]["columns"] == []
+    bad = {
+        "name": "Zły układ",
+        "components": [
+            {
+                "id": "f",
+                "type": "form",
+                "object_id": world["client"],
+                "sections": [{"fields": [{"key": "nie_ma"}]}],
+            }
+        ],
+    }
+    r = await client.post("/api/pages", json=bad)
+    assert r.status_code == 422 and "pages.field_missing" in r.text
+    bad["components"][0]["sections"] = [{"fields": [{"key": "od"}, {"key": "od"}]}]
+    assert (await client.post("/api/pages", json=bad)).status_code == 422
+
+
+async def test_form_reference_field_is_searched_in_pages(client, world):
+    visit = {
+        "name": "Wizyta",
+        "fields": [
+            {"label": "Temat", "type": "text"},
+            {"label": "Klient", "type": "reference", "ref_object": world["client"]},
+        ],
+    }
+    r = await client.post("/api/objects", json=visit)
+    assert r.status_code == 201, r.text
+    pid = await _form_page(client, {"client": r.json()["id"]})
+    url = f"/api/pages/{pid}/components/f/form"
+    assert "ref_options" not in (await client.get(url)).json()
+    page = (await client.get(f"{url}/refs/klient?limit=1&offset=1")).json()
+    assert [x["name"] for x in page["items"]] == ["Beta"] and page["total"] == 3
+    found = (await client.get(f"{url}/refs/klient?q=gam")).json()
+    assert [x["name"] for x in found["items"]] == ["Gamma"]
+    gamma = found["items"][0]["id"]
+    by_id = (await client.get(f"{url}/refs/klient?ids={gamma},nie-ma")).json()
+    assert [x["name"] for x in by_id["items"]] == ["Gamma"]
+    assert (await client.get(f"{url}/refs/temat")).status_code == 404
+    narrow = await _form_page(client, {"client": r.json()["id"]}, columns=["temat"])
+    hidden = f"/api/pages/{narrow}/components/f/form/refs/klient"
+    assert (await client.get(hidden)).status_code == 404
+
+
 async def test_chat_component_lets_page_viewer_talk_to_private_agent(client, container, world):
     container.runs.runtime = ClaudeCliRuntime([sys.executable, str(FAKE_CLI)])
     agent = (await client.post("/api/agents", json={"name": "Doradca"})).json()["id"]

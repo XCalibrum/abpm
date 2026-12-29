@@ -163,6 +163,11 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
             [
                 *(("filters", f.field) for f in filter_expr.conditions(c.filters)),
                 *((f"columns.{n}", k) for n, k in enumerate(c.columns)),
+                *(
+                    (f"sections.{n}.fields.{k}.key", f.key)
+                    for n, sec in enumerate(c.sections)
+                    for k, f in enumerate(sec.fields)
+                ),
                 ("sort", c.sort),
                 ("field", c.field),
                 ("group_by", c.group_by),

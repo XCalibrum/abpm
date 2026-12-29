@@ -162,6 +162,9 @@ function FieldInput({ field, value, onChange, error, tools }: { field: FormField
 
 const DATE_INPUT = { date: "date", datetime: "datetime-local", time: "time" } as const;
 
+/** Własna kontrolka pola (np. wybór rekordu w oknie) w miejscu, które pole zajmuje w układzie. */
+export type CustomInput = (p: { field: FormField; value: unknown; onChange: (v: unknown) => void; error?: string }) => ReactNode;
+
 const shown = (value: unknown, field?: FormField): string => {
   if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) return "—";
   if (typeof value === "boolean") return value ? "tak" : "nie";
@@ -221,7 +224,7 @@ function Wrap({ title, scope, tools, children }: { title: string; scope?: string
  * Formularz do wypełnienia przez człowieka (zadanie manualne, podgląd w kreatorze). `readOnly` — wszystkie pola jako
  * tekst; `lockedKeys` — tylko te pola; `undecided` — pola bez pewnej wartości („wymaga decyzji”).
  */
-export function FormFill({ form: original, translateScope, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, collapseScope, tools }: { form: Form; /** właściciel formularza: etykiety w języku użytkownika, gdy są przetłumaczone */ translateScope?: string; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** sekcje z tytułem jako zwijane karty, stan pamiętany pod tym kluczem */ collapseScope?: string; /** przyciski formularza: w pierwszym wierszu (tytuł sekcji albo pole tekstowe), bez osobnej linijki */ tools?: ReactNode }) {
+export function FormFill({ form: original, translateScope, values, onChange, errors = {}, label, readOnly = false, lockedKeys, undecided = [], decisionLabel = "", renderObject, collapseScope, tools, custom }: { form: Form; /** właściciel formularza: etykiety w języku użytkownika, gdy są przetłumaczone */ translateScope?: string; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; lockedKeys?: ReadonlySet<string>; undecided?: string[]; decisionLabel?: string; /** widok elementu „Obiekt” (rekordy obiektu) */ renderObject?: (field: FormField) => ReactNode; /** sekcje z tytułem jako zwijane karty, stan pamiętany pod tym kluczem */ collapseScope?: string; /** przyciski formularza: w pierwszym wierszu (tytuł sekcji albo pole tekstowe), bez osobnej linijki */ tools?: ReactNode; /** własne kontrolki pól według klucza */ custom?: Record<string, CustomInput> }) {
   const form = useLocalizedForm(original, translateScope);
   if (allFields(form).length === 0) return null;
   const top = form.sections.findIndex((s) => s.fields.length > 0);
@@ -263,6 +266,8 @@ export function FormFill({ form: original, translateScope, values, onChange, err
                       <TableInput field={f} value={values[f.key]} onChange={() => {}} readOnly />
                     ) : locked ? (
                       <ReadOnlyField field={f} value={values[f.key]} needsDecision={false} decisionLabel={decisionLabel} />
+                    ) : custom?.[f.key] ? (
+                      custom[f.key]!({ field: f, value: values[f.key], onChange: (v) => onChange({ ...values, [f.key]: v }), error: errors[f.key] })
                     ) : (
                       <>
                         <FieldInput field={f} value={values[f.key]} onChange={(v) => onChange({ ...values, [f.key]: v })} error={errors[f.key]} tools={inField && f === first ? tools : undefined} />

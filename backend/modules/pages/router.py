@@ -351,6 +351,38 @@ async def form_records(
     return await record_form.pick(s, spec, component_id, _params(params), q[:100], limit, offset)
 
 
+@router.get("/{page_id}/components/{component_id}/form/refs/{field_key}")
+async def form_refs(
+    page_id: str,
+    component_id: str,
+    field_key: str,
+    params: str = "",
+    record_id: str = "",
+    q: str = "",
+    ids: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Rekordy do pola „Odwołanie”: okno z szukaniem i stronami."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    limit, offset = page_params(limit, offset, 100)
+    return await record_form.ref_search(
+        s,
+        spec,
+        component_id,
+        _params(params),
+        field_key,
+        record_id=record_id[:36],
+        q=q[:100],
+        ids=[i for i in ids.split(",") if i],
+        limit=limit,
+        offset=offset,
+    )
+
+
 @router.post("/{page_id}/components/{component_id}/form", status_code=201)
 async def form_create(
     page_id: str,

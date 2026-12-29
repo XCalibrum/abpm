@@ -63,7 +63,7 @@ describe("Formularz na stronie", () => {
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /pages/p1": () => page([FORM]),
-      "GET /pages/p1/components/f/form": () => ({ json: { object: "Klient", mode: "create", pick: false, fields: FIELDS, sections: [{ title: "Firma", columns: 2 }], ref_options: {}, record_id: null, values: {} } }),
+      "GET /pages/p1/components/f/form": () => ({ json: { object: "Klient", mode: "create", pick: false, fields: FIELDS, sections: [{ title: "Firma", columns: 2 }], record_id: null, values: {} } }),
       "POST /pages/p1/components/f/form": () =>
         (attempt += 1) === 1 ? { status: 422, json: { error: { code: "validation", message: "Popraw dane rekordu.", issues: [{ code: "objects.unique", message: "Taka nazwa już jest.", path: "data.nazwa" }] } } } : { status: 201, json: { id: "r9" } },
     });
@@ -86,8 +86,8 @@ describe("Formularz na stronie", () => {
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
       "GET /pages/p1": () => page([edit]),
-      "GET /pages/p1/components/f/form": () => ({ json: { object: "Klient", mode: "edit", pick: true, fields: FIELDS.slice(1), sections: [{ title: "Firma", columns: 2 }], ref_options: {}, record_id: null, values: {} } }),
-      "GET /pages/p1/components/f/form?record_id=r1": () => ({ json: { object: "Klient", mode: "edit", pick: true, fields: FIELDS.slice(1), sections: [{ title: "Firma", columns: 2 }], ref_options: {}, record_id: "r1", title: "Acme", values: { obrot: 100 } } }),
+      "GET /pages/p1/components/f/form": () => ({ json: { object: "Klient", mode: "edit", pick: true, fields: FIELDS.slice(1), sections: [{ title: "Firma", columns: 2 }], record_id: null, values: {} } }),
+      "GET /pages/p1/components/f/form?record_id=r1": () => ({ json: { object: "Klient", mode: "edit", pick: true, fields: FIELDS.slice(1), sections: [{ title: "Firma", columns: 2 }], record_id: "r1", title: "Acme", values: { obrot: 100 } } }),
       "GET /pages/p1/components/f/form/records": () => ({ json: { items: [{ id: "r1", name: "Acme" }, { id: "r2", name: "Beta" }], total: 2 } }),
       "PUT /pages/p1/components/f/form/r1": () => ({ json: { id: "r1" } }),
     });
@@ -156,33 +156,54 @@ describe("Układy rekordu", () => {
   });
 });
 
+const builderApi = (layouts: unknown[]) =>
+  mockApi({
+    "GET /me": () => ({ json: ADMIN }),
+    "GET /objects": () => ({ json: { items: [{ id: "o1", name: "Klient" }], total: 1 } }),
+    "GET /objects/o1": () => ({ json: { id: "o1", name: "Klient", fields: FIELDS, sections: [{ title: "Firma", columns: 2 }], layouts } }),
+    "GET /objects/o1?live=true": () => ({ json: { id: "o1", name: "Klient", fields: FIELDS, sections: [{ title: "Firma", columns: 2 }], layouts } }),
+    "POST /pages": () => ({ status: 201, json: { id: "p1", name: "Edycja", description: "", version: 1, can_edit: true, components: [] } }),
+    "GET /pages": () => ({ json: { items: [], total: 0 } }),
+  });
+const saved = (calls: ReturnType<typeof mockApi>) => (calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: unknown[] } | undefined)?.components;
+async function addForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText(/^Nazwa \*/), "Edycja");
+  await user.dblClick(screen.getByRole("button", { name: "Dodaj: Formularz" }));
+  await user.click(await screen.findByRole("button", { name: "Wybierz: Obiekt" }));
+  await user.click(await within(await screen.findByRole("dialog", { name: "Obiekt" })).findByRole("radio", { name: "Klient" }));
+}
+
 describe("Builder: chat i formularz", () => {
   it("formularz zmiany rekordu z filtra strony i układem trafia do zapisu", async () => {
     const user = userEvent.setup();
-    const calls = mockApi({
-      "GET /me": () => ({ json: ADMIN }),
-      "GET /objects": () => ({ json: { items: [{ id: "o1", name: "Klient" }], total: 1 } }),
-      "GET /objects/o1": () => ({ json: { id: "o1", name: "Klient", fields: FIELDS, layouts: [{ key: "krotki", name: "Krótki", default: false, sections: [] }] } }),
-      "POST /pages": () => ({ status: 201, json: { id: "p1", name: "Edycja", description: "", version: 1, can_edit: true, components: [] } }),
-      "GET /pages": () => ({ json: { items: [], total: 0 } }),
-    });
+    const calls = builderApi([{ key: "krotki", name: "Krótki", default: false, sections: [{ title: "Liczby", columns: 1, fields: ["obrot"] }] }]);
     renderApp(<App />, { route: "/config/pages/new" });
-    await user.type(await screen.findByLabelText(/^Nazwa \*/), "Edycja");
-    await user.dblClick(screen.getByRole("button", { name: "Dodaj: Formularz" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(await within(dialog).findByRole("button", { name: "Wybierz: Obiekt" }));
-    await user.click(await within(await screen.findByRole("dialog", { name: "Obiekt" })).findByRole("radio", { name: "Klient" }));
-    await user.click(within(dialog).getByRole("radio", { name: "Zmiana rekordu" }));
-    await user.click(await within(dialog).findByRole("button", { name: "Wybierz: Układ rekordu" }));
+    await addForm(user);
+    await user.click(screen.getByRole("radio", { name: "Zmiana rekordu" }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Układ rekordu" }));
     await user.click(await within(await screen.findByRole("dialog", { name: "Układ rekordu" })).findByRole("radio", { name: "Krótki" }));
-    expect(within(dialog).queryByRole("button", { name: "Wybierz pola: Pola formularza" })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText("Napis na przycisku"), "Zapisz klienta");
+    expect(await screen.findByRole("region", { name: "Liczby" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Napis na przycisku"), "Zapisz klienta");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => {
-      const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: unknown[] };
-      expect(body.components).toMatchObject([{ type: "form", object_id: "o1", form_mode: "edit", layout: "krotki", submit_label: "Zapisz klienta", param: "", key_field: "" }]);
-    });
+    await user.click(await screen.findByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(saved(calls)).toMatchObject([{ type: "form", object_id: "o1", form_mode: "edit", layout: "krotki", submit_label: "Zapisz klienta", sections: [], param: "", key_field: "" }]));
+  });
+
+  it("pola układa się w kreatorze: ukrycie pola i własna etykieta zapisują własny układ", async () => {
+    const user = userEvent.setup();
+    const calls = builderApi([]);
+    renderApp(<App />, { route: "/config/pages/new" });
+    await addForm(user);
+    await user.click(await screen.findByRole("button", { name: "Usuń z układu: Obrót" }));
+    expect(screen.getByRole("button", { name: "Dodaj pole: Obrót" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edytuj pole" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Etykieta"), "Firma klienta");
+    await user.type(within(dialog).getByLabelText("Podpowiedź"), "Pełna nazwa");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Gotowe" }));
+    await user.click(await screen.findByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(saved(calls)).toMatchObject([{ type: "form", layout: "", columns: [], sections: [{ title: "Firma", fields: [{ key: "nazwa", label: "Firma klienta", help: "Pełna nazwa" }] }] }]));
   });
 
   it("chat: agent z okna wyboru, powitanie i wysokość trafiają do zapisu", async () => {

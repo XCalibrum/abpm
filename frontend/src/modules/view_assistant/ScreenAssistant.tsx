@@ -111,6 +111,19 @@ export function ScreenAssistant() {
     if (hidden) setOpen(false);
   }, [hidden]);
 
+  // człowiek przeszedł na ekran innego rodzaju, dla którego wybrał innego agenta: panel przechodzi do niego.
+  // W trakcie odpowiedzi zostaje (ekran mógł otworzyć sam agent).
+  const kindKey = screenKey(snapshot(path));
+  const lastKey = useRef(kindKey);
+  useEffect(() => {
+    if (lastKey.current === kindKey) return;
+    lastKey.current = kindKey;
+    if (!open || working) return;
+    const wanted = chosenAgent(screenKey(snapshot(pathRef.current)));
+    if (!wanted || wanted === agent?.agent_id) return;
+    void api<{ items: Assistant[] }>(`${AGENTS}?ids=${wanted}`).then((r) => r.items[0] && setAgent(r.items[0]), () => undefined);
+  }, [kindKey, open, working, agent?.agent_id]);
+
   const launch = async () => {
     setError(null);
     const key = screenKey(snapshot(pathRef.current));

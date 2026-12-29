@@ -443,3 +443,43 @@ async def test_rights_checked_at_call_time(world: World) -> None:
         await s.commit()
     with pytest.raises(DomainError, match="Obsługi ekranu"):
         await world.call(run, "view_query")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/Public/form/x",
+        "/KIOSK/k1",
+        "/oauth/authorize?client_id=x",
+        "/tasks/../public/form/x",
+        "/%70ublic/form/x",
+        "/#/x/../../kiosk",
+    ],
+)
+def test_paths_outside_xbpm_are_refused(path: str) -> None:
+    refused = tools.bad_path(path)
+    # fragment po # nie jest trasą, więc ta ścieżka prowadzi tylko na stronę główną
+    assert refused is (not path.startswith("/#"))
+
+
+async def test_opened_screen_is_limited_to_the_rights_of_the_person(world: World) -> None:
+    jan = world.records[0]
+    async with world.container.db.sessionmaker() as s:
+        admin = await identity.principal_for(s, await s.get(identity.User, (await _owner(s))))
+        nobody = identity.Principal(admin.user_id, "x", "X", permissions=frozenset({"agent.run"}))
+        seen = world.screen(
+            kind="record", record_id=jan["id"], state={"values": {"nazwa": "Jan Testowy"}}
+        )
+        assert await service.limit(s, nobody, seen) is not None
+        assert seen["state"] == {} and seen["selected"] == []
+
+
+async def _owner(s: Any) -> str:
+    from sqlalchemy import select
+
+    return str(await s.scalar(select(identity.User.id).limit(1)))
+
+
+async def test_confidential_sort_of_the_person_does_not_block_the_agent(world: World) -> None:
+    run = await world.say(world.screen(state={"sort": "haslo", "desc": True}))
+    assert (await world.call(run, "view_query"))["total"] == 2

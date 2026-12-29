@@ -126,13 +126,7 @@ async def send(
 ) -> runtime.AgentRun:
     await usable_agent(s, actor, conv.agent_id)
     seen = await sanitize(s, screen)
-    mark: Mark | None = None
-    if screen.kind in RECORD_KINDS:
-        if not actor.can(Permission.RECORD_VIEW):
-            seen.update(state={}, selected=[])
-        ids = [x for x in [seen["record_id"], *seen["selected"]] if x]
-        if ids:
-            mark = await objects.records.origin(s, ids)
+    mark = await limit(s, actor, seen)
     row = ViewMessage(
         id=new_id(),
         conversation_id=conv.id,
@@ -143,6 +137,17 @@ async def send(
     )
     s.add(row)
     return await chat.send(s, runs, actor, conv, text, [], context_ref=row.id, extra_taint=mark)
+
+
+async def limit(s: AsyncSession, actor: Principal, seen: dict[str, Any]) -> Mark | None:
+    """Przycina ekran do praw człowieka i zwraca pochodzenie danych, które ekran niesie do agenta. Dla każdego ekranu,
+    który trafia do agenta: z wiadomości i po przejściu przez ``view_open``."""
+    if seen["kind"] not in RECORD_KINDS:
+        return None
+    if not actor.can(Permission.RECORD_VIEW):
+        seen.update(state={}, selected=[])
+    ids = [x for x in [seen["record_id"], *seen["selected"]] if x]
+    return await objects.records.origin(s, ids) if ids else None
 
 
 async def message_of_run(s: AsyncSession, run_id: str | None) -> ViewMessage | None:

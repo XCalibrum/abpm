@@ -58,6 +58,20 @@ async def _actor(s: AsyncSession, grant: mcp_gateway.Grant) -> tuple[Principal, 
     return actor, msg
 
 
+def bad_path(path: str) -> bool:
+    """Ścieżka, której agent nie otworzy: poza XBPM, strony publiczne, kiosk, API i zgoda dla aplikacji zewnętrznej.
+    Router przeglądarki nie rozróżnia wielkości liter i skraca ``..``, więc sprawdzamy to tak jak on."""
+    if not path.startswith("/") or len(path) > 500 or "\\" in path:
+        return True
+    if any(ord(c) <= 32 for c in path):
+        return True
+    route = path.split("#")[0].split("?")[0]
+    segments = route.split("/")[1:]
+    if "%" in route or any(x in (".", "..") for x in segments) or route.startswith("//"):
+        return True
+    return segments[0].lower() in ("public", "kiosk", "api", "oauth")
+
+
 def _need(actor: Principal, permission: Permission) -> None:
     if not actor.can(permission):
         raise DomainError(
@@ -348,15 +362,7 @@ def builtins(
 
     async def open_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         path = str(args.get("path") or "").strip()
-        bad = (
-            not path.startswith("/")
-            or path.startswith("//")
-            or "\\" in path
-            or any(ord(c) <= 32 for c in path)
-            or len(path) > 500
-            or path.split("/")[1].split("?")[0] in ("public", "kiosk", "api")
-        )
-        if bad:
+        if bad_path(path):
             raise DomainError(
                 "view_assistant.bad_path", "Podaj ścieżkę w XBPM, np. z view_get (places, objects)."
             )
@@ -367,9 +373,10 @@ def builtins(
         screen = result.get("screen")
         if screen:
             async with sessionmaker() as s:
-                row = await s.get(ViewMessage, msg_id)
-                assert row is not None
-                row.screen = screen
+                actor, msg = await _actor(s, grant)
+                if mark := await service.limit(s, actor, screen):
+                    await runtime.provenance.worsen(s, str(grant.run_id), mark)
+                msg.screen = screen
                 await s.commit()
         return {
             "status": "Otwarte, ekran potwierdził.",

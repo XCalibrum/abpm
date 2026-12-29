@@ -68,9 +68,16 @@ async def sanitize(s: AsyncSession, screen: Screen) -> dict[str, Any]:
         )
     obj = await objects.get_live(s, screen.object_id)
     secret = objects.records.confidential_keys(obj)
+    hidden = {f["key"] for f in obj.fields or [] if f.get("hidden")}
     state = dict(data["state"])
     if isinstance(state.get("values"), dict):
-        state["values"] = {k: v for k, v in state["values"].items() if k not in secret}
+        state["values"] = {
+            k: v for k, v in state["values"].items() if k not in secret and k not in hidden
+        }
+    if state.get("sort") in secret:
+        # człowiek może sortować po polu poufnym, agent nie: bez tego odmawiałby czytania listy
+        state.pop("sort", None)
+        state.pop("desc", None)
     if secret and state.get("filters"):
         state["filters"] = _without_fields(state["filters"], secret)
     data["state"] = state

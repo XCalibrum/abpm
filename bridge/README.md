@@ -13,6 +13,7 @@ wywołania do XBPM, a XBPM wpuszcza tą drogą tylko usługi wyzwalające z wł�
 | `POST /api/oauth/token` | token dla klientów OAuth usług dostępnych z zewnątrz |
 | `GET /api/oauth/jwks` | klucze publiczne tokenów |
 | `GET /public/form/{token}` | publiczna strona formularza (serwowana przez most, bez reszty aplikacji) |
+| `GET /public/x/{dodatek}/{token}`, `/api/public-x/{dodatek}/…` | publiczna strona dodatku, tylko gdy dodatek zgodzi się na dostęp z zewnątrz |
 | `GET`, `POST /api/public-forms/{token}` | pola formularza i ich wysłanie |
 | `GET /api/public-forms/{token}/answers/{event_id}` i `…/files/{artifact_id}` | rozmowa w formularzu: odpowiedź procesu i pliki jego wyniku |
 | `…/api/public-pages/{token}…` | dane i działania strony publicznej z włączoną opcją „Dostępna z internetu przez most”. Samej strony HTML most nie serwuje: daje ją paczka strony wgrana na własny serwer (CORS z listy w XBPM) |

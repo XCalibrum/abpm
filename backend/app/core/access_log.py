@@ -13,7 +13,8 @@ import re
 
 #: segment po tych członach ścieżki to token
 _PATH = re.compile(
-    r"(/(?:hooks|soap|public-forms|public-pages|form-api|public/form|public/page)/)[^/?#\s]+"
+    r"(/(?:hooks|soap|public-forms|public-pages|form-api|public/form|public/page)/"
+    r"|/(?:public-x|public/x)/[a-z0-9-]+/(?!public\.js))[^/?#\s]+"
 )
 _QUERY = re.compile(r"([?&](?:token|api_key|apikey|key|access_token|code|state)=)[^&#\s]+", re.I)
 

@@ -2,6 +2,7 @@
 /** Teksty komponentów stron „Chat z agentem” i „Formularz” oraz nazwanych układów rekordu. PL i EN mają ten sam zestaw kluczy. */
 
 export const EMBED_PL: Record<string, string> = {
+  "addons.public.missing": "Nie ma takiej strony.",
   "kiosk.pair.title": "Połącz to urządzenie",
   "kiosk.pair.code": "Kod z XBPM",
   "kiosk.pair.button": "Połącz",
@@ -374,6 +375,7 @@ export const EMBED_PL: Record<string, string> = {
 };
 
 export const EMBED_EN: Record<string, string> = {
+  "addons.public.missing": "This page does not exist.",
   "kiosk.pair.title": "Connect this device",
   "kiosk.pair.code": "Code from XBPM",
   "kiosk.pair.button": "Connect",

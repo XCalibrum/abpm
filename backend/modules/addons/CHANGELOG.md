@@ -1,5 +1,9 @@
 # addons
 
+## 0.10.0 (2026-12-29)
+- Publiczna strona dodatku (`/api/public-x`, `router.public_api`, `web/public.js`, most za zgodą dodatku).
+- `Host.start_guest_process`, `api_credentials`, `check_api_credential`, `api_key`.
+
 ## 0.9.0
 - Poczta dla dodatków (pierwszy: Mail): `Host.mail_credentials`, `check_mail_credential`, `mail_credential`, `mail_login`, `mail_address`, `send_mail`.
 - `Host.trigger_listeners`, `principal`, `mark_foreign`, `ensure_real`, `record_audit`, `router.credential_usage`, `Host.session` (praca poza żądaniem) i `Host.error`.

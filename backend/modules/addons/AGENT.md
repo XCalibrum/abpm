@@ -22,6 +22,8 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
 - Dane dodatku: `<data_dir>/addons-data/<id>` (przetrwają aktualizację i usunięcie).
 - Poczta: `Host.send_mail` i `mail_login` idą tym samym zabezpieczonym transportem co poczta systemowa (A28). Treść spoza firmy, którą narzędzie oddaje agentowi, dodatek zgłasza `Host.mark_foreign`, a przed własną drogą na zewnątrz woła `Host.ensure_real`.
 - Zdarzenia z dodatku mogą nieść `_dedupe` (stały klucz wiadomości u źródła), a `{"_waiting": "powód"}` pokazuje, na co słuchacz czeka.
+- Publiczna strona dodatku (bez logowania): `"public": true` w `addon.json`, trasy w `router.public_api` (od `/{token}`, pod `/api/public-x/<id>`), interfejs w `web/public.js` z funkcją `mount(element, {api, token, locale})` (może zwrócić funkcję sprzątającą). Adres dla gościa: `/public/x/<id>/<token>`. Token losowy, co najmniej 16 znaków `A-Za-z0-9_-`, dodatek sprawdza go sam i na zły odpowiada 404. Trasy publiczne nie używają `current_user`. Strona działa na tym samym adresie co XBPM: treści od gościa i z modelu nigdy przez `innerHTML`. Przez most tylko, gdy `await router.public_external(token)` oddaje `True`. Dźwięk odtwarzaj przez Web Audio.
+- `Host.start_guest_process` uruchamia proces z danymi gościa (etykieta spoza firmy, tylko proste rodzaje pól, limit na godzinę, audyt). `api_credentials`, `check_api_credential` (przy zapisie) i `api_key` dają klucz API z sejfu.
 - Dodatek korzysta tylko z `Host` (`host.py`). Zmiana niezgodna = wyższe `API_VERSION`.
 - Instalacja to uruchomienie obcego kodu na serwerze, więc wymaga `server.execute` i jest audytowana.
 - UI: `frontend/src/modules/addons`. Testy: `pytest modules/addons`.

@@ -37,6 +37,7 @@ from modules import builder
 from modules.addons.deps import addons_of
 from modules.addons.router import connect_servers as connect_addon_servers
 from modules.addons.router import dispatch as addon_dispatch
+from modules.addons.router import dispatch_public as addon_public
 from modules.addons.router import router as addons_router
 from modules.agents.router import router as agents_router
 from modules.artifacts.router import router as artifacts_router
@@ -111,6 +112,7 @@ PUBLIC_PATHS = (
     "/soap/",
     "/public-forms/",
     "/public-pages/",
+    "/public-x/",
     "/form-api/",
     "/oauth/",
     "/bridge/",
@@ -341,6 +343,9 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         app.include_router(r, prefix=API_PREFIX)
     app.include_router(ext_well_known_router)
     app.mount(f"{API_PREFIX}/x", addon_dispatch(app))
+    # publiczne strony dodatków, bez logowania (token sprawdza dodatek), także przez most
+    app.mount(f"{API_PREFIX}/public-x", addon_public(app))
+    app.mount(f"{API_PREFIX}/bridge/public-x", addon_public(app, via_bridge=True))
     # dodatki z trasami dla aplikacji (A35)
     app.state.client_addons = lambda: addons_of(app.state)
     # rodzaje udostępnianych zasobów z dodatków

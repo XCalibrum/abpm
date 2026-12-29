@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { AddonPage } from "@/modules/addons";
+import { AddonPage, PublicAddonPage } from "@/modules/addons";
 import { AgentPage } from "@/modules/agents/AgentPage";
 import { AgentChildCreatePage, AgentCreatePage, AgentsPage } from "@/modules/agents/AgentsPage";
 import { KnowledgeFormPage, KnowledgePage, SkillFormPage, SkillsPage } from "@/modules/agents/LibraryPages";
@@ -103,6 +103,7 @@ export function App() {
         <Route path="public/form/:token" element={<PublicFormPage />} />
         <Route path="public/page/:token" element={<PublicPagePage />} />
         <Route path="public/page/:token/:pageId" element={<PublicPagePage />} />
+        <Route path="public/x/:addonId/:token" element={<PublicAddonPage />} />
         <Route path="kiosk/:kid" element={<KioskPage />} />
         <Route path="kiosk/:kid/:pageId" element={<KioskPage />} />
         <Route path="oauth/authorize" element={<ConsentPage />} />

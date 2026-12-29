@@ -213,3 +213,21 @@ async def test_public_page_preflight_and_cors_pass_through():
     assert r.headers["access-control-allow-origin"] == "https://firma.pl"
     assert up.seen[0].headers["origin"] == "https://firma.pl"
     assert str(up.seen[0].url) == f"http://xbpm:8000/api/bridge{path[4:]}"
+
+
+async def test_addon_public_page_and_api():
+    up = Upstream()
+    token = "t" * 24
+    page = await _call(up, "GET", f"/public/x/demo/{token}")
+    assert page.status_code == 200 and "x.js" in page.text and not up.seen
+    assert "style-src 'self' 'unsafe-inline'" in page.headers["content-security-policy"]
+    loader = await _call(up, "GET", "/public/assets/x.js")
+    assert loader.status_code == 200 and "mount" in loader.text
+    for path in ("public.js", token, f"{token}/say", f"{token}/a/b/c"):
+        method = "POST" if path.endswith("say") else "GET"
+        await _call(up, method, f"/api/public-x/demo/{path}")
+        assert str(up.seen[-1].url) == f"http://xbpm:8000/api/bridge/public-x/demo/{path}"
+    count = len(up.seen)
+    assert (await _call(up, "GET", f"/api/public-x/demo/{token}/a.b")).status_code == 404
+    assert (await _call(up, "DELETE", f"/api/public-x/demo/{token}")).status_code == 405
+    assert len(up.seen) == count

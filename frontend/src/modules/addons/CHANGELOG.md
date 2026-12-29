@@ -1,5 +1,8 @@
 # addons
 
+## 0.5.0 (2026-12-29)
+- `PublicAddonPage`: publiczna strona dodatku `/public/x/:addonId/:token`.
+
 ## Niewydane
 - `window.XBPM.panels.AgentActivity`: przebieg agenta tylko do odczytu, na żywo.
 

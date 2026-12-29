@@ -37,6 +37,12 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("/api/soap/{token}", ("GET", "POST")),
     ("/api/oauth/token", ("POST",)),
     ("/api/oauth/jwks", ("GET",)),
+    # publiczne strony dodatków: czy wolno z zewnątrz, decyduje dodatek (XBPM)
+    ("/api/public-x/{addon}/public.js", ("GET",)),
+    ("/api/public-x/{addon}/{token}", ("GET", "POST")),
+    ("/api/public-x/{addon}/{token}/{p1}", ("GET", "POST")),
+    ("/api/public-x/{addon}/{token}/{p1}/{p2}", ("GET", "POST")),
+    ("/api/public-x/{addon}/{token}/{p1}/{p2}/{p3}", ("GET", "POST")),
     ("/api/public-forms/{token}", ("GET", "POST")),
     # gość z kodem: prośba o kod, logowanie i wylogowanie (sesja idzie w nagłówku X-XBPM-Guest)
     ("/api/public-forms/{token}/guest/code", ("POST",)),
@@ -171,6 +177,8 @@ _ASSETS = {
         ("form.html", "text/html"),
         ("form.js", "text/javascript"),
         ("form.css", "text/css"),
+        ("x.html", "text/html"),
+        ("x.js", "text/javascript"),
     )
 }
 #: strona formularza ładuje tylko własne pliki (obrazki motywu są wpisane w CSS), a adres z tokenem nie wycieka w ``Referer``
@@ -178,6 +186,14 @@ _PAGE_HEADERS = {
     **_SAFE_HEADERS,
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     "Referrer-Policy": "no-referrer",
+}
+
+
+#: strona dodatku jak w XBPM: style może ustawiać z kodu
+_ADDON_HEADERS = {
+    **_PAGE_HEADERS,
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+    "base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
 }
 
 
@@ -426,6 +442,12 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
         body, media = _ASSETS[name]
         return Response(body, media_type=media, headers=_PAGE_HEADERS)
 
+    async def addon_page(request: Request) -> Response:
+        if not all(_TOKEN.fullmatch(str(v)) for v in request.path_params.values()):
+            return _error(404, "bridge.not_found", "Nie ma takiego adresu.")
+        body, media = _ASSETS["x.html"]
+        return Response(body, media_type=media, headers=_ADDON_HEADERS)
+
     async def asset(request: Request) -> Response:
         found = _ASSETS.get(request.path_params["asset"])
         if found is None:
@@ -442,6 +464,7 @@ def create_app(config: Config, transport: httpx.AsyncBaseTransport | None = None
         routes=[
             Route("/health", health, methods=["GET"]),
             Route("/public/form/{token}", form_page, methods=["GET"]),
+            Route("/public/x/{addon}/{token}", addon_page, methods=["GET"]),
             Route("/public/assets/{asset}", asset, methods=["GET"]),
             Route("/desktop", desktop_redirect, methods=["GET"]),
             Route("/desktop/", desktop_page, methods=["GET"]),

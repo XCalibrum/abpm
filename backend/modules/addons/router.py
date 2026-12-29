@@ -18,10 +18,12 @@ from app.deps import db_session
 from modules import audit
 from modules.addons.agent_servers import AgentServers
 from modules.addons.deps import addons_of, get_addons
+from modules.addons.public import dispatch_public
 from modules.addons.service import CATALOG, MAX_ZIP_BYTES, Addons
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 
+__all__ = ["connect_servers", "connect_triggers", "dispatch", "dispatch_public", "router"]
 router = APIRouter(prefix="/addons", tags=["addons"])
 admin = require(Permission.SERVER_EXECUTE)
 

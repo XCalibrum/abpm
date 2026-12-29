@@ -192,7 +192,7 @@ def page_tools(
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_get_page",
-                description="Strona z komponentami (pełna definicja), informacją, czy ma włączony link publiczny, i listą tabletów (kiosk), które ją pokazują. Tablety dodaje, łączy i odwołuje tylko człowiek.",
+                description="Strona z komponentami (pełna definicja), informacją, czy ma włączony link publiczny, i listą tabletów (kiosk), które ją pokazują. Tablety dodaje, łączy i odwołuje tylko człowiek. Paczkę strony na własny serwer (ZIP) człowiek pobiera na ekranie linku publicznego.",
                 input_schema=_ID,
                 handler=get_page,
                 read_only=True,

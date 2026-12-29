@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
@@ -19,8 +22,44 @@ function desktopPwa(): Plugin {
   };
 }
 
+/** Paczka strony na zewnętrzny serwer to osobne, zbudowane pliki (`vite.package.config.ts`). W produkcji są w
+ * `dist/page-package`, w trybie deweloperskim budują się na pierwsze pytanie o listę plików. */
+function pagePackage(): Plugin {
+  const root = fileURLToPath(new URL(".", import.meta.url));
+  const out = join(root, "node_modules", ".cache", "page-package");
+  let building: Promise<void> | null = null;
+  const build = () =>
+    (building ??= new Promise<void>((done, fail) => {
+      const vite = join(root, "node_modules", "vite", "bin", "vite.js");
+      execFile(process.execPath, [vite, "build", "--config", "vite.package.config.ts", "--outDir", out], { cwd: root, env: { ...process.env, NODE_ENV: "production" } }, (error) => (error ? fail(error) : done()));
+    }).finally(() => {
+      building = null;
+    }));
+  return {
+    name: "xbpm-page-package",
+    configureServer(server) {
+      server.middlewares.use("/page-package", (req, res, next) => {
+        const name = (req.url ?? "").split("?")[0]?.slice(1) ?? "";
+        const file = join(out, name);
+        void (name === "files.json" ? build() : Promise.resolve()).then(
+          async () => {
+            if (!file.startsWith(out)) return next();
+            const body = await readFile(file);
+            res.setHeader("Cache-Control", "no-store");
+            res.setHeader("Content-Type", name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".json") ? "application/json" : name.endsWith(".html") ? "text/html" : "application/octet-stream");
+            res.end(body);
+          },
+        ).catch(() => {
+          res.statusCode = 404;
+          res.end();
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), desktopPwa()],
+  plugins: [react(), desktopPwa(), pagePackage()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, ProgressIndicator } from "@/modules/design_system";
-import { api, humanMessage } from "@/shared/api";
+import { api, apiUrl, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
@@ -79,7 +79,7 @@ export function CardLines({ item }: { item: CardItem }) {
 function Media({ pageId, c, params, item, big = false }: { pageId: string; c: Component; params: Record<string, string>; item: CardItem; big?: boolean }) {
   const api_ = usePageApi();
   if (!item.media) return null;
-  const src = `/api${api_.base(pageId)}/components/${c.id}/media/${item.id}${paramsQuery(params)}`;
+  const src = apiUrl(`${api_.base(pageId)}/components/${c.id}/media/${item.id}${paramsQuery(params)}`);
   const look = cn("w-full rounded-md bg-raised", big ? "max-h-[28rem] object-contain" : "aspect-video object-cover");
   return item.media.type === "video" ? (
     // eslint-disable-next-line jsx-a11y/media-has-caption

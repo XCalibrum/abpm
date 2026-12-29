@@ -605,21 +605,30 @@ async def put_shares(
     return out
 
 
-async def _publication_view(s: AsyncSession, page_id: str) -> dict[str, Any]:
+async def _publication_view(s: AsyncSession, page_id: str, fallback: str) -> dict[str, Any]:
     bridge = bool(await settings.get_value(s, settings.BRIDGE_ENABLED))
-    return {**await publication.preview(s, page_id), "bridge": bridge}
+    url = str(await settings.get_value(s, settings.BRIDGE_URL) or "")
+    return {
+        **await publication.preview(s, page_id),
+        "bridge": bridge,
+        "bridge_url": (url or fallback) if bridge else "",
+    }
 
 
 @router.get("/{page_id}/public")
 async def get_publication(
-    page_id: str, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    request: Request,
+    page_id: str,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Link publiczny strony i to, co widzi (albo mógłby zobaczyć) gość."""
-    return await _publication_view(s, page_id)
+    return await _publication_view(s, page_id, get_container(request).settings.bridge_public_url)
 
 
 @router.put("/{page_id}/public")
 async def put_publication(
+    request: Request,
     page_id: str,
     body: publication.PublicationIn,
     p: Principal = Depends(manage),
@@ -627,16 +636,19 @@ async def put_publication(
 ) -> dict[str, Any]:
     await publication.save(s, p, page_id, body)
     await s.commit()
-    return await _publication_view(s, page_id)
+    return await _publication_view(s, page_id, get_container(request).settings.bridge_public_url)
 
 
 @router.post("/{page_id}/public/rotate")
 async def rotate_publication(
-    page_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+    request: Request,
+    page_id: str,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     await publication.rotate(s, p, page_id)
     await s.commit()
-    return await _publication_view(s, page_id)
+    return await _publication_view(s, page_id, get_container(request).settings.bridge_public_url)
 
 
 @router.get("/{page_id}/devices")

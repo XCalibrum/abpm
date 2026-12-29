@@ -201,3 +201,15 @@ async def test_public_page_calls_go_to_bridge_paths_and_owner_paths_do_not():
     assert (await _call(up, "DELETE", f"{base}/form/r1")).status_code in (404, 405)
     assert (await _call(up, "PUT", "/api/pages/p1/public")).status_code == 404
     assert len(up.seen) == 1
+
+
+async def test_public_page_preflight_and_cors_pass_through():
+    up = Upstream()
+    up.reply = httpx.Response(204, headers={"Access-Control-Allow-Origin": "https://firma.pl"})
+    path = "/api/public-pages/tok/pages/p1/components/c1/form"
+    headers = {"Origin": "https://firma.pl", "Access-Control-Request-Method": "POST"}
+    r = await _call(up, "OPTIONS", path, headers=headers)
+    assert r.status_code == 204
+    assert r.headers["access-control-allow-origin"] == "https://firma.pl"
+    assert up.seen[0].headers["origin"] == "https://firma.pl"
+    assert str(up.seen[0].url) == f"http://xbpm:8000/api/bridge{path[4:]}"

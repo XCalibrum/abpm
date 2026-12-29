@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PackageCard } from "../PackageCard";
+import { configScript, crc32, zip } from "../packageZip";
+import type { Publication } from "../PublicLink";
+
+const state = (extra: Partial<Publication> = {}): Publication => ({ enabled: true, login_required: false, external: false, origins: ["https://firma.pl"], path: "/public/page/abc", bridge: false, pages: [], ...extra });
+const button = () => screen.getByRole("button", { name: "Pobierz paczkę" });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("Strony: paczka na własny serwer", () => {
+  it("ZIP ma poprawne sumy i spis plików, a nazwa strony nie wychodzi poza config.js", () => {
+    expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
+    const parts = zip([{ name: "a.txt", data: new TextEncoder().encode("abc") }]);
+    const end = parts[parts.length - 1]!;
+    const view = new DataView(end.buffer);
+    expect([view.getUint32(0, true), view.getUint16(10, true)]).toEqual([0x06054b50, 1]);
+    // spis zaczyna się zaraz po nagłówku lokalnym (30), nazwie (5) i treści (3)
+    expect(view.getUint32(16, true)).toBe(38);
+    expect(configScript({ address: "https://x", token: "t", name: "</script><b>" })).not.toContain("</script>");
+  });
+
+  it.each([
+    [{ enabled: false }, "Włącz link publiczny i zapisz."],
+    [{ login_required: true }, "Paczka nie działa dla strony tylko dla zalogowanych."],
+    [{ origins: [] }, "Wpisz wyżej adres strony, na którą wgrasz paczkę, i zapisz."],
+    [{}, "Twoja strona działa po https, więc adres też musi zaczynać się od https."],
+  ])("bez warunków nie pobiera: %j", (extra, reason) => {
+    render(<PackageCard state={state(extra)} name="Oferta" />);
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(button()).toBeDisabled();
+  });
+
+  it("gdy strona jest dostępna przez most, podpowiada jego adres", () => {
+    render(<PackageCard state={state({ external: true, bridge: true, bridge_url: "https://hooks.firma.pl/" })} name="Oferta" />);
+    expect(screen.getByRole("textbox", { name: "Adres XBPM, z którym połączy się paczka" })).toHaveValue("https://hooks.firma.pl");
+    expect(button()).toBeEnabled();
+  });
+});

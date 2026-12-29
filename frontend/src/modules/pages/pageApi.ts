@@ -23,11 +23,12 @@ export const APP_PAGES: PageApi = {
   record: (pageId, componentId, recordId, params) => `/pages/${pageId}/records/${componentId}/${recordId}${query(params)}`,
 };
 
-export function publicPages(token: string): PageApi {
+/** `at` to początek linków: w aplikacji adres strony publicznej, w paczce na zewnętrznym serwerze pusty. */
+export function publicPages(token: string, at = `/public/page/${token}`): PageApi {
   const link = (pageId: string, params: Record<string, string>, extra: Record<string, string> = {}) => {
     const used = Object.fromEntries(Object.entries(params).filter(([, v]) => v));
     const q = new URLSearchParams({ ...(Object.keys(used).length ? { params: JSON.stringify(used) } : {}), ...extra }).toString();
-    return `/public/page/${token}/${pageId}${q ? `?${q}` : ""}`;
+    return `${at}/${pageId}${q ? `?${q}` : ""}`;
   };
   return {
     isPublic: true,

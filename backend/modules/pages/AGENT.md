@@ -55,6 +55,13 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 ## Działania wierszy
 `Related.result_field`, `run_field`, `retry_field`, `retry_value`: linki Wyniki i Przebieg oraz przycisk Ponów.
 
+## Paczka na zewnętrzny serwer
+
+- `cors.py`: zgoda CORS wyłącznie dla publicznych tras i adresów z `publication.origins`. Nowa trasa publiczna
+  potrzebna paczce musi być też w `bridge/` (z `OPTIONS`) i mieścić się w `METHODS`.
+- ZIP składa przeglądarka (`frontend/src/modules/pages/packageZip.ts`) z `/page-package/` (build
+  `vite.package.config.ts`), bo w Dockerze API nie ma plików interfejsu. Paczka ma tylko token linku publicznego.
+
 ## Kiosk i urządzenia
 
 - `devices.py` + `public_api.kiosk_router`: trasy gościa powtórzone pod `/api/kiosk/<slug>` z tokenem urządzenia

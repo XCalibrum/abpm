@@ -375,6 +375,9 @@ async def component_media(
         "Cache-Control": "private, no-store" if _device(request) else "private, max-age=300",
         "Accept-Ranges": "bytes",
     }
+    if door.pub.origins and not _device(request):
+        # zdjęcia i filmy w paczce na serwerze właściciela ładują się z innej domeny
+        headers["Cross-Origin-Resource-Policy"] = "cross-origin"
     part = apps.byte_range(request.headers.get("range", ""), len(content))
     if part is None:
         return Response(content, media_type=file.content_type, headers=headers)

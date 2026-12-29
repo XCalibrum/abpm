@@ -1,5 +1,10 @@
 # Changelog: pages (A23)
 
+## 0.23.0 (2026-12-29)
+
+- Paczka na zewnętrzny serwer: CORS tylko dla publicznych tras stron (także `/api/bridge/…`), tylko dla adresów z listy włączonej publikacji, bez ciasteczek (`cors.py`). Zdjęcia i filmy takiej strony mają `Cross-Origin-Resource-Policy: cross-origin`.
+- `GET /pages/{id}/public` podaje też `bridge_url`.
+
 ## 0.22.0 (2026-12-29)
 
 - Kiosk i urządzenia (tabele `page_kiosks`, `page_devices`, migracja 0136): tablet łączy się jednorazowym kodem (15 minut, limit prób) wymienianym na token w ciasteczku `HttpOnly`, widzi dokładnie zgodę publiczną strony (także przy wyłączonym linku), odwołanie działa od następnego żądania, audyt `page.device_*` i `page.public_write` z nazwą urządzenia.

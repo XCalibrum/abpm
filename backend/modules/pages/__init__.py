@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A23 — strony użytkownika (komponenty na danych obiektów, udostępnianie). Publiczne API modułu."""
 
+from modules.pages.cors import PREFIXES as CORS_PREFIXES
+from modules.pages.cors import PageCorsMiddleware
 from modules.pages.data import component_data
 from modules.pages.devices import COOKIE as KIOSK_COOKIE
 from modules.pages.devices import list_names as device_names
@@ -30,9 +32,11 @@ from modules.pages.spec import Component, PageSpec
 from modules.pages.style import clean as clean_css
 
 __all__ = [
+    "CORS_PREFIXES",
     "KIOSK_COOKIE",
     "Component",
     "Page",
+    "PageCorsMiddleware",
     "PageShare",
     "PageSpec",
     "PageVersion",

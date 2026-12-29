@@ -6,6 +6,7 @@ import { useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, FormPage, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { PackageCard } from "./PackageCard";
 
 export interface PublicComponent {
   id: string;
@@ -37,6 +38,7 @@ export interface Publication {
   origins: string[];
   path: string | null;
   bridge: boolean;
+  bridge_url?: string;
   pages: PublicPageState[];
 }
 /** wybór właściciela: strony udostępnione, elementy pokazywane i włączone działania (`strona/element`) */
@@ -271,6 +273,7 @@ export function PagePublicPage() {
               {url && state.enabled && state.origins.length > 0 && <CopyRow label={t("pages.public.code")} value={embedCode(url, root.name)} />}
             </div>
           </Card>
+          <PackageCard key={state.path ?? ""} state={state} name={root.name} />
         </>
       )}
       <ConfirmDialog open={asking === "save"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.confirm_title")} message={`${t(login ? "pages.public.confirm_login" : "pages.public.confirm")} ${summary.length ? summary.join(" ") : t("pages.public.sum_nothing")}`} confirmLabel={t("pages.public.confirm_ok")} onConfirm={save} />

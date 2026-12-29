@@ -41,26 +41,27 @@ ROUTES: tuple[tuple[str, tuple[str, ...]], ...] = (
     # rozmowa w formularzu: odpowiedź na pytanie (odpytywanie) i plik z wyniku procesu
     ("/api/public-forms/{token}/answers/{event_id}", ("GET",)),
     ("/api/public-forms/{token}/answers/{event_id}/files/{artifact_id}", ("GET",)),
-    # strony publiczne: dane i działania, które właściciel udostępnił gościom (dostępne z zewnątrz)
-    ("/api/public-pages/{token}", ("GET",)),
-    ("/api/public-pages/{token}/pages/{page_id}", ("GET",)),
-    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/data", ("GET",)),
+    # strony publiczne: dane i działania, które właściciel udostępnił gościom (dostępne z zewnątrz).
+    # ``OPTIONS`` to pytanie CORS paczki strony wgranej na serwer właściciela, o zgodzie decyduje XBPM
+    ("/api/public-pages/{token}", ("GET", "OPTIONS")),
+    ("/api/public-pages/{token}/pages/{page_id}", ("GET", "OPTIONS")),
+    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/data", ("GET", "OPTIONS")),
     (
         "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/records/{record_id}",
-        ("GET",),
+        ("GET", "OPTIONS"),
     ),
     (
         "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/media/{record_id}",
-        ("GET",),
+        ("GET", "OPTIONS"),
     ),
-    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form", ("GET", "POST")),
+    ("/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form", ("GET", "POST", "OPTIONS")),
     (
         "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/form/{record_id}",
-        ("PUT",),
+        ("PUT", "OPTIONS"),
     ),
     (
         "/api/public-pages/{token}/pages/{page_id}/components/{component_id}/cards/{record_id}",
-        ("PUT",),
+        ("PUT", "OPTIONS"),
     ),
     ("/api/form-api/{token}", ("POST", "OPTIONS")),
     ("/api/form-api/{token}/openapi.json", ("GET", "OPTIONS")),

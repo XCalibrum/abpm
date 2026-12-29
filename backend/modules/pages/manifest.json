@@ -1,7 +1,7 @@
 {
   "id": "A23",
   "name": "pages",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
@@ -11,6 +11,7 @@
     "API: GET /api/pages (strony widoczne), GET /api/pages/{id}, GET …/components/{cid}/data, GET …/components/{cid}/records/{rid} (autor, object.manage albo udostępnienie); POST/PUT/DELETE /api/pages, GET/PUT …/shares, GET …/versions (object.manage)",
     "API komponentów: …/components/{cid}/chat (rozmowa z agentem dzięki udostępnieniu), …/components/{cid}/form (nowy albo zmieniony rekord z walidacją i audytem)",
     "API: GET /api/pages/{id}/nav (ścieżka powrotu, menu, cele przejść), GET/POST …/components/{cid}/process (przycisk „Uruchom proces”, audyt page.run_process)",
+    "`PageCorsMiddleware`, `CORS_PREFIXES`",
     "`link_imported`, `linked_processes`, `clean_css`, `find_publication`, `frame_ancestors`, `device_names`, `KIOSK_COOKIE`",
     "API: GET/POST /api/pages/{id}/devices, GET/PUT/DELETE …/devices/{did}, POST …/code, PUT/DELETE …/app-icon (object.manage): tablety strony i ikona jej aplikacji",
     "API urządzeń (bez sesji, token w ciasteczku HttpOnly): POST /api/kiosk/pair, GET /api/kiosk/{slug}/manifest.webmanifest, /icon.png, /session i trasy stron jak dla gości pod /api/kiosk/{slug}",

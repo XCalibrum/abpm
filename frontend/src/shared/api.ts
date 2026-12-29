@@ -26,6 +26,15 @@ export class ApiError extends Error {
   }
 }
 
+let apiRoot = "/api";
+
+/** Paczka strony na zewnętrznym serwerze woła XBPM (albo most) pod pełnym adresem. */
+export const setApiRoot = (root: string) => {
+  apiRoot = root;
+};
+/** Adres do `src` i `href`, które omijają `api()`. */
+export const apiUrl = (path: string) => `${apiRoot}${path}`;
+
 /** Zdarzenie okna: serwer odpowiedział 401 `auth.required` (brak albo koniec sesji). */
 export const UNAUTHORIZED_EVENT = "abpm:unauthorized";
 
@@ -77,7 +86,7 @@ async function request<T>(path: string, opts: RequestOptions): Promise<T> {
   }
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, { method: opts.method ?? "GET", headers, body, signal: opts.signal });
+    res = await fetch(apiUrl(path), { method: opts.method ?? "GET", headers, body, signal: opts.signal });
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
     throw unreachable(0, opts.method);

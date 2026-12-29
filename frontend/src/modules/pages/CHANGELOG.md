@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.24.0 (2026-12-29)
+- Link publiczny: karta „Paczka na własny serwer” (ZIP składany w przeglądarce z `/page-package/`, adres XBPM albo mostu w `config.js`, instrukcja PL/EN).
+- Osobny build `vite.package.config.ts` (wejście `pagePackage.tsx`, adresy względne, linki po `#`).
+
 ## 0.23.0 (2026-12-29)
 - Urządzenia strony: lista ze stronami i szukaniem, dodawanie, jednorazowy kod z linkiem i kodem QR, zmiana nazwy i czasów, odwołanie, ikona aplikacji, instrukcja przypięcia iPada i Androida w (i).
 - Kiosk `/kiosk/<slug>/`: instalowalna aplikacja jednej strony (pełny ekran), bez menu i wyjścia z aplikacji, powrót na start po bezczynności, odświeżanie danych, komunikat o braku sieci i samoczynny powrót (także przy starcie, `kiosk-sw.js`).

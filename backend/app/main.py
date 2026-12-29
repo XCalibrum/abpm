@@ -72,7 +72,8 @@ from modules.links.router import router as links_router
 from modules.local_commands.router import router as local_commands_router
 from modules.mcp_gateway.router import router as mcp_router
 from modules.objects.router import router as objects_router
-from modules.pages import KIOSK_COOKIE
+from modules.pages import CORS_PREFIXES as PAGE_CORS
+from modules.pages import KIOSK_COOKIE, PageCorsMiddleware
 from modules.pages.router import bridge_router as pages_bridge_router
 from modules.pages.router import kiosk_router as pages_kiosk_router
 from modules.pages.router import public_router as pages_public_router
@@ -120,6 +121,7 @@ OWN_CORS = (
     f"{API_PREFIX}/form-api/",
     f"{API_PREFIX}/bridge/form-api/",
     *ExtCorsMiddleware.prefixes(),
+    *PAGE_CORS,
 )
 
 
@@ -241,6 +243,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         ),
     )
     app.add_middleware(ExtCorsMiddleware)
+    app.add_middleware(PageCorsMiddleware)
     app.add_middleware(
         _AppCors,
         allow_origins=settings.cors_origins,

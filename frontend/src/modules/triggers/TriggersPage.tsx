@@ -416,10 +416,11 @@ export function TriggerFormPage() {
     ) : (
       content
     );
-  /** Kolejka ma ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
-  const queueSection = (title: string, key: string, content: ReactNode) =>
-    kind === "rabbitmq" ? (
-      <Card title={title} collapseKey={`trigger.queue.${key}`}>
+  /** Kolejka i temat mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Pozostałe rodzaje bez zmian. */
+  const broker = kind === "rabbitmq" || kind === "kafka";
+  const brokerSection = (title: string, key: string, content: ReactNode) =>
+    broker ? (
+      <Card title={title} collapseKey={`trigger.broker.${key}`}>
         {content}
       </Card>
     ) : (
@@ -487,7 +488,7 @@ export function TriggerFormPage() {
           ) : undefined
         }
       >
-        {editing && kind === "rabbitmq" ? (
+        {editing && broker ? (
           // stan i dziennik w jednym wierszu, na wąskim ekranie jeden pod drugim
           <div className="flex flex-wrap items-stretch gap-3 *:min-w-72 *:flex-1">
             <ListenerPanel serviceId={serviceId} onChange={setEnabled} />
@@ -501,7 +502,7 @@ export function TriggerFormPage() {
           </>
         )}
         {lastError && !listens(kind) && <Alert>{`${t("trigger.error")}: ${lastError}`}</Alert>}
-        {queueSection(t("trigger.section.basics"), "basics", <>
+        {brokerSection(t("trigger.section.basics"), "basics", <>
           <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
           {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} />}
           {!isForm(kind) && !scheduled(kind) && kind !== "page" && <p className="-mt-2 text-xs text-muted">{t("trigger.event_hint")}</p>}
@@ -533,42 +534,40 @@ export function TriggerFormPage() {
         {kind === "page" && !editing && <PickerChoiceField label={t("trigger.kind.page")} source={PAGE_SOURCE} value={pageId || null} onChange={setPageId} modalOnly />}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
         {scheduled(kind) && <CronField value={cron} onChange={setCron} error={field("config.cron")} />}
-        {kind === "kafka" && (
-          <>
-            <InputField label={t("trigger.kafka.servers")} value={cfg.bootstrap_servers} onChange={(v) => setCfg({ ...cfg, bootstrap_servers: v })} required placeholder="broker1:9092,broker2:9092" />
-            <InputField label={t("trigger.kafka.topic")} value={cfg.topic} onChange={(v) => setCfg({ ...cfg, topic: v })} required />
-            <InputField label={t("trigger.kafka.group")} value={cfg.group_id} onChange={(v) => setCfg({ ...cfg, group_id: v })} required />
-            <CredentialPicker
-              label={t("trigger.broker.credential")}
-              value={sec.credential_id || null}
-              creds={chosen}
-              kinds={BROKER_CREDENTIALS}
-              onChange={(id, cred) => {
-                setPickedCred(cred ?? null);
-                setSec({ ...sec, credential_id: id ?? "" });
-              }}
+        {kind === "kafka" && brokerSection(t("trigger.section.config"), "config", <>
+          <InputField label={t("trigger.kafka.servers")} value={cfg.bootstrap_servers} onChange={(v) => setCfg({ ...cfg, bootstrap_servers: v })} required placeholder="broker1:9092,broker2:9092" />
+          <InputField label={t("trigger.kafka.topic")} value={cfg.topic} onChange={(v) => setCfg({ ...cfg, topic: v })} required />
+          <InputField label={t("trigger.kafka.group")} value={cfg.group_id} onChange={(v) => setCfg({ ...cfg, group_id: v })} required />
+          <CredentialPicker
+            label={t("trigger.broker.credential")}
+            value={sec.credential_id || null}
+            creds={chosen}
+            kinds={BROKER_CREDENTIALS}
+            onChange={(id, cred) => {
+              setPickedCred(cred ?? null);
+              setSec({ ...sec, credential_id: id ?? "" });
+            }}
+          />
+          {loginCred && (
+            <Segmented<string>
+              label={t("trigger.kafka.mechanism")}
+              value={sec.sasl_mechanism}
+              onChange={(v) => setSec({ ...sec, sasl_mechanism: v })}
+              options={[
+                { value: "PLAIN", label: "PLAIN" },
+                { value: "SCRAM-SHA-256", label: "SCRAM-SHA-256" },
+                { value: "SCRAM-SHA-512", label: "SCRAM-SHA-512" },
+              ]}
             />
-            {loginCred && (
-              <Segmented<string>
-                label={t("trigger.kafka.mechanism")}
-                value={sec.sasl_mechanism}
-                onChange={(v) => setSec({ ...sec, sasl_mechanism: v })}
-                options={[
-                  { value: "PLAIN", label: "PLAIN" },
-                  { value: "SCRAM-SHA-256", label: "SCRAM-SHA-256" },
-                  { value: "SCRAM-SHA-512", label: "SCRAM-SHA-512" },
-                ]}
-              />
-            )}
-            <Switch label={t("trigger.kafka.tls")} checked={sec.tls} onChange={(v) => setSec({ ...sec, tls: v })} />
-            {sec.tls && <TextArea label={t("trigger.kafka.ca")} value={sec.ca_pem} onChange={(v) => setSec({ ...sec, ca_pem: v })} rows={4} mono placeholder="-----BEGIN CERTIFICATE-----" />}
-          </>
-        )}
-        {kind === "rabbitmq" && queueSection(t("trigger.section.config"), "config", <>
+          )}
+          <Switch label={t("trigger.kafka.tls")} checked={sec.tls} onChange={(v) => setSec({ ...sec, tls: v })} />
+          {sec.tls && <TextArea label={t("trigger.kafka.ca")} value={sec.ca_pem} onChange={(v) => setSec({ ...sec, ca_pem: v })} rows={4} mono placeholder="-----BEGIN CERTIFICATE-----" />}
+        </>)}
+        {kind === "rabbitmq" && brokerSection(t("trigger.section.config"), "config", <>
           <InputField label={t("trigger.rabbit.url")} value={rabbit.url} onChange={(v) => setRabbit({ ...rabbit, url: v })} required placeholder="amqps://broker.firma.pl:5671/vhost" />
           <InputField label={t("trigger.rabbit.queue")} value={rabbit.queue} onChange={(v) => setRabbit({ ...rabbit, queue: v })} required />
           <CredentialPicker label={t("trigger.broker.credential")} value={rabbit.credential_id || null} creds={chosen} kinds={BROKER_CREDENTIALS} onChange={(id) => setRabbit({ ...rabbit, credential_id: id ?? "" })} />
-          <Card title={t("trigger.rabbit.binding")} collapseKey="trigger.queue.binding">
+          <Card title={t("trigger.rabbit.binding")} collapseKey="trigger.broker.binding">
             <div className="grid gap-3 sm:grid-cols-3">
               <InputField label={t("trigger.rabbit.exchange")} value={rabbit.exchange} onChange={(v) => setRabbit({ ...rabbit, exchange: v })} />
               <InputField label={t("trigger.rabbit.routing_key")} value={rabbit.routing_key} onChange={(v) => setRabbit({ ...rabbit, routing_key: v })} />

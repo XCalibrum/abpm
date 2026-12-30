@@ -381,6 +381,17 @@ html[data-look="sea"] .login-helm-label { background: #fbf8f0; color: #26262c; b
 html[data-look="sea"] .login-helm:hover .login-helm-label { background: #f0ebde; }
 
 /* Styl „pingwiny”: ruch postaci (shared/Penguin.tsx) i scena Antarktydy (shared/Antarctic.tsx); noc w motywie ciemnym. */
+/* Zatoka: pingwin skacze na rybę, wraca na krę i połyka (czasy jak `EAT_S` w scene/model.ts) */
+.peng-lunge { transform-origin: 50% 80%; animation: peng-lunge 1000ms ease-in-out both; }
+@keyframes peng-lunge {
+  0% { transform: none; }
+  32%, 42% { transform: translate(var(--lunge-x), var(--lunge-y)) rotate(var(--lunge-tilt)) scale(1.12); }
+  75% { transform: none; }
+  85% { transform: scale(1.14, 0.88); }
+  93% { transform: scale(0.95, 1.06); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .peng-lunge { animation: none; } }
 .peng-bounce { transform-origin: 80px 172px; animation: peng-breathe 3.4s ease-in-out infinite; }
 .peng-flap-l, .peng-flap-r { animation: peng-flap-l 4.2s ease-in-out infinite; transform-origin: 40px 98px; }
 .peng-flap-r { animation-name: peng-flap-r; transform-origin: 120px 98px; }

@@ -32,6 +32,7 @@ const shipSize = (s: Ship, w: number, h: number, compact: boolean) => Math.min(M
 /** Czy statek płynie przed ośmiornicami, które zasłania (wtedy rysuje go warstwa nad nimi). */
 export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: number): boolean {
   if (model.cfg.look === "drones") return true; // drony latają nad wieżami
+  if (s.phase === "eaten") return true; // ryba w dziobie pingwina
   if (model.cfg.conversationId || s.phase === "strike") return false;
   const reach = octoW * 0.45 + shipSize(s, w, h, false) * 0.5;
   let front = false;
@@ -46,7 +47,9 @@ export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: n
 function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1, wave: { lift: number; roll: number }, look: SeaModel["cfg"]["look"]): void {
   // niska i szeroka scena czatu: bez ograniczenia wysokością maszt wystawałby ponad górną krawędź
   const size = shipSize(s, w, h, compact);
-  const L = size * (look === "drones" && s.phase === "queued" ? 0.62 : 0.95);
+  // połykana ryba maleje w drodze do dzioba
+  const eaten = s.phase === "eaten" ? 1 - 0.7 * Math.min(1, Math.max(0, (s.t - 0.4) / 0.35)) : 1;
+  const L = size * eaten * (look === "drones" && s.phase === "queued" ? 0.62 : 0.95);
   ctx.save();
   ctx.globalAlpha = s.alpha;
   ctx.translate(s.x * w, s.y * h + size * 0.06 + wave.lift);
@@ -130,7 +133,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
   }
   const waited = p.t - p.dur;
   // w stylu `drones` pocisk krąży ciaśniej, wokół drona
-  const ring = drones ? octoW * 0.5 : octoW;
+  const ring = drones || look === "penguins" ? octoW * 0.5 : octoW;
   const at = orbit(p, waited, w, h, ring);
   if (drones) {
     const past = orbit(p, waited - 0.12, w, h, ring);
@@ -141,7 +144,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
   const alpha = 0.8 + 0.2 * at.depth;
   ctx.fillStyle = "#eef6ff";
   for (let i = 3; i >= 1; i -= 1) {
-    const past = orbit(p, waited - i * 0.07, w, h, octoW);
+    const past = orbit(p, waited - i * 0.07, w, h, ring);
     ctx.globalAlpha = alpha * (0.4 - i * 0.1);
     ctx.beginPath();
     ctx.arc(past.x, past.y, size * (0.8 - i * 0.15), 0, Math.PI * 2);

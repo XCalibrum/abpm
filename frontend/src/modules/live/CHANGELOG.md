@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.17.0 (2026-12-30)
+- Styl „Pingwiny”: to pingwin atakuje. Rzuca śnieżkami, przy udanym zadaniu skacze na rybę i ją zjada, przy błędzie ryba ucieka. Pingwin nie przegrywa.
+
 ## 0.16.0 (2026-12-30)
 - Styl „morze” jak „Pingwiny”: płaskie nocne morze z łódkami zamiast ołówka (`scene/calm.ts`), kreskówkowe ośmiornice w przygaszonych kolorach.
 

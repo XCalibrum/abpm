@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
 import { TowerIcon } from "@/shared/drones";
@@ -110,9 +110,11 @@ const OctoCell = memo(
           // pingwin stoi na krze, przegrany zsuwa się do wody
           <div className="relative" style={{ width: octoW * 0.8, marginInline: octoW * 0.1 }}>
             <span className="absolute inset-x-[-8%] bottom-0 h-[16%] rounded-[50%] bg-[#dceefb] shadow-[0_6px_0_#8fb4d6]" />
-            <Penguin color={agentColor(o.avatar)} mood={dying ? "oops" : o.state === "hit" ? "oops" : o.state === "aiming" ? "busy" : "idle"} viewBox="0 -24 160 202" className={dying ? "relative h-auto w-full translate-y-1/4 opacity-50 transition-all duration-700" : "relative h-auto w-full transition-all"} eyes={<EyeStyle eyes={tr.eyes ?? "normal"} fill="#141b2b" />} hidePupils={tr.eyes === "star"}>
-              <WornAccessory kind={tr.accessory ?? "none"} />
-            </Penguin>
+            <div key={o.strike?.key ?? 0} className={o.strike ? "peng-lunge relative" : "relative"} style={{ "--lunge-x": `${(o.strike?.x ?? 0) * w}px`, "--lunge-y": `${(o.strike?.y ?? 0) * h}px`, "--lunge-tilt": (o.strike?.x ?? 0) < 0 ? "-28deg" : "28deg" } as CSSProperties}>
+              <Penguin color={agentColor(o.avatar)} mood={dying ? "oops" : o.state === "hit" ? "oops" : o.state === "aiming" ? "busy" : "idle"} viewBox="0 -24 160 202" className={dying ? "relative h-auto w-full translate-y-1/4 opacity-50 transition-all duration-700" : "relative h-auto w-full transition-all"} eyes={<EyeStyle eyes={tr.eyes ?? "normal"} fill="#141b2b" />} hidePupils={tr.eyes === "star"}>
+                <WornAccessory kind={tr.accessory ?? "none"} />
+              </Penguin>
+            </div>
           </div>
         ) : look === "neuro" ? (
           <div className={dying ? "opacity-60 transition-opacity duration-700" : undefined} style={{ width: octoW * 1.7, height: octoW * 1.7, marginLeft: -octoW * 0.35, marginTop: -octoW * 0.25, marginBottom: -octoW * 0.45 }}>

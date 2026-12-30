@@ -36,7 +36,7 @@ export const DEFAULT_CONFIG: SeaConfig = {
   effects: true,
 };
 
-export type ShipPhase = "queued" | "sail" | "hold" | "strike" | "sink" | "burn" | "leave" | "toss" | "victor";
+export type ShipPhase = "queued" | "sail" | "hold" | "strike" | "sink" | "burn" | "leave" | "toss" | "victor" | "eaten";
 export type OctoState = "idle" | "aiming" | "hit";
 
 export interface Ship {
@@ -186,6 +186,9 @@ const HORIZON_ROWS = 4;
 const QUEUE_PER_ROW = 24;
 const SPEAK_GAP = 0.4;
 const STRIKE_S = 0.37;
+/** Styl `penguins`: pingwin dopada rybę (`EAT_GRAB_S`), wraca z nią na krę i połyka. Te same proporcje ma `peng-lunge` w CSS. */
+export const EAT_S = 0.75;
+const EAT_GRAB_S = 0.4;
 const SINK_S = 1.8;
 const BURN_S = 2.4;
 /** asystent tekstu: ośmiornica łapie łódkę i wyrzuca ją za horyzont */
@@ -214,7 +217,7 @@ const RING: readonly (readonly [number, number])[] = [
 ];
 
 /** Uruchomienie się skończyło: statek tylko dogrywa animację. */
-const over = (phase: ShipPhase) => phase === "sink" || phase === "burn" || phase === "leave" || phase === "toss" || phase === "strike" || phase === "victor";
+const over = (phase: ShipPhase) => phase === "sink" || phase === "burn" || phase === "leave" || phase === "toss" || phase === "strike" || phase === "victor" || phase === "eaten";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -250,6 +253,15 @@ export class SeaModel {
   private lastSpeak = new Map<string, number>();
   private lastBeat = 0;
   /** styl `drones`: to wieża strzela do drona, nie statek do ośmiornicy */
+  private get penguins(): boolean {
+    return this.cfg.look === "penguins";
+  }
+
+  /** `drones` i `penguins`: atakuje wykonawca (wieża, pingwin), a nie zadanie. */
+  private get attacks(): boolean {
+    return this.drones || this.penguins;
+  }
+
   private get drones(): boolean {
     return this.cfg.look === "drones";
   }
@@ -568,7 +580,19 @@ export class SeaModel {
       return;
     }
     ship.t = 0;
-    if (status === "succeeded") {
+    if (this.penguins && status !== "cancelled") {
+      const o = this.octopi.get(ship.agentId)!;
+      if (status === "succeeded") {
+        ship.phase = "eaten";
+        o.strike = { x: ship.x - o.x, y: ship.y - o.y, key: (this.strikeKey += 1) };
+        this.octoState(ship.agentId, "aiming", EAT_S);
+      } else {
+        // nieudane zadanie: ryba ucieka
+        ship.phase = "leave";
+        this.spawn("splash", ship.x, ship.y, 0, -0.06, 0.7, 0.018, "#e5484d");
+        this.ripple(ship.x, ship.y + 0.02, 1);
+      }
+    } else if (status === "succeeded") {
       ship.phase = "strike";
       const o = this.octopi.get(ship.agentId)!;
       o.strike = { x: ship.x - o.x, y: ship.y - o.y, key: (this.strikeKey += 1) };
@@ -581,7 +605,7 @@ export class SeaModel {
 
   /** Czy to koniec ostatniego zadania agenta: wtedy walkę przegrywa ośmiornica, a nie statek. */
   private loses(ship: Ship, a: Agent, status: string): boolean {
-    if (this.cfg.reduced || this.cfg.conversationId || a.id === ASSISTANT_ID) return false;
+    if (this.penguins || this.cfg.reduced || this.cfg.conversationId || a.id === ASSISTANT_ID) return false;
     if (status === "cancelled" || ship.phase === "queued") return false;
     const o = this.octopi.get(a.id);
     return !!o && o.dying === null && a.runs.size === 1 && a.runs.has(ship.runId);
@@ -626,7 +650,7 @@ export class SeaModel {
     const n = clamp(1 + Math.floor(chars / 80), 1, 5);
     for (let i = 0; i < n; i += 1) {
       const spread = (i - (n - 1) / 2) * 0.008;
-      if (this.drones) this.fire(o, ship, "arrow", 0.3 + i * 0.07, 0);
+      if (this.attacks) this.fire(o, ship, "arrow", 0.3 + i * 0.07, 0);
       else this.shoot({ kind: "arrow", sx: ship.x + spread, sy: ship.y - 0.03, ex: o.x + (Math.random() - 0.5) * 0.03, ey: o.y - 0.05 + (Math.random() - 0.5) * 0.02, dur: 0.5 + i * 0.05, arc: 0.05, runId: ship.runId, agentId: ship.agentId });
     }
   }
@@ -635,8 +659,8 @@ export class SeaModel {
     a.tools.push(this.now);
     const o = this.octopi.get(ship.agentId);
     if (!ship.near || this.cfg.reduced || !o) return;
-    if (this.drones) {
-      this.spawn("flash", o.x, o.y - 0.08, 0, 0, 0.18, 0.02, "#ffd166");
+    if (this.attacks) {
+      if (this.drones) this.spawn("flash", o.x, o.y - 0.08, 0, 0, 0.18, 0.02, "#ffd166");
       const missile = this.fire(o, ship, "ball", 0.7, 0.05);
       if (missile) ship.balls.push(missile.id);
       return;
@@ -650,7 +674,7 @@ export class SeaModel {
   /** Strzał z wieży w drona (styl `drones`). */
   private fire(o: Octo, ship: Ship, kind: Projectile["kind"], dur: number, arc: number): Projectile | null {
     o.aim = { x: ship.x - o.x, y: ship.y - o.y };
-    const p = this.shoot({ kind, sx: o.x, sy: o.y - 0.08, ex: ship.x, ey: ship.y, dur, arc, runId: ship.runId, agentId: ship.agentId });
+    const p = this.shoot({ kind, sx: o.x, sy: o.y - (this.drones ? 0.08 : 0.03), ex: ship.x, ey: ship.y, dur, arc, runId: ship.runId, agentId: ship.agentId });
     if (p) p.homing = true;
     return p;
   }
@@ -752,6 +776,17 @@ export class SeaModel {
         const spot = s.near ? this.station(s) : null;
         if (spot) this.moveShip(s, spot, h);
         s.tilt = Math.sin(this.now * 1.4 + s.bornAt * 5) * 0.05;
+      } else if (s.phase === "eaten") {
+        const o = this.octopi.get(s.agentId);
+        if (!o || s.t >= EAT_S) {
+          this.ships.delete(s.runId);
+          continue;
+        }
+        if (s.t > EAT_GRAB_S) {
+          const k = Math.min(1, h / (EAT_S - s.t + h));
+          s.x += (o.x - s.x) * k;
+          s.y += (o.y - s.y) * k;
+        }
       } else if (s.phase === "strike") {
         s.tilt = Math.min(0.5, s.tilt + h * 1.2);
         if (s.t >= STRIKE_S) {

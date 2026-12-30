@@ -3,6 +3,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
 import { TowerIcon } from "@/shared/drones";
+import { Penguin } from "@/shared/Penguin";
+import { EyeStyle, WornAccessory } from "@/modules/agents/Octopus";
 import { useT } from "@/shared/i18n";
 import { useLook, type Look } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
@@ -103,6 +105,14 @@ const OctoCell = memo(
           // lufa celuje w ostatni cel; przegrana wieża gaśnie i się przechyla
           <div style={{ width: octoW * (w < 640 ? 0.6 : 0.8), height: octoW * (w < 640 ? 0.78 : 1.04), marginInline: octoW * (w < 640 ? 0.2 : 0.1) }}>
             <TowerIcon className="h-full w-full" color={agentColor(o.avatar)} state={o.state} dead={dying} shot={o.strike?.key ?? 0} angle={o.aim ? (Math.atan2(o.aim.y * h + octoW * 0.1, o.aim.x * w) * 180) / Math.PI : undefined} />
+          </div>
+        ) : look === "penguins" ? (
+          // pingwin stoi na krze, przegrany zsuwa się do wody
+          <div className="relative" style={{ width: octoW * 0.8, marginInline: octoW * 0.1 }}>
+            <span className="absolute inset-x-[-8%] bottom-0 h-[16%] rounded-[50%] bg-[#dceefb] shadow-[0_6px_0_#8fb4d6]" />
+            <Penguin color={agentColor(o.avatar)} mood={dying ? "oops" : o.state === "hit" ? "oops" : o.state === "aiming" ? "busy" : "idle"} viewBox="0 -24 160 202" className={dying ? "relative h-auto w-full translate-y-1/4 opacity-50 transition-all duration-700" : "relative h-auto w-full transition-all"} eyes={<EyeStyle eyes={tr.eyes ?? "normal"} fill="#141b2b" />} hidePupils={tr.eyes === "star"}>
+              <WornAccessory kind={tr.accessory ?? "none"} />
+            </Penguin>
           </div>
         ) : look === "neuro" ? (
           <div className={dying ? "opacity-60 transition-opacity duration-700" : undefined} style={{ width: octoW * 1.7, height: octoW * 1.7, marginLeft: -octoW * 0.35, marginTop: -octoW * 0.25, marginBottom: -octoW * 0.45 }}>
@@ -317,7 +327,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       ref={wrap}
       aria-hidden
       data-testid="sea-scene"
-      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : look === "drones" ? "bg-[#0a121c]" : "sea-pencil bg-[#17608f]"} ${className ?? ""}`}
+      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : look === "drones" ? "bg-[#0a121c]" : look === "penguins" ? "bg-[#0a1b36]" : "sea-pencil bg-[#17608f]"} ${className ?? ""}`}
       onClick={onClick}
       onPointerMove={onMove}
       onPointerLeave={() => setTip(null)}
@@ -339,7 +349,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
             ] as const
           ).map(([key, value]) => (
             <div key={key} className="flex justify-between gap-4">
-              <span>{t(look === "drones" && key !== "queued" ? `live.hud.drones.${key}` : `live.hud.${key}`)}</span>
+              <span>{t((look === "drones" || look === "penguins") && key !== "queued" ? `live.hud.${look}.${key}` : `live.hud.${key}`)}</span>
               <span className="text-[#7CFC9A]">{value}</span>
             </div>
           ))}

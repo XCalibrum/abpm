@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.29.0 (2026-12-30)
+- Czwarty styl graficzny „Pingwiny (Antarktyda)”.
+
 ## 0.28.1 (2026-12-29)
 - Wygląd wiadomości: podgląd i próba nie pokazują już „Zapisane”, a „Przywróć tekst gotowy” usuwa z pól także odrzucony szkic.
 

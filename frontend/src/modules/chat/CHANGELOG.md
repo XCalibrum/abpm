@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.11.0 (2026-12-30)
+- Styl „Pingwiny”: pingwin przy zadaniu i w edytorze procesu.
+
 ## 0.10.1 (2026-12-29)
 - Historia rozmów zgłasza stan czatowi na ekranie (`useAssistantList`).
 

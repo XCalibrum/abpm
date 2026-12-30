@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.15.0 (2026-12-30)
+- Styl „Pingwiny” w Zatoce i scenie czatu: pingwiny na krach, zadania jako ryby, śnieżki (`scene/ice.ts`).
+
 ## 0.14.1 — 2026-12-27
 - Zatoka pobiera agentów stronami, więc cechy ośmiornic mają też agenci spoza pierwszych 200.
 

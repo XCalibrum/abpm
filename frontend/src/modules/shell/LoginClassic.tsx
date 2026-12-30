@@ -11,6 +11,8 @@ import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
 import { useLogo, useLook } from "@/shared/look";
+import { AntarcticScene } from "@/shared/Antarctic";
+import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 
 
 /** Pole z ikoną i pływającą etykietą; hasło ma przycisk pokazania znaków. */
@@ -36,12 +38,16 @@ function Field({ label, icon: Icon, value, onChange, type = "text", autoComplete
 function Hero() {
   const t = useT();
   const company = useLogo();
-  const drones = useLook() === "drones";
+  const look = useLook();
+  const drones = look === "drones";
+  const penguins = look === "penguins";
   // pole dronów jest zawsze ciemne, więc napisy na nim są jasne także w jasnym motywie
   const ink = drones ? "text-slate-100" : "text-text";
   return (
     <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
-      {drones ? (
+      {penguins ? (
+        <AntarcticScene className="!absolute inset-0" />
+      ) : drones ? (
         <DroneBattle town className="absolute inset-0" />
       ) : (
         <>
@@ -54,7 +60,7 @@ function Hero() {
         <LogoMark size={36} />
         {!company && <span className="text-lg font-semibold tracking-widest">{t("app.name")}</span>}
       </div>
-      <p className={`lc-rise absolute inset-x-12 bottom-14 text-5xl font-bold leading-[1.1] tracking-tight ${ink}`}>
+      <p className={`lc-rise absolute inset-x-12 text-5xl font-bold leading-[1.1] tracking-tight ${penguins ? "top-28" : "bottom-14"} ${ink}`}>
         {t("auth.classic.tagline.work")}
         <br />
         <span className={drones ? "text-teal-300" : "text-accent"}>{t("auth.classic.tagline.decide")}</span>
@@ -78,6 +84,10 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
   const onDomain = !!domain && mode === "domain";
+  const penguins = useLook() === "penguins";
+  // pingwin nad formularzem: patrzy w pole loginu, przy haśle zasłania oczy
+  const [focus, setFocus] = useState<"user" | "pass" | null>(null);
+  const mood: OctoMood = busy ? "happy" : error ? "oops" : focus === "pass" ? "shy" : focus === "user" ? "look-down" : "idle";
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -103,11 +113,18 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
       <Hero />
       <div className="relative grid w-full place-items-center overflow-hidden p-4 lg:w-[34rem] lg:shrink-0 lg:p-10">
         <span aria-hidden className="lc-blob -right-32 top-10 h-72 w-72 bg-accent" style={{ opacity: 0.18 }} />
-        <form onSubmit={submit} noValidate aria-labelledby={titleId} className="lc-rise relative w-full max-w-sm">
+        <form
+          onSubmit={submit}
+          onFocus={(e) => {
+            const el = e.target as EventTarget;
+            setFocus(el instanceof HTMLInputElement ? (el.autocomplete === "current-password" ? "pass" : "user") : null);
+          }}
+          onBlur={() => setFocus(null)}
+          noValidate aria-labelledby={titleId} className="lc-rise relative w-full max-w-sm">
           <span aria-hidden className="lc-glow" />
           <div className="lc-card space-y-5 p-8">
           <div className="flex flex-col items-center gap-3">
-            <LogoMark size={56} className="drop-shadow-lg" />
+            {penguins ? <LoginOctopus mood={mood} hue={205} className="h-32 w-32" /> : <LogoMark size={56} className="drop-shadow-lg" />}
           </div>
           <h1 id={titleId} className="sr-only">
             {domain && onDomain ? t("auth.domain_title", { domain }) : t("app.name")}

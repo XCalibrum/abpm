@@ -23,7 +23,7 @@ export interface SeaConfig {
   /** tryb kompaktowy czatu: tylko ta rozmowa, jedna ośmiornica, bez horyzontu */
   conversationId?: string;
   /** styl graficzny (Ustawienia, System): `neuro` to siatka zamiast morza, `drones` to wieże i drony */
-  look?: "sea" | "neuro" | "drones";
+  look?: "sea" | "neuro" | "drones" | "penguins";
 }
 
 export const DEFAULT_CONFIG: SeaConfig = {

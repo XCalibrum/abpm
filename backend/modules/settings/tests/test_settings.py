@@ -87,6 +87,7 @@ async def test_look_is_a_system_setting_visible_without_login(client):
         "theme": "light",
     }
     assert (await client.put("/api/settings/ui.look", json={"value": "disco"})).status_code == 422
+    assert (await client.put("/api/settings/ui.look", json={"value": "penguins"})).status_code == 200
 
 
 async def test_canvas_style_is_public_and_validated(client):

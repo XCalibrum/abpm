@@ -1,7 +1,7 @@
 {
   "id": "F24",
   "name": "ext_apps",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "status": "IN PROGRESS",
   "source": "nowy (todo/plugin-PLAN.md, Etap 0)",
   "provides": [

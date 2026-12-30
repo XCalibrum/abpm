@@ -27,7 +27,8 @@ const onFieldFocus = (onEvent: (event: MoodEvent) => void) => (e: FocusEvent) =>
  */
 export function SetPasswordPage() {
   const t = useT();
-  const sea = useLook() === "sea";
+  const look = useLook();
+  const sea = look === "sea";
   const location = useLocation();
   const navigate = useNavigate();
   const [token] = useState(() => location.hash.slice(1));
@@ -60,6 +61,7 @@ export function SetPasswordPage() {
       {sea && <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />}
       <div className="login-rise relative z-10 w-full max-w-sm">
         {/* Ośmiornica siedzi na górnej krawędzi karty, jak na logowaniu trzyma krawędź karty. */}
+        {look === "penguins" && <LoginOctopus mood={mood} hue={205} className="absolute left-1/2 top-0 h-28 w-28 -translate-x-1/2 -translate-y-full" />}
         {sea && <LoginOctopus mood={mood} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />}
         <Card title={t(token ? "password.title" : "password.forgot_title")} icon={KeyRound} className={sea ? "login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]" : "lc-card shadow-lg"}>
           {token ? <NewPassword token={token} onEvent={onEvent} /> : <RequestLink onEvent={onEvent} />}

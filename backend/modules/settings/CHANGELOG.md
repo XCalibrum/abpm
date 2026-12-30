@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.25.0 (2026-12-30)
+- `ui.look` przyjmuje `penguins`.
+
 ## 0.24.0 (2026-12-29)
 - Ustawienia `pages.helper_runtime`, `pages.helper_model`, `pages.helper_effort` (pomocnik stron, puste = jak Asystent AI).
 

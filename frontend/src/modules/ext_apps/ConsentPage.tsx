@@ -33,7 +33,9 @@ export const leave = { to: (url: string) => window.location.assign(url) };
 export function ConsentPage() {
   const t = useT();
   // poza stylem morskim bez ośmiornicy i papierowej karty
-  const neuro = useLook() !== "sea";
+  const look = useLook();
+  const neuro = look !== "sea";
+  const penguins = look === "penguins";
   const { search } = useLocation();
   const body = useMemo(() => {
     const q = new URLSearchParams(search);
@@ -72,6 +74,7 @@ export function ConsentPage() {
       <StyledBackdrop error={!!error} />
       {!neuro && <div aria-hidden className="login-halo pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />}
       <div className="login-rise relative z-10 w-full max-w-md">
+        {penguins && <LoginOctopus mood={error ? "oops" : "idle"} hue={205} className="absolute left-1/2 top-0 h-28 w-28 -translate-x-1/2 -translate-y-full" />}
         {!neuro && <LoginOctopus mood={error ? "oops" : "idle"} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />}
         <Card title={t("oauth.title")} icon={ShieldCheck} className={neuro ? "lc-card shadow-lg" : "login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]"}>
           {error && <Alert>{error}</Alert>}

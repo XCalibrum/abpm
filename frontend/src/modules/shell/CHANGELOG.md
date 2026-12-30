@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.29.0 (2026-12-30)
+- Styl „Pingwiny”: pingwin na logowaniu, przy zapisie i w przewodniku, scena Antarktydy na ekranach poza aplikacją (`shared/Penguin.tsx`, `shared/Antarctic.tsx`).
+
 ## 0.28.0 (2026-12-30)
 - Ikona menu `talk` dla dodatku (Talker).
 

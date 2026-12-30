@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "@/shared/cn";
 import { DroneIcon } from "@/shared/drones";
+import { Penguin } from "@/shared/Penguin";
 import { useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useTheme } from "@/shared/theme";
@@ -87,6 +88,37 @@ const MOTTLES = [
   [128, 40, 5, false], [146, 66, 5, false], [86, 66, 4, false], [116, 30, 3, true], [160, 62, 3, true], [80, 54, 3, false],
 ] as const;
 
+/** Kierunek patrzenia za kursorem (przesunięcie źrenic w jednostkach rysunku). */
+function useGaze(ref: RefObject<Element | null>, active: boolean): { x: number; y: number } {
+  const [gaze, setGaze] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    if (!active) return;
+    const onMove = (e: PointerEvent) => {
+      const box = ref.current?.getBoundingClientRect();
+      if (!box) return;
+      const dx = e.clientX - (box.left + box.width / 2);
+      const dy = e.clientY - (box.top + box.height * 0.4);
+      const len = Math.hypot(dx, dy) || 1;
+      const k = Math.min(1, len / 240);
+      setGaze({ x: (dx / len) * 3.6 * k, y: (dy / len) * 3.6 * k });
+    };
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [ref, active]);
+  return gaze;
+}
+
+/** Pingwin w miejscu małej ośmiornicy systemu (logowanie, zapis, przewodnik, formularz publiczny). */
+function LoginPenguin({ mood, color, className }: { mood: OctoMood; color: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const gaze = useGaze(ref, true);
+  return (
+    <span ref={ref} aria-hidden className={cn("flex items-end justify-center", className)}>
+      <Penguin color={color} mood={mood} gaze={gaze} viewBox="0 -4 160 184" className="pointer-events-none h-full w-full" />
+    </span>
+  );
+}
+
 /**
  * Ośmiornica ekranu logowania: oczy podążają za kursorem, przy polu loginu patrzy w dół, przy haśle zasłania
  * oczy mackami, po błędzie kręci głową, w trakcie logowania podskakuje. Kolor zmienia się z każdym
@@ -97,7 +129,8 @@ const MOTTLES = [
  */
 function SeaLoginOctopus({ mood, className, hue: fixedHue, realistic = false, still = false, overlay }: { mood: OctoMood; className?: string; hue?: number; realistic?: boolean; still?: boolean; overlay?: ReactNode }) {
   const ref = useRef<SVGSVGElement>(null);
-  const [look, setLook] = useState({ x: 0, y: 0 });
+  // w Zatoce ośmiornic jest kilkanaście: bez śledzenia kursora
+  const look = useGaze(ref, !still);
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
   const hue = fixedHue ?? randomHue;
   const [armPhases, setArmPhases] = useState<ArmPhase[]>(() => ARMS.map(() => "idle"));
@@ -107,22 +140,6 @@ function SeaLoginOctopus({ mood, className, hue: fixedHue, realistic = false, st
   const c = realistic ? realisticPalette(hue) : octopusPalette(hue);
   // Osobne identyfikatory gradientów: na ekranie bywają dwie ośmiornice (konto lokalne i domenowe), każda w swoim kolorze.
   const id = useId().replace(/:/g, "");
-
-  useEffect(() => {
-    // w Zatoce ośmiornic jest kilkanaście: bez śledzenia kursora
-    if (still) return;
-    const onMove = (e: PointerEvent) => {
-      const box = ref.current?.getBoundingClientRect();
-      if (!box) return;
-      const dx = e.clientX - (box.left + box.width / 2);
-      const dy = e.clientY - (box.top + box.height * 0.4);
-      const len = Math.hypot(dx, dy) || 1;
-      const k = Math.min(1, len / 240);
-      setLook({ x: (dx / len) * 3.6 * k, y: (dy / len) * 3.6 * k });
-    };
-    window.addEventListener("pointermove", onMove);
-    return () => window.removeEventListener("pointermove", onMove);
-  }, [still]);
 
   // Timingi powrotu maczug czyscimy przy odmontowaniu, żeby nie strzelały po zamknięciu ekranu logowania.
   useEffect(() => () => { timers.current.forEach((id) => window.clearTimeout(id)); }, []);
@@ -301,6 +318,7 @@ export function LoginOctopus(props: LoginOctopusProps) {
   const look = useLook();
   const { resolved } = useTheme();
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
+  if (look === "penguins") return <LoginPenguin mood={props.mood} color={`rgb(${hueRgb(props.hue ?? randomHue, resolved === "dark")})`} className={props.className} />;
   if (look === "sea" || props.realistic) return <SeaLoginOctopus {...props} />;
   const { mood, hue = randomHue, className } = props;
   if (look === "drones") return <DroneIcon className={cn("pointer-events-none", className)} color={mood === "happy" ? "#22c55e" : `rgb(${hueRgb(hue, resolved === "dark")})`} busy={mood === "busy"} alert={mood === "oops"} />;

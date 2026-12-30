@@ -5,6 +5,7 @@ import { cn } from "@/shared/cn";
 import { DroneIcon } from "@/shared/drones";
 import { useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
+import { Penguin } from "@/shared/Penguin";
 import { useTheme } from "@/shared/theme";
 
 /** Długa macka złożona w spinacz: od głowy trzema zawijasami do środka. */
@@ -26,6 +27,13 @@ export function ClipOctopus({ busy = false, className }: { busy?: boolean; class
     return (
       <span className={cn("clip flex items-center", className)}>
         <DroneIcon color="#14b8a6" busy={busy} className="w-full" />
+      </span>
+    );
+  }
+  if (look === "penguins") {
+    return (
+      <span className={cn("clip flex items-end", busy && "clip-busy", className)}>
+        <Penguin color={`rgb(${hueRgb(200, dark)})`} mood={busy ? "busy" : "idle"} viewBox="0 0 160 178" className="clip-body h-full w-full" />
       </span>
     );
   }

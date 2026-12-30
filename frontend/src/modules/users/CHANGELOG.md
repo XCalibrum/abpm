@@ -1,5 +1,8 @@
 # CHANGELOG — F10 users
 
+## 0.7.0 (2026-12-30)
+- Strona hasła w stylu „Pingwiny”.
+
 ## 0.6.1 (2026-12-29)
 - Lista użytkowników, grup i ról zgłasza stan czatowi na ekranie (`useAssistantList`).
 

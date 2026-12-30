@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.30.0 (2026-12-30)
+- Styl „Pingwiny”: pingwin pokazuje konfigurację agenta (plakietki, model, pamięć, zadania jako ryby).
+
 ## 0.29.1 (2026-12-29)
 - Filtry listy agentów opisane dla czatu na ekranie.
 

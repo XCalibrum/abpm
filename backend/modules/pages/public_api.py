@@ -92,6 +92,8 @@ async def _device_publication(request: Request, s: AsyncSession, slug: str) -> P
 
 
 async def _publication(request: Request, s: AsyncSession, token: str) -> PagePublication:
+    if page_id := getattr(request.state, "preview", None):
+        return await publication.draft(s, page_id)
     if not _ip_guard.allow(_who(request)):
         raise _too_many()
     if getattr(request.state, "kiosk", False):
@@ -166,7 +168,7 @@ async def _enter(
     request: Request, s: AsyncSession, token: str, page_id: str, *, guest_optional: bool = False
 ) -> Door:
     pub = await _publication(request, s, token)
-    actor = "public"
+    actor = getattr(request.state, "preview_actor", "public")
     guest: guest_port.Visitor | None = None
     if pub.guest_required and not guest_optional:
         guest = await _visitor(request, s, pub)
@@ -890,3 +892,23 @@ for _route in public_router.routes:
             status_code=_route.status_code,
             dependencies=[Depends(_mark_kiosk)],
         )
+
+
+# ------------------------------------------------------------------------------------------------ podgląd właściciela
+
+
+def preview_routes(dependency: Any) -> APIRouter:
+    """Te same trasy odczytu co dla gości, na publikacji „na niby”. ``dependency`` sprawdza, kto pyta, i ustawia
+    ``request.state.preview`` (id strony) oraz ``preview_actor``."""
+    out = APIRouter()
+    for route in public_router.routes:
+        if not isinstance(route, APIRoute) or route.path.endswith("/frame"):
+            continue
+        if "GET" in (route.methods or ()):
+            out.add_api_route(
+                route.path.removeprefix(public_router.prefix),
+                route.endpoint,
+                methods=["GET"],
+                dependencies=[Depends(dependency)],
+            )
+    return out

@@ -17,7 +17,7 @@ from modules.pages.devices import set_icon as set_app_icon
 from modules.pages.guest_port import PageGuests
 from modules.pages.models import Page, PageShare, PageVersion
 from modules.pages.portable import export_page, import_page, link_imported
-from modules.pages.public_api import frame_ancestors
+from modules.pages.public_api import frame_ancestors, preview_routes
 from modules.pages.publication import PublicationIn, is_public
 from modules.pages.publication import find as find_publication
 from modules.pages.publication import preview as publication_preview
@@ -80,6 +80,7 @@ __all__ = [
     "linked_processes",
     "list_visible",
     "new_device_code",
+    "preview_routes",
     "publication_preview",
     "publication_state",
     "publish",

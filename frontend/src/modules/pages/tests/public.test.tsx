@@ -40,6 +40,7 @@ describe("Strony: link publiczny", () => {
       "GET /trigger-services/s1": () => ({ json: { id: "s1", name: "Oferta", kind: "page", page_id: "p1", event_name: "", enabled: false, config: {} } }),
       "GET /trigger-services/s1/public": () => ({ json: state() }),
       "PUT /trigger-services/s1/public": () => ({ json: state({ enabled: true, path: "/public/page/abc", origins: ["https://firma.pl"] }) }),
+      "GET /trigger-services/s1/preview/p1": () => ({ json: { page: { id: "p1", components: [{ ...newComponent("markdown", []), id: "t", title: "Terminy", text: "Lista terminów" }] } } }),
     });
     renderApp(<App />, { route: "/config/triggers/s1" });
     await user.click(await screen.findByRole("switch", { name: "Włączona" }));
@@ -47,6 +48,12 @@ describe("Strony: link publiczny", () => {
     expect(screen.getByRole("link", { name: "Otwórz stronę" })).toHaveAttribute("href", "/config/pages/p1");
     for (const section of ["Podstawowe informacje", "Konfiguracja"]) expect(screen.getByRole("region", { name: section })).toBeInTheDocument();
     expect(screen.getByText("Czat z agentem nie jest dostępny publicznie.", { exact: false })).toBeInTheDocument();
+    // podgląd strony: oczko chowa i przywraca element, a działania włącza się przy nim
+    const eye = await screen.findByRole("button", { name: "Pokazuj gościom: Terminy" });
+    expect(eye).toHaveAttribute("aria-pressed", "true");
+    await user.click(eye);
+    expect(screen.queryByRole("switch", { name: "Gość może zmieniać wskazany rekord: Terminy" })).toBeNull();
+    await user.click(eye);
     await user.click(screen.getByRole("switch", { name: "Gość może zmieniać wskazany rekord: Terminy" }));
     // adresy to lista: dodanie w oknie z jednym polem, usunięcie pojedynczego
     for (const address of ["https://inna.pl", "https://Firma.pl/"]) {
@@ -94,7 +101,7 @@ describe("Strony: link publiczny", () => {
     });
     renderApp(<App />, { route: "/config/triggers/s1" });
     await user.click(await screen.findByRole("radio", { name: "Zalogowani w XBPM" }));
-    for (const hidden of ["Twoje strony (ramka i paczka)", "Paczka na własny serwer", "Co zobaczy i co zrobi gość", "Strona: Oferta"]) expect(screen.queryByRole("region", { name: hidden })).toBeNull();
+    for (const hidden of ["Twoje strony (ramka i paczka)", "Paczka na własny serwer", "Podgląd dla gości"]) expect(screen.queryByRole("region", { name: hidden })).toBeNull();
     expect(screen.getByRole("link", { name: "Uprawnienia strony" })).toHaveAttribute("href", "/config/pages/p1/share");
     await user.click(screen.getByRole("switch", { name: "Włączona" }));
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

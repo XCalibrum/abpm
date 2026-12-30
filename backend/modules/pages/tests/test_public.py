@@ -525,3 +525,33 @@ def test_agent_tools_cannot_turn_on_a_public_link():
     from modules.builder import pages as tools
 
     assert not any("public" in name or "share" in name for name in tools.page_tools(None))
+
+
+async def test_owner_preview_is_cut_like_for_guests_and_hidden_content_stays_hidden(client):
+    text = [
+        {"id": "a", "type": "markdown", "text": "Pierwszy"},
+        {"id": "b", "type": "markdown", "text": "Drugi"},
+    ]
+    page = (await _page(client, "Podgląd", text))["id"]
+    base = await _base(client, page)
+    # podgląd działa przed pierwszym zapisem i niczego nie udostępnia
+    view = (await client.get(f"{base}/preview/{page}")).json()
+    assert [c["id"] for c in view["page"]["components"]] == ["a", "b"]
+    state = (await client.get(f"{base}/public")).json()
+    assert state["path"] is None
+    grants = {
+        c["id"]: {"fp": c["fp"], "actions": [], "hidden": c["id"] == "b"}
+        for c in state["pages"][0]["components"]
+    }
+    saved = (
+        await client.put(f"{base}/public", json={"enabled": True, "pages": {page: grants}})
+    ).json()
+    assert [(c["id"], c["on"], c["hidden"]) for c in saved["pages"][0]["components"]] == [
+        ("a", True, False),
+        ("b", False, True),
+    ]
+    token = saved["path"].rsplit("/", 1)[1]
+    seen = (await client.get(f"/api/public-pages/{token}")).json()
+    assert [c["id"] for c in seen["page"]["components"]] == ["a"]
+    [item] = (await client.get("/api/trigger-services")).json()["items"]
+    assert item["page"]["stale"] == 0

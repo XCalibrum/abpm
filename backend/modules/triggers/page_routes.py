@@ -43,6 +43,15 @@ async def page_service(
     return Owned(p, svc.page_id, s)
 
 
+async def _preview(request: Request, own: Owned = Depends(page_service)) -> None:
+    request.state.preview = own.page_id
+    request.state.preview_actor = own.actor.user_id
+
+
+#: strona tak, jak zobaczy ją gość, także przed zapisaniem udostępnienia (tylko odczyt)
+router.include_router(pages.preview_routes(_preview), prefix="/{service_id}/preview")
+
+
 async def _package_address(request: Request, s: AsyncSession, external: bool) -> str:
     """Adres XBPM, z którym ma działać paczka. Bez wyboru: most dla linku dostępnego z internetu, adres z Ustawień
     przy włączonym API dla aplikacji zewnętrznych, a pusty napis to adres, pod którym człowiek właśnie pracuje."""

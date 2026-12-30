@@ -8,6 +8,7 @@ import { Alert, Button, Card, ConfirmDialog, FormPage, IconField, InputField, Li
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { PackageCard } from "./PackageCard";
+import { PagePreview } from "./PublicPreview";
 
 export interface PublicComponent {
   id: string;
@@ -23,6 +24,8 @@ export interface PublicComponent {
   on: boolean;
   on_actions: string[];
   changed: boolean;
+  /** treść schowana przez właściciela */
+  hidden?: boolean;
 }
 export interface PublicPageState {
   id: string;
@@ -48,7 +51,7 @@ export interface Publication {
   devices?: number;
 }
 /** wybór właściciela: strony udostępnione, elementy pokazywane i włączone działania (`strona/element`) */
-interface Choice {
+export interface Choice {
   pages: Record<string, boolean>;
   shown: Record<string, boolean>;
   actions: Record<string, string[]>;
@@ -66,6 +69,8 @@ export function choiceOf(state: Publication): Choice {
       out.shown[key] = p.included ? c.on : !state.path && !c.changed;
       out.actions[key] = c.on ? c.on_actions : [];
     }
+    // treść wpisana na stronie jest widoczna, dopóki właściciel jej nie schowa
+    for (const c of p.components.filter((c) => c.static && !c.blocked)) out.shown[`${p.id}/${c.id}`] = !c.hidden;
   });
   return out;
 }
@@ -75,7 +80,7 @@ export function grantsOf(state: Publication, choice: Choice) {
   return Object.fromEntries(
     state.pages
       .filter((p) => choice.pages[p.id])
-      .map((p) => [p.id, Object.fromEntries(p.components.filter((c) => (c.static ? !c.blocked : readable(c) && choice.shown[`${p.id}/${c.id}`]) && p.published).map((c) => [c.id, { fp: c.fp, actions: choice.actions[`${p.id}/${c.id}`] ?? [] }]))]),
+      .map((p) => [p.id, Object.fromEntries(p.components.filter((c) => (c.static ? !c.blocked : readable(c) && choice.shown[`${p.id}/${c.id}`]) && p.published).map((c) => [c.id, { fp: c.fp, actions: choice.actions[`${p.id}/${c.id}`] ?? [], ...(c.static && choice.shown[`${p.id}/${c.id}`] === false ? { hidden: true } : {}) }]))]),
   );
 }
 
@@ -109,7 +114,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 }
 
 /** Ile elementów czeka na ponowne potwierdzenie: zmienionych od zgody i nowych treści wpisanych na stronie. */
-export const staleCount = (state: Publication) => (state.path ? state.pages.filter((p) => p.included).flatMap((p) => p.components).filter((c) => c.changed || (c.static && !c.blocked && !c.on)).length : 0);
+export const staleCount = (state: Publication) => (state.path ? state.pages.filter((p) => p.included).flatMap((p) => p.components).filter((c) => c.changed || (c.static && !c.blocked && !c.on && !c.hidden)).length : 0);
 
 const ORIGIN = /^https?:\/\/[a-z0-9][a-z0-9.-]{0,250}(:\d{1,5})?$/i;
 
@@ -279,8 +284,6 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
     );
   const url = state?.path ? `${window.location.origin}${state.path}` : "";
 
-  const toggleAction = (key: string, action: string, on: boolean) => setChoice((c) => ({ ...c, actions: { ...c.actions, [key]: on ? [...(c.actions[key] ?? []), action] : (c.actions[key] ?? []).filter((a) => a !== action) } }));
-
   return (
     <FormPage
       title={savedName}
@@ -366,62 +369,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
                 </div>
               </>
             )}
-            {choosing && internal && <p className="text-sm text-muted">{t("pages.public.for_devices")}</p>}
-          {choosing && state.pages.map((p, i) => (
-              <Card key={p.id} title={t(i === 0 ? "pages.public.page" : "pages.public.subpage", { name: p.name })} collapseKey={`page.public.p.${p.id}`}>
-                <div className="space-y-3">
-                  {i > 0 && <Switch checked={!!choice.pages[p.id]} onChange={(on) => setChoice((c) => ({ ...c, pages: { ...c.pages, [p.id]: on } }))} label={t("pages.public.include")} ariaLabel={`${t("pages.public.include")}: ${p.name}`} />}
-                  {!p.published && <p className="text-sm text-muted">{t("pages.public.unpublished")}</p>}
-                  {choice.pages[p.id] && (
-                    <ul className="divide-y divide-border">
-                      {p.components.map((c) => {
-                        const key = `${p.id}/${c.id}`;
-                        return (
-                          <li key={c.id} className="space-y-1.5 py-2">
-                            <p className="break-words text-sm font-semibold">
-                              {label(c)}
-                              {c.object && <span className="font-normal text-muted"> ({c.object})</span>}
-                            </p>
-                            {c.blocked ? (
-                              <p className="text-sm text-muted">
-                                {t("pages.public.hidden")} {c.blocked}
-                              </p>
-                            ) : c.static ? (
-                              <>
-                                {!!state.path && !c.on && <p className="text-sm text-warning">{t("pages.public.static_new")}</p>}
-                                <p className="text-sm text-muted">{t("pages.public.static")}</p>
-                              </>
-                            ) : (
-                              <>
-                                {c.changed && <p className="text-sm text-warning">{t("pages.public.changed")}</p>}
-                                <Switch checked={!!choice.shown[key]} onChange={(on) => setChoice((x) => ({ ...x, shown: { ...x.shown, [key]: on } }))} label={t("pages.public.show")} ariaLabel={`${t("pages.public.show")}: ${label(c)}`} />
-                                <p className="break-words text-xs text-muted">{t("pages.public.sees", { fields: c.sees.join(", ") })}</p>
-                                {c.dropped.length > 0 && <p className="break-words text-xs text-muted">{t("pages.public.dropped", { fields: c.dropped.join(", ") })}</p>}
-                                {choice.shown[key] && c.actions.map((a) => <Switch key={a} checked={(choice.actions[key] ?? []).includes(a)} onChange={(on) => toggleAction(key, a, on)} label={t(`pages.public.can_${a}`)} ariaLabel={`${t(`pages.public.can_${a}`)}: ${label(c)}`} />)}
-                              </>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              </Card>
-            ))}
-            {choosing && <Card title={t("pages.public.summary")} collapseKey="page.public.summary">
-              {summary.length ? (
-                <ul className="list-disc space-y-1 pl-5 text-sm">
-                  {summary.map((line, i) => (
-                    <li key={i} className="break-words">
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted">{t("pages.public.sum_nothing")}</p>
-              )}
-            </Card>}
-            {!internal && <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
+              {!internal && <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
               <div className="space-y-3">
                 <p className="text-sm text-muted">{t("pages.public.origins")}</p>
                 <Origins value={origins} onChange={setOrigins} />
@@ -435,6 +383,20 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
                 {t("pages.devices.button")}
               </LinkButton>
             </Card>
+          </div>
+        </Card>
+      )}
+      {state && root && choosing && (
+        <Card title={t("pages.public.preview")} info={t("pages.public.preview_hint")} collapseKey="page.public.preview">
+          <div className="space-y-3">
+            {internal && <p className="text-sm text-muted">{t("pages.public.for_devices")}</p>}
+            {!root.published && <p className="text-sm text-muted">{t("pages.public.unpublished")}</p>}
+            {state.pages.map((p, i) => (
+              <div key={p.id} className="space-y-2">
+                {i > 0 && <Switch checked={!!choice.pages[p.id]} onChange={(on) => setChoice((c) => ({ ...c, pages: { ...c.pages, [p.id]: on } }))} label={t("pages.public.subpage", { name: p.name })} ariaLabel={`${t("pages.public.include")}: ${p.name}`} />}
+                {p.published && choice.pages[p.id] && <PagePreview serviceId={service.id} rootId={root.id} page={p} choice={choice} setChoice={setChoice} published={!!state.path} />}
+              </div>
+            ))}
           </div>
         </Card>
       )}

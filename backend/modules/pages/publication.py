@@ -38,6 +38,8 @@ class GrantIn(BaseModel):
     #: skrót postaci komponentu, którą człowiek widział, zatwierdzając
     fp: str = Field(max_length=64)
     actions: list[str] = Field(default_factory=list, max_length=4)
+    #: treść wpisana na stronie, którą właściciel schował (dane chowa się brakiem zgody)
+    hidden: bool = False
 
 
 class PublicationIn(BaseModel):
@@ -158,7 +160,9 @@ async def shown(
         if safe is None:
             continue
         grant = grants.get(c.id)
-        if c.type not in public.FREE and (not grant or grant.get("fp") != e.fingerprint):
+        if c.type not in public.FREE and (
+            not grant or grant.get("hidden") or grant.get("fp") != e.fingerprint
+        ):
             continue
         if c.type in public.STATIC:
             if c.type == "button" and c.action == "page" and c.open_page_id not in included:
@@ -181,6 +185,30 @@ async def shown(
             safe = safe.model_copy(update={"items": items})
         kept.append(safe)
     return public.Shown(page_id=page.id, components=kept, actions=actions)
+
+
+async def draft(s: AsyncSession, page_id: str) -> PagePublication:
+    """Publikacja „na niby” dla podglądu właściciela: wszystko, co dałoby się udostępnić, przycięte jak dla gościa.
+    Nie trafia do bazy."""
+    grants: dict[str, Any] = {}
+    for page, _ in await _candidates(s, await service.get(s, page_id)):
+        if page.published_components is None:
+            continue
+        components = published(page)
+        grants[page.id] = {}
+        for c in components:
+            e = await public.expose(s, components, c)
+            if e.component is not None:
+                grants[page.id][c.id] = {"fp": e.fingerprint, "actions": e.actions}
+    return PagePublication(
+        page_id=page_id,
+        enabled=True,
+        login_required=False,
+        guest_required=False,
+        external=False,
+        origins=[],
+        grants=grants,
+    )
 
 
 async def _candidates(s: AsyncSession, root: Page) -> list[tuple[Page, int]]:
@@ -237,7 +265,8 @@ async def _page_preview(
                 "actions": e.actions,
                 "fp": e.fingerprint,
                 #: zatwierdzony w obecnej postaci, z jakimi działaniami
-                "on": fresh,
+                "on": fresh and not grant.get("hidden"),
+                "hidden": bool(fresh and grant.get("hidden")),
                 "on_actions": [a for a in (grant or {}).get("actions", []) if a in e.actions]
                 if fresh
                 else [],
@@ -328,6 +357,8 @@ async def save(s: AsyncSession, actor: Principal, page_id: str, body: Publicatio
                 "fp": e.fingerprint,
                 "actions": [a for a in e.actions if a in grant.actions],
             }
+            if grant.hidden:
+                grants[target][component_id]["hidden"] = True
     pub = await find(s, root.id)
     if pub is None:
         pub = PagePublication(page_id=root.id, updated_by=actor.user_id)
@@ -386,7 +417,9 @@ async def state(s: AsyncSession, page_id: str) -> dict[str, Any]:
         for row in view["pages"]:
             if row["included"]:
                 stale += sum(
-                    1 for c in row["components"] if c["changed"] or (c["static"] and not c["on"])
+                    1
+                    for c in row["components"]
+                    if c["changed"] or (c["static"] and not c["on"] and not c["hidden"])
                 )
     return {
         "enabled": view["enabled"],

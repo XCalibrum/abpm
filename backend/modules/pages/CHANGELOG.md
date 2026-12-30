@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.28.0 (2026-12-30)
+- `preview_routes`: trasy odczytu dla gości na publikacji „na niby”, dla podglądu właściciela. Zgoda może oznaczyć treść jako schowaną (`hidden`).
+
 ## 0.27.0 (2026-12-30)
 - Link „tylko dla zalogowanych”: z sesją odpowiedź to `internal_page` (zalogowany ogląda stronę w XBPM według swoich uprawnień), trasy danych publicznego API zwracają `pages.internal`. Wybór elementów dotyczy wtedy tylko tabletów.
 

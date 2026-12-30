@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.29.0 (2026-12-30)
+- Usługa „Strona”: zamiast listy przełączników jest „Podgląd dla gości”, czyli strona tylko do odczytu z oczkiem przy każdym elemencie. To, co gość zobaczy i zrobi, stoi przy elemencie.
+
 ## 0.28.0 (2026-12-30)
 - Link „Zalogowani w XBPM” prowadzi na stronę w XBPM (uprawnienia strony), publiczne API nie wydaje mu danych. Usługa chowa wtedy wybór dla gości, ramkę i paczkę. Wybór elementów zostaje tylko dla stron z tabletami. Przełącznik dostępu ma podpis „Dostęp”.
 

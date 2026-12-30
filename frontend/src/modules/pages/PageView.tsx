@@ -3,8 +3,8 @@ import { useAssistantList } from "@/shared/assistantList";
 import { outline } from "@/shared/outline";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, ImageView, Page, ProgressIndicator, MultiChoiceField, MultiSegmented } from "@/modules/design_system";
+import { ChevronLeft, ChevronRight, LayoutDashboard } from "lucide-react";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, ImageView, Page, ProgressIndicator, MultiChoiceField, MultiSegmented } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useFilterState } from "@/shared/filterState";
@@ -506,6 +506,7 @@ export function PageViewPage() {
             </ul>
           </nav>
         )}
+        {page && page.components.length === 0 && <EmptyState icon={LayoutDashboard} text={t("pages.empty_page")} />}
         {page && <PageBody components={page.components} {...shared} />}
       </StyledFrame>
     </Page>

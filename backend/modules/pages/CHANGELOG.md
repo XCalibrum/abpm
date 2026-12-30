@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.28.1 (2026-12-30)
+- Brak klucza do adresu linku publicznego nie psuje listy usług wyzwalających (`path_of` daje pusty adres).
+
 ## 0.28.0 (2026-12-30)
 - `preview_routes`: trasy odczytu dla gości na publikacji „na niby”, dla podglądu właściciela. Zgoda może oznaczyć treść jako schowaną (`hidden`).
 

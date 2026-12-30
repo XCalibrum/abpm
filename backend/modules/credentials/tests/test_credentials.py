@@ -142,6 +142,23 @@ async def test_delete_blocked_while_in_use_and_allowed_after(client, container):
     assert exc.value.code == "credential.missing"
 
 
+async def test_list_loads_when_a_secret_cannot_be_decrypted(client, container):
+    created = await client.post(
+        "/api/credentials",
+        json={"name": "Token", "kind": "bearer", "secret": {"token": "abc"}},
+    )
+    assert created.status_code == 201, created.text
+    async with container.db.sessionmaker() as s:
+        cred = await s.get(Credential, created.json()["id"])
+        cred.kind, cred.ciphertext = "oauth2_browser", "v2:nieznanyklucz:AAAA"
+        await s.commit()
+
+    listing = await client.get("/api/credentials")
+
+    assert listing.status_code == 200, listing.text
+    assert listing.json()["items"][0]["connected"] is False
+
+
 async def test_kinds_endpoint_lists_fields_without_typing(client):
     items = (await client.get("/api/credentials/kinds")).json()["items"]
     by_kind = {i["kind"]: i for i in items}

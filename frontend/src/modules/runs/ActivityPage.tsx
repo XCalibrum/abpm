@@ -2,12 +2,13 @@
 import { CircleAlert, CircleCheck, CircleOff, Hourglass, Loader2, Sparkles, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useAddons } from "@/modules/addons";
 import { Alert, Button, EmptyState, Page, PAGE_SIZES, Pagination, Segmented, usePageSize } from "@/modules/design_system";
 import { LiveBoard } from "@/modules/live";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, useAssistantList } from "@/shared/assistantList";
-import { useT } from "@/shared/i18n";
+import { hasKey, useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
 import { formatWait } from "./runsFormat";
 import { savedLocally } from "@/shared/saveStatus";
@@ -101,8 +102,20 @@ const STATUS_ICON: Record<string, { icon: typeof CircleCheck; tone: string }> = 
   queued: { icon: Hourglass, tone: "text-muted" },
 };
 
-function Row({ to, lead, title, kind, detail, right }: { to: string | null; lead: ReactNode; title: string; kind: string | null; detail: string; right: string }) {
+/** Nazwa rodzaju wpisu. Dodatek bez własnego tekstu w platformie pokazuje się swoją nazwą. */
+function useKindLabel() {
   const t = useT();
+  const { installed, disabled } = useAddons();
+  return (kind: string) => {
+    const key = `log.kind.${kind}`;
+    if (hasKey(key) || !kind.startsWith("addon_")) return t(key);
+    const id = kind.slice("addon_".length);
+    return [...installed, ...disabled].find((a) => a.id === id)?.name ?? id;
+  };
+}
+
+function Row({ to, lead, title, kind, detail, right }: { to: string | null; lead: ReactNode; title: string; kind: string | null; detail: string; right: string }) {
+  const kindLabel = useKindLabel();
   const { canOpen } = useAccess();
   const body = (
     <>
@@ -110,7 +123,7 @@ function Row({ to, lead, title, kind, detail, right }: { to: string | null; lead
       <span className="min-w-0">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{title}</span>
-          {kind && <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{t(`log.kind.${kind}`)}</span>}
+          {kind && <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">{kindLabel(kind)}</span>}
         </span>
         {detail && <span className="block truncate text-xs text-muted">{detail}</span>}
       </span>
@@ -198,6 +211,7 @@ function NowSection({ queue }: { queue: Queue }) {
  * (procesy, rozmowy, naprawy, pomoc przy tekście, każdy wykonawca), stronicowana po 50; widok „Zatoka” to żywa mapa tej pracy.
  */
 export function ActivityPage() {
+  const kindLabel = useKindLabel();
   const t = useT();
   const [params, setParams] = useSearchParams();
   const view = asView(params.get("view")) ?? storedView();
@@ -282,7 +296,7 @@ export function ActivityPage() {
     ],
     total,
     // same nazwy agentów: treść błędów i kontekstów zostaje na ekranie
-    items: (items ?? []).map((i) => ({ id: i.id, name: `${i.agent_name ?? t(`log.kind.${i.kind}`)} (${t(`queue.status.${i.status}`)})` })),
+    items: (items ?? []).map((i) => ({ id: i.id, name: `${i.agent_name ?? kindLabel(i.kind)} (${t(`queue.status.${i.status}`)})` })),
     ready: items !== null,
   });
 
@@ -357,7 +371,7 @@ export function ActivityPage() {
                     key={`${i.source}-${i.id}`}
                     to={linkOf(i)}
                     lead={<Icon size={16} aria-label={t(`queue.status.${i.status}`)} className={mark.tone} />}
-                    title={i.agent_name ?? t(`log.kind.${i.kind}`)}
+                    title={i.agent_name ?? kindLabel(i.kind)}
                     kind={i.agent_name ? i.kind : null}
                     detail={detail}
                     right={new Date(i.created_at).toLocaleString("pl-PL", { dateStyle: "short", timeStyle: "short" })}

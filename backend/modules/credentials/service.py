@@ -280,7 +280,11 @@ def _connected(cred: Credential) -> bool | None:
     """Logowanie w przeglądarce: czy jest token (po odłączeniu zostaje sam klient). Inne rodzaje: brak pojęcia."""
     if cred.kind != "oauth2_browser":
         return None
-    return bool(cred.ciphertext) and bool(_open(cred).get("access_token"))
+    try:
+        return bool(cred.ciphertext) and bool(_open(cred).get("access_token"))
+    except ValueError:
+        # brak klucza (np. baza przywrócona bez niego): lista ma się wczytać, logowanie trzeba powtórzyć
+        return False
 
 
 def to_dict(cred: Credential) -> dict[str, Any]:

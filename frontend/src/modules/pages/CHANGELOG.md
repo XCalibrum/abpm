@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.29.2 (2026-12-30)
+- Strona bez elementów mówi o tym zamiast pustego ekranu.
+
 ## 0.29.1 (2026-12-30)
 - Podgląd dla gości bez kart: elementy jeden pod drugim, po prawej klamra z oczkiem i opisem.
 

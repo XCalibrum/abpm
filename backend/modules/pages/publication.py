@@ -66,8 +66,12 @@ def stored_token(pub: PagePublication) -> str:
     return str(crypto.unseal({crypto.SEALED: pub.token_sealed}, f"page:{pub.page_id}"))
 
 
-def path_of(pub: PagePublication) -> str:
-    return f"/public/page/{stored_token(pub)}"
+def path_of(pub: PagePublication) -> str | None:
+    """Adres linku. ``None``, gdy brak klucza do odczytu: listy mają się wczytać mimo to."""
+    try:
+        return f"/public/page/{stored_token(pub)}"
+    except ValueError:
+        return None
 
 
 def _new_token(pub: PagePublication) -> None:

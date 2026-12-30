@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.43.1 (2026-12-30)
+- Dziennik: rodzaj wpisu dodatku bez własnego tekstu pokazuje nazwę dodatku.
+
 ## 0.43.0 (2026-12-29)
 - Przebiegi, Zadania, Wyniki, Dziennik, Zużycie i procesy obce: każda lista zgłasza stan czatowi na ekranie (`useAssistantList`).
 

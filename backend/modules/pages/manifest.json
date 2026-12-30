@@ -1,7 +1,7 @@
 {
   "id": "A23",
   "name": "pages",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [

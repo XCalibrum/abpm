@@ -388,6 +388,7 @@ export const EN: Record<string, string> = {
   "pages.share_hint": "Sharing grants read access to the page and the data shown on it. It does not grant access to objects or editing.",
   "pages.loading": "Loading…",
   "pages.no_data": "No data.",
+  "pages.empty_page": "This page has no elements yet.",
   "pages.all": "All",
   "pages.filter_hint": "Type a value",
   "pages.shown": "Showing {shown} of {total}",

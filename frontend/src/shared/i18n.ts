@@ -427,6 +427,7 @@ const PL: Record<string, string> = {
   "pages.share_hint": "Udostępnienie daje odczyt strony i danych pokazanych na niej. Nie daje dostępu do obiektów ani do edycji.",
   "pages.loading": "Wczytywanie…",
   "pages.no_data": "Brak danych.",
+  "pages.empty_page": "Ta strona nie ma jeszcze żadnych elementów.",
   "pages.all": "Wszystkie",
   "pages.filter_hint": "Wpisz wartość",
   "pages.shown": "Pokazano {shown} z {total}",

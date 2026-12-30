@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.18.2 (2026-12-30)
+- Katalog MCP: poprawiony układ listy kafelków (bez `li` w `li`).
+
 ## 0.18.1 (2026-12-29)
 - Katalog MCP i portal zgłasza stan czatowi na ekranie (`useAssistantList`).
 

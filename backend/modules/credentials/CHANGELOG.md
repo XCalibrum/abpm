@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.9.3 (2026-12-30)
+- Lista poświadczeń wczytuje się także wtedy, gdy któregoś sekretu nie da się odszyfrować.
+
 ## 0.9.2 — 2026-12-29
 
 - Wyszukiwanie przyjmuje w `kind` kilka rodzajów po przecinku.

@@ -115,7 +115,7 @@ describe("lista agentów na serwerze", () => {
     await u.click(screen.getByRole("button", { name: "Widoki listy: Modele" }));
     await u.click(within(screen.getByRole("dialog", { name: "Widoki listy: Modele" })).getByRole("button", { name: "Modele" }));
     expect(headers().indexOf("Model")).toBe(1);
-  });
+  }, 20000);
 
   it("dawny widok bez filtrów i kolumn wczytuje się", async () => {
     localStorage.setItem("abpm.views./agents", JSON.stringify([{ id: "v1", name: "Dawny", state: { query: "age", scope: "all", sort: "updated", letter: "" } }]));

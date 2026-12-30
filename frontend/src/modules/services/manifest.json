@@ -1,7 +1,7 @@
 {
   "id": "F03",
   "name": "services",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/integrations (CredentialsPage — uproszczony UX)",
   "provides": [

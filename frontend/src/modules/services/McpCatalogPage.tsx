@@ -161,15 +161,14 @@ export function McpCatalogPage() {
         {view === "tiles" ? (
           <ul aria-label={t("mcpcat.title")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((p) => (
-              <li key={p.slug} className="min-w-0">
-                <Tile
-                  to={`${CATALOG_BASE}/${p.slug}`}
-                  mark={<PackageMark icon={p.icon} name={p.name} />}
-                  title={p.name}
-                  subtitle={p.description}
-                  meta={[p.provider, p.credential_label, p.tools_count != null ? t("mcpcat.tools", { count: p.tools_count }) : t("mcpcat.tools_unknown"), <Status key="s" p={p} />]}
-                />
-              </li>
+              <Tile
+                key={p.slug}
+                to={`${CATALOG_BASE}/${p.slug}`}
+                mark={<PackageMark icon={p.icon} name={p.name} />}
+                title={p.name}
+                subtitle={p.description}
+                meta={[p.provider, p.credential_label, p.tools_count != null ? t("mcpcat.tools", { count: p.tools_count }) : t("mcpcat.tools_unknown"), <Status key="s" p={p} />]}
+              />
             ))}
           </ul>
         ) : (

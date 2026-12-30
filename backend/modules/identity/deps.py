@@ -16,10 +16,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError
 from app.deps import db_session, get_container
 from modules.identity import access, library, service, sessions
+from modules.identity.models import User
 from modules.identity.service import Permission, Principal
 
 _CACHE_ATTR = "identity_stub_principal"
 COOKIE = "abpm_session"
+#: klucz ``scope`` z kontem, w którego imieniu system woła sam siebie (czat „Zarządzanie systemem”). ``scope``
+#: buduje serwer, więc żądanie z sieci nie może go ustawić
+ACTING_SCOPE = "abpm.acting_user"
 #: jedyne trasy dostępne przed zmianą hasła nadanego przez administratora
 _BEFORE_PASSWORD_CHANGE = ("/api/me", "/api/auth/password", "/api/auth/logout")
 
@@ -34,6 +38,14 @@ def session_token(request: Request) -> str | None:
 
 async def current_user(request: Request, s: AsyncSession = Depends(db_session)) -> Principal:
     settings = get_container(request).settings
+    if acting := request.scope.get(ACTING_SCOPE):
+        user = await s.get(User, acting)
+        if user is None or not user.is_active or user.must_change_password:
+            raise DomainError("auth.required", "To konto nie może teraz działać.", status_code=401)
+        principal_of_chat = await service.principal_for(s, user)
+        request.state.user = principal_of_chat
+        library.set_actor(s, principal_of_chat.user_id)
+        return principal_of_chat
     if settings.auth_enabled:
         authenticated = await sessions.authenticate(s, settings, session_token(request))
         if authenticated.must_change_password and request.url.path not in _BEFORE_PASSWORD_CHANGE:

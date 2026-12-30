@@ -143,6 +143,8 @@ async def _check_builder(
                     + (
                         "powłokę (shell)"
                         if "shell" in forbidden
+                        else "zarządzanie systemem (potrzebne settings.manage)"
+                        if "system" in forbidden
                         else f"komendę lokalną „{forbidden[0][4:]}”"
                     )
                     + ", a dodać go do agenta może tylko administrator.",

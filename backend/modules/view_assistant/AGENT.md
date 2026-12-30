@@ -23,6 +23,15 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
   a usuwa dopiero przycisk człowieka. Nie zależy to od `immunity.barrier`.
 - `ViewAction` typu `read` zapisuje, co agent przeczytał i ile to tekstu (bez treści).
 
+## Zarządzanie systemem (`system.py`)
+- Skill z grupami `view` i `system` daje `sys_find` (opis z OpenAPI) i `sys_call` (żądanie do własnej aplikacji w
+  procesie). Uprawnienia sprawdzają te same trasy co dla ekranów, więc nowy endpoint jest od razu dostępny.
+- Tożsamość człowieka idzie w `scope[ACTING_SCOPE]`, którego nie da się ustawić z sieci.
+- Zamknięte (`_CLOSED`): logowanie, ten czat (agent nie zatwierdza sam siebie), rozmowy, trasy z tokenem.
+- „Wykonaj” (`_SENSITIVE`, DELETE, obca treść): nową trasę, która daje prawa, uruchamia kod albo decyduje za
+  człowieka, dopisz do `_SENSITIVE`.
+- Haseł, kluczy i tokenów agent nie wysyła, a w odpowiedziach są maskowane.
+
 ## Pliki
 `screen.py` (stan ekranu), `service.py` (kto odpowiada, rozmowa, wiadomość, działania), `lists.py` (stan i zmiany listy), `forms_state.py` (stan i zmiany formularza), `external.py` (które ekrany niosą obcą treść), `data.py` (rekordy, widoki,
 cofanie), `tools.py` (MCP), `router.py`.

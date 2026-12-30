@@ -7,7 +7,10 @@ import { useLocale, useT } from "@/shared/i18n";
 
 export interface Confirm {
   id: string;
-  op: "delete" | "fill";
+  op: "delete" | "fill" | "call";
+  /** wywołanie systemu: metoda z adresem i treść żądania */
+  request?: string;
+  details?: string;
   status: "pending" | "done" | "rejected" | "conflict";
   object: string;
   items: string[];
@@ -55,11 +58,17 @@ export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
     <div className="max-h-[50%] shrink-0 space-y-2 overflow-y-auto overflow-x-hidden border-t border-border px-3 py-2">
       {items.map((c) => {
         const fill = c.op === "fill";
-        const title = t(fill ? "view.confirm.save_title" : "view.confirm.title", { object: c.object });
+        const call = c.op === "call";
+        const title = call ? t("view.confirm.call_title") : t(fill ? "view.confirm.save_title" : "view.confirm.title", { object: c.object });
         return (
           <section key={c.id} aria-label={title} className="space-y-1 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
             <p className="break-words font-semibold">{title}</p>
-            {fill ? (
+            {call ? (
+              <>
+                <p className="break-all font-mono text-xs">{c.request}</p>
+                {c.details && <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all text-xs">{c.details}</pre>}
+              </>
+            ) : fill ? (
               <dl className="space-y-1">
                 {c.fields?.map((f) => (
                   <div key={f.key}>
@@ -95,7 +104,7 @@ export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
               </>
             ) : (
               <>
-                <p className="text-xs text-muted">{t(fill ? "view.confirm.why_save" : "view.confirm.why")}</p>
+                <p className="text-xs text-muted">{t(call ? "view.confirm.why_call" : fill ? "view.confirm.why_save" : "view.confirm.why")}</p>
                 {notes[c.id] && (
                   <p role="alert" className="text-xs text-danger">
                     {notes[c.id]}
@@ -106,7 +115,7 @@ export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
                     {t("view.confirm.no")}
                   </Button>
                   <Button variant="primary" disabled={busy} onClick={() => onAnswer(c, true)}>
-                    {t(fill ? "view.confirm.save" : "view.confirm.yes")}
+                    {t(call ? "view.confirm.run" : fill ? "view.confirm.save" : "view.confirm.yes")}
                   </Button>
                 </div>
               </>

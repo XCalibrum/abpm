@@ -3,6 +3,12 @@
 
 export const VIEW_ASSISTANT_PL: Record<string, string> = {
   "agent.builtin.view": "Obsługa ekranu (czat na ekranie)",
+  "agent.builtin.system": "Zarządzanie systemem (czat na ekranie, z prawami osoby)",
+  "view.confirm.call_title": "Wykonać?",
+  "view.confirm.why_call": "Tę zmianę zatwierdzasz sam. Wykona się z Twoimi uprawnieniami.",
+  "view.confirm.run": "Wykonaj",
+  "view.read.system": "Odczyt z systemu: {name}",
+  "view.read.call": "Zmiana w systemie: {name}",
   "view.octopus": "Czat z agentem na tym ekranie",
   "view.working": "Pracuję…",
   "view.empty": "Napisz, co zrobić na tym ekranie, np. „pokaż klientów z Krakowa” albo „dodaj klienta”.",
@@ -84,6 +90,12 @@ export const VIEW_ASSISTANT_PL: Record<string, string> = {
 
 export const VIEW_ASSISTANT_EN: Record<string, string> = {
   "agent.builtin.view": "Screen control (on-screen chat)",
+  "agent.builtin.system": "System management (on-screen chat, with the person's rights)",
+  "view.confirm.call_title": "Run this?",
+  "view.confirm.why_call": "You approve this change yourself. It runs with your permissions.",
+  "view.confirm.run": "Run",
+  "view.read.system": "Read from the system: {name}",
+  "view.read.call": "Change in the system: {name}",
   "view.octopus": "Chat with an agent on this screen",
   "view.working": "Working…",
   "view.empty": "Say what to do on this screen, e.g. “show clients from Krakow” or “add a client”.",

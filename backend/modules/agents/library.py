@@ -317,6 +317,8 @@ def check_capabilities(
             "agents.capability_forbidden",
             "Powłokę (shell) nadaje skillowi tylko administrator."
             if e == "shell"
+            else "Zarządzanie systemem nadaje skillowi tylko osoba z uprawnieniem settings.manage."
+            if e == "system"
             else f"Komendę lokalną „{e[4:]}” nadaje skillowi tylko administrator.",
             f"builtin_tools.{entries.index(e)}",
         )

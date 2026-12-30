@@ -13,7 +13,8 @@ from app.deps import db_session, get_container
 from modules import chat, runtime
 from modules.identity import Permission, Principal
 from modules.identity.deps import require
-from modules.view_assistant import service
+from modules.view_assistant import service, system
+from modules.view_assistant.models import ViewAction
 from modules.view_assistant.screen import Screen
 
 router = APIRouter(prefix="/view-assistant", tags=["view_assistant"])
@@ -111,12 +112,25 @@ class ConfirmIn(BaseModel):
 async def confirm_action(
     action_id: str,
     body: ConfirmIn,
+    request: Request,
     p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Przyciski „Usuń” albo „Zapisz” i „Anuluj” przy działaniu, które czeka na człowieka."""
     out = await service.confirm(s, p, action_id, accept=body.accept)
     await s.commit()
+    if body.accept and out["op"] == "call":
+        # po zapisaniu odpowiedzi człowieka: żądanie ma własną sesję i nie może czekać na naszą transakcję
+        row = await s.get(ViewAction, action_id)
+        assert row is not None
+        call = row.payload
+        await s.commit()
+        answer = await system.perform(
+            request.app, p.user_id, call["method"], call["path"], call["query"], call["body"]
+        )
+        message = "" if answer["ok"] else system.error_message(answer)[:500]
+        out = await service.called(s, action_id, answer["status"], message)
+        await s.commit()
     return out
 
 

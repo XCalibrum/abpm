@@ -119,6 +119,8 @@ class Container:
     task_listeners: list[TaskListener] = field(default_factory=list)
     #: wbudowane narzędzia MCP XBPM (np. pamięć — A12), nazwa → narzędzie
     mcp_builtins: dict[str, mcp_gateway.BuiltinTool] = field(default_factory=dict)
+    #: aplikacja FastAPI (po jej zbudowaniu): czat „Zarządzanie systemem” woła przez nią własne API
+    app_ref: list[object] = field(default_factory=list)
     #: narzędzia MCP zależne od przepustki i bazy (komendy lokalne ``cmd_<id>``)
     mcp_dynamic: list[command_tools.Dynamic] = field(default_factory=list)
 
@@ -292,6 +294,7 @@ def build_container(settings: Settings) -> Container:
     files.icons.GUARDS[:] = [icon_access.guard]  # ikonę zmienia ten, kto edytuje element
     listeners: list[TaskListener] = [engine.on_task_done, repair.on_task_done]
     cooperation.wire(runs.live)  # A45: kto widzi i edytuje element oraz zdarzenia o zmianach
+    app_ref: list[object] = []
     builtins = merge_builtins(
         knowledge.builtins(db.sessionmaker),
         builder.builtins(db.sessionmaker, gateway, lambda: listeners, sources, engine),
@@ -304,7 +307,7 @@ def build_container(settings: Settings) -> Container:
         knowledge_tools.builtins(),
         task_assistant.builtins(db.sessionmaker),
         engine_excerpts.builtins(db.sessionmaker),
-        view_assistant.builtins(db.sessionmaker),
+        view_assistant.builtins(db.sessionmaker, app_ref),
     )
     return Container(
         settings=settings,
@@ -341,4 +344,5 @@ def build_container(settings: Settings) -> Container:
         task_listeners=listeners,
         mcp_dynamic=[command_tools.dynamic_tools(db.sessionmaker)],
         mcp_builtins=builtins,
+        app_ref=app_ref,
     )

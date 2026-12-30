@@ -248,7 +248,10 @@ class Principal:
 
     def require(self, permission: Permission | str) -> None:
         if not self.can(permission):
-            raise Forbidden()
+            raise Forbidden(
+                f"Brak uprawnień do tej operacji. Potrzebne uprawnienie „{permission}”, "
+                "nadaje je administrator w Użytkownicy."
+            )
 
     @classmethod
     def from_user(

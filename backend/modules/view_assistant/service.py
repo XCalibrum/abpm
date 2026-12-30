@@ -200,6 +200,35 @@ def log_read(
     )
 
 
+def log_call(
+    s: AsyncSession, msg: ViewMessage, run_id: str, method: str, path: str, status: int
+) -> None:
+    """Zmiana zrobiona przez API (bez treści): do limitu, panelu i audytu. Sam zapis audytuje też endpoint."""
+    s.add(
+        ViewAction(
+            message_id=msg.id,
+            conversation_id=msg.conversation_id,
+            user_id=msg.user_id,
+            tab=msg.tab,
+            type="call",
+            op="call",
+            status="done" if status < 400 else "failed",
+            payload={"method": method, "path": path},
+        )
+    )
+    log_read(s, msg, "call", "", name=f"{method} {path}")
+    audit.record(
+        s,
+        action="view_assistant.call",
+        actor_type=audit.ActorType.AGENT,
+        actor_id=msg.user_id,
+        run_id=run_id,
+        target_type="api",
+        target_id=path.rsplit("/", 1)[-1][:36],
+        data={"method": method, "path": path, "status": status},
+    )
+
+
 #: ile ostatnich wiadomości dostaje w panelu opis odczytów i kosztu
 MAX_TURNS = 50
 #: przybliżenie: tyle znaków na token
@@ -385,15 +414,17 @@ async def asked(s: AsyncSession, conversation_id: str) -> str:
         if (row.result or {}).get("superseded"):
             continue
         p = row.payload
-        what = (
-            "zapis pól " + ", ".join(f["label"] for f in p["fields"])
-            if row.op == "fill"
-            else f"usunięcie (liczba elementów: {len(p['items'])})"
-        )
+        if row.op == "call":
+            what = f"{p['method']} {p['path']}"
+        elif row.op == "fill":
+            what = "zapis pól " + ", ".join(f["label"] for f in p["fields"])
+        else:
+            what = f"usunięcie (liczba elementów: {len(p['items'])})"
         if row.status == "pending":
             waiting.append(what)
         else:
-            answered.append(f"{what}: {_ANSWERS.get(row.status, row.status)}")
+            why = (row.result or {}).get("message", "") if row.op == "call" else ""
+            answered.append(f"{what}: {_ANSWERS.get(row.status, row.status)} {why}".rstrip())
     out = f"Na kliknięcie w panelu czeka teraz tylko: {'; '.join(waiting) or 'nic'}. "
     if answered:
         out += f"Już rozstrzygnięte: {'; '.join(answered)}. "
@@ -412,6 +443,20 @@ async def save_failed(
     return confirm_view(row)
 
 
+async def called(s: AsyncSession, action_id: str, status: int, message: str) -> dict[str, Any]:
+    """Wynik zatwierdzonego wywołania API. Nieudane zostaje w panelu z powodem."""
+    row = await s.get(ViewAction, action_id)
+    assert row is not None
+    msg = await s.get(ViewMessage, row.message_id)
+    assert msg is not None
+    p = row.payload
+    log_call(s, msg, p["run_id"], p["method"], p["path"], status)
+    if status >= 400:
+        row.status = "conflict"
+        row.result = {"message": message}
+    return confirm_view(row)
+
+
 def confirm_view(row: ViewAction) -> dict[str, Any]:
     p = row.payload
     out = {
@@ -425,6 +470,10 @@ def confirm_view(row: ViewAction) -> dict[str, Any]:
     if row.op == "fill":
         # zapis wykonuje karta zwykłymi kontrolkami ekranu: potrzebuje ekranu, wartości i stanu sprzed propozycji
         out.update({k: p[k] for k in ("path", "fields", "values", "before")})
+    if row.op == "call":
+        body = {**p["query"], **({"body": p["body"]} if p["body"] is not None else {})}
+        out["request"] = f"{p['method']} {p['path']}"
+        out["details"] = json.dumps(body, ensure_ascii=False, indent=2) if body else ""
     return out
 
 
@@ -454,6 +503,8 @@ async def confirm(
     if not accept:
         return confirm_view(row)
     p = row.payload
+    if row.op == "call":
+        return confirm_view(row)  # wykonuje router po zatwierdzeniu, z prawami człowieka
     if row.op == "fill":
         audit.record(
             s,

@@ -1,5 +1,8 @@
 # CHANGELOG — A51 view_assistant
 
+## 0.6.0 (2026-12-30)
+- Zdolność skilla „Zarządzanie systemem” (`system`, nadaje ją `settings.manage`): narzędzia `sys_find` i `sys_call` wołają całe API z prawami człowieka (`identity.deps.ACTING_SCOPE`). Zmiany wrażliwe, usunięcia i zmiany po obcej treści czekają na „Wykonaj” (`ViewAction` `confirm` `call`). Odmowy nazywają brakujące uprawnienie albo zdolność.
+
 ## 0.5.0 (2026-12-30)
 - Ustawienie listy może przyjmować kilka wartości (`multi`, „a|b” albo po przecinku).
 

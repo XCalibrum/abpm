@@ -174,6 +174,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         c = container or build_container(settings)
         app.state.container = c
+        c.app_ref[:] = [app]
         connect_addon_servers(app.state)
         # narzędzia agentów z dodatków (A21): przebiegi i brama MCP
         builder.connect_addon_tools(
@@ -228,6 +229,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         redoc_url=None,
     )
     install_error_handlers(app)
+    if container is not None:
+        container.app_ref[:] = [app]
     app.add_middleware(NulGuardMiddleware)
     # paczka aktualizacji ma własny limit liczony w trakcie odbioru (app.updates.MAX_UPLOAD_BYTES)
     app.add_middleware(BodyLimitMiddleware, exempt=(f"{API_PREFIX}/update/archive",))

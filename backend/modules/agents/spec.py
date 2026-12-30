@@ -27,9 +27,11 @@ BUILTIN_TOOLS: dict[str, tuple[str, ...]] = {
     "library": (),
     #: „Obsługa ekranu”: czat z agentem na ekranie dostaje narzędzia ``view_*`` (moduł view_assistant)
     "view": (),
+    #: „Zarządzanie systemem”: czat na ekranie woła całe API z prawami człowieka (``sys_find``, ``sys_call``)
+    "system": (),
 }
 BuiltinGroup = Literal[
-    "files_read", "files_write", "shell", "web", "mail", "graphics", "library", "view"
+    "files_read", "files_write", "shell", "web", "mail", "graphics", "library", "view", "system"
 ]
 #: wpis ``cmd:<id>`` w narzędziach wbudowanych skilla: komenda lokalna z listy administratora (moduł local_commands)
 COMMAND_REF = re.compile(r"^cmd:[a-z][a-z0-9_]{0,39}$")
@@ -43,6 +45,7 @@ BuiltinEntry = Annotated[
 #: nigdy agent (Budowanie w XBPM). Sprawdzane przy zapisie skilla i agenta oraz ponownie przy starcie przebiegu.
 SHELL_PERMISSION = "agent.shell"
 COMMAND_PERMISSION = "command.manage"
+SYSTEM_PERMISSION = "settings.manage"
 
 
 def capability_permission(entry: str) -> str | None:
@@ -51,11 +54,13 @@ def capability_permission(entry: str) -> str | None:
         return SHELL_PERMISSION
     if entry.startswith("cmd:"):
         return COMMAND_PERMISSION
+    if entry == "system":
+        return SYSTEM_PERMISSION
     return None
 
 
 def privileged(entries: list[str] | None) -> set[str]:
-    """Wpisy narzędzi wbudowanych, które nadaje tylko uprawniony człowiek (``shell``, ``cmd:<id>``)."""
+    """Wpisy narzędzi wbudowanych, które nadaje tylko uprawniony człowiek (``shell``, ``system``, ``cmd:<id>``)."""
     return {e for e in entries or [] if capability_permission(e)}
 
 
@@ -93,9 +98,10 @@ BUILDER_PERMISSIONS: dict[str, str] = {
     "packages": "agent.manage",
 }
 BUILTIN_DESCRIPTION = (
-    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics, library, view oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. Grupę shell i komendy cmd:<id> nadaje skillowi tylko administrator. "
+    "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics, library, view, system oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. Grupę shell i komendy cmd:<id> nadaje skillowi tylko administrator. "
     "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy. "
-    "Grupa view (Obsługa ekranu) pozwala agentowi w czacie na ekranie XBPM czytać i filtrować listy (rekordy obiektów, agenci, procesy, przebiegi, zadania i pozostałe), wypełniać formularze i ekrany szczegółów, czytać przebieg, strony i ustawienia oraz dodawać, zmieniać i usuwać rekordy z prawami rozmawiającej osoby. Poza czatem na ekranie nic nie daje."
+    "Grupa view (Obsługa ekranu) pozwala agentowi w czacie na ekranie XBPM czytać i filtrować listy (rekordy obiektów, agenci, procesy, przebiegi, zadania i pozostałe), wypełniać formularze i ekrany szczegółów, czytać przebieg, strony i ustawienia oraz dodawać, zmieniać i usuwać rekordy z prawami rozmawiającej osoby. Poza czatem na ekranie nic nie daje. "
+    "Grupa system (Zarządzanie systemem, razem z view) daje w czacie na ekranie dostęp do całego API XBPM z prawami rozmawiającej osoby: komendy lokalne, agenci i sub-agenci, skille, użytkownicy, ustawienia i reszta. Zmiany wrażliwe i usunięcia człowiek zatwierdza w panelu. Nadaje ją tylko osoba z uprawnieniem settings.manage."
 )
 BUILDER_DESCRIPTION = (
     "Zakresy Budowania w XBPM: services, mcp, skills, knowledge, agents, processes, triggers, objects, pages, guides, packages. Agent z tym skillem tworzy "

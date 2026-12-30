@@ -286,7 +286,7 @@ export function SkillFormPage() {
         <Card title={t("skill.xbpm.builtin")} icon={Terminal} collapseKey="skill.builtin" info={t("skill.builtin_hint")} className="bg-bg">
           <ToggleList
             label={t("skill.xbpm.builtin")}
-            items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g), disabled: g === "shell" && !builtin.includes(g) && !can("agent.shell") }))}
+            items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g), disabled: !builtin.includes(g) && ((g === "shell" && !can("agent.shell")) || (g === "system" && !can("settings.manage"))) }))}
             onToggle={(g, on) => setDraft({ ...draft, builtin_tools: on ? [...builtin, g as BuiltinEntry] : builtin.filter((x) => x !== g) })}
           />
           {(can("command.manage") || builtin.some((x) => x.startsWith(COMMAND_PREFIX))) && <PickerField

@@ -292,7 +292,10 @@ export function ScreenAssistant() {
     setAnswering(true);
     try {
       if (accept && c.op === "fill") await saveConfirmed(c);
-      else settle(await confirm(c.id, accept));
+      else {
+        settle(await confirm(c.id, accept));
+        if (accept && c.op === "call") currentView()?.refresh?.([]);
+      }
       await sync();
     } catch (e) {
       setError(humanMessage(e));

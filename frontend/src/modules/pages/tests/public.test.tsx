@@ -44,6 +44,7 @@ describe("Strony: link publiczny", () => {
     renderApp(<App />, { route: "/config/triggers/s1" });
     await user.click(await screen.findByRole("switch", { name: "Włączona" }));
     expect(screen.getByRole("group", { name: /Ikona/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Otwórz stronę" })).toHaveAttribute("href", "/config/pages/p1");
     for (const section of ["Podstawowe informacje", "Konfiguracja"]) expect(screen.getByRole("region", { name: section })).toBeInTheDocument();
     expect(screen.getByText("Czat z agentem nie jest dostępny publicznie.", { exact: false })).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Gość może zmieniać wskazany rekord: Terminy" }));

@@ -23,13 +23,19 @@ describe("Strony: paczka na własny serwer", () => {
   });
 
   it.each([
-    [{ enabled: false }, "Włącz link publiczny i zapisz."],
-    [{ login_required: true }, "Paczka nie działa dla strony tylko dla zalogowanych."],
-    [{ origins: [] }, "Wpisz wyżej adres strony, na którą wgrasz paczkę, i zapisz."],
-    [{}, "Twoja strona działa po https, więc adres też musi zaczynać się od https."],
-  ])("bez warunków nie pobiera: %j", (extra, reason) => {
+    [{ enabled: false }, "Paczka zacznie działać, gdy włączysz usługę i zapiszesz."],
+    [{ login_required: true }, /Przy dostępie „Tylko zalogowani”/],
+    [{ origins: [] }, "Paczka zacznie działać, gdy dodasz wyżej adres swojego serwera i zapiszesz."],
+    [{}, "Na stronie https ta paczka nie zadziała, bo łączy się z adresem http."],
+  ])("ostrzega, ale pozwala pobrać: %j", (extra, reason) => {
     render(<PackageCard state={state(extra)} name="Oferta" />);
     expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(button()).toBeEnabled();
+  });
+
+  it("przed pierwszym zapisem nie ma linku, więc nie ma czego pobrać", () => {
+    render(<PackageCard state={state({ path: null, enabled: false })} name="Oferta" />);
+    expect(screen.getByText("Zapisz usługę, żeby pobrać paczkę.")).toBeInTheDocument();
     expect(button()).toBeDisabled();
   });
 

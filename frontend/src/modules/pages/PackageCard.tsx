@@ -18,15 +18,16 @@ export function PackageCard({ state, name }: { state: Publication; name: string 
 
   // bez wybierania: adres wskazuje serwer (most albo Ustawienia), a bez niego ten z przeglądarki
   const url = trim(state.package_address || window.location.origin);
-  const problem = !state.enabled
-    ? "need_link"
-    : state.login_required
-      ? "need_guest"
-      : !state.origins.length
-        ? "need_origin"
-        : url.startsWith("http:") && state.origins.some((o) => o.startsWith("https:"))
-          ? "mixed"
-          : null;
+  // paczkę można pobrać zawsze, gdy jest link. To, co jej jeszcze brakuje, da się zmienić później bez ponownego
+  // pobierania (poza adresem http, bo ten jest wpisany w plikach)
+  const warnings = !state.path
+    ? ["need_save"]
+    : [
+        !state.enabled && "need_link",
+        state.login_required && "need_guest",
+        !state.origins.length && "need_origin",
+        url.startsWith("http:") && state.origins.some((o) => o.startsWith("https:")) && "mixed",
+      ].filter((w): w is string => !!w);
 
   const download = async () => {
     setBusy(true);
@@ -52,12 +53,16 @@ export function PackageCard({ state, name }: { state: Publication; name: string 
     <Card title={t("pages.package.title")} info={t("pages.package.info")} collapseKey="page.public.package">
       <div className="space-y-3">
         <p className="break-all text-sm text-muted">{t("pages.package.address", { address: url })}</p>
-        {problem && <p className="text-sm text-muted">{t(`pages.package.${problem}`)}</p>}
+        {warnings.map((w) => (
+          <p key={w} className={state.path ? "text-sm text-warning" : "text-sm text-muted"}>
+            {t(`pages.package.${w}`)}
+          </p>
+        ))}
         {error && <Alert>{error}</Alert>}
         {busy ? (
           <ProgressIndicator active step={t("pages.package.building")} />
         ) : (
-          <Button disabled={!!problem} onClick={() => void download()}>
+          <Button disabled={!state.path} onClick={() => void download()}>
             <Download size={14} aria-hidden />
             {t("pages.package.download")}
           </Button>

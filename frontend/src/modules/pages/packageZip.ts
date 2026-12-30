@@ -67,6 +67,7 @@ export function configScript(config: PackageConfig): string {
 }
 
 export function readme({ address, name }: PackageConfig, site: string[]): string {
+  const sites = (none: string) => site.join(", ") || none;
   return `${name}
 
 PL
@@ -77,7 +78,7 @@ PL
 
 Ważne:
 - Dane strona pobiera z: ${address}. XBPM musi działać i być dostępny dla odwiedzających.
-- Adres Twojej strony musi być na liście w XBPM (link publiczny strony, "Twoje strony"): ${site.join(", ")}
+- Adres Twojej strony musi być na liście w XBPM (link publiczny strony, "Twoje strony"): ${sites("jeszcze brak, dodaj go przed otwarciem strony")}
 - Wyłączenie linku publicznego albo "Zmień link" w XBPM od razu wyłącza też tę paczkę.
 - Gdy zmieni się adres XBPM albo link, pobierz paczkę jeszcze raz i podmień pliki.
 - Po zmianie strony w XBPM nic nie trzeba wgrywać. Nową paczkę pobierz tylko po aktualizacji XBPM.
@@ -90,7 +91,7 @@ EN
 
 Important:
 - The page loads its data from: ${address}. XBPM must be running and reachable for your visitors.
-- The address of your site must be on the list in XBPM (public link of the page, "Your sites"): ${site.join(", ")}
+- The address of your site must be on the list in XBPM (public link of the page, "Your sites"): ${sites("none yet, add it before opening the page")}
 - Turning off the public link or changing the link in XBPM turns this package off as well.
 - If the XBPM address or the link changes, download the package again and replace the files.
 - Changes to the page made in XBPM need no upload. Download a new package only after updating XBPM.

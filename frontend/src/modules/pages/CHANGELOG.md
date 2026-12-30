@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.27.1 (2026-12-30)
+- Stronę usługi „Strona” widać jak „Proces do uruchomienia” w formularzu: pole z nazwą i ikona otwierająca stronę.
+- „Pobierz paczkę” działa od pierwszego zapisu usługi. To, czego paczce jeszcze brakuje, jest ostrzeżeniem, nie blokadą.
+
 ## 0.27.0 (2026-12-30)
 - Usługa „Strona” ma ikonę oraz sekcje „Podstawowe informacje” i „Konfiguracja”. Zamiast przełącznika „Strona dostępna pod linkiem publicznym” jest „Włączona” w pierwszym wierszu.
 

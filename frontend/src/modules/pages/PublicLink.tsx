@@ -308,12 +308,18 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
       {state && root && (
         <Card title={t("trigger.section.config")} collapseKey="trigger.sections.config">
           <div className="space-y-3">
-            <p className="break-words text-sm">
-              {t("trigger.kind.page")}:
-              <LinkButton to={`/config/pages/${service.page_id}`} variant="ghost">
-                {root.name}
-              </LinkButton>
-            </p>
+            {/* wygląd jak „Proces do uruchomienia” w formularzu, ale strony usługi nie da się podmienić */}
+            <Card title={t("trigger.kind.page")} collapseKey="page.public.target">
+              <div className="flex items-center gap-1">
+                <span className="inline-flex min-w-0 items-center gap-2 rounded-md border border-border bg-raised px-3 py-1.5 text-sm font-medium">
+                  <Globe size={14} aria-hidden className="shrink-0" />
+                  <span className="min-w-0 break-words">{root.name}</span>
+                </span>
+                <LinkButton to={`/config/pages/${service.page_id}`} variant="ghost" aria-label={t("trigger.page.open")} title={t("trigger.page.open")}>
+                  <ExternalLink size={14} aria-hidden />
+                </LinkButton>
+              </div>
+            </Card>
             {staleCount(state) > 0 && <Alert>{t("pages.public.stale", { count: staleCount(state) })}</Alert>}
             {!root.published && <Alert>{t("pages.public.unpublished")}</Alert>}
             <Segmented label={t("pages.public.access")} value={access} onChange={setAccess} options={(["open", "login", "guest"] as const).map((v) => ({ value: v, label: t(`pages.public.access.${v}`) }))} />

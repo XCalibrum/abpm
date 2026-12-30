@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { BookOpen, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+import { calmColor } from "@/shared/calm";
 import { cn } from "@/shared/cn";
 import { TowerIcon } from "@/shared/drones";
 import { useLook } from "@/shared/look";
@@ -303,7 +304,7 @@ function SvgOctopus({
   const swaySec = busy ? 4 - level * 3.2 : undefined;
   const bobSec = busy ? 3.2 - level * 2.2 : undefined;
   const active = busy && variant === "arms" ? Math.ceil(level * ARM_PATHS.length) : 0;
-  const fill = AVATAR_HEX[color];
+  const fill = calmColor(color);
   const held: LucideIcon[] = [...Array<LucideIcon>(skills).fill(Sparkles), ...Array<LucideIcon>(tools).fill(Wrench), ...Array<LucideIcon>(knowledge).fill(BookOpen)].slice(0, ARM_PATHS.length);
   // Najpierw zajmujemy symetryczne macki po bokach, potem te bliżej dołu.
   const order = [1, 6, 2, 5, 3, 4, 0, 7];
@@ -331,7 +332,9 @@ function SvgOctopus({
         </g>
         <g className={state === "hit" ? "octo-shake" : state === "aiming" ? "octo-aim" : undefined}>
         <g className="octo-bob" style={bobSec ? { animationDuration: `${bobSec}s` } : undefined}>
-          <path d="M 80 6 C 116 6, 124 40, 118 62 C 114 76, 104 86, 80 86 C 56 86, 46 76, 42 62 C 36 40, 44 6, 80 6 Z" fill={fill} />
+          <path d="M 80 6 C 116 6, 124 40, 118 62 C 114 76, 104 86, 80 86 C 56 86, 46 76, 42 62 C 36 40, 44 6, 80 6 Z" fill={fill} stroke="#c3d2e4" strokeOpacity={0.6} strokeWidth={1.4} />
+          <ellipse cx={56} cy={68} rx={5} ry={3} fill="#ff8fa3" opacity={0.35} />
+          <ellipse cx={104} cy={68} rx={5} ry={3} fill="#ff8fa3" opacity={0.35} />
           {knowledge > 0 && <Brain />}
           {model === "opus" && <Crown />}
           {model === "haiku" && <Bolt />}

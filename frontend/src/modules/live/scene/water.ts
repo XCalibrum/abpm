@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-/** Żywa woda Zatoki: tocząca się fala z pianą, kręgi od uderzeń macek i kołysanie statków. */
+/** Żywa woda Zatoki: kręgi od uderzeń macek i kołysanie statków. */
 
 import { HORIZON_Y, type Ripple, type SeaModel } from "./model";
 
@@ -28,43 +28,6 @@ export function ride(model: SeaModel, x: number, y: number, w: number, h: number
     roll += k * 0.22 * Math.sign(dx || 1);
   }
   return { lift, roll };
-}
-
-/** Rzędy fal toczące się od horyzontu do widza: cień pod grzbietem, jasny grzbiet i piana na szczytach. */
-export function drawSwells(ctx: CanvasRenderingContext2D, w: number, h: number, time: number): void {
-  const top = HORIZON_Y * h;
-  const rows = 11;
-  const step = 16;
-  for (let i = 0; i < rows; i += 1) {
-    const k = ((i + time * 0.13) % rows) / rows;
-    const y = top + k ** 1.6 * (h - top) * 1.04 + 4;
-    const amp = 1.5 + k * 11;
-    const len = 90 + k * 240;
-    const id = i * 2.3;
-    const fade = Math.min(1, k * 6) * Math.min(1, (1 - k) * 8);
-    const height = (x: number) => Math.sin((x / len) * Math.PI * 2 + time * (1.1 + (i % 3) * 0.25) + id) * amp + Math.sin((x / len) * 14.5 - time * 2.3 + id * 3) * amp * 0.3;
-    const crest = new Path2D();
-    crest.moveTo(0, y + height(0));
-    for (let x = step; x <= w + step; x += step) crest.lineTo(x, y + height(x));
-    const body = new Path2D(crest);
-    for (let x = w + step; x >= 0; x -= step) body.lineTo(x, y + height(x) * 0.4 + amp * 2.6);
-    body.closePath();
-    ctx.fillStyle = `rgba(3,26,48,${(0.1 + k * 0.14) * fade})`;
-    ctx.fill(body);
-    ctx.strokeStyle = `rgba(190,232,245,${(0.16 + k * 0.26) * fade})`;
-    ctx.lineWidth = 0.8 + k * 1.8;
-    ctx.stroke(crest);
-    // piana: plamki tam, gdzie grzbiet jest najwyżej
-    ctx.fillStyle = `rgba(255,255,255,${(0.3 + k * 0.4) * fade})`;
-    for (let x = (i * 53) % 31; x < w; x += 23 + k * 20) {
-      const v = height(x);
-      if (v > -amp * 0.85) continue;
-      const size = 1 + k * 5 * (0.5 + 0.5 * Math.sin(x + time * 3));
-      ctx.beginPath();
-      ctx.ellipse(x, y + v - 0.5, size * 1.8, size * 0.55, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
 }
 
 /** Kręgi na wodzie. Warstwa nad ośmiornicami dostaje tylko bliższą połówkę, żeby woda obejmowała głowę. */

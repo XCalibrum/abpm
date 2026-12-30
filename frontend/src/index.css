@@ -361,17 +361,11 @@ main { transition: padding-right 0.3s ease-out; }
 @keyframes lc-shine { 40%, 100% { translate: 120% 0; } }
 @media (prefers-reduced-motion: reduce) { .lc-glow::before, .lc-go::after { animation: none !important; } }
 
-/* Styl „ołówek” (look sea): czarny rysik, tylko kontury bez wypełnień, różne odcienie grafitu zależnie od siły krawędzi.
-   Ośmiornice wszędzie, gdzie występują, mają drżącą kreskę, a morskie płótna sam kontur na papierze. Filtry wstawia shared/look.ts. */
-html[data-look="sea"] svg.login-octo,
-html[data-look="sea"] svg[data-model] { filter: url(#abpm-pencil); }
-html[data-look="sea"] svg.login-octo.octo-small,
-html[data-look="sea"] svg.clip { filter: url(#abpm-pencil-small); }
+/* Look sea: drobiazgi (przyssawki, plamki) znikają z małych ośmiornic. Styl „ołówek” (czarny rysik, same kontury,
+   filtr z shared/look.ts) zostaje tylko na ekranie logowania i przerwie technicznej. */
 html[data-look="sea"] svg.login-octo.octo-small .octo-detail,
 html[data-look="sea"] svg.clip .octo-detail { display: none; }
 /* Morze na logowaniu i przerwie technicznej rysuje ołówkiem samo (shared/pencil.ts): filtr na całym ekranie przycinał komputer. */
-html[data-look="sea"] .sea-pencil canvas { filter: url(#abpm-lines); }
-html[data-look="sea"] .sea-pencil { background-color: #f7f4ec !important; }
 html[data-look="sea"] :has(> canvas.login-ocean) { background-color: #f7f4ec; }
 /* Statek na logowaniu w tym samym stylu: kadłub, maszt, reja, koło i sterówka konturem, chorągwie i tabliczki jako obrys na papierze. */
 html[data-look="sea"] .login-ship svg[viewBox="0 0 352 200"],

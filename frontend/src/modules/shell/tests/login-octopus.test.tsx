@@ -6,10 +6,10 @@ import { LoginOctopus, octopusPalette } from "../LoginOctopus";
 describe("octopusPalette", () => {
   it("buduje spójną, stonowaną paletę z jednego odcienia", () => {
     const p = octopusPalette(200);
-    expect(p.bodyTop).toBe("hsl(200, 58%, 85%)");
-    expect(p.bodyBottom).toBe("hsl(200, 46%, 57%)");
-    expect(p.cheek).toBe("hsl(200, 62%, 61%)");
-    expect(p.sucker).toBe("hsl(200, 46%, 91%)");
+    expect(p.bodyTop).toBe("hsl(200, 30%, 66%)");
+    expect(p.bodyBottom).toBe("hsl(200, 30%, 42%)");
+    expect(p.cheek).toBe("hsl(350, 45%, 68%)");
+    expect(p.sucker).toBe("hsl(200, 26%, 84%)");
   });
 
   it("normalizuje odcień do zakresu 0–359", () => {

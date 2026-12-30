@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.16.0 (2026-12-30)
+- Styl „morze” jak „Pingwiny”: płaskie nocne morze z łódkami zamiast ołówka (`scene/calm.ts`), kreskówkowe ośmiornice w przygaszonych kolorach.
+
 ## 0.15.0 (2026-12-30)
 - Styl „Pingwiny” w Zatoce i scenie czatu: pingwiny na krach, zadania jako ryby, śnieżki (`scene/ice.ts`).
 

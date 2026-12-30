@@ -4,15 +4,13 @@
 import { AVATAR_HEX } from "@/modules/agents/AgentAvatar";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { LiveAvatar } from "@/shared/live";
-import { DAY, drawFishShadow, drawOpenSea, drawShip as drawOceanShip, drawSky, seeded } from "@/shared/ocean";
+import { calmColor } from "@/shared/calm";
+import { drawBoat, drawCalmSea, drawFarOctopus, drawInk } from "./calm";
 import { drawBeam, drawDrone, drawDroneFar, drawDroneField, drawMissile } from "./drones";
 import { drawFarPenguin, drawFish, drawIceSea, drawSnowball } from "./ice";
 import { HORIZON_Y, type Projectile, type SeaModel, type Ship } from "./model";
 import { drawNeuroBall, drawNeuroFar, drawNeuroShip, drawNeuroSea, glowRgb } from "./neuro";
-import { drawRipples, drawSwells, drawWash, ride } from "./water";
-
-/** Odcień skóry ośmiornicy dla koloru agenta. */
-export const SEA_HUE: Record<AvatarColor, number> = { blue: 215, teal: 175, green: 125, amber: 40, orange: 20, red: 2, pink: 330, violet: 270 };
+import { drawRipples, drawWash, ride } from "./water";
 
 export function agentColor(avatar: LiveAvatar | undefined): string {
   const c = avatar?.color as AvatarColor | undefined;
@@ -23,52 +21,7 @@ function resolveColor(model: SeaModel, color: string): string {
   if (!color.startsWith("agent:")) return color;
   const id = color.slice(6);
   const o = model.octopi.get(id) ?? model.fading.find((f) => f.agentId === id);
-  return agentColor(o?.avatar);
-}
-
-/** Pogodne morze z góry: niebo ze słońcem, powierzchnia z falami i odblaskiem, cienie ryb pod wodą. */
-function sea(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean, swells: boolean): void {
-  const hy = HORIZON_Y * h;
-  drawSky(ctx, w, hy, DAY, time);
-  // przy toczących się falach drobnych grzbietów wystarczy mniej
-  drawOpenSea(ctx, w, h, hy, DAY, time, swells || compact ? 0.45 : 1);
-  if (swells) drawSwells(ctx, w, h, time);
-  // cienie ryb krążących pod powierzchnią
-  const fish = compact ? 3 : 7;
-  for (let i = 0; i < fish; i += 1) {
-    const speed = 0.018 + seeded(i + 1) * 0.02;
-    const dir = seeded(i + 2) > 0.5 ? 1 : -1;
-    const k = (time * speed + seeded(i + 3)) % 1.2;
-    const x = (dir === 1 ? k - 0.1 : 1.1 - k) * w;
-    const y = hy + (0.25 + seeded(i + 4) * 0.7) * (h - hy) + Math.sin(time * 0.7 + i) * 6;
-    const len = (14 + seeded(i + 5) * 26) * (0.5 + (y - hy) / (h - hy));
-    drawFishShadow(ctx, x, y, len, dir === 1 ? 0 : Math.PI, time, 0.16);
-  }
-}
-
-/** Kilwater: spieniona smuga za rufą i biała linia przy kadłubie. */
-function wake(ctx: CanvasRenderingContext2D, L: number, dir: number, moving: boolean, time: number): void {
-  ctx.save();
-  ctx.scale(dir, 1);
-  ctx.fillStyle = "rgba(255,255,255,0.55)";
-  ctx.beginPath();
-  ctx.ellipse(0, L * 0.005, L * 0.52, L * 0.025, 0, 0, Math.PI * 2);
-  ctx.fill();
-  if (moving) {
-    const g = ctx.createLinearGradient(-L * 0.5, 0, -L * 1.6, 0);
-    g.addColorStop(0, "rgba(255,255,255,0.5)");
-    g.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = g;
-    const flick = Math.sin(time * 8) * L * 0.006;
-    ctx.beginPath();
-    ctx.moveTo(-L * 0.48, -L * 0.012);
-    ctx.lineTo(-L * 1.6, -L * 0.05 - flick);
-    ctx.lineTo(-L * 1.6, L * 0.06 + flick);
-    ctx.lineTo(-L * 0.48, L * 0.03);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
+  return (model.cfg.look ?? "sea") === "sea" ? calmColor(o?.avatar.color as AvatarColor | undefined) : agentColor(o?.avatar);
 }
 
 /** Perspektywa: przy horyzoncie statek jest mały, blisko dołu duży. */
@@ -101,10 +54,7 @@ function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, 
   if (look === "drones") drawDrone(ctx, L, color, time + s.bornAt, s.phase !== "queued", time < s.aimUntil, s.runId.slice(-4).toUpperCase(), s.small || s.phase === "sink" || s.phase === "burn");
   else if (look === "penguins") drawFish(ctx, L, dir, color, time + s.bornAt, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
   else if (look === "neuro") drawNeuroShip(ctx, L, dir, glowRgb(color), time, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
-  else {
-    wake(ctx, L, dir, s.phase === "sail" || s.phase === "leave", time);
-    drawOceanShip(ctx, "schooner", 0, 0, L, { dir, accent: color, lamp: time < s.aimUntil, roll: Math.sin(time * 1.1 + s.bornAt) * 0.025, time });
-  }
+  else drawBoat(ctx, L, dir, color, time + s.bornAt, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
   if (s.phase === "burn") {
     const g = ctx.createRadialGradient(0, -L * 0.25, 0, 0, -L * 0.25, L * 0.45);
     g.addColorStop(0, "rgba(255,170,60,0.75)");
@@ -150,10 +100,7 @@ function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
     drawNeuroBall(ctx, x, y, r);
     return;
   }
-  ctx.fillStyle = "#1c1c20";
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
+  drawInk(ctx, x, y, r);
 }
 
 function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number, h: number, octoW: number, look: SeaModel["cfg"]["look"]): void {
@@ -229,7 +176,6 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
     const x = a.x * w;
     const y = a.y * h;
     const r = Math.max(5, w * 0.011) * k;
-    const fog = 0.55 + 0.45 * k;
     if (model.cfg.look === "drones") {
       drawDroneFar(ctx, x, y, r, agentColor(a.avatar), Math.round(a.shown), time);
       drawFarLabel(ctx, a, x, y - r * 1.7, k, time);
@@ -245,50 +191,9 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
       drawFarLabel(ctx, a, x, y - r * 1.5, k, time);
       continue;
     }
-    ctx.save();
-    ctx.globalAlpha = fog;
-    const skin = `hsl(${SEA_HUE[(a.avatar.color as AvatarColor) ?? "blue"] ?? SEA_HUE.blue}, 44%, 38%)`;
-    ctx.fillStyle = skin;
-    ctx.beginPath();
-    ctx.ellipse(x, y, r, r * 1.15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = -1; i <= 1; i += 1) {
-      ctx.fillRect(x + i * r * 0.6 - r * 0.12, y + r * 0.6, r * 0.24, r * 0.9);
-    }
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(x - r * 0.45, y - r * 0.2, r * 0.3, r * 0.3);
-    ctx.fillRect(x + r * 0.15, y - r * 0.2, r * 0.3, r * 0.3);
-    const dots = Math.min(7, Math.round(a.shown));
-    for (let i = 0; i < dots; i += 1) {
-      const ang = (i / Math.max(1, dots)) * Math.PI * 2 + 0.6;
-      const sx = x + Math.cos(ang) * r * 2.6 + Math.sin(time * 0.6 + i) * 0.8;
-      const sy = y + Math.abs(Math.sin(ang)) * r * 1.5 + r * 0.6;
-      ctx.fillStyle = "#4a3320";
-      ctx.fillRect(sx - r * 0.4, sy, r * 0.8, r * 0.28);
-      ctx.fillStyle = "#f6f1e3";
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx, sy - r * 0.8);
-      ctx.lineTo(sx + r * 0.5, sy - r * 0.1);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-    if (Math.round(a.shown) < 1) continue;
-    // plakietka z liczbą aktywnych statków (obrys dla czytelności na jasnym i ciemnym tle)
-    const since = time - a.bumpAt;
-    const pulse = since < 0.6 ? 1 + (0.6 - since) * 0.7 : 1;
-    const label = `×${Math.round(a.shown)}`;
-    ctx.save();
-    ctx.font = `700 ${Math.max(10, 11 * (0.7 + k * 0.4)) * pulse}px system-ui, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(8,24,44,0.85)";
-    ctx.fillStyle = since < 0.6 ? "#ffe066" : "#ffffff";
-    ctx.strokeText(label, x, y - r * 1.5);
-    ctx.fillText(label, x, y - r * 1.5);
-    ctx.restore();
+    const skin = calmColor(a.avatar.color as AvatarColor);
+    drawFarOctopus(ctx, x, y, r, skin, Math.round(a.shown), time);
+    drawFarLabel(ctx, a, x, y - r * 1.6, k, time);
   }
 }
 
@@ -300,7 +205,9 @@ function fleet(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: num
     const dir = s.phase === "leave" ? 1 : o && o.x < s.x ? -1 : 1;
     const look = model.cfg.look ?? "sea";
     const hover = { lift: Math.sin(model.now * 1.4 + s.bornAt) * (look === "drones" ? 3 : 1.5), roll: 0 };
-    drawShip(ctx, s, w, h, compact, agentColor(o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar), model.now, dir, look === "sea" ? ride(model, s.x, s.y, w, h) : hover, look);
+    const avatar = o?.avatar ?? model.fading.find((f) => f.agentId === s.agentId)?.avatar;
+    const color = look === "sea" ? calmColor(avatar?.color as AvatarColor | undefined) : agentColor(avatar);
+    drawShip(ctx, s, w, h, compact, color, model.now, dir, look === "sea" ? ride(model, s.x, s.y, w, h) : hover, look);
   }
 }
 
@@ -322,7 +229,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, model: SeaModel, w: num
   if (look === "neuro") drawNeuroSea(ctx, w, h, time, !!model.cfg.conversationId);
   else if (look === "drones") drawDroneField(ctx, w, h, time, !!model.cfg.conversationId);
   else if (look === "penguins") drawIceSea(ctx, w, h, time, !!model.cfg.conversationId);
-  else sea(ctx, w, h, time, !!model.cfg.conversationId, model.cfg.effects && !model.cfg.reduced);
+  else drawCalmSea(ctx, w, h, time, !!model.cfg.conversationId);
   if (!model.cfg.conversationId) drawFar(ctx, model, w, h, time);
   if (look === "sea") drawRipples(ctx, model, w, h, false);
   fleet(ctx, model, w, h, octoW, false);
@@ -361,7 +268,7 @@ export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: num
       ctx.restore();
       continue;
     }
-    ctx.fillStyle = "#8b5a2b";
+    ctx.fillStyle = "#6f6259";
     ctx.beginPath();
     ctx.ellipse(x, y, w * 0.012, w * 0.005, 0, 0, Math.PI);
     ctx.fill();

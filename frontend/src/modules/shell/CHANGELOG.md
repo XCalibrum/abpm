@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.30.0 (2026-12-30)
+- Styl „morze”: małe ośmiornice w przygaszonych kolorach, bez filtra ołówka. Ekran logowania bez zmian.
+
 ## 0.29.0 (2026-12-30)
 - Styl „Pingwiny”: pingwin na logowaniu, przy zapisie i w przewodniku, scena Antarktydy na ekranach poza aplikacją (`shared/Penguin.tsx`, `shared/Antarctic.tsx`).
 

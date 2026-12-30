@@ -327,7 +327,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       ref={wrap}
       aria-hidden
       data-testid="sea-scene"
-      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : look === "drones" ? "bg-[#0a121c]" : look === "penguins" ? "bg-[#0a1b36]" : "sea-pencil bg-[#17608f]"} ${className ?? ""}`}
+      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : look === "drones" ? "bg-[#0a121c]" : look === "penguins" ? "bg-[#0a1b36]" : "bg-[#0c1e33]"} ${className ?? ""}`}
       onClick={onClick}
       onPointerMove={onMove}
       onPointerLeave={() => setTip(null)}

@@ -52,18 +52,18 @@ type ArmPhase = "idle" | "hiding" | "showing";
 /** Po tylu milisekundach schowana maczuga wstydliwie wyłącza się z powrotem — jak raczki pieska po dotknięciu. */
 const ARM_PEEK_BACK_MS = 2600;
 
-/** Spójna paleta ośmiornicy wyliczona z jednego odcienia (hsl) — stonowane, pastelowe nasycenia, żeby nie raziła w oczy; odcień losowany raz przy montażu, więc zmienia się z każdym odświeżeniem. */
+/** Paleta kreskówkowej ośmiornicy z jednego odcienia (hsl): przygaszona, spokojna jak płaszcz pingwina. Odcień losowany raz przy montażu, więc zmienia się z każdym odświeżeniem. */
 export function octopusPalette(hue: number) {
   const h = Math.round(((hue % 360) + 360) % 360);
   return {
-    bodyTop: `hsl(${h}, 58%, 85%)`,
-    bodyBottom: `hsl(${h}, 46%, 57%)`,
-    armTop: `hsl(${h}, 52%, 71%)`,
-    armBottom: `hsl(${h}, 44%, 49%)`,
-    cheek: `hsl(${h}, 62%, 61%)`,
-    hand: `hsl(${h}, 54%, 65%)`,
-    sucker: `hsl(${h}, 46%, 91%)`,
-    spot: `hsl(${h}, 44%, 46%)`,
+    bodyTop: `hsl(${h}, 30%, 66%)`,
+    bodyBottom: `hsl(${h}, 30%, 42%)`,
+    armTop: `hsl(${h}, 28%, 54%)`,
+    armBottom: `hsl(${h}, 30%, 36%)`,
+    cheek: `hsl(350, 45%, 68%)`,
+    hand: `hsl(${h}, 28%, 50%)`,
+    sucker: `hsl(${h}, 26%, 84%)`,
+    spot: `hsl(${h}, 30%, 28%)`,
   };
 }
 

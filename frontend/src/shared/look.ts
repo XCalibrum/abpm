@@ -32,8 +32,8 @@ function cached(): Look {
 let current: Look = cached();
 
 /**
- * Styl „ołówek” dla looku `sea`: wspólny filtr SVG (drżąca kreska i przygaszone kolory), do którego odwołuje się
- * `index.css` przy ośmiornicach i płótnach. Atrybut `data-look` na `<html>` włącza go wszędzie naraz.
+ * Styl „ołówek” logowania w looku `sea`: wspólny filtr SVG (drżąca kreska i przygaszone kolory), do którego odwołuje
+ * się `index.css`. Atrybut `data-look` na `<html>` włącza go wszędzie naraz.
  */
 function applyLook(look: Look): void {
   if (typeof document === "undefined") return;
@@ -43,7 +43,7 @@ function applyLook(look: Look): void {
   host.setAttribute("aria-hidden", "true");
   host.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
   // Rysik jak czarny ołówek: tylko kontury (krawędzie koloru i sylwetki), bez wypełnień. Siła krawędzi daje odcień
-  // grafitu. `abpm-pencil` dodatkowo drży (ręka), `abpm-lines` jest samym konturem (duże, animowane płótna).
+  // grafitu, z drżeniem ręki. Używa go statek na ekranie logowania.
   const edges = (slope: number, cut: number, blur: number) =>
     '<feFlood flood-color="#8a8a8a" result="bg"/>' +
     '<feComposite in="SRC" in2="bg" operator="over" result="flat"/>' +
@@ -61,16 +61,7 @@ function applyLook(look: Look): void {
     '<feDisplacementMap in="SourceGraphic" in2="wob" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="SRC"/>' +
     edges(1.1, 0.55, 0.5) +
     '</filter>' +
-    // Małe ośmiornice (do ok. 60 px): ten sam ołówek, ale z mniejszym drżeniem i rozmyciem. Drobiazgi (przyssawki,
-    // plamki) chowa `index.css`, bo zlewały się w ziarnistą plamę.
-    '<filter id="abpm-pencil-small" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">' +
-    '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="wob"/>' +
-    '<feDisplacementMap in="SourceGraphic" in2="wob" scale="1" xChannelSelector="R" yChannelSelector="G" result="SRC"/>' +
-    edges(1.1, 0.55, 0.35) +
-    '</filter>' +
-    '<filter id="abpm-lines" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
-    edges(3, 0.6, 1).replace('in="SRC" in2="bg" operator="over" result="flat"/>', 'in="SourceGraphic" in2="bg" operator="over" result="flat0"/><feGaussianBlur in="flat0" stdDeviation="1.3" result="flat"/>') +
-    '</filter></defs></svg>';
+    '</defs></svg>';
   host.id = "abpm-filters";
   document.body.appendChild(host);
 }

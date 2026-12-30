@@ -2,8 +2,8 @@
 import { EyeStyle, WornAccessory } from "@/modules/agents/Octopus";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
-import { LoginOctopus, realisticPalette } from "@/modules/shell/LoginOctopus";
-import { SEA_HUE } from "./scene/draw";
+import { LoginOctopus, octopusPalette } from "@/modules/shell/LoginOctopus";
+import { SEA_HUE } from "@/shared/calm";
 import type { OctoState } from "./scene/model";
 
 /** Układ rysunku `Octopus` (dodatki i oczy wykonawcy) przeniesiony na oczy ośmiornicy z ekranu logowania. */
@@ -25,12 +25,12 @@ function Damage() {
 }
 
 /**
- * Ośmiornica Zatoki: ta sama realistyczna, co na ekranie logowania, w odcieniu koloru agenta. Dodatek i oczy
+ * Ośmiornica Zatoki: kreskówkowa, płaska jak pingwiny, w przygaszonym w odcieniu koloru agenta. Dodatek i oczy
  * wykonawcy, uderzenie macką w statek i obrażenia, gdy agent kończy ostatnie zadanie.
  */
 export function SeaOctopus({ color, accessory = "none", eyes = "normal", strike, state, dying, slap = false }: { color: AvatarColor; accessory?: OctopusAccessory; eyes?: OctopusEyes; strike?: { x: number; y: number; key: number }; state: OctoState; dying: boolean; slap?: boolean }) {
   const hue = SEA_HUE[color];
-  const c = realisticPalette(hue);
+  const c = octopusPalette(hue);
   const right = (strike?.x ?? 0) >= 0;
   const from = { x: right ? 162 : 78, y: 80 };
   const to = strike ? { x: 120 + strike.x, y: 66 + strike.y } : from;
@@ -38,7 +38,6 @@ export function SeaOctopus({ color, accessory = "none", eyes = "normal", strike,
   return (
     <div className={`sea-octo ${motion}`}>
       <LoginOctopus
-        realistic
         still
         hue={hue}
         mood={dying ? "oops" : state === "aiming" ? "look-down" : "idle"}

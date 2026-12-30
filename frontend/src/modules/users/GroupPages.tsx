@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Trash2, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -107,6 +108,7 @@ export function GroupPage() {
     }
   };
 
+  useAssistantForm(loaded ? { fields: [textField("name", t("group.name"), name, setName, { required: true }), textField("description", t("group.description"), description, setDescription)] } : null);
   if (!loaded) return errors.length ? <Alert>{errors[0]}</Alert> : null;
   return (
     <>

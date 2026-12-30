@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.12.0 (2026-12-30)
+- `AssistantPanel` ma `extra(runId)`: treść pod odpowiedzią (w czacie na ekranie odczyty i koszt).
+
 ## 0.11.0 (2026-12-30)
 - Styl „Pingwiny”: pingwin przy zadaniu i w edytorze procesu.
 

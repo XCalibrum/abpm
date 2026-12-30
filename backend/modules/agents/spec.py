@@ -95,7 +95,7 @@ BUILDER_PERMISSIONS: dict[str, str] = {
 BUILTIN_DESCRIPTION = (
     "Grupy narzędzi wbudowanych: files_read, files_write, shell, web, mail, graphics, library, view oraz komendy lokalne w postaci cmd:<id> (lista komend jest w Ustawienia → System, definiuje ją administrator). Agent z tym skillem dostaje je automatycznie. Grupę shell i komendy cmd:<id> nadaje skillowi tylko administrator. "
     "Przy agencie openai-compatible działają tylko files_read, files_write i shell (bez web). Grupa mail daje narzędzie send_email, które wysyła wiadomość przez konto SMTP systemu (odbiorcy, DW, UDW, temat, treść). Grupa graphics pozwala rysować obrazki i wykresy jako pliki SVG w jednym, wspólnym stylu firmy. "
-    "Grupa view (Obsługa ekranu) pozwala agentowi w czacie na ekranie XBPM czytać i filtrować listy (rekordy obiektów, agenci, procesy, przebiegi, zadania i pozostałe), wypełniać formularz rekordu oraz dodawać, zmieniać i usuwać rekordy z prawami rozmawiającej osoby. Poza czatem na ekranie nic nie daje."
+    "Grupa view (Obsługa ekranu) pozwala agentowi w czacie na ekranie XBPM czytać i filtrować listy (rekordy obiektów, agenci, procesy, przebiegi, zadania i pozostałe), wypełniać formularze i ekrany szczegółów, czytać przebieg, strony i ustawienia oraz dodawać, zmieniać i usuwać rekordy z prawami rozmawiającej osoby. Poza czatem na ekranie nic nie daje."
 )
 BUILDER_DESCRIPTION = (
     "Zakresy Budowania w XBPM: services, mcp, skills, knowledge, agents, processes, triggers, objects, pages, guides, packages. Agent z tym skillem tworzy "

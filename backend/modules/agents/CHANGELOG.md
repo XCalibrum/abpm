@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.25.2 (2026-12-30)
+- Opis grupy `view` obejmuje formularze, ekrany szczegółów, strony i ustawienia.
+
 ## 0.25.1 (2026-12-29)
 - Opis grupy narzędzi „Obsługa ekranu” obejmuje wszystkie listy.
 

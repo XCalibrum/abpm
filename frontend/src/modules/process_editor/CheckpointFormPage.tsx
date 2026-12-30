@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -43,6 +44,7 @@ function CheckpointForm({ process, point, save, saveErrors, notice, touch }: { p
   const lane = process.spec.pools.find((p) => !p.system && p.agent_id);
   const agent = useAgent(draft.agent_id ?? lane?.agent_id ?? null);
 
+  useAssistantForm({ fields: [textField("title", t("checkpoint.title"), draft.title, (title) => set({ title: title.slice(0, 160) })), textField("instructions", t("checkpoint.instructions"), draft.instructions, (instructions) => set({ instructions: instructions.slice(0, 20000) }))] });
   const submit = async () => {
     setBusy(true);
     // linię można w tym czasie przesunąć na schemacie: zapisujemy ustawienia, położenie zostaje świeże

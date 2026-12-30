@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -228,6 +229,11 @@ export function ServiceOperationFormPage() {
   };
 
   const shownService = useLocalized(service ? `service:${service.id}:name` : null, service?.name ?? "");
+  useAssistantForm(
+    service && !isBroker(service)
+      ? { fields: [textField("title", t("svc.operation.title"), title, setTitle, { required: true }), textField("description", t("svc.operation.description"), description, setDescription)] }
+      : null,
+  );
   if (!service) return errors.length ? <Alert>{errors[0]}</Alert> : null;
   const vars = pathVars(path);
   const onPathChange = (next: string) => {

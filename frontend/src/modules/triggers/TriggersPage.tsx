@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { flagField, textField, useAssistantForm } from "@/shared/assistantForm";
 import type { AuditInfo } from "@/modules/design_system";
 import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Users, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type MouseEvent, type ReactNode } from "react";
@@ -494,6 +495,19 @@ export function TriggerFormPage() {
     <div className="flex !min-w-0 !flex-none items-center rounded-lg border border-border px-3 py-2">
       <Switch checked={enabled} onChange={setEnabled} label={t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled")} />
     </div>
+  );
+  // autoryzacja, adresy i poświadczenia zostają przy człowieku
+  useAssistantForm(
+    editing && (!audit || audit.kind === "page")
+      ? null
+      : {
+          fields: [
+            textField("name", t("trigger.name"), name, setName, { required: true }),
+            !isForm(kind) && kind !== "page" && textField("event_name", t("trigger.event"), eventName, setEventName),
+            !!enabledOnTop && flagField("enabled", t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled"), enabled, setEnabled),
+            scheduled(kind) && textField("cron", t("trigger.schedule.cron"), cron, setCron, { hint: "cron: minuta godzina dzień miesiąc dzień_tygodnia" }),
+          ],
+        },
   );
   /** Dostęp z zewnątrz: w „Konfiguracji”, a w usługach bez sekcji na końcu. */
   const switches = (hasAddress(kind) || isForm(kind)) && bridge.enabled && <Switch checked={external} onChange={setExternal} label={t("trigger.external")} />;

@@ -37,6 +37,7 @@ export const UNTRANSLATED: readonly string[] = [
   "public/form/:token",
   "public/page/:token",
   "public/page/:token/:pageId",
+  "public/x/:addonId/:token",
   // kiosk: adres musi zostać w zakresie aplikacji zainstalowanej na tablecie
   "kiosk/:kid",
   "kiosk/:kid/:pageId",
@@ -285,6 +286,7 @@ export const ROUTES: readonly RouteEntry[] = [
   r("config/triggers/:serviceId/hook", "edytuje/adres-wyzwalacza/:serviceId", "editing/trigger-address/:serviceId", { kinds: TRIGGER }),
   r("config/triggers/:serviceId/events", "przegladam/zdarzenia-wyzwalacza/:serviceId", "browsing/trigger-events/:serviceId", { kinds: TRIGGER }),
   r("config/triggers/:serviceId/test", "testuje/wyzwalacz/:serviceId", "testing/trigger/:serviceId", { kinds: TRIGGER }),
+  r("config/triggers/:serviceId/guests", "przegladam/gosci-wyzwalacza/:serviceId", "browsing/trigger-guests/:serviceId", { kinds: TRIGGER }),
   r("config/triggers/:serviceId/devices", "przegladam/urzadzenia-strony/:serviceId", "browsing/page-devices/:serviceId", { kinds: TRIGGER }),
   r("config/triggers/:serviceId/devices/new", "dodaje/urzadzenie-strony/:serviceId", "adding/page-device/:serviceId", { kinds: TRIGGER }),
   r("config/triggers/:serviceId/devices/:deviceId", "lacze/urzadzenie/:deviceId/strony/:serviceId", "pairing/device/:deviceId/of-page/:serviceId", { kinds: TRIGGER }),

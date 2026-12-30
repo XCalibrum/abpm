@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { useAssistantList } from "@/shared/assistantList";
+import { outline } from "@/shared/outline";
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
 import { Bot, Cloud, Puzzle, Library, ShieldQuestion, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal, Zap } from "lucide-react";
@@ -115,6 +117,18 @@ export function SettingsPage() {
     { value: "system", label: t("settings.system"), icon: Server },
   ];
 
+  // czat na ekranie widzi sekcje i listy otwartej zakładki, przełącza zakładki, ale ustawień nie zmienia
+  useAssistantList(
+    apiClientId || commandId || (tab === "languages" && params.get("lang") === "new")
+      ? null
+      : {
+          params: [
+            { key: "tab", label: t("view.param.tab"), value: tab, options: tabs.map((x) => ({ value: x.value, label: String(x.label) })), set: (v: string) => setParams(v === "cli" ? {} : { tab: v }, { replace: true }) },
+            tab === "cli" && { key: "cli", label: "CLI", value: cliTab, options: CLI_TABS.map((c) => ({ value: c, label: c })), set: (v: string) => setParams({ cli: v }, { replace: true }) },
+          ],
+          outline: () => outline(),
+        },
+  );
   const pane = { items, errors, save };
   const num = (key: string) => String(items[key]?.value ?? "");
   const saveInt = (key: string) => (value: string) => void save(key, Number.parseInt(value, 10));

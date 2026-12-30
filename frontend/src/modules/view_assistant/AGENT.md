@@ -4,6 +4,12 @@ Czat z agentem na każdym ekranie. Ekran, na którym agent ma coś zmieniać, wo
 (bez wartości poufnych), `apply` (tylko widok i formularz, bez zapisu) i `refresh`. Ekran z własnym czatem woła
 `useOwnAssistant`. Zapisy robi serwer (A51), panel je wypisuje i cofa.
 
+## Formularze
+Każdy ekran z `FormPage` woła `useAssistantForm` (`shared/assistantForm.ts`): pola z etykietami, `saves` gdy zmiana
+zapisuje się sama. Hasła, klucze i tokeny tylko z `secret` (bez wartości). `tests/forms.test.tsx` psuje się, gdy nowy
+formularz nie zgłasza pól i nie jest na liście wyjątków. Treść ekranu do czytania (strony, ustawienia) zbiera
+`shared/outline.ts`, a to, czego agent nie ma widzieć, oznacza się `data-private`.
+
 ## Listy
 Każda lista woła `useAssistantList` (`shared/assistantList.ts`): parametry widoku (szukanie, filtry, sortowanie, strona,
 zapisany widok), liczba, elementy strony i adres elementu. `FolderView` robi to sam. Parametry zmieniają wyłącznie

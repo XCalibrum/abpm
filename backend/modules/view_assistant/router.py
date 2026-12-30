@@ -103,6 +103,23 @@ async def report_result(
     await s.commit()
 
 
+class ConfirmIn(BaseModel):
+    accept: bool
+
+
+@router.post("/actions/{action_id}/confirm")
+async def confirm_action(
+    action_id: str,
+    body: ConfirmIn,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Przyciski „Usuń” i „Anuluj” przy usunięciu, które czeka na człowieka."""
+    out = await service.confirm(s, p, action_id, accept=body.accept)
+    await s.commit()
+    return out
+
+
 @router.post("/actions/{action_id}/undo")
 async def undo_change(
     action_id: str,

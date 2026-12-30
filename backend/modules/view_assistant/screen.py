@@ -11,7 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import DomainError
+from app.core.redaction import redact_text
 from modules import objects
+from modules.view_assistant.forms_state import FormState, is_secret_path
 from modules.view_assistant.lists import ListState
 
 #: ekrany z rekordami jednego obiektu (lista i formularz)
@@ -22,7 +24,7 @@ MAX_STATE = 40_000
 class Screen(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["generic", "object_data", "record", "list"] = "generic"
+    kind: Literal["generic", "object_data", "record", "list", "form"] = "generic"
     #: ścieżka kanoniczna XBPM (z parametrami)
     path: str = Field(max_length=500)
     title: str = Field(default="", max_length=200)
@@ -67,7 +69,22 @@ async def sanitize(s: AsyncSession, screen: Screen) -> dict[str, Any]:
             raise DomainError(
                 "view_assistant.bad_list", "Ekran zgłosił listę w złym formacie.", status_code=422
             ) from exc
+        if state["outline"]:
+            state["outline"] = redact_text(state["outline"])
         data.update(object_id="", record_id="", selected=[], state=state)
+        return data
+    if screen.kind == "form":
+        try:
+            form = FormState.model_validate(screen.state)
+        except ValueError as exc:
+            raise DomainError(
+                "view_assistant.bad_form",
+                "Ekran zgłosił formularz w złym formacie.",
+                status_code=422,
+            ) from exc
+        if is_secret_path(screen.path):
+            form = form.hidden()
+        data.update(object_id="", record_id="", selected=[], state=form.cleaned())
         return data
     if screen.kind not in RECORD_KINDS:
         data.update(object_id="", record_id="", selected=[], state={})

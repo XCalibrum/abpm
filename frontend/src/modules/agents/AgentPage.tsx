@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { choiceField, flagField, textField, useAssistantForm } from "@/shared/assistantForm";
 import { BookOpen, Check, FileText, GitBranch, IdCard, ListChecks, MessageSquare, Network, Plus, Sparkles, Target, Terminal, Trash2, Undo2, Unlink, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -785,6 +786,35 @@ export function AgentPage() {
 
   const shownName = useLocalized(agent ? `agent:${agent.id}:name` : null, agent?.name ?? "");
   const shownParent = useLocalized(agent?.parent_id ? `agent:${agent.parent_id}:name` : null, agent?.parent_name ?? "…");
+  // ekran zapisuje od razu, więc agent zmienia tylko opisy i wygląd: bez skilli, narzędzi i uprawnień
+  const spec = agent?.spec;
+  const put = (patch: Partial<AgentSpec>) => current.current && save({ ...current.current, ...patch });
+  const current = useRef<AgentSpec | undefined>(spec);
+  current.current = spec;
+  useAssistantForm(
+    spec
+      ? {
+          saves: true,
+          fields: [
+            textField("name", t("agent.name"), spec.name, (name) => put({ name: name.trim() })),
+            textField("role", t("agent.role"), spec.role, (role) => put({ role })),
+            textField("description", t("agent.description"), spec.description, (description) => put({ description })),
+            textField("goal", t("agent.goal"), spec.goal ?? "", (goal) => put({ goal })),
+            textField("output_template", t("agent.output.template"), spec.output_template, (output_template) => put({ output_template })),
+            ...(["focus", "principle", "on_error"] as const).map((kind) =>
+              textField(`rules_${kind}`, t(`agent.rules.${kind}`), rulesToMarkdown(spec.rules.filter((r) => r.kind === kind).map((r) => r.text)), (md) =>
+                put({ rules: [...(current.current?.rules ?? []).filter((r) => r.kind !== kind), ...markdownToRules(md).map((text) => ({ kind, text }))] as AgentSpec["rules"] }),
+              ),
+            ),
+            choiceField("effort", t("agent.effort"), spec.effort ?? "default", [{ value: "default", label: t("agent.effort.default") }, ...EFFORTS.map((e) => ({ value: e, label: t(`agent.effort.${e}`) }))], (v) => put({ effort: v === "default" ? null : (v as Effort) })),
+            choiceField("memory_mode", t("agent.memory"), spec.memory_mode, (["remember", "forget"] as const).map((v) => ({ value: v, label: t(`agent.memory.${v}`) })), (v) => put({ memory_mode: v as AgentSpec["memory_mode"] })),
+            flagField("desktop", t("agent.desktop"), spec.desktop === true, (desktop) => put({ desktop })),
+            flagField("mobile", t("agent.mobile"), spec.mobile === true, (mobile) => put({ mobile })),
+            choiceField("color", t("agent.avatar.color"), spec.avatar.color, COLORS.map((c) => ({ value: c, label: t(`agent.color.${c}`) })), (color) => put({ avatar: { ...current.current!.avatar, color: color as AgentSpec["avatar"]["color"] } })),
+          ],
+        }
+      : null,
+  );
   if (!agent) return error ? <Alert>{error}</Alert> : null;
   const s = agent.spec;
 

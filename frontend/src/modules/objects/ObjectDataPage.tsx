@@ -10,6 +10,7 @@ import { useLocalizedMany } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { useFilterValues } from "./filterValues";
 import { useAssistantView } from "@/modules/view_assistant/screen";
+import { markFields } from "@/shared/agentMarks";
 import { lastView, PAGE_SIZES, pageSize, rememberPageSize, rememberView, type ListView } from "./listViews";
 import { RecordFields } from "./RecordFields";
 import { QuickActionsMenu } from "./QuickActionsMenu";
@@ -369,6 +370,10 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
 
   const back = `${BASE}/${objectId}/data`;
   const secret = useMemo(() => new Set((object?.fields ?? []).filter((f) => f.confidential).map((f) => f.key)), [object]);
+  const marked = useRef<string[]>([]);
+  useEffect(() => {
+    if (marked.current.length) markFields(marked.current);
+  });
   useAssistantView(
     object && loaded
       ? {
@@ -380,9 +385,27 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
           state: { values: Object.fromEntries(Object.entries(values).filter(([k, v]) => !secret.has(k) && v !== "" && v !== undefined)) },
           apply: (op, args) => {
             if (op !== "fill") return { ok: false };
-            setValues((v) => ({ ...v, ...(args.values as Values) }));
-            return { ok: true };
+            const wanted = args.values as Values;
+            const before = Object.fromEntries(Object.keys(wanted).map((k) => [k, values[k]]));
+            setValues((v) => ({ ...v, ...wanted }));
+            const labels = Object.keys(wanted).map((k) => object.fields.find((f) => f.key === k)?.label ?? k);
+            marked.current = [...new Set([...marked.current, ...labels])];
+            markFields(marked.current);
+            return {
+              ok: true,
+              filled: {
+                labels,
+                saves: false,
+                undo: () => {
+                  // czego człowiek od tego czasu nie poprawił sam
+                  setValues((now) => ({ ...now, ...Object.fromEntries(Object.keys(wanted).filter((k) => JSON.stringify(now[k]) === JSON.stringify(wanted[k])).map((k) => [k, before[k]])) }));
+                  marked.current = marked.current.filter((l) => !labels.includes(l));
+                  markFields(marked.current);
+                },
+              },
+            };
           },
+          saved: () => (marked.current = []),
           refresh: (ids) => {
             if (!editing || !ids.includes(recordId)) return;
             api<{ data: Record<string, unknown> }>(`/objects/${objectId}/records/${recordId}`).then(

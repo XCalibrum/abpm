@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { ShareButton } from "./ShareDialog";
 import { Folder, FolderUp, Pencil, Plus, SearchX, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -531,6 +532,7 @@ export function FolderFormPage({ base, scope, titleKey }: { base: string; scope:
       setBusy(false);
     }
   };
+  useAssistantForm({ fields: [textField("name", t("folder.name"), name, setName, { required: true })] });
   return (
     <>
       <FormPage

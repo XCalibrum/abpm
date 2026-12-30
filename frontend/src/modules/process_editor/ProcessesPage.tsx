@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { AlertTriangle, CheckCircle2, Copy, Play, Stethoscope, User, Workflow } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -191,6 +192,7 @@ export function ProcessCreatePage() {
     }
   };
 
+  useAssistantForm({ fields: [textField("name", t("process.name"), name, setName, { required: true }), textField("description", t("process.description"), description, setDescription)] });
   return (
     <FormPage title={t("process.new")} crumbs={[{ label: t("nav.processes"), to: "/processes" }]} cancelTo="/processes" onSubmit={create} submitLabel={t("agent.create")} busy={busy} errors={errors}>
       <InputField label={t("process.name")} value={name} onChange={setName} required error={issues.find((i) => i.path === "name")?.message} />

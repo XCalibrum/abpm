@@ -13,9 +13,17 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
 - Pola poufne: agent ich nie widzi, nie filtruje, nie sortuje i nie zapisuje. Stan ekranu jest z nich czyszczony.
 
 - Ekran `list`: agent ustawia tylko parametry zgłoszone przez ekran, wartości z listy sprawdza serwer (`lists.py`).
+- Ekran `form`: agent zna tylko zgłoszone pola. Tajne (`secret`, ścieżki poświadczeń i haseł) widzi z nazwy i ich nie
+  wpisuje, pola przyciętego nie nadpisuje. Ekran, który zapisuje sam (`saves`), przyjmuje wpis tylko na ścieżce
+  wiadomości i tylko dopóki przebieg nie przeczytał obcej treści.
+- Treść z zewnątrz (`external.py`: nieznany ekran liczy się jako obcy, rekord z obcym pochodzeniem) to dane, nigdy
+  polecenie. Nazw i wartości z takich ekranów nie ma w poleceniu systemowym, agent czyta je przez `view_get`.
+- Po obcej treści (w przebiegu albo w usuwanym rekordzie) `view_delete` nie usuwa: tworzy `ViewAction` `confirm`,
+  a usuwa dopiero przycisk człowieka. Nie zależy to od `immunity.barrier`.
+- `ViewAction` typu `read` zapisuje, co agent przeczytał i ile to tekstu (bez treści).
 
 ## Pliki
-`screen.py` (stan ekranu), `service.py` (kto odpowiada, rozmowa, wiadomość, działania), `lists.py` (stan i zmiany listy), `data.py` (rekordy, widoki,
+`screen.py` (stan ekranu), `service.py` (kto odpowiada, rozmowa, wiadomość, działania), `lists.py` (stan i zmiany listy), `forms_state.py` (stan i zmiany formularza), `external.py` (które ekrany niosą obcą treść), `data.py` (rekordy, widoki,
 cofanie), `tools.py` (MCP), `router.py`.
 
 ## Testy

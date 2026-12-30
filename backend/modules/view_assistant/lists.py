@@ -45,6 +45,8 @@ class ListState(_Strict):
     total: int | None = None
     items: list[Item] = Field(default_factory=list, max_length=50)
     open: str = Field(default="", max_length=200)
+    #: treść widocznych sekcji ekranu (ustawienia, strona dla oglądającego): to, co widzi człowiek, bez haseł
+    outline: str = Field(default="", max_length=20_000)
 
 
 def _value(param: dict[str, Any], raw: Any) -> str | int | bool | None:

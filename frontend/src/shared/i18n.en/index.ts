@@ -143,6 +143,7 @@ export const EN: Record<string, string> = {
   "log.kind.agent": "Agent run",
   "log.kind.text_assist": "Text assistance",
   "log.kind.process_ai": "Data prepared by AI in a process",
+  "log.kind.addon_talker": "Conversation in Talker",
   "log.kind.designer": "Form building help",
   "run.filter_process": "Process",
   "run.filter_process_all": "All processes",

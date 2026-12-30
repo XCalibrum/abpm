@@ -181,6 +181,7 @@ const PL: Record<string, string> = {
   "log.kind.agent": "Uruchomienie agenta",
   "log.kind.text_assist": "Pomoc przy tekście",
   "log.kind.process_ai": "Dane przygotowane przez AI w procesie",
+  "log.kind.addon_talker": "Rozmowa w Talkerze",
   "log.kind.designer": "Pomoc przy budowaniu formularza",
   "run.filter_process": "Proces",
   "run.filter_process_all": "Wszystkie procesy",

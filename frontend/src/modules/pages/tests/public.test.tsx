@@ -84,6 +84,23 @@ describe("Strony: link publiczny", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/trigger-services")?.body).toEqual({ name: "Oferta", kind: "page", event_name: "", config: { page_id: "p1" } }));
   });
 
+  it("dostęp dla zalogowanych chowa to, co dotyczy gości, i niczego sam nie udostępnia", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/s1": () => ({ json: { id: "s1", name: "Oferta", kind: "page", page_id: "p1", event_name: "", enabled: false, config: {} } }),
+      "GET /trigger-services/s1/public": () => ({ json: state() }),
+      "PUT /trigger-services/s1/public": () => ({ json: state({ enabled: true, login_required: true, path: "/public/page/abc" }) }),
+    });
+    renderApp(<App />, { route: "/config/triggers/s1" });
+    await user.click(await screen.findByRole("radio", { name: "Zalogowani w XBPM" }));
+    for (const hidden of ["Twoje strony (ramka i paczka)", "Paczka na własny serwer", "Co zobaczy i co zrobi gość", "Strona: Oferta"]) expect(screen.queryByRole("region", { name: hidden })).toBeNull();
+    expect(screen.getByRole("link", { name: "Uprawnienia strony" })).toHaveAttribute("href", "/config/pages/p1/share");
+    await user.click(screen.getByRole("switch", { name: "Włączona" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ enabled: true, login_required: true, guest_required: false, external: false, origins: [], pages: {} }));
+  });
+
   it("zmiana na stronie od ostatniej zgody jest widoczna na ekranie usługi", async () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),

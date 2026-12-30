@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Usługa „Strona” (`/config/triggers/:serviceId`): „Włączona” (link publiczny działa), zgoda na to, co widzi i robi gość, lista adresów
  *  ramki, paczka i urządzenia. Do edytora stron prowadzi tylko odnośnik. */
-import { Copy, ExternalLink, Globe, Plus, RefreshCw, Tablet, Trash2, X } from "lucide-react";
+import { Copy, ExternalLink, Globe, Plus, RefreshCw, Tablet, Trash2, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, FormPage, IconField, InputField, LinkButton, Modal, ProgressIndicator, Segmented, Switch, TileIcon } from "@/modules/design_system";
@@ -44,6 +44,8 @@ export interface Publication {
   /** adres XBPM dla paczki wskazany przez serwer, pusty = adres przeglądarki */
   package_address?: string;
   pages: PublicPageState[];
+  /** ile tabletów ma strona: korzystają z wyboru elementów także przy dostępie tylko dla zalogowanych */
+  devices?: number;
 }
 /** wybór właściciela: strony udostępnione, elementy pokazywane i włączone działania (`strona/element`) */
 interface Choice {
@@ -233,6 +235,9 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
       setAsking(null);
     }
   };
+  /** zalogowani oglądają stronę w XBPM według swoich uprawnień, więc wybór dla gości dotyczy wtedy tylko tabletów */
+  const internal = access === "login";
+  const choosing = !internal || (state?.devices ?? 0) > 0;
   const save = () =>
     run(async () => {
       if (name !== savedName) {
@@ -241,7 +246,8 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
       }
       return api<Publication>(`${base}/public`, {
         method: "PUT",
-        body: { enabled, login_required: access === "login", guest_required: access === "guest", external, origins, pages: grantsOf(state as Publication, choice) },
+        // ukryty wybór zostaje taki, jaki był zapisany, nic nie zaznacza się samo
+        body: { enabled, login_required: internal, guest_required: access === "guest", external: !internal && external, origins, pages: choosing ? grantsOf(state as Publication, choice) : (state as Publication).path ? grantsOf(state as Publication, choiceOf(state as Publication)) : {} },
       });
     });
   const remove = async () => {
@@ -280,7 +286,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
       title={savedName}
       crumbs={[{ label: t("nav.triggers"), to: "/config/triggers" }]}
       cancelTo={back}
-      onSubmit={() => (enabled ? setAsking("save") : void save())}
+      onSubmit={() => (enabled && !internal ? setAsking("save") : void save())}
       busy={busy}
       errors={errors}
       extraActions={
@@ -321,16 +327,30 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
                 </LinkButton>
               </div>
             </div>
-            {staleCount(state) > 0 && <Alert>{t("pages.public.stale", { count: staleCount(state) })}</Alert>}
+            {choosing && staleCount(state) > 0 && <Alert>{t("pages.public.stale", { count: staleCount(state) })}</Alert>}
             {!root.published && <Alert>{t("pages.public.unpublished")}</Alert>}
-            <Segmented label={t("pages.public.access")} value={access} onChange={setAccess} options={(["open", "login", "guest"] as const).map((v) => ({ value: v, label: t(`pages.public.access.${v}`) }))} />
+            <div className="space-y-1">
+              <span className="block text-sm text-muted" aria-hidden>
+                {t("pages.public.access")}
+              </span>
+              <Segmented label={t("pages.public.access")} value={access} onChange={setAccess} options={(["open", "login", "guest"] as const).map((v) => ({ value: v, label: t(`pages.public.access.${v}`) }))} />
+            </div>
+            {internal && (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm text-muted">{t("pages.public.internal")}</p>
+                <LinkButton to={`/config/pages/${service.page_id}/share`} variant="ghost">
+                  <Users size={14} aria-hidden />
+                  {t("pages.public.internal_shares")}
+                </LinkButton>
+              </div>
+            )}
             {access === "guest" &&
               (state.guest_required ? (
                 <LinkButton to={`/config/triggers/${service.id}/guests`}>{t("trigger.guests")}</LinkButton>
               ) : (
                 <p className="text-xs text-muted">{t("trigger.guests.after_save")}</p>
               ))}
-            {state.bridge && <Switch checked={external} onChange={setExternal} label={t("pages.public.external")} info={t("pages.public.external_hint")} />}
+            {!internal && state.bridge && <Switch checked={external} onChange={setExternal} label={t("pages.public.external")} info={t("pages.public.external_hint")} />}
             {url && state.enabled && (
               <>
                 <CopyRow label={t("pages.public.url")} value={url} />
@@ -346,7 +366,8 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
                 </div>
               </>
             )}
-            {state.pages.map((p, i) => (
+            {choosing && internal && <p className="text-sm text-muted">{t("pages.public.for_devices")}</p>}
+          {choosing && state.pages.map((p, i) => (
               <Card key={p.id} title={t(i === 0 ? "pages.public.page" : "pages.public.subpage", { name: p.name })} collapseKey={`page.public.p.${p.id}`}>
                 <div className="space-y-3">
                   {i > 0 && <Switch checked={!!choice.pages[p.id]} onChange={(on) => setChoice((c) => ({ ...c, pages: { ...c.pages, [p.id]: on } }))} label={t("pages.public.include")} ariaLabel={`${t("pages.public.include")}: ${p.name}`} />}
@@ -387,7 +408,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
                 </div>
               </Card>
             ))}
-            <Card title={t("pages.public.summary")} collapseKey="page.public.summary">
+            {choosing && <Card title={t("pages.public.summary")} collapseKey="page.public.summary">
               {summary.length ? (
                 <ul className="list-disc space-y-1 pl-5 text-sm">
                   {summary.map((line, i) => (
@@ -399,15 +420,15 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
               ) : (
                 <p className="text-sm text-muted">{t("pages.public.sum_nothing")}</p>
               )}
-            </Card>
-            <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
+            </Card>}
+            {!internal && <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
               <div className="space-y-3">
                 <p className="text-sm text-muted">{t("pages.public.origins")}</p>
                 <Origins value={origins} onChange={setOrigins} />
                 {url && state.enabled && state.origins.length > 0 && <CopyRow label={t("pages.public.code")} value={embedCode(url, root.name)} />}
               </div>
-            </Card>
-            <PackageCard key={state.path ?? ""} state={state} name={root.name} />
+            </Card>}
+            {!internal && <PackageCard key={state.path ?? ""} state={state} name={root.name} />}
             <Card title={t("pages.devices.list")} info={t("pages.devices.consent_info")} collapseKey="page.public.devices">
               <LinkButton to={`/config/triggers/${service.id}/devices`} variant="ghost">
                 <Tablet size={14} aria-hidden />
@@ -417,7 +438,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
           </div>
         </Card>
       )}
-      <ConfirmDialog open={asking === "save"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.confirm_title")} message={`${t(access === "login" ? "pages.public.confirm_login" : access === "guest" ? "pages.public.confirm_guest" : "pages.public.confirm")} ${summary.length ? summary.join(" ") : t("pages.public.sum_nothing")}`} confirmLabel={t("pages.public.confirm_ok")} onConfirm={save} />
+      <ConfirmDialog open={asking === "save"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.confirm_title")} message={`${t(access === "guest" ? "pages.public.confirm_guest" : "pages.public.confirm")} ${summary.length ? summary.join(" ") : t("pages.public.sum_nothing")}`} confirmLabel={t("pages.public.confirm_ok")} onConfirm={save} />
       <ConfirmDialog open={asking === "rotate"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.rotate")} message={t("pages.public.rotate_confirm")} confirmLabel={t("pages.public.rotate")} onConfirm={() => run(() => api<Publication>(`${base}/public/rotate`, { method: "POST" }))} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("pages.public.delete_confirm", { name: savedName })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </FormPage>

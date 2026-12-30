@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.27.0 (2026-12-30)
+- Link „tylko dla zalogowanych”: z sesją odpowiedź to `internal_page` (zalogowany ogląda stronę w XBPM według swoich uprawnień), trasy danych publicznego API zwracają `pages.internal`. Wybór elementów dotyczy wtedy tylko tabletów.
+
 ## 0.26.0 (2026-12-29)
 - Strona publiczna „Gość z kodem” (`guest_required`, migracja `0142`): trasy `…/guest/code|login|logout`, port `PageGuests`, ekran z kodem także w paczce i na tablecie.
 - Parametry `_guest` i `_guest_email` w filtrach i `prefill`: rekord i adres zalogowanego gościa wstawia serwer, bez gościa element nic nie pokazuje.

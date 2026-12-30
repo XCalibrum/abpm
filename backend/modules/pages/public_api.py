@@ -182,7 +182,8 @@ async def _enter(
             raise DomainError(
                 "auth.required", "Zaloguj się, żeby zobaczyć stronę.", status_code=401
             )
-        actor = user.user_id
+        # zalogowany ogląda stronę w XBPM, według swoich uprawnień, a nie wyboru dla gości
+        raise DomainError("pages.internal", "Otwórz stronę w XBPM.", status_code=409)
     pages = await publication.shown_pages(s, pub)
     page = await s.get(Page, page_id) if page_id in pages and pub.page_id in pages else None
     if page is None:
@@ -254,15 +255,18 @@ def _localize(c: dict[str, Any], scope: str, found: dict[str, str]) -> None:
 async def open_publication(
     token: str, request: Request, lang: str = "", s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    """Strona główna publikacji. Z logowaniem i bez sesji odpowiedź ma tylko nazwę i ``needs_login``."""
+    """Strona główna publikacji. Z logowaniem bez sesji odpowiedź ma nazwę i ``needs_login``, a z sesją
+    ``internal_page``: zalogowany przechodzi na stronę w XBPM."""
     pub = await _publication(request, s, token)
     pages = await publication.shown_pages(s, pub)
     page = await s.get(Page, pub.page_id) if pub.page_id in pages else None
     if page is None:
         raise NotFound("strona", "-")
     device = _device(request)
-    if device is None and pub.login_required and await _user(request, s) is None:
-        return {"name": page.name, "needs_login": True}
+    if device is None and pub.login_required:
+        if await _user(request, s) is None:
+            return {"name": page.name, "needs_login": True}
+        return {"name": page.name, "needs_login": False, "internal_page": pub.page_id}
     guest = None
     if pub.guest_required and (guest := await _visitor(request, s, pub)) is None:
         gate: dict[str, Any] = {

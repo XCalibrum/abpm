@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.28.0 (2026-12-30)
+- Link „Zalogowani w XBPM” prowadzi na stronę w XBPM (uprawnienia strony), publiczne API nie wydaje mu danych. Usługa chowa wtedy wybór dla gości, ramkę i paczkę. Wybór elementów zostaje tylko dla stron z tabletami. Przełącznik dostępu ma podpis „Dostęp”.
+
 ## 0.27.1 (2026-12-30)
 - Stronę usługi „Strona” widać jak „Proces do uruchomienia” w formularzu: pole z nazwą i ikona otwierająca stronę.
 - „Pobierz paczkę” działa od pierwszego zapisu usługi. To, czego paczce jeszcze brakuje, jest ostrzeżeniem, nie blokadą.

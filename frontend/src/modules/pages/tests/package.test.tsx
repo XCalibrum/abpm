@@ -24,7 +24,6 @@ describe("Strony: paczka na własny serwer", () => {
 
   it.each([
     [{ enabled: false }, "Paczka zacznie działać, gdy włączysz usługę i zapiszesz."],
-    [{ login_required: true }, /Przy dostępie „Tylko zalogowani”/],
     [{ origins: [] }, "Paczka zacznie działać, gdy dodasz wyżej adres swojego serwera i zapiszesz."],
     [{}, "Na stronie https ta paczka nie zadziała, bo łączy się z adresem http."],
   ])("ostrzega, ale pozwala pobrać: %j", (extra, reason) => {

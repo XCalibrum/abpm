@@ -489,6 +489,10 @@ async def test_disable_new_link_login_bridge_and_limits(client, container, clini
     assert gate == {"name": "Rezerwacja", "needs_login": True}
     assert (await client.get(_url(fresh, root, "lista", "data"))).status_code == 401
     monkeypatch.setattr(container.settings, "auth_enabled", False)
+    # zalogowany idzie na stronę w XBPM, publiczne API nie daje mu danych z wyboru dla gości
+    inside = (await client.get(f"/api/public-pages/{fresh}")).json()
+    assert inside == {"name": "Rezerwacja", "needs_login": False, "internal_page": root}
+    assert (await client.get(_url(fresh, root, "lista", "data"))).status_code == 409
 
     await _enable(client, root)
     monkeypatch.setattr(public_api, "_reads", type(public_api._reads)(2, 60.0))

@@ -273,6 +273,13 @@ async def preview(s: AsyncSession, page_id: str) -> dict[str, Any]:
         "origins": list(pub.origins) if pub else [],
         "path": path_of(pub) if pub else None,
         "pages": pages,
+        #: tablety korzystają z wyboru elementów także wtedy, gdy link jest tylko dla zalogowanych
+        "devices": int(
+            await s.scalar(
+                select(func.count()).select_from(PageDevice).where(PageDevice.page_id == page_id)
+            )
+            or 0
+        ),
     }
 
 
@@ -374,15 +381,13 @@ async def state(s: AsyncSession, page_id: str) -> dict[str, Any]:
     view = await preview(s, page_id)
     page = await service.get(s, page_id)
     stale = 0
-    if view["path"]:
+    # zalogowani bez tabletów nie korzystają z wyboru elementów, więc nie ma czego potwierdzać
+    if view["path"] and (view["devices"] or not view["login_required"]):
         for row in view["pages"]:
             if row["included"]:
                 stale += sum(
                     1 for c in row["components"] if c["changed"] or (c["static"] and not c["on"])
                 )
-    devices = await s.scalar(
-        select(func.count()).select_from(PageDevice).where(PageDevice.page_id == page_id)
-    )
     return {
         "enabled": view["enabled"],
         "name": page.name,
@@ -390,7 +395,7 @@ async def state(s: AsyncSession, page_id: str) -> dict[str, Any]:
         "login_required": view["login_required"],
         "guest_required": view["guest_required"],
         "stale": stale,
-        "devices": int(devices or 0),
+        "devices": view["devices"],
     }
 
 

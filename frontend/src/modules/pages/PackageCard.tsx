@@ -24,7 +24,6 @@ export function PackageCard({ state, name }: { state: Publication; name: string 
     ? ["need_save"]
     : [
         !state.enabled && "need_link",
-        state.login_required && "need_guest",
         !state.origins.length && "need_origin",
         url.startsWith("http:") && state.origins.some((o) => o.startsWith("https:")) && "mixed",
       ].filter((w): w is string => !!w);

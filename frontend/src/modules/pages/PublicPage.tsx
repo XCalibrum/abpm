@@ -2,7 +2,7 @@
 /** Strona publiczna (`/public/page/:token`): bez menu aplikacji, na własnym API gościa. Pokazuje tylko to, co serwer
  *  oddał jako zatwierdzone przez właściciela. */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams, Navigate, useLocation } from "react-router-dom";
 import { Alert, Card, NoAiAssist, ProgressIndicator } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { CompanyLogo } from "@/modules/shell/CompanyLogo";
@@ -23,6 +23,8 @@ import { RecordSections, type RecordField, type RecordSection } from "./RecordSe
 export interface PublicView {
   name: string;
   needs_login: boolean;
+  /** link tylko dla zalogowanych: z sesją przechodzi się na tę stronę w XBPM */
+  internal_page?: string;
   needs_guest?: boolean;
   can_send?: boolean;
   guest?: { email: string; name: string };
@@ -135,6 +137,7 @@ export function PublicPagePage() {
   const t = useT();
   const locale = useLocale();
   const { token = "", pageId = "" } = useParams();
+  const location = useLocation();
   const { user } = useCurrentUser();
   const [found, setFound] = useState<{ key: string; view: PublicView } | null>(null);
   const [missing, setMissing] = useState(false);
@@ -148,7 +151,7 @@ export function PublicPagePage() {
     const get = (from: string) => api<PublicView>(`${from}?lang=${encodeURIComponent(locale)}`);
     get(path)
       // podstrona bez sesji gościa pokazuje ten sam ekran z kodem co strona główna
-      .catch((e: unknown) => (e instanceof ApiError && e.code === "guests.required" ? get(`/public-pages/${token}`) : Promise.reject(e)))
+      .catch((e: unknown) => (e instanceof ApiError && (e.code === "guests.required" || e.code === "pages.internal") ? get(`/public-pages/${token}`) : Promise.reject(e)))
       .then(
         (view) => setFound({ key: `${token}/${pageId}`, view }),
         () => setMissing(true),
@@ -160,6 +163,7 @@ export function PublicPagePage() {
     if (view?.name) document.title = view.name;
   }, [view?.name]);
   if (view?.needs_login) return <LoginPage />;
+  if (view?.internal_page) return <Navigate to={{ pathname: `/pages/${pageId || view.internal_page}`, search: location.search }} replace />;
   const embedded = framed();
   const site = !!view?.page && isSite(view.page.components);
   const switcher = <LocaleSwitcher inline />;

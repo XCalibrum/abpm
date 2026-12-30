@@ -175,6 +175,11 @@ export interface TaintHold {
   tool: string;
   title: string;
   arguments: { argument: string; value: string; sources: { kind: string; name: string }[] }[];
+  /** `delete`: prośba o usunięcie z przebiegu, który czytał dane spoza firmy */
+  kind?: "value" | "delete";
+  status?: "pending" | "approved" | "rejected" | "done";
+  /** co się stało z zatwierdzonym usunięciem */
+  outcome?: string;
   created_at: string;
 }
 
@@ -247,6 +252,8 @@ export interface HumanTask {
   prefill?: Record<string, unknown> | null;
   undecided?: string[] | null;
   final: boolean;
+  /** decyzja „usuń” albo „anuluj” (przebieg czytał dane spoza firmy) */
+  deletion?: boolean;
   /** aplikacje pokazują nowe zadanie jako powiadomienie systemowe */
   notify?: boolean;
   /** podgląd: czy można odrzucić (brak = tak) */

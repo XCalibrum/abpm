@@ -14,6 +14,7 @@ import {
   TileIcon,
   PickerChoiceField,
   type PickerSource,
+  Switch,
 } from "@/modules/design_system";
 import {
   allFields,
@@ -112,6 +113,7 @@ type Properties = {
   description: string;
   error_handling: ErrorHandling;
   error_process_id: string | null;
+  foreign_shell: boolean;
 };
 
 /** Obsługa błędów procesu: domyślna z Ustawień (z nazwą), własny proces albo brak. */
@@ -208,6 +210,7 @@ function PropertiesFields({
     description: process.spec.description,
     error_handling: process.spec.error_handling ?? "default",
     error_process_id: process.spec.error_process_id ?? null,
+    foreign_shell: process.spec.foreign_shell ?? false,
   });
   const set = (patch: Partial<Properties>) => {
     const next = { ...draft, ...patch };
@@ -236,6 +239,7 @@ function PropertiesFields({
         onChange={(description) => set({ description })}
       />
       <ErrorHandlingField process={process} value={draft} onChange={set} />
+      <Switch label={t("process.foreign_shell")} info={t("process.foreign_shell.info")} checked={draft.foreign_shell} onChange={(foreign_shell) => set({ foreign_shell })} />
     </>
   );
 }

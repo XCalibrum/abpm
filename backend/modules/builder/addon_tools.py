@@ -28,6 +28,7 @@ from modules.agents import ResolvedAgentSpec
 from modules.builder import session
 from modules.builder.helpers import actor_for, audit_write, ensure_quota
 from modules.builder.service import is_guide
+from modules.builder.targets import require_session
 
 log = logging.getLogger(__name__)
 
@@ -130,9 +131,11 @@ def _builtin(
             if tool.effect:
                 await ensure_quota(s, grant)
             try:
-                result = await tool.run(
-                    AgentCall(s, actor, await _is_foreign(s, grant.run_id)), args
+                # usunięcie zatwierdzone przez człowieka nie jest już działaniem z obcych danych
+                foreign = grant.id != mcp_gateway.DECIDED_GRANT and await _is_foreign(
+                    s, grant.run_id
                 )
+                result = await tool.run(AgentCall(s, actor, foreign), args)
                 if tool.effect == "create":
                     item_id = str(result["id"])
             except DomainError:
@@ -160,12 +163,24 @@ def _builtin(
                 await s.commit()
             return result
 
+    async def describe(grant: mcp_gateway.Grant, args: dict[str, Any]) -> tuple[str, str]:
+        value = args.get(tool.id_arg)
+        if not isinstance(value, str) or not value or len(value) > 36:
+            raise DomainError("builder.bad_args", f"Podaj „{tool.id_arg}” (tekst).")
+        async with sessionmaker() as s:
+            await actor_for(s, grant)
+            await require_session(s, grant, "Usuwanie")
+            await session.require_owned(s, grant, resource, value, tool.link.replace("{}", value))
+        return f"dodatek {tool.addon_id}: {tool.name} ({value})"[:200], ""
+
     return mcp_gateway.BuiltinTool(
         name=tool.name,
         description=tool.description,
         input_schema=tool.input_schema,
         handler=call,
         read_only=not tool.effect,
+        destructive=tool.effect == "delete",
+        describe=describe if tool.effect == "delete" else None,
     )
 
 

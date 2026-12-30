@@ -18,7 +18,9 @@ class Spy:
     def __init__(self) -> None:
         self.seen: list[tuple[Any, ...]] = []
 
-    async def gate_agent(self, run_id: str, shape: Any, args: dict[str, Any]) -> Gate:
+    async def gate_agent(
+        self, run_id: str, shape: Any, args: dict[str, Any], **_extra: Any
+    ) -> Gate:
         self.seen.append(("call", run_id, shape.name, shape.read_only, args, "gateway"))
         return Gate()
 

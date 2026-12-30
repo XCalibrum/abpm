@@ -110,6 +110,7 @@ API_PREFIX = "/api"
 #: trasy bez logowania, które same sprawdzają token (webhooki, formularze publiczne, OAuth, most)
 PUBLIC_PATHS = (
     "/hooks/",
+    "/immunity/shell/",
     "/soap/",
     "/public-forms/",
     "/public-pages/",

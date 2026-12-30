@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import launcher, local_dirs, world
 from app.core.config import Settings
+from app.core.crypto import shell_hook_key
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, NotFound
 from app.core.nodes import NODE_ID, RENEW_SECONDS, lease_until
@@ -1075,6 +1076,23 @@ class RunManager:
             removed = [x for x in builtin if x not in outside.SEALED_BUILTINS]
             builtin = [x for x in builtin if x in outside.SEALED_BUILTINS]
             servers_off, mcp_refs = len(mcp_refs), []
+        # powłoka przy obcej treści (A46): niezależnie od bariery, chyba że autor procesu pozwoli
+        shell = ""
+        if (watch := self.services.watch) is not None and "Bash" in builtin:
+            try:
+                shell = await watch.shell_policy(s, run.id, builtin)
+            except Exception:
+                # nie da się sprawdzić, czy przebieg czytał obcą treść: bez powłoki
+                log.warning("Powłoka przebiegu %s: nie sprawdzona", run.id, exc_info=True)
+                shell = "removed"
+            if shell == "guard" and spec.runtime != "claude-cli":
+                # bez haka wynik z bramy da się wstrzymać, ale stron WWW i zewnętrznych serwerów MCP nie
+                if mcp_refs or outside.SOURCE_BUILTINS & set(builtin):
+                    shell = "removed"
+                else:
+                    closed = closed or "guard"
+            if shell == "removed":
+                builtin = [x for x in builtin if x != "Bash"]
         refs = [mcp_gateway.ToolRef(t.service_id, t.operation) for t in service_refs]
         tools = await mcp_gateway.tools_for(s, refs)
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
@@ -1183,6 +1201,23 @@ class RunManager:
             system_prompt += await delegation.prompt_hint(s, spec)
         for provider in self.prompt_providers:
             system_prompt += await provider(s, spec, run.id)
+        if shell == "removed":
+            system_prompt += outside.NO_SHELL_HINT
+            audit.record(
+                s,
+                action="immunity.shell_removed",
+                actor_type=audit.ActorType.SYSTEM,
+                target_type="agent",
+                target_id=run.agent_id,
+                run_id=run.id,
+            )
+        shell_hook: tuple[str, str] | None = None
+        if shell == "guard" and spec.runtime == "claude-cli":
+            key = shell_hook_key(self.settings.resolved_secret_key(), run.id)
+            base = self.settings.internal_api_url.rstrip("/")
+            names = ["Bash", "PowerShell", *sorted(outside.SOURCE_BUILTINS)]
+            names += [f"mcp__{server}__.*" for server, _, _ in external]
+            shell_hook = (f"{base}/api/immunity/shell/{run.id}?key={key}", "|".join(names))
         run.barrier = closed or None
         if closed == "sealed":
             audit.record(
@@ -1214,6 +1249,7 @@ class RunManager:
             write_dirs=write_dirs,
             readonly_dirs=readonly_dirs,
             system_prompt_file=prompt_file,
+            shell_hook=shell_hook,
             startup_files=[f for f in (config, prompt_file) if f is not None],
             timeout_seconds=minutes * 60,
             state_dir=self.data_dir / "sessions",

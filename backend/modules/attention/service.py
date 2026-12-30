@@ -61,8 +61,8 @@ async def _keys(s: AsyncSession, tasks: Sequence[HumanTask]) -> dict[str, tuple[
                 split[step] = await _is_split(s, t.run_id, t.step_id)
             if split[step]:
                 continue
-        if human.needs_input(t):
-            continue
+        if human.needs_input(t) or (t.prefill or {}).get("deletion"):
+            continue  # o usunięciu (A46) decyduje się po kolei, nie razem
         shape = [process_id, version, t.step_id, t.kind, t.final, t.allow_reject, t.form]
         raw = json.dumps(shape, sort_keys=True, ensure_ascii=False)
         out[t.id] = (hashlib.sha256(raw.encode()).hexdigest()[:32], name)

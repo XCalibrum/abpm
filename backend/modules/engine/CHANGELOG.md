@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.65.0 (2026-12-30)
+- Przebieg z obcą treścią nie usuwa sam: krok „Wywołaj usługę” z operacją DELETE i prośby agentów o usunięcie dają zadanie właściciela procesu („Usuń” albo „Anuluj”, bez terminu), przebieg czeka i wznawia się po decyzji.
+
 ## 0.64.0 — 2026-12-30
 - Wynik narzędzia MCP bez pola `data` jest dostępny w `tool:<krok>.<narzędzie>.<ścieżka>` (np. nowy plik z X-Reader).
 - Agent bez odczytu plików, ale z serwerem MCP, dostaje ścieżki załączników dla narzędzi.

@@ -119,6 +119,9 @@ RESUME_PROMPT = (
 MAX_REPAIR_RESUMES = 5
 #: krok czeka na zgodę człowieka na obce dane w argumencie sterującym (bariera, A46)
 TAINT_PHASE = "taint"
+#: przebieg z obcą treścią czeka, aż właściciel procesu zdecyduje o usunięciu (A46, niezależnie od bariery)
+DELETE_PHASE = "delete"
+DELETE_CANCELLED = "Anulowano, nie usunięto."
 TAINT_REFUSED = "Człowiek nie zgodził się na wywołanie z danymi spoza firmy."
 TAINT_UNCHECKED = "Bariera nie mogła sprawdzić wywołania, więc zostało wstrzymane."
 TAINT_APPROVED = (
@@ -536,6 +539,10 @@ async def _task_assignees(
 def _task_text(text: str, st: dict[str, Any]) -> str:
     """Tytuł albo treść zadania z wartościami z przebiegu w miejscu wstawek ``{input:…}``."""
     return _TASK_SLOT.sub(lambda m: _value_text(Engine._resolve(m.group(1), st)), text)
+
+
+def watch_of(gateway: services.ServiceGateway | None) -> services.ToolWatch | None:
+    return gateway.watch if gateway is not None else None
 
 
 def _next_target(spec: ProcessSpec, step: Step) -> str | None:
@@ -1548,6 +1555,8 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 await s.commit()
                 return False
             state = run.state or {}
+            asked = state.get("pending") or {}
+            idle_run = not asked and not state.get("lock_wait") and run.world_id is None
             # koniec gałęzi na „Połącz” nie jest zatrzymaniem (robi to przebieg nadrzędny)
             own_end = run.parent_run_id is not None and state.get("join") == step.id
             idle = not state.get("pending") and not state.get("lock_wait")
@@ -1555,6 +1564,20 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 run.status, run.wake_at = "paused", None
                 await s.commit()
                 return False
+        if asked.get("phase") == DELETE_PHASE and not asked.get("own") and "response" in asked:
+            return await self._delete_answered(run_id)
+        watch = watch_of(self.gateway)
+        if idle_run and watch is not None:
+            try:
+                holds = await watch.delete_waiting(run_id)
+            except Exception:
+                # prośby zostają w bazie jako czekające: nic nie jest usuwane, pytanie padnie przy następnym kroku
+                log.warning(
+                    "Prośby o usunięcie przebiegu %s: nie sprawdzone", run_id, exc_info=True
+                )
+                holds = []
+            if holds:
+                return await self._ask_delete(run_id, step, holds, {})
         if (here := world.current()) is not None:
             return await self._advance_in_world(run_id, spec, step, here)
         try:
@@ -2067,8 +2090,20 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
         async with self.sessionmaker() as s:
             run, _spec, st = await self._load(s, run_id)
             waits = (st.get("pending") or {}).get("phase") == HOLD_PHASE
+            decided = dict(st.get("pending") or {})
         if waits:
             return await self._at_effect(run_id, step)
+        #: zatwierdzone usunięcie: kto zdecydował i które prośby
+        approved_by: str | None = None
+        if decided.get("phase") == DELETE_PHASE and "response" in decided:
+            response = decided["response"]
+            approved = response.get("decision") == "approve"
+            assert self.gateway is not None and self.gateway.watch is not None
+            await self.gateway.watch.delete_answer(decided["holds"], approved, response.get("by"))
+            if not approved:
+                return await self._delete_cancelled(run_id, decided["record"], step)
+            approved_by = str(response.get("by"))
+            answer = {"record": decided["record"]}
         async with self.sessionmaker() as s:
             run, _spec, st = await self._load(s, run_id)
             rec = await s.get(StepRun, answer["record"]) if answer else None
@@ -2092,9 +2127,34 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 origin = services.response_mark(svc)
                 shape = services.operation_shape(svc, step.service_operation, op)
                 holds_effect = op.holds() and not step.skip_hold and run.world_id is None
+                #: usunięcie w przebiegu z obcą treścią: decyduje człowiek
+                asks = (
+                    shape.destructive
+                    and run.world_id is None
+                    and join(
+                        provenance.context(st), *provenance.call_args(step, st).values()
+                    ).foreign
+                )
+                version = svc.updated_at.isoformat()
+                if approved_by and version != decided.get("version"):
+                    raise DomainError(
+                        "engine.changed",
+                        "Usługa zmieniła się od czasu prośby o usunięcie, więc nic nie zostało usunięte.",
+                    )
+                if approved_by:
+                    await self._may_delete(s, approved_by, svc)
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
-        if not failure:
+        if not failure and asks and not approved_by and watch_of(self.gateway) is not None:
+            watch = watch_of(self.gateway)
+            assert watch is not None and step.service_operation
+            mark = join(provenance.context(st), *provenance.call_args(step, st).values())
+            hold = await watch.step_delete(
+                run_id, rec_id, shape, args, mark, step.service_operation
+            )
+            own = {"own": True, "record": rec_id, "version": version}
+            return await self._ask_delete(run_id, step, [hold], own)
+        if not failure and not approved_by:
             gate = await self._watch_call(run_id, rec_id, step, st, shape, args)
             if gate is None:
                 failure = TAINT_UNCHECKED
@@ -2120,8 +2180,8 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                         step.service_id,
                         step.service_operation,
                         args,
-                        actor_type=audit.ActorType.SYSTEM,
-                        actor_id=None,
+                        actor_type=audit.ActorType.USER if approved_by else audit.ActorType.SYSTEM,
+                        actor_id=approved_by,
                         run_id=run_id,
                         step_run_id=rec_id,
                         hold_id=hold_id,
@@ -2129,6 +2189,11 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             except DomainError as exc:
                 failure = f"{exc.message} " + "; ".join(i.message for i in exc.issues[:5])
             else:
+                if approved_by:
+                    watch = watch_of(self.gateway)
+                    assert watch is not None
+                    status = f"status {result.get('status')}"
+                    await watch.delete_step_done(decided["holds"], status)
                 if result.get("held"):
                     return await self._at_effect(run_id, step)
                 return await self._service_done(run_id, rec_id, step, args, result, origin, warning)
@@ -2228,6 +2293,107 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             "approved": approved,
             "message": f"{TAINT_REFUSED} {note}".strip(),
         }
+
+    # ---------------------------------------------------------------- usuwanie przy obcej treści
+
+    async def _ask_delete(
+        self, run_id: str, step: Step, holds: list[str], extra: dict[str, Any]
+    ) -> bool:
+        """Zadanie właściciela procesu „usuń” albo „anuluj”, bez terminu. Przebieg czeka na odpowiedź."""
+        watch = watch_of(self.gateway)
+        assert watch is not None
+        body = await watch.delete_question(holds)
+        async with self.sessionmaker() as s:
+            run, _spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            process = await s.get(Process, run.process_id) if run.process_id else None
+            owner = await s.get(identity.User, process.owner_id) if process else None
+            owner_id = owner.id if owner is not None and owner.is_active else run.owner_id
+            task = await human.create(
+                s,
+                owner_id=owner_id,
+                run_id=run.id,
+                step_id=step.id,
+                kind="approval",
+                title=f"Usunąć? {run.name}: {step.title}"[:200],
+                body=body,
+                final=True,
+                prefill={"deletion": True},
+                assignees={"user_ids": [owner_id], "only": True},
+            )
+            if (rec_id := extra.get("record")) and (rec := await s.get(StepRun, rec_id)):
+                rec.status = "waiting"
+            st["pending"] = {"phase": DELETE_PHASE, "task": task.id, "holds": holds, **extra}
+            run.state, run.status = st, "waiting_human"
+            await s.commit()
+        await watch.asked(holds, task.id)
+        return False
+
+    async def _delete_answered(self, run_id: str) -> bool:
+        """Decyzja o prośbach agentów: usunięcie (z prawami decydującego), notatka przy kroku i dalej."""
+        watch = watch_of(self.gateway)
+        assert watch is not None
+        async with self.sessionmaker() as s:
+            run = await self.get(s, run_id)
+            pending = dict((run.state or {}).get("pending") or {})
+        response = pending["response"]
+        approved = response.get("decision") == "approve"
+        done = await watch.delete_answer(pending["holds"], approved, response.get("by"))
+        async with self.sessionmaker() as s:
+            run, _spec, st = await self._load(s, run_id)
+            if run.status != "running":
+                return False
+            notes: dict[str, list[str]] = {}
+            for step_id, item, outcome in done:
+                notes.setdefault(step_id, []).append(f"{item}: {outcome}")
+            for step_id, lines in notes.items():
+                note = "Decyzja o usunięciu. " + " ".join(lines)
+                rec = await s.scalar(
+                    select(StepRun)
+                    .where(StepRun.run_id == run.id, StepRun.step_id == step_id)
+                    .order_by(StepRun.seq.desc())
+                    .limit(1)
+                )
+                if rec is not None:
+                    rec.note = f"{rec.note}\n{note}".strip()
+                # kolejne kroki mają wiedzieć, czy rzecz została usunięta
+                for item in st.get("results") or []:
+                    if item["step"] == step_id:
+                        item["text"] = f"{item['text']}\n\n[{note}]"
+            st["pending"] = None
+            run.state = st
+            await s.commit()
+        return True
+
+    async def _delete_cancelled(self, run_id: str, rec_id: str, step: Step) -> bool:
+        """„Anuluj” w kroku „Wywołaj usługę”: nic nie wychodzi, proces idzie dalej."""
+        async with self.sessionmaker() as s:
+            run, spec, st = await self._load(s, run_id)
+            rec = await s.get(StepRun, rec_id)
+            if rec is None or run.status != "running":
+                return False
+            st.get("data", {}).pop(step.id, None)
+            self._end_rec(rec, "done", output=DELETE_CANCELLED, note=DELETE_CANCELLED)
+            _put_result(st, step, DELETE_CANCELLED, OWN_DATA)
+            self._go(run, st, _next_target(spec, step))
+            await s.commit()
+        return True
+
+    @staticmethod
+    async def _may_delete(s: AsyncSession, user_id: str, svc: Any) -> None:
+        """Wywołanie usuwające z prawami decydującego: musi widzieć usługę."""
+        user = await s.get(identity.User, user_id)
+        if user is None or not user.is_active:
+            raise DomainError("engine.private", "Osoba, która zdecydowała, nie ma już konta.")
+        if svc.owner_id == user_id or svc.visibility == "public":
+            return
+        principal = await identity.principal_for(s, user)
+        if not access.can_view(principal, svc.owner_id, svc.visibility, svc.id):
+            raise DomainError(
+                "engine.private",
+                "Osoba, która zdecydowała, nie ma dostępu do tej usługi, więc nic nie zostało usunięte.",
+            )
 
     async def _service_done(
         self,

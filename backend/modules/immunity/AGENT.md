@@ -2,7 +2,7 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md) · status: PROGRESS.md
 
-**wersja kontraktu:** 0.3.0 · **Źródło:** nowy
+**wersja kontraktu:** 0.4.0 · **Źródło:** nowy
 
 ## (a) Cel
 Pokazać, w których procesach wartość spoza firmy steruje narzędziem: które wywołanie, który argument, skąd wartość.
@@ -44,6 +44,19 @@ Etap 1 obserwuje. Etap 2 to bariera na argumentach sterujących: `immunity.barri
   zewnątrz” rusza tylko z Read, Grep, Glob, bez zewnętrznych MCP (`agent_runs.barrier = sealed`). Przebieg z Bash, Write
   albo Edit (`open`) nie dostaje obcej treści z bramy. Copilot i Cursor nie ruszają jako `sealed`.
 
+### Zawsze, niezależnie od bariery (`deletes.py`, decyzje właściciela 2026-12-30)
+- **Usuwanie przy obcej treści** nie jest wykonywane przez agenta. Obejmuje `builder_delete_*`, odinstalowanie pakietu
+  MCP, narzędzia dodatków z `effect=delete` (`BuiltinTool.destructive`), operacje usług z metodą DELETE (agent i krok
+  „Wywołaj usługę”). Nowe narzędzie usuwające ustawia `destructive`.
+- W procesie powstaje zadanie właściciela procesu (`Process.owner_id`, bez terminu), przebieg czeka. W rozmowie i w
+  przebiegu poza procesem decyzja jest na `/runs/foreign` (właściciel przebiegu albo administrator). Czat na ekranie
+  usuwa rekordy po swoich przyciskach w panelu (`view_delete`).
+- Po zgodzie usuwa serwer (`app/deletes.py`) z prawami decydującego, ze sprawdzeniem wersji (rekordy i definicje XBPM,
+  usługa w kroku). Narzędzia dodatków i wywołania DELETE agenta nie mają wersji. Zgoda jest jednorazowa.
+- **Powłoka i komendy lokalne** (`Bash`, `cmd_*`) są zablokowane przy obcej treści, chyba że proces ma `foreign_shell`
+  (rozmowy nie mają wyjątku). Obca od startu: brak `Bash`. Obca w trakcie: hak Claude CLI, u innych wykonawców
+  wstrzymany wynik z bramy.
+
 ## (d) Granice — czego moduł i bariera NIE obejmują
 - Agent z czystym startem i Bash z siecią może sam pobrać treść z WWW. XBPM nie wie, co przyszło, więc kolejne polecenia
   nie są strzeżone.
@@ -59,6 +72,9 @@ Etap 1 obserwuje. Etap 2 to bariera na argumentach sterujących: `immunity.barri
 - Wywołania usług z pól formularza (podpowiedzi, formularz publiczny) nie przechodzą przez barierę.
 - Wstrzymania z kroku decyzji (bramka AI) widać tylko w raporcie.
 - Usunięcie narzędzi z Claude CLI testy sprawdzają na `RunSpec`, bez prawdziwego CLI.
+- Usuwanie ukryte w POST, SOAP albo kolejce (bez metody DELETE) i w zewnętrznych serwerach MCP (XBPM widzi je tylko w
+  strumieniu) nie jest rozpoznawane. Zewnętrzny serwer MCP może też sam być powłoką.
+- Przebieg zakończony błędem po prośbie o usunięcie nie pyta już nikogo (nic nie znika).
 
 ## (e) Kryteria akceptacji i testy
 - [x] obca wartość w argumencie sterującym z kroku, agenta, narzędzia CLI, i brak wpisu dla zaufanych i dla samej treści

@@ -19,6 +19,12 @@ from modules.services import ToolShape, ToolWatch, Via
 log = logging.getLogger(__name__)
 
 ABPM_PREFIX = "mcp__abpm__"
+#: narzędzia CLI, których wynik przychodzi z zewnątrz
+SOURCE_BUILTINS = frozenset({"WebFetch", "WebSearch"})
+NO_SHELL_HINT = (
+    "\n\n# Dane spoza firmy\nTen przebieg pracuje na danych spoza firmy, więc nie masz powłoki. Jeśli bez niej "
+    "nie da się czegoś zrobić, napisz to w wyniku."
+)
 #: narzędzia CLI, które zostają w przebiegu zamkniętym przez barierę (czytają tylko pliki przebiegu i wiedzy)
 SEALED_BUILTINS = frozenset({"Read", "Grep", "Glob"})
 SEALED_HINT = (

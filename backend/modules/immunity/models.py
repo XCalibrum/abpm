@@ -73,7 +73,17 @@ class TaintHold(Base):
     scope: Mapped[str] = mapped_column(String(48), nullable=False)
     #: skrót usługi, narzędzia i wartości argumentów sterujących
     digest: Mapped[str] = mapped_column(String(64), nullable=False)
-    #: pending | approved | rejected
+    #: value (wartość sterująca, bariera) | delete (usunięcie przy obcej treści, niezależnie od bariery)
+    kind: Mapped[str] = mapped_column(
+        String(8), default="value", server_default="value", nullable=False
+    )
+    #: usunięcie: jak je wykonać po zgodzie (``via``, narzędzie, argumenty, wersja rzeczy)
+    request: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
+    #: usunięcie: co się stało po zgodzie
+    outcome: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    #: pending | approved | rejected (usunięcie po wykonaniu: done)
     status: Mapped[str] = mapped_column(String(10), default="pending", nullable=False)
     agent_run_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("agent_runs.id", ondelete="CASCADE")

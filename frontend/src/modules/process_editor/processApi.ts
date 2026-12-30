@@ -188,6 +188,8 @@ export interface ProcessSpec {
   /** obsługa błędu przebiegu: proces z Ustawień, własny proces albo nic */
   error_handling?: ErrorHandling;
   error_process_id?: string | null;
+  /** powłoka i komendy lokalne także po przeczytaniu danych spoza firmy (włącza tylko człowiek) */
+  foreign_shell?: boolean;
   /** „Dostępny w”: aplikacje zewnętrzne, z których można uruchomić proces */
   channels?: Channel[];
   /** punkty kontrolne: linie poziome na procesie */

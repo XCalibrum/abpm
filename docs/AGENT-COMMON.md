@@ -24,6 +24,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
    Bez tego agent „Architekt XBPM” nie potrafi tej funkcji użyć. Nowe narzędzie zapisu rejestruje element w rozmowie
    przewodnika (`builder/guard.py`: `CREATING` dla tworzenia, `GUARDED` dla zmiany i publikacji), a nowy rodzaj
    zasobu dostaje też narzędzie usuwania (`builder/delete.py`) i sprawdzanie zależności (`builder/dependents.py`).
+   Narzędzie, które usuwa, ma `destructive=True` i `describe` (przy obcej treści decyduje człowiek, moduł `immunity`).
 
 9. **Wersja z liczby commitów.** Numer wersji liczy się z liczby commitów (`backend/app/versions.json`, `scripts/version.mjs`):
    start 0.0.1, co 10 commitów rośnie trzecia liczba, co 100 druga, co 1000 pierwsza. Gdy commit, który robisz,

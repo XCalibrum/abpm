@@ -23,6 +23,7 @@ from modules.mcp_gateway.external import save_addon as save_addon_server
 from modules.mcp_gateway.external import to_dict as server_view
 from modules.mcp_gateway.external import update as update_server
 from modules.mcp_gateway.grants import (
+    DECIDED_GRANT,
     Grant,
     issue,
     revoke_run,
@@ -51,6 +52,7 @@ from modules.mcp_gateway.server import RESULT_KEEPERS, BuiltinTool, RichResult
 __all__ = [
     "ADDON",
     "ADDON_MANAGED",
+    "DECIDED_GRANT",
     "RESULT_KEEPERS",
     "BuiltinTool",
     "Grant",

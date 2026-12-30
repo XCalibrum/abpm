@@ -1,5 +1,8 @@
 # CHANGELOG: transfer
 
+## 0.13.1 (2026-12-30)
+- Import procesu nie włącza powłoki przy danych spoza firmy.
+
 ## 0.13.0 (2026-12-29)
 - Paczka i pakiet: strony powiązane nazwą jadą razem, odwołania między nimi są uzupełniane po imporcie, publikacja na końcu.
 

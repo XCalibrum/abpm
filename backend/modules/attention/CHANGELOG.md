@@ -1,5 +1,8 @@
 # CHANGELOG: A39 attention
 
+## 0.2.1 (2026-12-30)
+- Zadania z decyzją o usunięciu rozstrzyga się po kolei, nie razem.
+
 ## 0.2.0 — 2026-12-26
 - Poprawka: grupy liczone są tylko z zadań, które oglądający widzi i rozstrzyga, przed limitem przeglądu. Cudze sprawy nie wypierają już własnych.
 

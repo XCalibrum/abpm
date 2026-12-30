@@ -1,5 +1,8 @@
 # CHANGELOG — A16 human
 
+## 0.22.0 (2026-12-30)
+- Zadanie z decyzją o usunięciu: pole `deletion` w odpowiedzi API, sprawdzenie praw decydującego przy zgodzie (`VALIDATORS["deletion"]`).
+
 ## 0.21.0 — 2026-12-27
 - Lista zadań oddaje `in_loop` (zadanie manualne w pętli), port `RUN_LOOP_STEPS`.
 

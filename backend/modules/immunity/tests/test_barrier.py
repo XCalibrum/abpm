@@ -455,7 +455,9 @@ async def test_foreign_run_gets_no_unguarded_tools(client, container):
     assert "Bash" not in fake.specs[-1].builtin_tools
     await mode(client, "warn")
     await begin(client, container, pid, FORM_START, opis="atak")
-    assert "Bash" in fake.specs[-1].builtin_tools and len(fake.mcp[-1]) == 2
+    # powłoka przy obcej treści znika niezależnie od bariery, reszta narzędzi w „ostrzeżeniu” zostaje
+    assert "Bash" not in fake.specs[-1].builtin_tools and "Write" in fake.specs[-1].builtin_tools
+    assert len(fake.mcp[-1]) == 2
 
 
 async def test_shell_agent_does_not_receive_foreign_data_later(client, container):

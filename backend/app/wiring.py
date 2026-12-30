@@ -13,7 +13,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import command_tools, cooperation, graphics, icon_access, mail_tools
+from app import command_tools, cooperation, deletes, graphics, icon_access, mail_tools
 from app.core import crypto, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
@@ -310,6 +310,9 @@ def build_container(settings: Settings) -> Container:
         engine_excerpts.builtins(db.sessionmaker),
         view_assistant.builtins(db.sessionmaker, app_ref),
     )
+    mcp_dynamic = [command_tools.dynamic_tools(db.sessionmaker)]
+    # A46: usunięcia zatwierdzone przez człowieka (lista ``mcp_dynamic`` rośnie o narzędzia dodatków przy starcie)
+    deletes.register(db.sessionmaker, gateway, builtins, mcp_dynamic)
     return Container(
         settings=settings,
         db=db,
@@ -343,7 +346,7 @@ def build_container(settings: Settings) -> Container:
             mail_credential_usage,
         ],
         task_listeners=listeners,
-        mcp_dynamic=[command_tools.dynamic_tools(db.sessionmaker)],
+        mcp_dynamic=mcp_dynamic,
         mcp_builtins=builtins,
         app_ref=app_ref,
     )

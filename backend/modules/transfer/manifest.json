@@ -1,7 +1,7 @@
 {
   "id": "A24",
   "name": "transfer",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "status": "IN PROGRESS",
   "source": "nowy (wzór: eksport i import obiektów A22 oraz stron A23)",
   "provides": [

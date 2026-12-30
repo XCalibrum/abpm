@@ -76,6 +76,8 @@ class RunSpec:
     #: pliki z sekretami czytane przez CLI tylko przy starcie: kasowane po pierwszym wierszu wyjścia, żeby agent
     #: z dostępem do dysku nie odczytał przepustek (swoich ani cudzych przebiegów)
     startup_files: list[Path] = field(default_factory=list)
+    #: hak przed powłoką i źródłami z zewnątrz (A46, tylko Claude CLI): ``(adres XBPM, wzorzec nazw narzędzi)``
+    shell_hook: tuple[str, str] | None = None
     timeout_seconds: float = 1800.0
     #: katalog historii rozmów wykonawców bez własnych sesji (``openai-compatible``)
     state_dir: Path | None = None
@@ -131,7 +133,14 @@ def build_argv(executable: list[str], spec: RunSpec) -> list[str]:
         argv += ["--add-dir", directory]
     # ``--settings`` działa też pod ``--restricted``, reguła Edit obejmuje wszystkie narzędzia zapisu
     deny = [*PLANTED_DENY, *(f"Edit(/{posix_path(d)}/**)" for d in spec.readonly_dirs)]
-    argv += ["--settings", json.dumps({"permissions": {"deny": deny}})]
+    settings: dict[str, Any] = {"permissions": {"deny": deny}}
+    if spec.shell_hook is not None:
+        url, matcher = spec.shell_hook
+        script = Path(__file__).with_name("shell_hook.py")
+        command = " ".join(f'"{x}"' for x in (_slashes(sys.executable), _slashes(script), url))
+        hook = {"type": "command", "command": command, "timeout": 60}
+        settings["hooks"] = {"PreToolUse": [{"matcher": matcher, "hooks": [hook]}]}
+    argv += ["--settings", json.dumps(settings)]
     if spec.fork_from:
         argv += ["--resume", spec.fork_from, "--fork-session", "--session-id", spec.session_id]
     elif spec.resume:
@@ -139,6 +148,10 @@ def build_argv(executable: list[str], spec: RunSpec) -> list[str]:
     else:
         argv += ["--session-id", spec.session_id]
     return argv
+
+
+def _slashes(path: str | Path) -> str:
+    return str(path).replace("\\", "/")
 
 
 def posix_path(directory: str) -> str:

@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -17,13 +17,13 @@ from app.core.db import utcnow
 from app.core.errors import DomainError, NotFound
 from app.core.redaction import redact
 from app.core.taint import CLEAN, OWN_DATA, Mark, foreign, join, sources_to_json
-from modules import engine, knowledge, objects, runtime, services
+from modules import audit, engine, knowledge, objects, runtime, services
 from modules.engine import ProcessRun, StepRun
 from modules.identity import Principal, access
-from modules.immunity import barrier
+from modules.immunity import barrier, deletes
 from modules.immunity.models import TaintFinding, TaintHold
 from modules.library import LibraryFile
-from modules.runtime import AgentRun, delegation, provenance
+from modules.runtime import AgentRun, delegation, outside, provenance
 from modules.services import Gate, ToolShape, Via, control_args, mark_of
 
 log = logging.getLogger(__name__)
@@ -43,6 +43,14 @@ WITHHELD = (
     "plików), więc w trybie blokady go nie dostaje. Napisz w wyniku, czego zabrakło."
 )
 UNCHECKED = "Bariera nie mogła sprawdzić wywołania, więc zostało wstrzymane."
+SHELL_BLOCKED = (
+    "Przebieg czytał dane spoza firmy, więc powłoka i komendy lokalne są zablokowane (autor procesu może na to "
+    "pozwolić w ustawieniach procesu). Nie obchodź tego innym narzędziem. Napisz w wyniku, czego nie zrobiono."
+)
+SHELL_WITHHELD = (
+    "Wynik zawiera dane spoza firmy, a ten agent ma powłokę, której po ich przeczytaniu nie wolno używać, więc ich "
+    "nie dostaje. Napisz w wyniku, czego zabrakło."
+)
 
 
 def shown(value: Any) -> str:
@@ -144,8 +152,17 @@ class Watch:
         message = barrier.refusal(shape, guarded, verdict)
         return Gate(ok=False, message=message, holds=(verdict.hold_id,)), "held"
 
-    async def gate_agent(self, run_id: str, shape: ToolShape, args: Mapping[str, Any]) -> Gate:
+    async def gate_agent(
+        self,
+        run_id: str,
+        shape: ToolShape,
+        args: Mapping[str, Any],
+        request: dict[str, Any] | None = None,
+        describe: Callable[[], Awaitable[tuple[str, str]]] | None = None,
+    ) -> Gate:
+        """``request``: wywołanie usuwa, więc przy obcej treści czeka na człowieka (``deletes``)."""
         mode = self._last
+        strict = request is not None or shape.runs_command
         try:
             async with self.sessionmaker() as s:
                 mode = await self._mode(s)
@@ -154,6 +171,15 @@ class Watch:
                 if agent is None or mark is None or not mark.foreign:
                     return Gate()
                 run, step = await _process_of(s, agent)
+                # niezależnie od bariery: komendy i usuwanie przy obcej treści
+                if shape.runs_command and not _shell_allowed(run):
+                    _shell_audit(s, agent, shape.name)
+                    await s.commit()
+                    return Gate(ok=False, message=SHELL_BLOCKED)
+                if request is not None and (run is None or run.world_id is None):
+                    return await _ask_delete(
+                        s, shape, args, mark, request, describe, agent, run, step
+                    )
                 gate, verdict = Gate(), None
                 found = barrier.guarded(shape, args) if mode != "off" else []
                 if found and mode == "warn":
@@ -184,7 +210,120 @@ class Watch:
                 return gate
         except Exception:
             log.warning("Bariera: nie sprawdzono %s w %s", shape.name, run_id, exc_info=True)
-            return Gate(ok=False, message=UNCHECKED) if mode == "block" else Gate()
+            return Gate(ok=False, message=UNCHECKED) if strict or mode == "block" else Gate()
+
+    # ---------------------------------------------------------------- powłoka przy obcej treści
+
+    async def shell_policy(self, s: AsyncSession, run_id: str, builtins: list[str]) -> str:
+        """Start przebiegu: ``""`` (bez powłoki), ``allow`` (autor procesu pozwolił), ``removed`` (obca treść od
+        startu) albo ``guard`` (powłoka, która musi zniknąć po przeczytaniu obcej treści)."""
+        agent = await s.get(AgentRun, run_id)
+        if agent is None or "Bash" not in builtins:
+            return ""
+        run, _step = await _process_of(s, agent)
+        if _shell_allowed(run):
+            return "allow"
+        mark = provenance.of_run(agent)
+        return "removed" if mark is not None and mark.foreign else "guard"
+
+    async def shell_call(self, run_id: str, tool: str, args: Mapping[str, Any]) -> str:
+        """Hak Claude CLI przed narzędziem poza bramą. Niepusty tekst: wywołania nie wolno wykonać. Źródło z
+        zewnątrz (WWW, zewnętrzny MCP) oznacza przebieg od razu, przed kolejnym wywołaniem powłoki."""
+        found = outside.classify(tool, args, frozenset())
+        async with self.sessionmaker() as s:
+            agent = await s.get(AgentRun, run_id)
+            if agent is None:
+                return SHELL_BLOCKED
+            if found is not None and found[0].name != "Bash":
+                if found[2] is not None:
+                    async with self._reading:
+                        await provenance.worsen(s, run_id, found[2])
+                        await s.commit()
+                return ""
+            mark = provenance.of_run(agent)
+            if mark is None or not mark.foreign:
+                return ""
+            run, _step = await _process_of(s, agent)
+            if _shell_allowed(run):
+                return ""
+            _shell_audit(s, agent, tool)
+            await s.commit()
+            return SHELL_BLOCKED
+
+    # ---------------------------------------------------------------- usuwanie przy obcej treści
+
+    async def step_delete(
+        self,
+        run_id: str,
+        step_run_id: str,
+        shape: ToolShape,
+        args: Mapping[str, Any],
+        mark: Mark,
+        operation: str,
+    ) -> str:
+        """Prośba o usunięcie z kroku „Wywołaj usługę” (po zgodzie wywołuje silnik). Zwraca jej identyfikator."""
+        async with self.sessionmaker() as s:
+            run = await s.get(ProcessRun, run_id)
+            step = await s.get(StepRun, step_run_id)
+            label = _service_label(shape, args)
+            hold = await deletes.ask(
+                s,
+                request={
+                    "via": deletes.STEP,
+                    "name": operation,
+                    "service_id": shape.service_id,
+                    "service_name": shape.service_name,
+                    "args": dict(args),
+                },
+                label=label,
+                mark=mark,
+                agent=None,
+                run=run,
+                step=step,
+                once=False,
+            )
+            await s.commit()
+            return hold.id
+
+    async def delete_waiting(self, run_id: str) -> list[str]:
+        """Prośby agentów tego przebiegu, o które jeszcze nikt nie zapytał człowieka."""
+        async with self.sessionmaker() as s:
+            found = await s.scalars(
+                select(TaintHold.id)
+                .where(
+                    TaintHold.process_run_id == run_id,
+                    TaintHold.kind == deletes.KIND,
+                    TaintHold.status == "pending",
+                    TaintHold.task_id.is_(None),
+                )
+                .order_by(TaintHold.created_at)
+                .limit(deletes.MAX_ASKED)
+            )
+            return list(found)
+
+    async def delete_question(self, holds: list[str]) -> str:
+        async with self.sessionmaker() as s:
+            return deletes.question(await deletes.rows(s, holds))
+
+    async def delete_answer(
+        self, holds: list[str], approve: bool, user_id: str | None
+    ) -> list[tuple[str, str, str]]:
+        """Decyzja z zadania i wykonanie. Zwraca ``(krok, rzecz, wynik)``."""
+        async with self.sessionmaker() as s:
+            await deletes.decide(s, holds, approve, user_id)
+            await s.commit()
+        done = await deletes.execute(self.sessionmaker, holds)
+        return [(h.step_id or "", h.title, text) for h, text in done]
+
+    async def delete_step_done(self, holds: list[str], outcome: str) -> None:
+        """Krok „Wywołaj usługę” wykonał zatwierdzone usunięcie."""
+        async with self.sessionmaker() as s:
+            await s.execute(
+                update(TaintHold)
+                .where(TaintHold.id.in_(holds), TaintHold.status == "approved")
+                .values(status="done", outcome=outcome[:500])
+            )
+            await s.commit()
 
     async def agent_call(
         self, run_id: str, shape: ToolShape, args: Mapping[str, Any], via: Via
@@ -263,6 +402,7 @@ class Watch:
                 .where(
                     TaintHold.process_run_id == run_id,
                     TaintHold.step_id == step_id,
+                    TaintHold.kind == "value",
                     TaintHold.status == "pending",
                     TaintHold.task_id.is_(None),
                 )
@@ -289,13 +429,75 @@ class Watch:
 
 
 async def _withheld(s: AsyncSession, run_id: str, mark: Mark) -> str:
-    """Przebieg z narzędziami poza bramą (``open``) nie dostaje w trybie blokady obcych wyników z bramy."""
+    """Przebieg z narzędziami poza bramą (``open``) nie dostaje w trybie blokady obcych wyników z bramy, a przebieg
+    z powłoką, której nie da się zablokować w locie (``guard``), nie dostaje ich nigdy."""
     if not mark.foreign:
         return ""
     run = await s.get(AgentRun, run_id, populate_existing=True)
+    if run is not None and run.barrier == "guard":
+        return SHELL_WITHHELD
     if run is None or run.barrier != "open" or await barrier.mode(s) != "block":
         return ""
     return WITHHELD
+
+
+def _shell_allowed(run: ProcessRun | None) -> bool:
+    """Ustawienie procesu z chwili startu przebiegu. Rozmowa i przebieg poza procesem nie mają wyjątku."""
+    return run is not None and (run.spec or {}).get("foreign_shell") is True
+
+
+def _shell_audit(s: AsyncSession, agent: AgentRun, tool: str) -> None:
+    audit.record(
+        s,
+        action="immunity.shell_blocked",
+        actor_type=audit.ActorType.AGENT,
+        actor_id=agent.agent_id,
+        outcome="failure",
+        target_type="agent_run",
+        target_id=agent.id,
+        run_id=agent.id,
+        data={"tool": tool[:160]},
+    )
+
+
+def _service_label(shape: ToolShape, args: Mapping[str, Any]) -> str:
+    what = json.dumps(redact(dict(args)), ensure_ascii=False, default=str)
+    return f"{shape.service_name}: {shape.title or shape.name} {what}"[:200]
+
+
+async def _ask_delete(
+    s: AsyncSession,
+    shape: ToolShape,
+    args: Mapping[str, Any],
+    mark: Mark,
+    request: dict[str, Any],
+    describe: Callable[[], Awaitable[tuple[str, str]]] | None,
+    agent: AgentRun,
+    run: ProcessRun | None,
+    step: StepRun | None,
+) -> Gate:
+    if request.get("via") == "service":
+        label, version = _service_label(shape, args), ""
+        request = {**request, "service_name": shape.service_name}
+    elif describe is not None:
+        try:
+            label, version = await describe()
+        except DomainError as exc:  # i tak by się nie udało, więc nie ma o co pytać
+            return Gate(ok=False, message=exc.message)
+    else:
+        label, version = f"{shape.name} {json.dumps(dict(args), ensure_ascii=False)}", ""
+    hold = await deletes.ask(
+        s,
+        request={**request, "version": version, "run_id": agent.id},
+        label=label,
+        mark=mark,
+        agent=agent,
+        run=run,
+        step=step,
+    )
+    _add(s, shape, args, mark, "gateway", agent, run, step, "held")
+    await s.commit()
+    return Gate(ok=False, message=deletes.message(hold))
 
 
 def _add(
@@ -466,6 +668,8 @@ def hold_dict(h: TaintHold) -> dict[str, Any]:
         "title": h.title or h.tool,
         "arguments": h.arguments,
         "status": h.status,
+        "kind": h.kind,
+        "outcome": h.outcome,
         "created_at": h.created_at.isoformat(),
     }
 
@@ -511,7 +715,8 @@ async def waiting(
 
 async def decide_hold(s: AsyncSession, p: Principal, hold_id: str, approve: bool) -> dict[str, Any]:
     """Decyzja z listy wstrzymanych (bez commitu): właściciel przebiegu albo administrator. Wywołanie z otwartym
-    zadaniem rozstrzyga się w zadaniu."""
+    zadaniem i usunięcie w procesie rozstrzyga się w zadaniu. Zgodę na usunięcie wołający po commicie wykonuje
+    (``deletes.execute``)."""
     hold = await s.get(TaintHold, hold_id)
     where = _visible_holds(p)
     if hold is not None and where is not None:
@@ -527,11 +732,17 @@ async def decide_hold(s: AsyncSession, p: Principal, hold_id: str, approve: bool
             "Decyzję podejmuje właściciel przebiegu albo administrator.",
             status_code=403,
         )
-    if hold.task_id:
+    if hold.task_id or (hold.kind == deletes.KIND and hold.process_run_id):
         raise DomainError(
             "immunity.in_task", "To wywołanie rozstrzyga się w zadaniu przebiegu.", status_code=409
         )
-    if not await barrier.decide(s, [hold.id], approve, p.user_id):
+    if hold.kind == deletes.KIND:
+        if approve and (why := await deletes.check([hold], p)):
+            raise DomainError("immunity.delete_forbidden", why, status_code=403)
+        decided = await deletes.decide(s, [hold.id], approve, p.user_id)
+    else:
+        decided = await barrier.decide(s, [hold.id], approve, p.user_id)
+    if not decided:
         raise DomainError(
             "immunity.decided", "Ktoś już zdecydował o tym wywołaniu.", status_code=409
         )

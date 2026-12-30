@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import os
 from collections.abc import Sequence
@@ -66,6 +67,12 @@ def _ring() -> Keyring:
 
 def current_key_id() -> str:
     return _ring()[0][0]
+
+
+def shell_hook_key(secret_key: str, run_id: str) -> str:
+    """Klucz haka powłoki (A46): pozwala zapytać tylko o ten jeden przebieg."""
+    message = f"abpm-shell-hook|{run_id}".encode()
+    return hmac.new(secret_key.encode(), message, hashlib.sha256).hexdigest()
 
 
 def is_sealed(value: Any) -> bool:

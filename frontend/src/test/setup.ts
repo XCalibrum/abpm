@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 import { resetFilterState } from "../shared/filterState";
@@ -8,6 +8,9 @@ import { setLocale } from "../shared/i18n";
 
 // jsdom melda navigator.language = "en-US"; testy asserują polskie teksty, więc wymuszamy PL.
 setLocale("pl");
+
+// pełny przebieg obciąża wszystkie rdzenie: domyślna sekunda oczekiwania dawała losowe porażki
+configure({ asyncUtilTimeout: 5000 });
 
 // Edytor WYSIWYG (ProseMirror) mierzy zaznaczenie — jsdom nie ma układu, więc wymiary są zerowe.
 const emptyRects = () => Object.assign([] as DOMRect[], { item: () => null }) as unknown as DOMRectList;

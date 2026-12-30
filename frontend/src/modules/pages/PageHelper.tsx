@@ -107,7 +107,7 @@ export function PageHelper({ slot, pageId, name, needsSave, canUndo, save, befor
         )}
       </InSlot>
       {open && working && <AgentWorking name={agent.name} />}
-      {!open && <CornerOctopus working={working} hint={t("pages.helper.button")} busyText={t("pages.helper.working")} onOpen={() => void toggle()} />}
+      {!open && <CornerOctopus working={working} hint={t("pages.helper.octopus")} busyText={t("pages.helper.working")} onOpen={() => void toggle()} />}
       {started && pageId && (
         <AssistantPanel
           id={`page-${pageId}-${round}`}

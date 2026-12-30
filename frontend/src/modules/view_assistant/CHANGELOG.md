@@ -1,5 +1,8 @@
 # CHANGELOG — view_assistant (UI)
 
+## 0.3.0 (2026-12-30)
+- Czat na ekranie, etap 3: agent wypełnia formularze i ekrany szczegółów (wyróżnione pola i „Cofnij”), widzi treść stron i ustawień, przyciski „Usuń” i „Anuluj” przy usunięciu po obcej treści, pod odpowiedzią co przeczytał i ile to kosztowało.
+
 ## 0.2.0 (2026-12-29)
 - Czat na ekranie, etap 2: agent czyta i przestawia każdą listę (szukanie, litera, rodzaj, filtry, sortowanie, folder, zapisany widok, strony) i otwiera jej elementy. Test pilnuje, że każda lista z tras zgłasza stan. Czat jest też na historii rozmów agenta.
 

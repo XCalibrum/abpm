@@ -55,7 +55,9 @@ class FormState(_Strict):
     def hidden(self) -> FormState:
         return self.model_copy(
             update={
-                "fields": [f.model_copy(update={"secret": True, "value": None}) for f in self.fields]
+                "fields": [
+                    f.model_copy(update={"secret": True, "value": None}) for f in self.fields
+                ]
             }
         )
 

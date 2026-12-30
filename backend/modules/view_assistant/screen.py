@@ -78,7 +78,9 @@ async def sanitize(s: AsyncSession, screen: Screen) -> dict[str, Any]:
             form = FormState.model_validate(screen.state)
         except ValueError as exc:
             raise DomainError(
-                "view_assistant.bad_form", "Ekran zgłosił formularz w złym formacie.", status_code=422
+                "view_assistant.bad_form",
+                "Ekran zgłosił formularz w złym formacie.",
+                status_code=422,
             ) from exc
         if is_secret_path(screen.path):
             form = form.hidden()

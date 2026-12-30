@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 import json
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select, update
@@ -250,9 +250,7 @@ async def turns(s: AsyncSession, conv: chat.Conversation) -> dict[str, Any]:
         cached = number("cache_read_input_tokens")
         out[run.id] = {
             "reads": reads.get(str(run.context_ref), []),
-            "input_tokens": number("input_tokens")
-            + number("cache_creation_input_tokens")
-            + cached,
+            "input_tokens": number("input_tokens") + number("cache_creation_input_tokens") + cached,
             "cached_tokens": cached,
             "output_tokens": number("output_tokens"),
             "cost_usd": run.cost_usd,

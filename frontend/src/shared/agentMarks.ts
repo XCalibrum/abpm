@@ -30,6 +30,8 @@ export function markFields(labels: string[]): void {
       // sekcja (karta) o tej samej nazwie co pole nie jest polem
       if (el.tagName !== "SECTION" && (name === label || name.endsWith(`: ${label}`)) && el.tagName !== "INPUT") found.add(el);
     });
-    found.forEach((el) => el.setAttribute(ATTR, ""));
+    // przyciski pomocnicze pola („Tłumaczenia: Opis”) siedzą w jego ramce: wyróżniamy ją, nie każdy z osobna
+    const all = [...found];
+    all.forEach((el) => !all.some((o) => o !== el && o.contains(el)) && el.setAttribute(ATTR, ""));
   }
 }

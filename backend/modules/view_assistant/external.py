@@ -15,7 +15,9 @@ _INTERNAL = re.compile(
     r"|config/(skills|knowledge|services|credentials|mcp|objects|pages|triggers|users))(/|$)"
 )
 #: wyjątki wewnątrz nich: dokumenty, pliki, zdarzenia, rozmowy, katalog zewnętrzny
-_OUTSIDE = re.compile(r"/(documents|files|relations|events|guests|devices|chats?|catalog|versions)(/|$)")
+_OUTSIDE = re.compile(
+    r"/(documents|files|relations|events|guests|devices|chats?|catalog|versions)(/|$)"
+)
 #: ekrany bez listy, których sam tytuł bywa z zewnątrz (nazwa przebiegu, zadania, pliku)
 _OUTSIDE_TITLE = re.compile(r"^/(runs/(?!new$)|tasks/|live/|library/|pages/|addons/)")
 

@@ -1,5 +1,8 @@
 # CHANGELOG — A51 view_assistant
 
+## 0.3.0 (2026-12-30)
+- Czat na ekranie, etap 3: formularze (`kind: form`, `view_fill`, pola tajne tylko z nazwy), odczyt ekranu przebiegu, treść ekranów z danymi z zewnątrz oznaczana jako obca, usunięcie po obcej treści dopiero po przycisku człowieka (`/actions/{id}/confirm`), odczyty i koszt przy każdej odpowiedzi.
+
 ## 0.2.0 (2026-12-29)
 - Narzędzia `view_get`, `view_set` i `view_open` działają na wszystkich listach (`params`, `lists.py`). Wartości sprawdza serwer z tym, co zgłosił ekran.
 

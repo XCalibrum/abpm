@@ -228,7 +228,9 @@ RUN_TEXT = 2_000
 
 def _cut(value: Any, size: int = RUN_TEXT) -> str:
     text = redact_text(str(value or ""))
-    return text if len(text) <= size else f"{text[:size]}… (ucięte, jeszcze {len(text) - size} znaków)"
+    return (
+        text if len(text) <= size else f"{text[:size]}… (ucięte, jeszcze {len(text) - size} znaków)"
+    )
 
 
 async def _run_of_screen(
@@ -913,9 +915,13 @@ async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, run_id: st
     if msg is None or service.GROUP not in spec.builtin_tools:
         return ""
     screen = service.brief(msg.screen)
+    # człowiek chodzi po ekranach w trakcie jednej rozmowy: bez tego model opowiada o poprzednim
+    now = "Poniższy ekran jest aktualny, wcześniejsze z tej rozmowy mogą być już zamknięte. "
+    if RUN_PATH.match(screen["path"].split("#")[0].split("?")[0]):
+        now += f"To ekran przebiegu: jego kroki, błąd i wynik daje `{GET}`. "
     return (
         "\n\n# Czat na ekranie XBPM\nRozmawiasz z człowiekiem, który widzi poniższy ekran. Narzędzia view_* "
-        f"działają na nim z jego prawami. Zacznij od `{GET}`, gdy potrzebujesz pól, treści albo praw. Zmiany widoku "
+        f"działają na nim z jego prawami. {now}Zacznij od `{GET}`, gdy potrzebujesz pól, treści albo praw. Zmiany widoku "
         f"rób przez `{SET}`, przejścia przez `{OPEN}`, wpisywanie w formularz przez `{FILL}`, a zapis i usunięcie "
         f"przez `{SAVE}` i `{DELETE}` bez dopytywania o zgodę, gdy polecenie jest jednoznaczne. Gdy nie wiadomo, o "
         "który rekord chodzi, zapytaj. „Zrobione” mów dopiero po potwierdzeniu narzędzia. Odmowę powiedz wprost. "

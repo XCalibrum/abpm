@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
 import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Users, Webhook, Zap } from "lucide-react";
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems } from "@/modules/design_system";
 import { AddonSlot, useAddons, type TriggerDraft } from "@/modules/addons";
@@ -152,6 +152,7 @@ export function TriggersPage() {
   const { can } = useCurrentUser();
   // edytor stron bez uprawnień do usług prowadzi tu tylko usługi „Strona”
   const manages = can("trigger.manage");
+  useEffect(() => drafts.clear(), []);
   useEffect(() => {
     if (!manages) return;
     const reconnect = () => void api("/trigger-services/reconnect", { method: "POST", note: "save.reconnect" }).catch(() => undefined);
@@ -229,6 +230,9 @@ export function TriggersPage() {
 
 /** Strony do wyboru w oknie z szukaniem i stronami. */
 const PAGE_SOURCE: PickerSource<PageSummary> = { path: "/pages", toItem: (p) => ({ id: p.id, label: p.name, detail: p.description, folder_id: p.folder_id }) };
+
+/** Niezapisane zmiany usługi na czas wejścia w jej podwidok (goście, zdarzenia, test). Lista usług je porzuca. */
+const drafts = new Map<string, unknown[]>();
 
 /** Nowa usługa albo jej zmiana (`/config/triggers/new`, `/config/triggers/:id`): nazwa, rodzaj, zdarzenie, połączenie. */
 export function TriggerFormPage() {
@@ -329,11 +333,19 @@ export function TriggerFormPage() {
         const a = s.config.auth;
         setAuthMode(a?.mode ?? "token");
         setOauth({ issuer: a?.issuer ?? "", audience: a?.audience ?? "", jwks_url: a?.jwks_url ?? "", scopes: (a?.scopes ?? []).join(" ") });
+        // powrót z podwidoku: to, czego nie zapisano, wraca na to, co przyszło z serwera (kolejność jak w keepDraft)
+        const kept = drafts.get(serviceId);
+        drafts.delete(serviceId);
+        const setters = [setName, setEventName, setEnabled, setCron, setCfg, setSec, setRabbit, setAuthMode, setWebhook, setSoap, setFormTrigger, setExternal, setOauth] as ((value: unknown) => void)[];
+        kept?.forEach((value, i) => setters[i]?.(value));
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
   }, [editing, serviceId]);
 
+  const keepDraft = (e: MouseEvent) => {
+    if ((e.target as Element).closest("a")?.getAttribute("href")?.startsWith(`${BASE}/${serviceId}/`)) drafts.set(serviceId, [name, eventName, enabled, cron, cfg, sec, rabbit, authMode, webhook, soap, formTrigger, external, oauth]);
+  };
   const authConfig = () => (authMode === "oauth_internal" ? { auth: { mode: authMode } } : authMode === "oauth_external" ? { auth: { mode: authMode, ...oauth, scopes: oauth.scopes.split(/[\s,]+/).filter(Boolean) } } : {});
   const checkIdp = async () => {
     setChecked(null);
@@ -490,7 +502,7 @@ export function TriggerFormPage() {
   if (audit?.kind === "page") return <PageServicePage service={audit} back={back} />;
 
   return (
-    <>
+    <div className="contents" onClickCapture={editing ? keepDraft : undefined}>
       <FormPage
         title={editing ? name || "…" : t("trigger.new")}
         comments={editing ? { kind: "trigger", id: serviceId } : undefined}
@@ -669,7 +681,7 @@ export function TriggerFormPage() {
         </>)}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
-    </>
+    </div>
   );
 }
 

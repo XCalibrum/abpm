@@ -73,6 +73,26 @@ describe("Dostęp „Gość z kodem” w usłudze Formularz", () => {
   });
 });
 
+describe("Przejście do gości przed zapisem", () => {
+  it("nie gubi wybranych kanałów i dostępu", async () => {
+    const user = userEvent.setup();
+    const service = { id: "f1", name: "Rezerwacja", kind: "form", event_name: "formularz: Rezerwacja", enabled: true, config: { channels: "both", form: FORM.form, process_id: "p1" }, last_error: null, processes: [] };
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/f1": () => ({ json: service }),
+      "GET /trigger-services/f1/token": () => ({ json: { hook_path: "/public/form/tok" } }),
+      "GET /guests/trigger/f1": () => ({ json: { items: [], total: 0, config: { code_hours: 24, session_hours: 12, send_after_login: false, code_request: true }, mail_ready: false } }),
+    });
+    renderApp(<App />, { route: "/config/triggers/f1" });
+    await user.click(await screen.findByRole("radio", { name: "Tylko formularz" }));
+    await user.click(screen.getByRole("radio", { name: "Gość z kodem" }));
+    await user.click(screen.getByRole("link", { name: "Goście" }));
+    await user.click(await screen.findByRole("link", { name: "Usługa" }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Gość z kodem" })).toBeChecked());
+    expect(screen.getByRole("radio", { name: "Tylko formularz" })).toBeChecked();
+  });
+});
+
 describe("Goście z rekordów", () => {
   it("wskazuje pola obiektu, zapisuje źródło, wczytuje rekordy i zaprasza wszystkich", async () => {
     const user = userEvent.setup();

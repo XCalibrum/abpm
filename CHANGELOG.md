@@ -3,10 +3,16 @@
 Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą zmieniać zachowanie bez
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
-## Niewydane
+## 0.7.2 (2026-12-30)
 
 - Dane spoza firmy nigdy nie są poleceniem. Przebieg, który czytał pocztę, formularz albo stronę WWW, niczego sam nie usuwa: w procesie właściciel procesu dostaje zadanie „Usunąć?” i proces czeka, w rozmowie decyzja czeka na ekranie obcych danych w Przebiegach. Działa niezależnie od bariery.
 - Taki przebieg nie ma też powłoki ani komend lokalnych, chyba że autor procesu włączy to w jego właściwościach. Uwaga: procesy i rozmowy, które czytają dane z zewnątrz i używają powłoki albo usuwają, zaczną się teraz zatrzymywać.
+- Goście: wspólny katalog osób i grup w Konfiguracji. Usługa wskazuje gości i grupy, zaproszenia wysyłasz do zaznaczonych albo wszystkich.
+- Tabele w odpowiedziach agentów, w wąskim miejscu jako karty.
+- Dodatek bez własnego ekranu nie pokazuje już błędu wczytywania.
+
+## 0.7.1 (2026-12-30)
+
 - Strony: link publiczny, ramka, paczka i urządzenia są teraz w Usługach wyzwalających, usługa „Strona”. Istniejące linki i tablety działają dalej. Uprawnienia do strony otwierasz z edytora i z listy, a adresy dodajesz po jednym. Poświadczenia w usługach wyzwalających wybierasz w oknie z szukaniem.
 - Aplikacja i Desktop w przeglądarce nie kasują sobie nawzajem pamięci podręcznej.
 - Strony: paczka na własny serwer. Na ekranie linku publicznego pobierasz ZIP z gotową stroną i instrukcją, wgrywasz go np. na hosting z PHP (także do podkatalogu), a dane idą z XBPM albo przez most. Działa tylko pod adresami z listy, a wyłączenie linku publicznego wyłącza też paczkę.

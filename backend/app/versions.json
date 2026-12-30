@@ -377,6 +377,12 @@
       "date": "2026-12-30",
       "pl": "W filtrach list można wybrać kilka wartości naraz, a wszystkie filtry mają ten sam układ.",
       "en": "List filters accept several values at once and share one layout."
+    },
+    {
+      "commits": 710,
+      "date": "2026-12-30",
+      "pl": "Dane spoza firmy nigdy nie są poleceniem: usuwanie czeka na człowieka, a powłoka jest zablokowana. Goście we wspólnym katalogu z grupami, tabele w odpowiedziach agentów.",
+      "en": "Outside data is never a command: deleting waits for a person and the shell stays blocked. Guests in a shared catalog with groups, tables in agent answers."
     }
   ]
 }

@@ -64,7 +64,9 @@ def _public(addons: Addons, manifest: dict[str, Any], enabled: bool = True) -> d
         #: nazwa źródła zdarzeń na ekranie nowej usługi wyzwalającej, np. ``{"pl": "Urządzenie"}``
         "triggers": manifest.get("triggers"),
         #: pusty: dodatek bez interfejsu (same narzędzia), przeglądarka niczego nie wczytuje
-        "web": f"/api/addons/{addon_id}/web/index.js?v={manifest.get('version', '')}" if has_web else "",
+        "web": f"/api/addons/{addon_id}/web/index.js?v={manifest.get('version', '')}"
+        if has_web
+        else "",
     }
 
 

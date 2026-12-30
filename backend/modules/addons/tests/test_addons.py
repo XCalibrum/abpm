@@ -78,7 +78,9 @@ async def test_install_load_update_and_remove(data_dir, client):
 async def test_addon_without_interface_gives_no_script_address(data_dir, client):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
-        z.writestr("addon.json", json.dumps({"id": "demo", "module": "demo_addon", "api_version": 1}))
+        z.writestr(
+            "addon.json", json.dumps({"id": "demo", "module": "demo_addon", "api_version": 1})
+        )
         z.writestr("python/demo_addon/__init__.py", CODE)
     installed = await client.post("/api/addons/upload", content=out.getvalue())
     assert installed.status_code == 200, installed.text

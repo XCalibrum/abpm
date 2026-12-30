@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.37.0 (2026-12-30)
+- `complete(effort=...)`. Wysiłek `none` w API zgodnym z OpenAI wyłącza myślenie modelu (Ollama: `think: false`).
+
 ## 0.36.0 (2026-12-29)
 - Cel `page` w wyborze wykonawcy, modelu i wysiłku (pomocnik stron).
 

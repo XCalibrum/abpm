@@ -242,6 +242,21 @@ async def test_context_size_uses_native_ollama_api_with_tools(tmp_path):
     assert assistant["content"] == "" and tool["content"] == "echo:hej"
 
 
+async def test_effort_none_turns_thinking_off_in_ollama(tmp_path):
+    bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "abpm.test":
+            return mcp_response(request)
+        bodies.append(json.loads(request.content))
+        chunk = {"message": {"content": "ok"}, "done": True}
+        return httpx.Response(200, content=json.dumps(chunk) + chr(10))
+
+    outcome, _ = await run(make(handler), spec_for(tmp_path, context_size=8192, effort="none"))
+    assert outcome.status == "succeeded"
+    assert bodies[0]["think"] is False
+
+
 async def test_effort_goes_as_reasoning_effort(tmp_path):
     bodies: list[dict[str, Any]] = []
 

@@ -347,7 +347,8 @@ class OpenAiRuntime:
                         payload["messages"] = [_ollama_message(m) for m in messages]
                         payload["options"] = {"num_ctx": spec.context_size}
                         if spec.effort:
-                            payload["think"] = spec.effort
+                            #: „none”: model myślący odpowiada od razu
+                            payload["think"] = False if spec.effort == "none" else spec.effort
                         stream = self._stream_ollama
                     else:
                         payload["stream_options"] = {"include_usage": True}

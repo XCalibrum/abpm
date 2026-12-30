@@ -42,6 +42,7 @@ export function GuestSource({ serviceId, value, onChange }: { serviceId: string;
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!serviceId) return;
     api<{ config?: { form?: { sections: { fields: FormField[] }[] } } }>(`/trigger-services/${serviceId}`).then(
       (svc) => setFormFields((svc.config?.form?.sections ?? []).flatMap((s) => s.fields).filter((f) => !NOT_INPUT.has(f.type))),
       () => setFormFields([]),

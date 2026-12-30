@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,8 @@ from modules.identity import Principal
 from modules.identity.deps import current_user
 
 router = APIRouter(prefix="/guests/{kind}/{subject_id}", tags=["guests"])
+#: usługa wyzwalająca albo element dodatku (``x.<dodatek>``)
+KIND = r"^(trigger|x\.[a-z][a-z0-9-]{1,13})$"
 
 
 class Target:
@@ -25,7 +27,7 @@ class Target:
 
 async def target(
     request: Request,
-    kind: Literal["trigger"] = Path(),
+    kind: str = Path(pattern=KIND),
     subject_id: str = Path(max_length=36),
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),

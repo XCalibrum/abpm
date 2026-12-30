@@ -9,6 +9,7 @@ import * as jsx from "react/jsx-runtime";
 import * as router from "react-router-dom";
 import * as ui from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
+import { GuestsPanel } from "@/modules/triggers/GuestsPage";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { t, useLocale } from "@/shared/i18n";
@@ -42,7 +43,7 @@ export interface AddonModule {
 }
 
 /** Gotowe widoki platformy dla dodatków. */
-const panels = { RunActivity, AgentActivity, ProcessInputs };
+const panels = { RunActivity, AgentActivity, ProcessInputs, Guests: GuestsPanel };
 
 const sdk = { panels, React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
 

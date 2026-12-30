@@ -106,6 +106,8 @@ class Container:
     #: goście z kodem jednorazowym (A52)
     guests: guests_module.Guests
     page_guests: PageGuestsPort
+    #: czym jest element z gośćmi, także elementy dodatków (podpina je ``addons``)
+    guest_subjects: TriggerSubjects
     #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
     credential_usage: list[UsageCheck] = field(default_factory=list)
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
@@ -234,9 +236,10 @@ def build_container(settings: Settings) -> Container:
         "mail": mail_tools.MailSender(waiting, http, mail_auth, mail_content),
     }
     # A52: goście usług z formularzem i stroną, usunięta usługa zabiera swoich gości
+    guest_subjects = TriggerSubjects(settings.bridge_public_url or "")
     guests = guests_module.Guests(
         db.sessionmaker,
-        TriggerSubjects(settings.bridge_public_url or ""),
+        guest_subjects,
         GuestMail(http, mail_auth, mail_content),
         GuestRecords(),
     )
@@ -322,6 +325,7 @@ def build_container(settings: Settings) -> Container:
         mail_content=mail_content,
         guests=guests,
         page_guests=PageGuestsPort(guests),
+        guest_subjects=guest_subjects,
         credential_usage=[
             services_module.credential_usage,
             mcp_gateway.credential_usage,

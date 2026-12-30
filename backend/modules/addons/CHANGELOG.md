@@ -1,5 +1,9 @@
 # addons
 
+## 0.11.0 (2026-12-30)
+- Goście z kodem przy elementach dodatków: `router.guest_subjects`, `Host.guest_can_request`, `guest_request_code`, `guest_login`, `guest_visitor`, `guest_logout`, `guest_forget`, `seal`, `unseal`, panel `Guests` dla dodatków.
+- `Host.ask_ai(effort=...)`. Ostrzeżenie przy starcie od gościa mówi agentowi, żeby na takich danych niczego nie usuwał.
+
 ## 0.10.0 (2026-12-29)
 - Publiczna strona dodatku (`/api/public-x`, `router.public_api`, `web/public.js`, most za zgodą dodatku).
 - `Host.start_guest_process`, `api_credentials`, `check_api_credential`, `api_key`.

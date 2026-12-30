@@ -418,6 +418,7 @@ class RunManager:
         owner_id: str | None = None,
         context_ref: str | None = None,
         choice: tuple[str, str | None] | None = None,
+        effort: str | None = None,
     ) -> str:
         """Jednorazowe krótkie zapytanie do AI (bez narzędzi). Zostawia wiersz w dzienniku (``ai_calls``).
         Pusty tekst przy porażce. Po przekroczeniu limitu tokenów zgłasza ``limits.LimitExceeded`` i nie pyta modelu,
@@ -434,7 +435,7 @@ class RunManager:
                 if choice and not model:
                     model = await self._default_model(s, runtime)
                 await limits.ensure_within(s, owner_id=owner_id, kind=kind, runtime=runtime)
-                effort = await self.assist_effort(s, purpose)
+                effort = effort or await self.assist_effort(s, purpose)
                 context_size = await self._context_size(s, runtime)
                 runner = await self._assist_runner(s, runtime)
             session = str(uuid.uuid4())

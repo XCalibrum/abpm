@@ -17,12 +17,32 @@ from modules import guests, identity, mail, objects, pages, settings, triggers
 
 #: rodzaj elementu z gośćmi: usługa wyzwalająca (formularz albo strona)
 TRIGGER = "trigger"
+#: przedrostek rodzaju dla elementów dodatków: ``x.<dodatek>``
+ADDON = "x."
+#: ``(sesja, dodatek, element)`` -> ``{"owner_id", "name", "path", "external"}`` albo ``None``
+AddonSubject = Callable[[AsyncSession, str, str], Awaitable[dict[str, Any] | None]]
 
 
 class TriggerSubjects:
     def __init__(self, bridge_url: str = "") -> None:
         #: adres mostu z konfiguracji serwera, gdy w Ustawieniach pole jest puste
         self.bridge_url = bridge_url
+        #: elementy dodatków, podpina je moduł ``addons`` przy starcie
+        self.addon_subject: AddonSubject | None = None
+
+    async def _addon(
+        self, s: AsyncSession, kind: str, subject_id: str
+    ) -> tuple[guests.Subject, str] | None:
+        """Element dodatku i jego właściciel."""
+        if not kind.startswith(ADDON) or self.addon_subject is None:
+            return None
+        found = await self.addon_subject(s, kind.removeprefix(ADDON), subject_id)
+        if found is None:
+            return None
+        path = str(found.get("path") or "")
+        if path and found.get("external"):
+            path = f"{await self._public_base(s)}{path}"
+        return guests.Subject(kind, subject_id, str(found["name"]), path), str(found["owner_id"])
 
     async def _public_base(self, s: AsyncSession) -> str:
         if not await settings.get_value(s, settings.BRIDGE_ENABLED):
@@ -34,6 +54,18 @@ class TriggerSubjects:
         self, s: AsyncSession, p: identity.Principal, kind: str, subject_id: str
     ) -> guests.Subject:
         """Kod gościa to wejście do usługi, więc jak adres z tokenem: tylko właściciel i administrator."""
+        if kind.startswith(ADDON):
+            item = await self._addon(s, kind, subject_id)
+            if item is None:
+                raise NotFound("element z gośćmi", subject_id)
+            p.require(identity.Permission.PROCESS_MANAGE)
+            if not identity.access.can_edit(p, item[1]):
+                raise DomainError(
+                    "guests.forbidden",
+                    "Gośćmi zarządza właściciel albo administrator.",
+                    status_code=403,
+                )
+            return item[0]
         svc = await triggers.get(s, subject_id)
         p.require(
             identity.Permission.OBJECT_MANAGE
@@ -51,6 +83,9 @@ class TriggerSubjects:
         return subject
 
     async def find(self, s: AsyncSession, kind: str, subject_id: str) -> guests.Subject | None:
+        if kind.startswith(ADDON):
+            item = await self._addon(s, kind, subject_id)
+            return item[0] if item else None
         try:
             svc = await triggers.get(s, subject_id)
         except NotFound:

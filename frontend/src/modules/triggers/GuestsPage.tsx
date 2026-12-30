@@ -42,12 +42,20 @@ interface Overview {
   sends?: { queued: number; sent: number; error: number };
 }
 
-/** Goście usługi (`/config/triggers/:id/guests`): kto może wejść z kodem jednorazowym, ich kody i ustawienia. */
+/** Goście usługi (`/config/triggers/:id/guests`). */
 export function GuestsPage() {
   const t = useT();
-  const locale = useLocale();
   const { serviceId = "" } = useParams();
-  const base = `/guests/trigger/${serviceId}`;
+  return <GuestsPanel kind="trigger" subjectId={serviceId} crumbs={[{ label: t("nav.triggers"), to: BASE }, { label: t("trigger.back"), to: `${BASE}/${serviceId}` }]} />;
+}
+
+/** Kto może wejść z kodem jednorazowym do elementu (usługa albo element dodatku), ich kody i ustawienia. */
+export function GuestsPanel({ kind, subjectId, crumbs }: { kind: string; subjectId: string; crumbs: { label: string; to: string }[] }) {
+  const t = useT();
+  const locale = useLocale();
+  // pola do wstępnego wypełnienia ma tylko formularz usługi
+  const serviceId = kind === "trigger" ? subjectId : "";
+  const base = `/guests/${kind}/${subjectId}`;
   const [data, setData] = useState<Overview | null>(null);
   const [q, setQ] = useFilterState("guests.query", "");
   const [page, setPage] = useState(1);
@@ -138,7 +146,7 @@ export function GuestsPage() {
   const when = (iso: string) => new Date(iso).toLocaleString(locale === "pl" ? "pl-PL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
 
   return (
-    <Page title={t("trigger.guests")} crumbs={[{ label: t("nav.triggers"), to: BASE }, { label: t("trigger.back"), to: `${BASE}/${serviceId}` }]}>
+    <Page title={t("trigger.guests")} crumbs={crumbs}>
       {error && <Alert>{error}</Alert>}
       {!data || !config ? (
         !error && <ProgressIndicator active step={t("common.loading")} />

@@ -376,6 +376,16 @@ class Addons:
 
     # -------------------------------------------------------- poświadczenia
 
+    async def guest_subject(self, s: Any, addon_id: str, item_id: str) -> dict[str, Any] | None:
+        """``router.guest_subjects(s, id)`` dodatku: element z gośćmi (``owner_id``, ``name``, ``path``, ``external``)."""
+        try:
+            router = self.load(addon_id).router
+        except DomainError:  # nie ma dodatku albo jest wyłączony
+            return None
+        find = getattr(router, "guest_subjects", None)
+        found: dict[str, Any] | None = await find(s, item_id) if find else None
+        return found
+
     async def credential_usage(self, s: Any, credential_id: str) -> list[str]:
         """``router.credential_usage(s, id)`` włączonych dodatków: gdzie poświadczenie jest używane
         (blokuje usunięcie)."""

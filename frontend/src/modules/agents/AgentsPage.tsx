@@ -3,7 +3,7 @@ import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { BookOpen, Bot, Copy, Cpu, GitBranchPlus, GitFork, Loader2, MessageSquare, Network, Sparkles, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, FolderView, FormPage, InputField, LinkButton, ShareButton, Tile, TileActions, type TileDnd } from "@/modules/design_system";
+import { Button, FolderView, FormPage, InputField, ShareButton, Tile, TileActions, type TileDnd } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
@@ -76,7 +76,6 @@ function AgentTile({ agent, readOnly, onDuplicate, duplicating, onDeleted, onErr
     );
   }
   const shownName = useLocalized(`agent:${agent.id}:name`, agent.name);
-  const chatLabel = `${t("agent.chat")}: ${agent.name}`;
   const duplicateLabel = `${t("agent.duplicate")}: ${agent.name}`;
   return (
     <Tile
@@ -87,6 +86,7 @@ function AgentTile({ agent, readOnly, onDuplicate, duplicating, onDeleted, onErr
       meta={meta}
       dnd={dnd}
       audit={agent}
+      main={{ text: t("agent.chat"), name: agent.name, icon: MessageSquare, to: `/agents/${agent.id}/chat` }}
       cells={{
         model: modelLabel(t, agent.model),
         effort: effortLabel(t, agent.effort),
@@ -105,9 +105,6 @@ function AgentTile({ agent, readOnly, onDuplicate, duplicating, onDeleted, onErr
           onError={onError}
           extra={
             <>
-              <LinkButton to={`/agents/${agent.id}/chat`} variant="ghost" className="h-7 w-7 p-0" aria-label={chatLabel} title={chatLabel}>
-                <MessageSquare size={14} aria-hidden />
-              </LinkButton>
               {!readOnly && (
                 <>
                   <ShareButton kind="agent" id={agent.id} name={agent.name} visibility={agent.visibility} onChanged={onDeleted} />

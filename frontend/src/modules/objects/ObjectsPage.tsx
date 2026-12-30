@@ -3,7 +3,7 @@ import type { FileRef } from "@/modules/forms";
 import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { Database, ListChecks, Table2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { FileImportButton, FolderView, LinkButton, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { FileImportButton, FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { useAdvancedView } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { LocalizedText } from "@/shared/LocalizedText";
@@ -112,6 +112,7 @@ export function ObjectsPage() {
           dnd={dnd}
           audit={o}
           version={o}
+          main={{ text: t("obj.data"), name: o.name, icon: Table2, to: `${BASE}/${o.id}/data` }}
           action={
             <TileActions
               editTo={`${BASE}/${o.id}`}
@@ -121,11 +122,6 @@ export function ObjectsPage() {
               deleteMessage={t("obj.delete_confirm", { name: o.name })}
               onDeleted={reload}
               onError={fail}
-              extra={
-                <LinkButton to={`${BASE}/${o.id}/data`} variant="ghost" className="h-7 w-7 p-0 text-accent" aria-label={`${t("obj.data")}: ${o.name}`} title={`${t("obj.data")}: ${o.name}`}>
-                  <Table2 size={14} aria-hidden />
-                </LinkButton>
-              }
             />
           }
           meta={[

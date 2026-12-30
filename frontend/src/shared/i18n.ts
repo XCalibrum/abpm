@@ -62,6 +62,8 @@ const PL: Record<string, string> = {
   "save.draft": "Zapisano szkic",
   "common.delete": "Usuń",
   "common.edit": "Edytuj",
+  "common.open": "Otwórz",
+  "pages.preview": "Podgląd",
   "common.next": "Dalej",
   "common.back": "Wstecz",
   "common.done": "Gotowe",

@@ -70,6 +70,7 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
       subtitle={subtitle}
       meta={meta}
       version={p}
+      main={p.trigger_kind === "event" ? undefined : { text: t("process.run"), label: runLabel, title: p.ready ? runLabel : t("process.run_blocked"), icon: Play, disabled: !p.ready || p.published_version === null, onClick: () => navigate(`/runs/new?process=${p.id}`) }}
       cells={{
         trigger: p.trigger_kind ? t(`process.trigger.${p.trigger_kind}`) : "",
         human_tasks: t(p.human_tasks ? "list.filter.yes" : "list.filter.no"),
@@ -94,11 +95,6 @@ function ProcessTile({ p, readOnly, onDuplicate, duplicating, onDeleted, onError
                 </Button>
               )}
               {!readOnly && <ShareButton kind="process" id={p.id} name={p.name} visibility={p.visibility} onChanged={onDeleted} />}
-              {p.trigger_kind !== "event" && (
-                <Button variant="ghost" className="h-7 w-7 p-0" aria-label={runLabel} title={p.ready ? runLabel : t("process.run_blocked")} disabled={!p.ready || p.published_version === null} onClick={() => navigate(`/runs/new?process=${p.id}`)}>
-                  <Play size={14} aria-hidden />
-                </Button>
-              )}
               {!readOnly && (
                 <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label} title={label} disabled={duplicating} onClick={() => void onDuplicate(p.id)}>
                   <Copy size={14} aria-hidden />

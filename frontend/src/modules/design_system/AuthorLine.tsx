@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Info } from "lucide-react";
 import type { ReactNode } from "react";
+import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Card } from "./Card";
 
@@ -21,13 +22,13 @@ function text(label: string, who: { name: string } | null | undefined, when: str
 }
 
 /** Dwa wiersze na kafelku: twórca i ostatnio zmieniający. Długi wiersz zawija się. */
-export function AuthorLine({ audit }: { audit: AuditInfo }) {
+export function AuthorLine({ audit, className }: { audit: AuditInfo; className?: string }) {
   const t = useT();
   if (!audit.created_at) return null;
   const created = text(t("audit.created"), audit.created_by, day(audit.created_at));
   const updated = text(t("audit.updated"), audit.updated_by, day(audit.updated_at));
   return (
-    <span className="mt-2 flex min-w-0 flex-col gap-0.5 border-t border-border pt-1.5 text-[11px] leading-4 text-muted">
+    <span className={cn("mt-2 flex min-w-0 flex-col gap-0.5 border-t border-border pt-1.5 text-[11px] leading-4 text-muted", className)}>
       <span className="break-words">{created}</span>
       <span className="break-words">{updated}</span>
     </span>

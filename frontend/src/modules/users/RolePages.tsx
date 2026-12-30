@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { textField, useAssistantForm } from "@/shared/assistantForm";
-import { RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import { Pencil, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, FormPage, InputField, Page, TextField, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
@@ -49,7 +49,7 @@ export function RolesTab({ tab }: { tab: ListParam }) {
           {list.shown.map((r) => (
             <Tile
               key={r.role}
-              to={`${ROLES_BASE}/${r.role}`}
+              to={`${ROLES_BASE}/${r.role}`} main={{ text: t("common.edit"), name: roleName(r.role, r.name), icon: Pencil, to: `${ROLES_BASE}/${r.role}` }}
               mark={<TileIcon icon={ShieldCheck} />}
               title={roleName(r.role, r.name)}
               subtitle={r.description}

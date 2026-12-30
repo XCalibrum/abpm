@@ -63,17 +63,11 @@ export function GuidesPage({ canManage = true }: { canManage?: boolean }) {
             fail(humanMessage(e));
           }
         };
-        const play = (
-          <>
-            {x.status !== "todo" && (
-              <Button variant="ghost" aria-label={`${t("guides.reset")}: ${x.name}`} title={t("guides.reset")} onClick={() => void reset()}>
-                <RotateCcw size={14} aria-hidden />
-              </Button>
-            )}
-            <Button variant="ghost" aria-label={`${t(x.status === "done" ? "guides.again" : "guides.start")}: ${x.name}`} title={t(x.status === "done" ? "guides.again" : "guides.start")} disabled={x.step_count === 0} onClick={() => void begin()}>
-              <Play size={14} aria-hidden />
-            </Button>
-          </>
+        const startLabel = t(x.status === "done" ? "guides.again" : "guides.start");
+        const restart = x.status !== "todo" && (
+          <Button variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("guides.reset")}: ${x.name}`} title={t("guides.reset")} onClick={() => void reset()}>
+            <RotateCcw size={14} aria-hidden />
+          </Button>
         );
         return (
           <Tile
@@ -83,12 +77,13 @@ export function GuidesPage({ canManage = true }: { canManage?: boolean }) {
             title={<LocalizedText refKey={`guide:${x.id}:name`} fallback={x.name} />}
             subtitle={x.description}
             dnd={dnd}
+            main={{ text: t("process.run"), label: `${startLabel}: ${x.name}`, title: startLabel, icon: Play, disabled: x.step_count === 0, onClick: () => void begin() }}
             meta={[t(`guides.status.${x.status}`), t("guides.steps_done", { done: x.done_count, total: x.step_count })]}
             action={
               x.can_edit && canManage ? (
-                <TileActions sharing={{ visibility: x.visibility, path: `/guides/${x.id}`, onChanged: reload }} editTo={`/guides/${x.id}`} name={x.name} deletePath={`/guides/${x.id}`} deleteTitle={t("guides.delete_title")} deleteMessage={t("guides.delete_confirm", { name: x.name })} onDeleted={reload} onError={fail} extra={play} />
+                <TileActions sharing={{ visibility: x.visibility, path: `/guides/${x.id}`, onChanged: reload }} editTo={`/guides/${x.id}`} name={x.name} deletePath={`/guides/${x.id}`} deleteTitle={t("guides.delete_title")} deleteMessage={t("guides.delete_confirm", { name: x.name })} onDeleted={reload} onError={fail} extra={restart || undefined} />
               ) : (
-                play
+                restart || undefined
               )
             }
           />

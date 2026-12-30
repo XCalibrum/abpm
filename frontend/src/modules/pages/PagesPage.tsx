@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { LayoutDashboard, Users } from "lucide-react";
+import { Eye, LayoutDashboard, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormPage, Page, LinkButton, PERSON_SOURCE, PickerField, Tile, TileActions, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
@@ -64,7 +64,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
             </FileImportButton>
           ) : undefined
         }
-        renderTile={(p, { dnd, reload, fail }) => <Tile subtitleRef={`page:${p.id}:description`} to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} extra={can("object.manage") ? <LinkButton to={`/config/pages/${p.id}/share`} variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("pages.share")}: ${p.name}`} title={`${t("pages.share")}: ${p.name}`}><Users size={14} aria-hidden /></LinkButton> : undefined} />} />}
+        renderTile={(p, { dnd, reload, fail }) => <Tile subtitleRef={`page:${p.id}:description`} to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} main={{ text: t("pages.preview"), name: p.name, icon: Eye, to: `/pages/${p.id}` }} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} extra={can("object.manage") ? <LinkButton to={`/config/pages/${p.id}/share`} variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("pages.share")}: ${p.name}`} title={`${t("pages.share")}: ${p.name}`}><Users size={14} aria-hidden /></LinkButton> : undefined} />} />}
       />
     );
   }
@@ -77,7 +77,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
       {items && visible.length > 0 && (
         <TileGrid label={t("nav.pages")}>
           {list.shown.map((p) => (
-            <Tile subtitleRef={`page:${p.id}:description`} key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} audit={p} version={p} meta={tileMeta(p)} />
+            <Tile subtitleRef={`page:${p.id}:description`} key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} main={{ text: t("pages.preview"), name: p.name, icon: Eye, to: `/pages/${p.id}` }} audit={p} version={p} meta={tileMeta(p)} />
           ))}
         </TileGrid>
       )}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { textField, useAssistantForm } from "@/shared/assistantForm";
-import { Trash2, UsersRound } from "lucide-react";
+import { Pencil, Trash2, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, FormPage, PERSON_SOURCE, PickerField, Tile, TileGrid, TileIcon, TextField, useClientList } from "@/modules/design_system";
@@ -48,7 +48,7 @@ export function GroupsTab({ tab }: { tab: ListParam }) {
       {items && items.length > 0 && (
         <TileGrid label={t("nav.groups")}>
           {list.shown.map((g) => (
-            <Tile key={g.id} to={`${BASE}/${g.id}`} mark={<TileIcon icon={UsersRound} />} title={g.name} subtitle={g.description || undefined} meta={[t("group.members_count", { count: g.member_count })]} />
+            <Tile key={g.id} to={`${BASE}/${g.id}`} main={{ text: t("common.edit"), name: g.name, icon: Pencil, to: `${BASE}/${g.id}` }} mark={<TileIcon icon={UsersRound} />} title={g.name} subtitle={g.description || undefined} meta={[t("group.members_count", { count: g.member_count })]} />
           ))}
         </TileGrid>
       )}

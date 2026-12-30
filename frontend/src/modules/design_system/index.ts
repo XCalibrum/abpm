@@ -52,6 +52,7 @@ export { TextArea } from "./TextArea";
 export { TextField } from "./TextField";
 export { Tile, TileGrid, TileIcon, type DragItem, type TableColumn, type TableSort, type TileDnd } from "./Tile";
 export { TileActions, type TileActionsProps } from "./TileActions";
+export type { MainAction } from "./mainAction";
 export { ToggleList, type ToggleItem } from "./ToggleList";
 export { AlphaBar, Pagination, SavedViewsMenu, useClientList } from "./ListControls";
 export { ColumnsMenu } from "./ColumnsMenu";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Lock, ShieldCheck, ShieldPlus, UserPlus, UserRound, UsersRound } from "lucide-react";
+import { Lock, Pencil, ShieldCheck, ShieldPlus, UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, AlphaBar, EmptyState, FilterBar, LinkButton, Page, Pagination, SavedViewsMenu, Tabs, Tile, TileGrid, TileIcon, usePageSize, useSavedViews, PAGE_SIZES, type SavedView, type TabItem } from "@/modules/design_system";
@@ -128,7 +128,7 @@ function UsersTab({ tab }: { tab: ListParam }) {
           {items.map((u) => (
             <Tile
               key={u.id}
-              to={`${BASE}/${u.id}`}
+              to={`${BASE}/${u.id}`} main={{ text: t("common.edit"), name: u.display_name, icon: Pencil, to: `${BASE}/${u.id}` }}
               mark={<TileIcon icon={UserRound} of={{ kind: "user", id: u.id }} />}
               title={u.display_name}
               subtitle={u.email ?? u.username}

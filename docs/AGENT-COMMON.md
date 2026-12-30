@@ -99,6 +99,9 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 - **Na każdym kafelku listy te same akcje** (`TileActions`): ołówek (podwidok edycji) i kosz (usunięcie po
   potwierdzeniu), w tej kolejności, z dostępną nazwą „Edytuj: nazwa” i „Usuń: nazwa”. Kafelek folderu różni
   się od elementu (`variant="folder"`: kreskowana ramka i tło `bg-raised`), żeby katalog był czytelny.
+- **Główna akcja elementu listy** (`Tile main`): na kafelku zakładka z samą ikoną w prawym dolnym rogu, w tabeli osobna kolumna przed
+  resztą akcji. Domyślnie „Edytuj” (z `TileActions`, ołówek u góry wtedy znika) albo „Otwórz” (gdy kafelek ma inne akcje). Lista z ważniejszą akcją ją podaje
+  (agent: rozmowa, proces i przewodnik: uruchomienie, strona: podgląd, obiekt: dane) i nie powtarza jej wśród ikon.
 - **Szczegóły edytuje się w miejscu:** pola zapisują się po zmianie/wyjściu z pola (`TextField`, przełączniki)
   — bez osobnych podwidoków dla pojedynczych ustawień.
 - **Definiuj raz, wybieraj wiele razy:** elementy wspólne (skille, wiedza, usługi, poświadczenia) mają własną

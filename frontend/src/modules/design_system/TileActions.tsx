@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Pencil, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Button, LinkButton } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { MainActionContext } from "./mainAction";
 import { ShareButton, shareKindOf } from "./ShareDialog";
 
 export interface TileActionsProps {
@@ -31,12 +32,19 @@ export interface TileActionsProps {
 
 /**
  * Akcje kafelka na każdej liście: ołówek (edycja) i kosz (usunięcie po potwierdzeniu).
+ * Gdy edycja jest główną akcją kafelka (przycisk „Edytuj” na dole), ołówka u góry nie ma.
  * Jedna kolejność i jeden wygląd na wszystkich listach, żeby element dało się otworzyć albo usunąć bez zgadywania.
  */
 export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessage, onDeleted, onError, sharing, extra, readOnly }: TileActionsProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const main = useContext(MainActionContext);
+  const register = main?.register;
+  useLayoutEffect(() => {
+    if (!readOnly) register?.(editTo, name);
+  }, [register, readOnly, editTo, name]);
+  const pencil = !main || (main.own && main.to !== editTo);
   const label = (key: "common.edit" | "common.delete") => `${t(key)}: ${name}`;
   const remove = async () => {
     setBusy(true);
@@ -56,9 +64,11 @@ export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessa
     <span className="flex gap-1">
       {!readOnly && (
         <>
-          <LinkButton to={editTo} variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.edit")} title={label("common.edit")}>
-            <Pencil size={14} aria-hidden />
-          </LinkButton>
+          {pencil && (
+            <LinkButton to={editTo} variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.edit")} title={label("common.edit")}>
+              <Pencil size={14} aria-hidden />
+            </LinkButton>
+          )}
           <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.delete")} title={label("common.delete")} onClick={() => setOpen(true)}>
             <Trash2 size={14} aria-hidden />
           </Button>

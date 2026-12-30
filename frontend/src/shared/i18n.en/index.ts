@@ -24,6 +24,8 @@ export const EN: Record<string, string> = {
   "save.draft": "Draft saved",
   "common.delete": "Delete",
   "common.edit": "Edit",
+  "common.open": "Open",
+  "pages.preview": "Preview",
   "common.next": "Next",
   "common.back": "Back",
   "common.done": "Done",

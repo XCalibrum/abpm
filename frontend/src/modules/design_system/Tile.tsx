@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ArrowDown, ArrowUp, ArrowUpDown, PencilLine, type LucideIcon } from "lucide-react";
-import { createContext, Fragment, useContext, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Pencil, PencilLine, type LucideIcon } from "lucide-react";
+import { createContext, Fragment, useCallback, useContext, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/shared/cn";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { AuthorLine, type AuditInfo } from "./AuthorLine";
+import { Button, LinkButton } from "./Button";
 import { useElementIcon, type IconOwner } from "./elementIcons";
+import { MainActionContext, type MainAction } from "./mainAction";
 import { shownColumns, useListColumns, useListView, type ListView } from "./listState";
 import type { VersionState } from "./VersionKit";
 
@@ -71,7 +73,8 @@ export function TileGrid({ label, children, sort, columns, without }: { /** kolu
                 {shown.map((id) => (
                   <Fragment key={id}>{head(id, titles[id] ?? id)}</Fragment>
                 ))}
-                <th scope="col" className={th}><span className="sr-only">{t("list.col.actions")}</span></th>
+                {/* główna akcja i reszta akcji: dwie wąskie kolumny obok siebie, żeby każda stała w pionie w jednej linii */}
+                <th scope="col" colSpan={2} className={th}><span className="sr-only">{t("list.col.actions")}</span></th>
               </tr>
             </thead>
             <tbody className="block sm:table-row-group">{children}</tbody>
@@ -87,6 +90,23 @@ export function TileGrid({ label, children, sort, columns, without }: { /** kolu
         {children}
       </ul>
     </ViewContext.Provider>
+  );
+}
+
+/** Przycisk głównej akcji elementu: sama ikona w kolorze akcentu, napis w dostępnej nazwie i podpowiedzi. */
+function MainButton({ main, className, size }: { main: MainAction; className: string; size: number }) {
+  const { text, name, icon: Icon, to, onClick, disabled, title } = main;
+  const label = main.label ?? (name ? `${text}: ${name}` : text);
+  const look = cn("shrink-0 p-0", className);
+  const body = <Icon size={size} aria-hidden />;
+  return to && !disabled ? (
+    <LinkButton to={to} variant="primary" draggable={false} className={look} aria-label={label} title={title ?? label}>
+      {body}
+    </LinkButton>
+  ) : (
+    <Button variant="primary" className={look} aria-label={label} title={title ?? label} disabled={disabled} onClick={onClick}>
+      {body}
+    </Button>
   );
 }
 
@@ -125,7 +145,7 @@ export interface TileDnd {
  * `version` (element z publikacją): nieopublikowany ma kreskowany cały kafelek, opublikowany ze zmianami w szkicu
  * tylko górny pas, w obu przypadkach z plakietką. Opublikowany bez zmian dostaje numer wersji w metadanych.
  */
-export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta, action, dnd, audit, variant = "item", markTop = false, version, metaStacked = false, cells }: { to: string; mark: ReactNode; title: ReactNode; subtitle?: string; /** odnośnik tłumaczenia opisu (`page:<id>:description`): opis w języku widoku */ subtitleRef?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState; /** każda pozycja metadanych w osobnym wierszu (zamiast jednej zawijanej linii) */ metaStacked?: boolean; /** wartości dodatkowych kolumn tabeli (`TileGrid columns`) */ cells?: Record<string, ReactNode> }) {
+export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta, action, dnd, audit, variant = "item", markTop = false, version, metaStacked = false, cells, main: ownMain }: { to: string; mark: ReactNode; title: ReactNode; subtitle?: string; /** odnośnik tłumaczenia opisu (`page:<id>:description`): opis w języku widoku */ subtitleRef?: string; meta?: ReactNode[]; action?: ReactNode; dnd?: TileDnd; /** twórca i edytujący: dwa wiersze pod metadanymi */ audit?: AuditInfo; /** wygląd kafelka: element (domyślnie) albo folder */ variant?: "item" | "folder"; /** ikona w osobnym wierszu u góry; nazwa i opis na pełnej szerokości */ markTop?: boolean; /** stan publikacji elementu */ version?: VersionState; /** każda pozycja metadanych w osobnym wierszu (zamiast jednej zawijanej linii) */ metaStacked?: boolean; /** wartości dodatkowych kolumn tabeli (`TileGrid columns`) */ cells?: Record<string, ReactNode>; /** główna akcja elementu (prawy dolny róg kafelka, pierwsza kolumna tabeli); bez niej „Edytuj” z `TileActions` albo, przy kafelku z innymi akcjami, „Otwórz” */ main?: MainAction }) {
   const t = useT();
   const subtitle = useLocalized(subtitleRef, rawSubtitle ?? "") || rawSubtitle;
   const [over, setOver] = useState(false);
@@ -156,6 +176,15 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
   const table = useContext(ViewContext) === "table";
   const columns = useContext(ColumnsContext);
   const navigate = useNavigate();
+  // `TileActions` z kafelka zgłasza tu edycję: to domyślna główna akcja, także w dodatkach
+  const [edit, setEdit] = useState<{ to: string; name: string } | null>(null);
+  const register = useCallback((to: string, name: string) => setEdit((now) => (now?.to === to && now.name === name ? now : { to, name })), []);
+  const mainContext = useMemo(() => ({ to: ownMain?.to, own: !!ownMain, register }), [ownMain, register]);
+  const main: MainAction | null =
+    variant === "folder"
+      ? null
+      : (ownMain ?? (edit ? { text: t("common.edit"), name: edit.name, icon: Pencil, to: edit.to } : action ? { text: t("common.open"), name: typeof title === "string" ? title : undefined, icon: ArrowRight, to } : null));
+  const actions = action && <MainActionContext.Provider value={mainContext}>{action}</MainActionContext.Provider>;
   if (table) {
     const folder = variant === "folder";
     // na wąskim ekranie wiersz jest kartą: komórki jedna pod drugą, puste znikają
@@ -219,7 +248,8 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
             </td>
           );
         })}
-        <td className={cn(cell, "whitespace-nowrap text-right sm:w-px")}>{action}</td>
+        <td className={cn(cell, "sm:w-px sm:pr-0")}>{main && <MainButton main={main} className="h-8 w-9 rounded-md" size={17} />}</td>
+        <td className={cn(cell, "whitespace-nowrap sm:w-px sm:pl-1.5")}>{actions}</td>
       </tr>
     );
   }
@@ -242,11 +272,14 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
             ))}
           </span>
         )}
-        {audit?.created_at && (
+        {audit?.created_at ? (
           <>
             {items.length === 0 && <span className="flex-1" />}
-            <AuthorLine audit={audit} />
+            {/* prawa strona paska autorów to miejsce na przycisk głównej akcji (leży nad odnośnikiem) */}
+            <AuthorLine audit={audit} className={main ? "pr-10" : undefined} />
           </>
+        ) : (
+          main && <span className={cn("block h-5 shrink-0", items.length === 0 && "mt-auto")} />
         )}
         {marked && (
           <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-warning/60 bg-surface px-2.5 py-0.5 text-xs font-medium text-warning">
@@ -255,7 +288,9 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
           </span>
         )}
       </Link>
-      {action && <span className="absolute right-2.5 top-2.5">{action}</span>}
+      {action && <span className="absolute right-2.5 top-2.5">{actions}</span>}
+      {/* zakładka w prawym dolnym rogu kafelka, część karty; delikatna, wypełnia się dopiero po najechaniu */}
+      {main && <MainButton main={main} className="absolute bottom-0 right-0 h-11 w-14 rounded-br-xl rounded-tl-2xl border-l border-t border-accent/25 bg-accent/10 text-accent shadow-none hover:bg-accent hover:text-bg" size={19} />}
     </li>
   );
 }

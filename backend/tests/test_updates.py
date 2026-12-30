@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -186,3 +187,21 @@ async def test_github_update_goes_through_installer_when_installed(monkeypatch, 
         tmp_path / "scripts" / "dev.mjs"
     ).read_text() == "old"  # podmienia instalator, nie ta ścieżka
     assert started and started[0].read_bytes() == blob
+
+
+def test_status_reads_installer_file_and_drops_abandoned_run(tmp_path):
+    settings = Settings(data_dir=str(tmp_path))
+    file = tmp_path / "update-status.json"
+    assert updates.status(settings) == {"state": "idle"}
+    now = datetime.now(UTC).isoformat()
+    file.write_text(json.dumps({"state": "running", "step": "node", "at": now}), encoding="utf-8")
+    assert updates.status(settings) == {"state": "running", "step": "node"}
+    old = "2020-01-01T00:00:00.000Z"
+    file.write_text(json.dumps({"state": "running", "at": old}), encoding="utf-8")
+    assert updates.status(settings) == {"state": "idle"}
+    file.write_text(
+        json.dumps({"state": "failed", "code": "node_old", "at": old}), encoding="utf-8"
+    )
+    assert updates.status(settings) == {"state": "failed", "code": "node_old"}
+    file.write_text("{", encoding="utf-8")
+    assert updates.status(settings) == {"state": "idle"}

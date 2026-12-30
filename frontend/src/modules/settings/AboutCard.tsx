@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Server } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Card } from "@/modules/design_system";
+import { Alert, Button, Card, ProgressIndicator } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
@@ -44,8 +44,21 @@ function Changes({ items, lang }: { items: Change[]; lang: string }) {
   );
 }
 
-const POLL_MS = 5000;
-const POLL_LIMIT = 180;
+const POLL_MS = 2000;
+const POLL_LIMIT = 450;
+
+/** Etap i wynik aktualizacji zapisywane przez instalator. Starsza wersja instalatora ich nie zapisuje (`idle`). */
+interface UpdateStatus {
+  state: "idle" | "running" | "done" | "failed";
+  step?: string;
+  code?: string;
+  detail?: string;
+  min?: string;
+  current?: string;
+}
+
+const STEPS = ["start", "download", "extract", "node", "stopping", "install", "restore"];
+const FAILURES = ["node_old", "needs_internet", "bundle_mismatch", "not_xbpm", "bad_archive", "install"];
 
 /**
  * Karta „System”: o programie (wersja z historią zmian, aktualizacja z GitHuba, właściciel praw i warunki licencji),
@@ -64,31 +77,44 @@ export function AboutCard({ children }: { children?: ReactNode }) {
   const [all, setAll] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  // aktualizacja z instalatora zatrzymuje aplikację: czekamy aż wstanie i odświeżamy stronę
+  const [step, setStep] = useState("start");
+  const timer = useRef<number>();
+  // aktualizacja z instalatora zatrzymuje aplikację: pokazujemy etap, czekamy aż wstanie i odświeżamy stronę
   const waitForRestart = (version: string) => {
     setRestarting(true);
+    setStep("start");
     let down = false;
     let tries = 0;
-    const timer = window.setInterval(() => {
+    const stop = (problem: string) => {
+      window.clearInterval(timer.current);
+      setRestarting(false);
+      setMessage(null);
+      setError(problem);
+    };
+    window.clearInterval(timer.current);
+    timer.current = window.setInterval(() => {
       tries += 1;
-      api<About>("/about").then(
-        (a) => {
-          if (down || a.version !== version) {
-            window.clearInterval(timer);
+      Promise.all([api<About>("/about"), api<UpdateStatus>("/update/status").catch((): UpdateStatus => ({ state: "idle" }))]).then(
+        ([a, s]) => {
+          if (s.state === "failed") {
+            const code = s.code && FAILURES.includes(s.code) ? s.code : "other";
+            stop(t(`settings.about.failed.${code}`, { min: s.min ?? "", current: s.current ?? "", detail: s.detail ?? "" }));
+          } else if (s.state === "running") {
+            if (s.step && STEPS.includes(s.step)) setStep(s.step);
+          } else if (down || s.state === "done" || a.version !== version) {
+            window.clearInterval(timer.current);
             window.location.reload();
           }
         },
         () => {
           down = true;
+          setStep("offline");
         },
       );
-      if (tries >= POLL_LIMIT) {
-        window.clearInterval(timer);
-        setRestarting(false);
-        setError(t("settings.about.restart_timeout"));
-      }
+      if (tries >= POLL_LIMIT) stop(t("settings.about.restart_timeout"));
     }, POLL_MS);
   };
+  useEffect(() => () => window.clearInterval(timer.current), []);
   const upload = async (file: File) => {
     setBusy(true);
     setError(null);
@@ -131,6 +157,19 @@ export function AboutCard({ children }: { children?: ReactNode }) {
   useEffect(() => {
     api<About>("/about").then(setAbout, () => setAbout(null));
   }, []);
+  // po odświeżeniu strony w trakcie aktualizacji dalej pokazujemy jej etap
+  const resumable = Boolean(about?.installer) && mayInstall;
+  useEffect(() => {
+    if (!resumable) return;
+    api<UpdateStatus>("/update/status").then(
+      (s) => {
+        if (s.state !== "running") return;
+        setMessage(t("settings.about.restarting"));
+        waitForRestart(about?.version ?? "");
+      },
+      () => {},
+    );
+  }, [resumable]); // eslint-disable-line react-hooks/exhaustive-deps
   if (about === undefined) return null;
   if (!about) return <Card title={t("settings.system")} icon={Server} collapseKey="settings-system">{children}</Card>;
   return (
@@ -179,6 +218,7 @@ export function AboutCard({ children }: { children?: ReactNode }) {
         </>
       )}
       {message && <p className="text-sm">{message}</p>}
+      <ProgressIndicator active={restarting} step={t(`settings.about.step.${step}`)} />
       {error && <Alert>{error}</Alert>}
       <p className="text-sm text-muted">{t("settings.about.free", { license: about.noncommercial })}</p>
       <p className="text-sm text-muted">{t("settings.about.commercial", { price: about.commercial_price_eur_year })}</p>

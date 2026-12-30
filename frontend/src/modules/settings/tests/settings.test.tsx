@@ -108,6 +108,20 @@ describe("Ustawienia", () => {
     expect(sent[0]?.name).toBe("xbpm.zip");
   });
 
+  it("O programie: podczas aktualizacji pokazuje etap, a po nieudanej konkretny powód", async () => {
+    let status: Record<string, string> = { state: "running", step: "node" };
+    api({
+      "GET /about": () => ({ json: { version: "0.0.5", licensor: "Calibrum Sp. z o.o.", noncommercial: "PolyForm", commercial_price_eur_year: 120, portal_url: "", installer: true } }),
+      "GET /update/status": () => ({ json: status }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    const card = await screen.findByRole("region", { name: "System" });
+    expect(await within(card).findByText(/Pobieram nowszy Node\.js/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    status = { state: "failed", code: "node_old", min: "22.0", current: "20.1.0" };
+    expect(await within(card).findByText(/wymaga Node\.js 22\.0 lub nowszego \(teraz 20\.1\.0\)/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(within(card).queryByText(/Aktualizacja trwa/)).not.toBeInTheDocument();
+  }, 15000);
+
   it("Uruchamianie z komputerem: przełącznik pokazuje stan z systemu i go zmienia, a zwykła instalacja go nie ma", async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];

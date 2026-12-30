@@ -47,6 +47,17 @@ export function ownNode(root, min, { windows = WINDOWS, probe = versionOf } = {}
   return found[0]?.exe ?? null;
 }
 
+/** Node z PATH spełniający wymaganie (np. właśnie zainstalowany przez administratora) albo null. */
+export function systemNode(min, { path = process.env.PATH ?? process.env.Path ?? "", windows = WINDOWS, probe = versionOf } = {}) {
+  for (const dir of path.split(delimiter).filter(Boolean)) {
+    const exe = join(dir, windows ? "node.exe" : "node");
+    if (!existsSync(exe)) continue;
+    const version = probe(exe);
+    if (version && satisfies(version, min)) return exe;
+  }
+  return null;
+}
+
 /** Zmienne środowiska z katalogiem tego Node na początku PATH (npm i backend biorą wtedy ten sam). */
 export function withNodeOnPath(env, exe) {
   // na Windows klucz bywa zapisany jako "Path"
@@ -103,14 +114,14 @@ export async function downloadNode(root, line, { fetcher = fetch, extract = unpa
 }
 
 /**
- * Program Node spełniający wymaganie: bieżący, wcześniej pobrany albo właśnie pobrany. Błąd ma `code: "node_old"`.
+ * Program Node spełniający wymaganie: bieżący, wcześniej pobrany, z PATH albo właśnie pobrany. Błąd ma `code: "node_old"`.
  * `onDownload` woła się tuż przed pobieraniem.
  */
-export async function ensureNode(required, { root = ROOT, current = { exe: process.execPath, version: process.versions.node }, onDownload = () => {}, find = ownNode, download = downloadNode } = {}) {
+export async function ensureNode(required, { root = ROOT, current = { exe: process.execPath, version: process.versions.node }, onDownload = () => {}, find = ownNode, system = systemNode, download = downloadNode } = {}) {
   if (!required || satisfies(current.version, required.min)) return current.exe;
   const fail = (detail) => Object.assign(new Error(detail), { code: "node_old", min: required.min, current: current.version });
-  const own = find(root, required.min);
-  if (own) return own;
+  const ready = find(root, required.min) ?? system(required.min);
+  if (ready) return ready;
   onDownload();
   let exe;
   try {

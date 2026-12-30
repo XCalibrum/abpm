@@ -3,7 +3,7 @@
 // podmiana kodu, ponowna instalacja nowym instalatorem, a przy błędzie powrót do kopii.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { readEnv } from "./config.mjs";
@@ -116,6 +116,20 @@ export function bundleProblem(source, python = findPython()) {
   return fits ? null : "bundle_mismatch";
 }
 
+const dataDirOf = (env) => env.ABPM_DATA_DIR || join(ROOT, "backend", "var");
+
+/** Etap i wynik aktualizacji dla aplikacji (backend czyta ten plik). Problem z zapisem nie przerywa aktualizacji. */
+export function writeStatus(dir, status) {
+  try {
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "update-status.json");
+    writeFileSync(`${file}.tmp`, JSON.stringify({ ...status, at: new Date().toISOString() }));
+    renameSync(`${file}.tmp`, file);
+  } catch {
+    /* aplikacja pokaże wtedy tylko ogólny komunikat */
+  }
+}
+
 const childInstall = (node) =>
   new Promise((done) => {
     const child = spawn(node, [join(ROOT, "installer", "install.mjs"), "--yes", "--cli"], { cwd: ROOT, env: withNodeOnPath(process.env, node), stdio: "inherit", windowsHide: true });
@@ -137,41 +151,53 @@ export async function runUpdate({ from, say }) {
   const delay = Number(process.env.XBPM_UPDATE_DELAY) || 0;
   if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
   const work = mkdtempSync(join(tmpdir(), "xbpm-update-"));
+  const report = (step) => writeStatus(dataDirOf(env), { state: "running", step });
   try {
+    report("download");
     const archive = await fetchArchive(from, work);
     if (checksumOk(archive) === false) throw Object.assign(new Error(archive), { code: "checksum" });
     say("update.extract");
+    report("extract");
     const source = extract(archive, join(work, "src"));
     const problem = bundleProblem(source);
     if (problem) throw Object.assign(new Error(archive), { code: problem });
     if (!existsSync(join(source, "offline", "manifest.json")) && !(await online())) throw Object.assign(new Error(archive), { code: "needs_internet" });
     // nowsze wydanie może wymagać nowszego Node: pobieramy go, zanim zatrzymamy działającą aplikację
     const required = requirement(source);
-    const node = await ensureNode(required, { onDownload: () => say("node.download", { min: required.min, current: process.versions.node }) });
+    const onDownload = () => {
+      say("node.download", { min: required.min, current: process.versions.node });
+      report("node");
+    };
+    const node = await ensureNode(required, { onDownload });
 
-    const dataDir = env.ABPM_DATA_DIR || join(ROOT, "backend", "var");
-    const dest = join(dataDir, "backups", stamp());
+    const dest = join(dataDirOf(env), "backups", stamp());
     say("update.stopping");
+    report("stopping");
     service.stop();
     say("update.backup", { dir: dest });
     const saved = backup(ROOT, dest, env, topFiles(source));
     if (saved.database === "external") say("update.external_db");
 
     say("update.replace");
+    report("install");
     replaceCode(ROOT, source);
     if (await childInstall(node)) {
       say("update.done", { dir: dest });
+      writeStatus(dataDirOf(env), { state: "done" });
       return 0;
     }
     say("update.failed");
+    report("restore");
     service.stop();
     restore(ROOT, dest, env);
     const port = env.XBPM_PORT || "8100";
     const back = service.start() && (await healthy(`http://127.0.0.1:${port}/api/health`, 60));
     say(back ? "update.rolled_back" : "update.rollback_failed", { dir: dest });
+    writeStatus(dataDirOf(env), { state: "failed", code: "install" });
     return 1;
   } catch (error) {
     say(`update.error.${error.code ?? "other"}`, { detail: error.message, min: error.min, current: error.current });
+    writeStatus(dataDirOf(env), { state: "failed", code: error.code ?? "other", detail: error.message, min: error.min, current: error.current });
     return 1;
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -194,8 +220,10 @@ async function online() {
  * Ten proces tylko startuje właściwy w nowej grupie i kończy się, więc nie ginie razem z usługą.
  */
 export function detach(env, argv = process.argv) {
-  const dir = env.ABPM_DATA_DIR || join(ROOT, "backend", "var");
+  const dir = dataDirOf(env);
   mkdirSync(dir, { recursive: true });
+  // od razu, żeby aplikacja nie odczytała wyniku poprzedniej aktualizacji
+  writeStatus(dir, { state: "running", step: "start" });
   const log = openSync(join(dir, "update.log"), "w");
   const args = argv.slice(1).filter((a) => a !== "--detach");
   const child = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, XBPM_UPDATE_DELAY: "4000" }, detached: true, stdio: ["ignore", log, log], windowsHide: true });

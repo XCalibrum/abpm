@@ -28,6 +28,13 @@ async def check_update(
     return await updates.check(get_container(request).settings)
 
 
+@router.get("/status")
+async def update_status(
+    request: Request, _: Principal = Depends(require(Permission.SETTINGS_MANAGE))
+) -> dict[str, Any]:
+    return updates.status(get_container(request).settings)
+
+
 @router.post("")
 async def apply_update(
     request: Request,

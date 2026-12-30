@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -47,6 +48,8 @@ DEPENDENCY_FILES = ("backend/pyproject.toml", "frontend/package-lock.json")
 _lock = asyncio.Lock()
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024 * 1024
 LAUNCH_TIMEOUT = 30
+#: tyle może trwać etap aktualizacji, zanim zapis "w toku" uznamy za porzucony
+STALE_AFTER = timedelta(minutes=30)
 
 
 def _bad(message: str, code: str = "update.failed", status: int = 502) -> DomainError:
@@ -85,6 +88,21 @@ def updates_dir(settings: Settings) -> Path:
     path = Path(settings.data_dir) / "updates"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def status(settings: Settings) -> dict[str, Any]:
+    """Etap albo wynik ostatniej aktualizacji instalatorem (``update-status.json``), ``idle`` gdy brak."""
+    idle = {"state": "idle"}
+    try:
+        data = json.loads(
+            (Path(settings.data_dir) / "update-status.json").read_text(encoding="utf-8")
+        )
+        age = datetime.now(UTC) - datetime.fromisoformat(data["at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return idle
+    if data.get("state") == "running" and age > STALE_AFTER:
+        return idle
+    return {k: data[k] for k in ("state", "step", "code", "detail", "min", "current") if k in data}
 
 
 def start_installer_update(archive: Path) -> None:

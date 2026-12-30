@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { test } from "node:test";
 import { databaseUrlOf, defaults, envFor, parseEnv, validate, writeEnv } from "../lib/config.mjs";
-import { downloadNode, ensureNode, ownNode, requirement, satisfies, withNodeOnPath } from "../lib/node.mjs";
+import { downloadNode, ensureNode, ownNode, requirement, satisfies, systemNode, withNodeOnPath } from "../lib/node.mjs";
 import { launchdPlist, systemdUnit, vbsScript } from "../lib/service.mjs";
 import { icoFromPng, shortcutFiles } from "../lib/shortcut.mjs";
 import { firstFreePort, plan } from "../lib/steps.mjs";
-import { backup, checksumOk, replaceCode, restore, sqliteFile } from "../lib/update.mjs";
+import { backup, checksumOk, replaceCode, restore, sqliteFile, writeStatus } from "../lib/update.mjs";
 import { runtimePython, versionAtLeast } from "../lib/system.mjs";
 import { TEXTS } from "../lib/texts.mjs";
 import { createInstallerServer } from "../web.mjs";
@@ -274,11 +274,13 @@ test("Node: za stary pobiera nowszy, a nieudane pobranie daje czytelny błąd", 
   let downloaded = false;
   const find = () => (downloaded ? "/nowy/node" : null);
   const download = async () => ((downloaded = true), "/nowy/node");
-  assert.equal(await ensureNode(required, { current, find, download }), "/nowy/node");
+  const system = () => null;
+  assert.equal(await ensureNode(required, { current, find, system, download }), "/nowy/node");
+  assert.equal(await ensureNode(required, { current, find: () => null, system: () => "/z/path/node" }), "/z/path/node");
   const offline = async () => {
     throw new Error("brak sieci");
   };
-  await assert.rejects(ensureNode(required, { current, find: () => null, download: offline }), { code: "node_old", min: "22.0", current: "20.1.0" });
+  await assert.rejects(ensureNode(required, { current, find: () => null, system, download: offline }), { code: "node_old", min: "22.0", current: "20.1.0" });
 });
 
 test("Node: pobranie sprawdza sumę i trafia do osobnego katalogu", async () => {
@@ -301,4 +303,17 @@ test("Node: jego katalog na początku PATH, także gdy klucz to Path", () => {
   const exe = join("nowy", "node");
   assert.equal(withNodeOnPath({ Path: ["a", "nowy"].join(delimiter) }, exe).Path, ["nowy", "a"].join(delimiter));
   assert.equal(withNodeOnPath({}, exe).PATH, "nowy");
+});
+
+test("Node: z PATH bierze pierwszy wystarczający, a status aktualizacji zapisuje czas", () => {
+  const root = mkdtempSync(join(tmpdir(), "xbpm-path-"));
+  for (const dir of ["stary", "nowy"]) put(join(root, dir, "node"), "");
+  const path = [join(root, "brak"), join(root, "stary"), join(root, "nowy")].join(delimiter);
+  const probe = (exe) => (exe.includes("nowy") ? "22.0.0" : "18.0.0");
+  assert.equal(systemNode("20.0", { path, windows: false, probe }), join(root, "nowy", "node"));
+  writeStatus(root, { state: "running", step: "node" });
+  writeStatus(root, { state: "failed", code: "node_old" });
+  const status = JSON.parse(readFileSync(join(root, "update-status.json"), "utf8"));
+  assert.equal(status.code, "node_old");
+  assert.ok(Date.parse(status.at));
 });

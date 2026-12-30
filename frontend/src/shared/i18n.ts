@@ -1522,6 +1522,8 @@ const PL: Record<string, string> = {
   "results.search": "Szukaj wyniku",
   "results.all": "Wszystkie",
   "results.unread": "Nowe",
+  "results.only": "Pokaż",
+  "library.date": "Data",
   "results.new": "Nowy",
   "results.name": "Nazwa wyniku",
   "results.note": "Opis wyniku",

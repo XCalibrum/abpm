@@ -9,6 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from app.core.errors import DomainError
 from app.deps import db_session, page_params
 from modules.identity import Permission, Principal
@@ -33,14 +34,14 @@ def _date(value: str | None) -> datetime | None:
 def filters(
     since: str | None = None,
     until: str | None = None,
-    process_id: str | None = Query(default=None, max_length=36),
-    agent_id: str | None = Query(default=None, max_length=36),
-    user_id: str | None = Query(default=None, max_length=36),
-    model: str | None = Query(default=None, max_length=80),
-    source: str | None = Query(default=None, max_length=16),
+    process_id: str | None = Query(default=None, max_length=2000),
+    agent_id: str | None = Query(default=None, max_length=2000),
+    user_id: str | None = Query(default=None, max_length=2000),
+    model: str | None = Query(default=None, max_length=2000),
+    source: str | None = Query(default=None, max_length=2000),
     runtime: str | None = Query(default=None, max_length=32),
 ) -> usage_stats.Filters:
-    if source and source not in SOURCES:
+    if any(x not in SOURCES for x in listing.picked(source)):
         raise DomainError("usage.bad_source", "Nieznane źródło wywołania.")
     return usage_stats.Filters(
         since=_date(since),

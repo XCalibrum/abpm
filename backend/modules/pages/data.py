@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import filter_expr
+from app.core import filter_expr, listing
 from app.core.errors import DomainError, NotFound
 from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
@@ -33,12 +33,18 @@ SCAN = 100_000
 def _filters(tree: FilterGroup, params: Params) -> FilterGroup:
     """Filtr komponentu; warunek z ``param:<nazwa>`` bez wartości jest pomijany (filtr strony niewybrany)."""
 
-    def bind(c: Condition) -> Condition | None:
+    def bind(c: Condition) -> Condition | FilterGroup | None:
         value = c.value
         if isinstance(value, str) and value.startswith(PARAM_PREFIX):
-            value = params.get(value[len(PARAM_PREFIX) :], "")
-            if value == "":
+            chosen = listing.picked(params.get(value[len(PARAM_PREFIX) :], ""))
+            if not chosen:
                 return None
+            if len(chosen) > 1:  # kilka wartości filtra strony: „dowolna z”, przy „różne” żadna z
+                return FilterGroup.model_construct(
+                    op="and" if c.op == "ne" else "or",
+                    items=[Condition(field=c.field, op=c.op, value=v) for v in chosen],
+                )
+            value = chosen[0]
         return Condition(field=c.field, op=c.op, value=value)
 
     return filter_expr.map_conditions(tree, bind)
@@ -336,7 +342,7 @@ async def pinned_record(s: AsyncSession, obj: Any, c: Component, value: str) -> 
 
 
 async def _record(s: AsyncSession, c: Component, params: Params) -> dict[str, Any]:
-    value = params.get(c.param, "")
+    value = next(iter(listing.picked(params.get(c.param))), "")
     if value == "":
         return {"empty": True}
     obj = await _object(s, c.object_id)

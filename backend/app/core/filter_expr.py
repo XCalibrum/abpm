@@ -85,7 +85,9 @@ def conditions(g: FilterGroup) -> Iterator[Condition]:
             yield i
 
 
-def map_conditions(g: FilterGroup, fn: Callable[[Condition], Condition | None]) -> FilterGroup:
+def map_conditions(
+    g: FilterGroup, fn: Callable[[Condition], Condition | FilterGroup | None]
+) -> FilterGroup:
     """Kopia drzewa z warunkami zmienionymi przez ``fn`` (``None`` usuwa warunek, puste grupy znikają)."""
     items: list[Condition | FilterGroup] = []
     for i in g.items:

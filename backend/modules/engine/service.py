@@ -39,7 +39,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core import filter_expr, script, world
+from app.core import filter_expr, listing, script, world
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound
 from app.core.filter_expr import Condition
@@ -4203,16 +4203,17 @@ async def list_runs(
     if since:
         where.append(ProcessRun.created_at >= since)
     if process_id:
-        where.append(ProcessRun.process_id == process_id)
-    if statuses:
-        where.append(ProcessRun.status.in_(statuses))
+        where.append(ProcessRun.process_id.in_(listing.picked(process_id)))
+    states: list[ColumnElement[bool]] = [ProcessRun.status.in_(statuses)] if statuses else []
     if repair:  # czekają na decyzję asystenta napraw (tabela modułu A26, bez importu modułu)
         waiting: Select[Any] = (
             select(literal_column("run_id"))
             .select_from(table("repair_cases"))
             .where(column("status").in_(("analysing", "awaiting")), column("kind") == "step")
         )
-        where.append(ProcessRun.id.in_(waiting))
+        states.append(ProcessRun.id.in_(waiting))
+    if states:
+        where.append(or_(*states))
     where.extend(found)
     total = await s.scalar(select(func.count()).select_from(ProcessRun).where(*where))
     newest: Any = ProcessRun.created_at

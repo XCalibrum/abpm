@@ -1484,6 +1484,8 @@ export const EN: Record<string, string> = {
   "results.search": "Search results",
   "results.all": "All",
   "results.unread": "New",
+  "results.only": "Show",
+  "library.date": "Date",
   "results.new": "New",
   "results.name": "Result name",
   "results.note": "Result description",

@@ -27,7 +27,8 @@ export interface LibraryFile {
 export interface LibraryQuery {
   q: string;
   scope: "mine" | "shared";
-  source: Source | "";
+  /** kilka źródeł naraz jako „a|b” */
+  source: string;
   /** data `RRRR-MM-DD` albo pusta */
   from: string;
   to: string;

@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.47.0 (2026-12-30)
+- Filtry list: można wybrać kilka wartości naraz (`MultiSegmented`, `MultiChoiceField`, `EntitiesFilter`). Wspólny układ panelu (`FilterRow`), opcje jako osobne, rozsunięte przyciski (`Segmented chips`).
+
 ## 0.46.0 (2026-12-30)
 - Główna akcja elementu listy (`Tile main`, `MainAction`): zakładka z ikoną w prawym dolnym rogu kafelka, w tabeli własna wąska kolumna przed pozostałymi akcjami. Bez `main` jest to „Edytuj” z `TileActions` (ołówek u góry wtedy znika) albo „Otwórz” (gdy są inne akcje).
 

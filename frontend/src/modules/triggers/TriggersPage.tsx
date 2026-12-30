@@ -4,7 +4,8 @@ import type { AuditInfo } from "@/modules/design_system";
 import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Users, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems } from "@/modules/design_system";
+import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems, MultiSegmented } from "@/modules/design_system";
+import { splitValues } from "@/shared/filterValues";
 import { AddonSlot, useAddons, type TriggerDraft } from "@/modules/addons";
 import { addonIcon } from "@/modules/shell";
 import { AdvancedOnly, useCurrentUser } from "@/modules/shell";
@@ -166,12 +167,12 @@ export function TriggersPage() {
   const kindFilter: ListFilter<never> = {
     id: "kind",
     label: kindLabel,
-    summary: (v) => t(`trigger.kind.${v}`),
-    assistant: { options: [{ value: "", label: t("filters.kind.all") }, ...(Object.keys(KIND_ICON) as TriggerKind[]).map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))] },
+    summary: (v) => splitValues(v).map((k) => t(`trigger.kind.${k}`)).join(", "),
+    assistant: { multi: true, options: [{ value: "", label: t("filters.kind.all") }, ...(Object.keys(KIND_ICON) as TriggerKind[]).map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))] },
     control: (value, onChange, meta) => {
       const present = (meta as { kinds?: TriggerKind[] } | null)?.kinds ?? [];
-      const shown = (Object.keys(KIND_ICON) as TriggerKind[]).filter((k) => k === value || present.includes(k));
-      return <Segmented label={kindLabel} value={value} onChange={onChange} options={[{ value: "", label: t("filters.kind.all") }, ...shown.map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))]} />;
+      const shown = (Object.keys(KIND_ICON) as TriggerKind[]).filter((k) => splitValues(value).includes(k) || present.includes(k));
+      return <MultiSegmented label={kindLabel} value={value} onChange={onChange} allLabel={t("filters.kind.all")} options={shown.map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))} />;
     },
   };
   return (

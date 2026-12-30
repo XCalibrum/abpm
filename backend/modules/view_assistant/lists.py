@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core import listing
 from app.core.errors import DomainError
 
 
@@ -29,6 +30,8 @@ class Param(_Strict):
     label: str = Field(max_length=200)
     type: Literal["text", "choice", "flag", "number", "date"]
     value: str | int | float | bool
+    #: kilka wartości naraz, rozdzielone „|”
+    multi: bool = False
     options: list[Option] | None = Field(default=None, max_length=200)
     #: lista opcji ucięta: pozostałe wartości sprawdza przeglądarka
     more: bool = False
@@ -50,8 +53,20 @@ class ListState(_Strict):
 
 
 def _value(param: dict[str, Any], raw: Any) -> str | int | bool | None:
+    multi = bool(param.get("multi"))
+    if isinstance(raw, list) and multi:
+        raw = listing.VALUE_SEP.join(str(x) for x in raw)
     text = "" if raw is None else str(raw)
     options = param.get("options")
+    if options and multi and text:
+        single = {**param, "multi": False}
+        if (whole := _value(single, text)) is not None and not param.get("more"):
+            return whole
+        sep = listing.VALUE_SEP if listing.VALUE_SEP in text else ","
+        parts = [_value(single, x.strip()) for x in text.split(sep) if x.strip()]
+        if not parts or any(x is None for x in parts):
+            return None
+        return listing.VALUE_SEP.join(str(x) for x in parts)
     if options:
         needle = text.casefold()
         found = next((o for o in options if o["value"] == text), None) or next(
@@ -70,7 +85,7 @@ def _value(param: dict[str, Any], raw: Any) -> str | int | bool | None:
         case "date":
             return text if text == "" or re.fullmatch(r"\d{4}-\d{2}-\d{2}", text) else None
         case _:
-            return text[:200]
+            return text[: 2000 if multi else 200]
 
 
 def changes(state: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:

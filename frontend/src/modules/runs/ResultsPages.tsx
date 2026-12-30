@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder, FolderUp, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, Page, Pagination, PAGE_SIZES, SavedViewsMenu, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, MultiSegmented, Page, Pagination, PAGE_SIZES, SavedViewsMenu, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView, FilterRow } from "@/modules/design_system";
 import { DRAG_TYPE } from "@/modules/design_system/Tile";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
@@ -14,6 +14,7 @@ import { formatTime } from "./RunsPage";
 import { DropBar, MoveButton, moveTargets, type MoveTarget, type ProcessFolder } from "./ResultMove";
 import type { ResultDetail, ResultItem } from "./runsApi";
 import { useFilterState } from "@/shared/filterState";
+import { splitValues } from "@/shared/filterValues";
 
 export const RESULTS = "/tasks/results";
 interface ResultsState {
@@ -118,8 +119,8 @@ export function ResultsPage() {
   useAssistantList({
     params: [
       searchParam(t, query, (v) => (setQuery(v), setOffset(0))),
-      statuses.length > 0 && { key: "status", label: t("results.status"), value: status, set: (v: string) => (setStatus(v), setOffset(0)), options: [{ value: "", label: t("results.all") }, ...statuses.map((s) => ({ value: s, label: s }))] },
-      { key: "only", label: t("filters.title"), value: only, set: (v: "all" | "unread") => (setOnly(v), setOffset(0)), options: [{ value: "all", label: t("results.all") }, { value: "unread", label: t("results.unread") }] },
+      statuses.length > 0 && { key: "status", label: t("results.status"), value: status, multi: true, set: (v: string) => (setStatus(v), setOffset(0)), options: [{ value: "", label: t("results.all") }, ...statuses.map((s) => ({ value: s, label: s }))] },
+      { key: "only", label: t("results.only"), value: only, set: (v: "all" | "unread") => (setOnly(v), setOffset(0)), options: [{ value: "all", label: t("results.all") }, { value: "unread", label: t("results.unread") }] },
       (custom.length > 0 || folders.length > 0) && {
         key: "folder",
         label: t("view.param.folder"),
@@ -208,31 +209,37 @@ export function ResultsPage() {
         }}
         searchLabel={t("results.search")}
         label={t("filters.title")}
-        active={[...(only === "unread" ? [t("results.unread")] : []), ...(status ? [status] : []), ...(subject ? [subject] : [])]}
+        active={[...(only === "unread" ? [t("results.unread")] : []), ...splitValues(status), ...(subject ? [subject] : [])]}
       >
         {statuses.length > 0 && (
+          <FilterRow label={t("results.status")}>
+            <MultiSegmented
+              label={t("results.status")}
+              value={status}
+              onChange={(v) => {
+                setStatus(v);
+                setOffset(0);
+              }}
+              allLabel={t("results.all")}
+              options={statuses.map((s) => ({ value: s, label: s }))}
+            />
+          </FilterRow>
+        )}
+        <FilterRow label={t("results.only")}>
           <Segmented
-            label={t("results.status")}
-            value={status}
+            chips
+            label={t("results.only")}
+            value={only}
             onChange={(v) => {
-              setStatus(v);
+              setOnly(v);
               setOffset(0);
             }}
-            options={[{ value: "", label: t("results.all") }, ...statuses.map((s) => ({ value: s, label: s }))]}
+            options={[
+              { value: "all", label: t("results.all") },
+              { value: "unread", label: t("results.unread") },
+            ]}
           />
-        )}
-        <Segmented
-          label={t("filters.title")}
-          value={only}
-          onChange={(v) => {
-            setOnly(v);
-            setOffset(0);
-          }}
-          options={[
-            { value: "all", label: t("results.all") },
-            { value: "unread", label: t("results.unread") },
-          ]}
-        />
+        </FilterRow>
       </FilterBar>
       {(showFolders || here) && (
         <TileGrid label={t("results.folders")}>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChoiceField, EntityFilter, entityResolver, yesNoFilter, type ListFilter, type PagedItems, type PickerSource, type TableColumn } from "@/modules/design_system";
+import { EntitiesFilter, entityResolver, MultiChoiceField, yesNoFilter, type ListFilter, type PagedItems, type PickerSource, type TableColumn } from "@/modules/design_system";
+import { splitValues } from "@/shared/filterValues";
 import { useT } from "@/shared/i18n";
 import { EFFORTS, isAlias, type AgentSummary, type Effort, type LibrarySkill } from "./agentsApi";
 
@@ -24,27 +25,27 @@ export function useAgentFilters(): { filters: ListFilter<never>[]; columns: Tabl
     {
       id: "model",
       label: t("list.filter.model"),
-      summary: (v) => `${t("list.filter.model")}: ${modelLabel(t, v)}`,
-      assistant: { hint: `${DEFAULT} = ${t("list.filter.default")}` },
+      summary: (v) => `${t("list.filter.model")}: ${splitValues(v).map((m) => modelLabel(t, m)).join(", ")}`,
+      assistant: { multi: true, hint: `${DEFAULT} = ${t("list.filter.default")}` },
       control: (value, onChange, meta) => {
         // model z zapisanego widoku, którego nikt już nie używa, też musi być widoczny
-        const models = [...new Set([...(meta?.models ?? []), ...(value ? [value] : [])])];
-        return <ChoiceField modal label={t("list.filter.model")} buttonLabel={t("list.filter.all")} value={value} onChange={onChange} choices={[all, ...models.map((m) => ({ value: m, label: modelLabel(t, m) }))]} />;
+        const models = [...new Set([...(meta?.models ?? []), ...splitValues(value)])];
+        return <MultiChoiceField label={t("list.filter.model")} allLabel={t("list.filter.all")} value={value} onChange={onChange} choices={models.map((m) => ({ value: m, label: modelLabel(t, m) }))} />;
       },
     },
     {
       id: "effort",
       label: t("list.filter.effort"),
-      summary: (v) => `${t("list.filter.effort")}: ${effortLabel(t, v)}`,
-      assistant: { options: [all, ...[DEFAULT, ...EFFORTS].map((e) => ({ value: e as string, label: effortLabel(t, e) }))] },
-      control: (value, onChange) => <ChoiceField modal label={t("list.filter.effort")} buttonLabel={t("list.filter.all")} value={value} onChange={onChange} choices={[all, ...[DEFAULT, ...EFFORTS].map((e) => ({ value: e, label: effortLabel(t, e) }))]} />,
+      summary: (v) => `${t("list.filter.effort")}: ${splitValues(v).map((e) => effortLabel(t, e)).join(", ")}`,
+      assistant: { multi: true, options: [all, ...[DEFAULT, ...EFFORTS].map((e) => ({ value: e as string, label: effortLabel(t, e) }))] },
+      control: (value, onChange) => <MultiChoiceField label={t("list.filter.effort")} allLabel={t("list.filter.all")} value={value} onChange={onChange} choices={[DEFAULT, ...EFFORTS].map((e) => ({ value: e, label: effortLabel(t, e) }))} />,
     },
     {
       id: "skill",
       label: t("list.filter.skill"),
       summary: () => t("list.filter.skill"),
-      assistant: { resolve: entityResolver(SKILLS, (name) => t("view.param.no_match", { name })) },
-      control: (value, onChange) => <EntityFilter label={t("list.filter.skill")} source={SKILLS} value={value} onChange={onChange} />,
+      assistant: { multi: true, resolve: entityResolver(SKILLS, (name) => t("view.param.no_match", { name })) },
+      control: (value, onChange) => <EntitiesFilter label={t("list.filter.skill")} source={SKILLS} value={value} onChange={onChange} />,
     },
   ];
   return {

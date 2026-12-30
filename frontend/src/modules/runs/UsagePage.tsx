@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { BarChart3, Bot, Clock, Coins, Hash, SlidersHorizontal, Timer, Users, Workflow, X, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PAGE_SIZES, entityResolver, Alert, Card, ChoiceField, EmptyState, Page, Pagination, PERSON_SOURCE, PickerChoiceField, Segmented, Tabs, usePageSize, type PickerSource } from "@/modules/design_system";
+import { PAGE_SIZES, entityResolver, Alert, Card, EmptyState, EntitiesFilter, MultiChoiceField, Page, Pagination, PERSON_SOURCE, Segmented, Tabs, usePageSize, type PickerSource, FilterRow } from "@/modules/design_system";
 import { Chart, type ChartLook } from "@/modules/pages/charts";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, useAssistantList, type ListParam } from "@/shared/assistantList";
@@ -10,6 +10,7 @@ import { useLocale, useT } from "@/shared/i18n";
 import { formatDuration } from "./RunMetrics";
 import { formatTime } from "./runsFormat";
 import { useFilterState } from "@/shared/filterState";
+import { splitValues } from "@/shared/filterValues";
 
 const PERIODS = { day: 1, week: 7, month: 30, quarter: 90, year: 365 } as const;
 type Period = keyof typeof PERIODS;
@@ -136,7 +137,6 @@ export function UsagePage() {
   const tab: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "process";
   const [period, setPeriod] = useFilterState<Period>("period", "month");
   const [filters, setFilters] = useFilterState<Filters>("filters", NO_FILTERS);
-  const [names, setNames] = useFilterState<Partial<Record<keyof Filters, string>>>("names", {});
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -158,19 +158,22 @@ export function UsagePage() {
     return () => ctrl.abort();
   }, [filterQuery]);
 
-  const setFilter = (key: keyof Filters, value: string | null, name?: string) => {
-    setFilters((f) => ({ ...f, [key]: value }));
-    setNames((n) => ({ ...n, [key]: name }));
-  };
+  const setFilter = (key: keyof Filters, value: string | null) => setFilters((f) => ({ ...f, [key]: value }));
   const setTab = (next: Tab) => {
     const p = new URLSearchParams(params);
     p.set("tab", next);
     setParams(p, { replace: true });
   };
   const sourceName = (s: string) => t(`usage.source.${s}`);
+  // nazwy wybranych procesów, agentów i osób pokazują pola filtrów; na przycisku jest nazwa filtra z liczbą
   const active: [keyof Filters, string][] = (Object.keys(filters) as (keyof Filters)[])
     .filter((k) => filters[k])
-    .map((k) => [k, k === "source" ? sourceName(filters[k] ?? "") : (names[k] ?? t(`usage.filter.${FILTER_LABEL[k]}`))]);
+    .map((k) => {
+      const values = splitValues(filters[k]);
+      if (k === "source") return [k, values.map(sourceName).join(", ")];
+      if (k === "model") return [k, values.join(", ")];
+      return [k, `${t(`usage.filter.${FILTER_LABEL[k]}`)} (${values.length})`];
+    });
   const priced = summary && summary.priced_calls > 0;
   const metricOf = (b: Summary["series"][number]) => (metric === "cost" ? b.cost_usd : metric === "tokens" ? b.tokens : b.calls);
   const look: ChartLook = { kind: (summary?.series.length ?? 0) > 40 ? "area" : "column", stack: "none", palette: "default", legend: "none", show_values: false, grid: true, x_title: "", y_title: "", target: null, target_label: "" };
@@ -182,6 +185,7 @@ export function UsagePage() {
     key,
     label: t(`usage.filter.${FILTER_LABEL[key]}`),
     value: filters[key] ?? "",
+    multi: true,
     set: (id: string) => setFilter(key, id || null),
     resolve: entityResolver(source, noMatch),
   });
@@ -192,8 +196,8 @@ export function UsagePage() {
     entity("process_id", PROCESSES),
     entity("agent_id", AGENTS),
     entity("user_id", PERSON_SOURCE),
-    { key: "model", label: t("usage.filter.model"), value: filters.model ?? "", set: (v: string) => setFilter("model", v || null, v), options: [{ value: "", label: t("usage.filter.all") }, ...models.map((m) => ({ value: m, label: m }))] },
-    { key: "source", label: t("usage.filter.source"), value: filters.source ?? "", set: (v: string) => setFilter("source", v || null), options: [{ value: "", label: t("usage.filter.all") }, ...SOURCES.map((s) => ({ value: s as string, label: sourceName(s) }))] },
+    { key: "model", label: t("usage.filter.model"), value: filters.model ?? "", multi: true, set: (v: string) => setFilter("model", v || null), options: [{ value: "", label: t("usage.filter.all") }, ...models.map((m) => ({ value: m, label: m }))] },
+    { key: "source", label: t("usage.filter.source"), value: filters.source ?? "", multi: true, set: (v: string) => setFilter("source", v || null), options: [{ value: "", label: t("usage.filter.all") }, ...SOURCES.map((s) => ({ value: s as string, label: sourceName(s) }))] },
   ];
 
   return (
@@ -211,30 +215,27 @@ export function UsagePage() {
         </button>
       </div>
       {open && (
-        <div role="group" aria-label={t("usage.filters")} className="grid gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3">
-          <FilterSlot label={t("usage.filter.process")} value={filters.process_id} name={names.process_id} onClear={() => setFilter("process_id", null)}>
-            <PickerChoiceField modalOnly label={t("usage.filter.process")} source={PROCESSES} value={filters.process_id} onChange={(id) => setFilter("process_id", id, undefined)} />
-          </FilterSlot>
-          <FilterSlot label={t("usage.filter.agent")} value={filters.agent_id} name={names.agent_id} onClear={() => setFilter("agent_id", null)}>
-            <PickerChoiceField modalOnly label={t("usage.filter.agent")} source={AGENTS} value={filters.agent_id} onChange={(id) => setFilter("agent_id", id, undefined)} />
-          </FilterSlot>
-          <FilterSlot label={t("usage.filter.user")} value={filters.user_id} name={names.user_id} onClear={() => setFilter("user_id", null)}>
-            <PickerChoiceField modalOnly label={t("usage.filter.user")} source={PERSON_SOURCE} value={filters.user_id} onChange={(id) => setFilter("user_id", id, undefined)} />
-          </FilterSlot>
-          <div className="space-y-1">
-            <span className="block text-sm text-muted">{t("usage.filter.model")}</span>
-            <ChoiceField label={t("usage.filter.model")} modal value={filters.model ?? ""} onChange={(v) => setFilter("model", v || null, v)} choices={[{ value: "", label: t("usage.filter.all") }, ...models.map((m) => ({ value: m, label: m }))]} />
-          </div>
-          <div className="space-y-1">
-            <span className="block text-sm text-muted">{t("usage.filter.source")}</span>
-            <ChoiceField label={t("usage.filter.source")} modal value={filters.source ?? ""} onChange={(v) => setFilter("source", v || null)} choices={[{ value: "", label: t("usage.filter.all") }, ...SOURCES.map((s) => ({ value: s, label: sourceName(s) }))]} />
-          </div>
+        <div role="group" aria-label={t("usage.filters")} className="space-y-2 rounded-lg border border-border bg-surface p-2.5">
+          <FilterRow label={t("usage.filter.process")}>
+            <EntitiesFilter label={t("usage.filter.process")} source={PROCESSES} value={filters.process_id ?? ""} onChange={(v) => setFilter("process_id", v || null)} allLabel={t("usage.filter.all")} />
+          </FilterRow>
+          <FilterRow label={t("usage.filter.agent")}>
+            <EntitiesFilter label={t("usage.filter.agent")} source={AGENTS} value={filters.agent_id ?? ""} onChange={(v) => setFilter("agent_id", v || null)} allLabel={t("usage.filter.all")} />
+          </FilterRow>
+          <FilterRow label={t("usage.filter.user")}>
+            <EntitiesFilter label={t("usage.filter.user")} source={PERSON_SOURCE} value={filters.user_id ?? ""} onChange={(v) => setFilter("user_id", v || null)} allLabel={t("usage.filter.all")} />
+          </FilterRow>
+          <FilterRow label={t("usage.filter.model")}>
+            <MultiChoiceField label={t("usage.filter.model")} allLabel={t("usage.filter.all")} value={filters.model ?? ""} onChange={(v) => setFilter("model", v || null)} choices={models.map((m) => ({ value: m, label: m }))} />
+          </FilterRow>
+          <FilterRow label={t("usage.filter.source")}>
+            <MultiChoiceField label={t("usage.filter.source")} allLabel={t("usage.filter.all")} value={filters.source ?? ""} onChange={(v) => setFilter("source", v || null)} choices={SOURCES.map((s) => ({ value: s, label: sourceName(s) }))} />
+          </FilterRow>
           {active.length > 0 && (
             <button
               type="button"
               onClick={() => {
                 setFilters(NO_FILTERS);
-                setNames({});
               }}
               className="inline-flex items-center gap-1 self-end text-xs link"
             >
@@ -270,8 +271,8 @@ export function UsagePage() {
           by={tab}
           filterQuery={filterQuery}
           screenParams={screenParams}
-          onPick={(key, name) => {
-            setFilter(FILTER_OF[tab], key, name);
+          onPick={(key) => {
+            setFilter(FILTER_OF[tab], key);
             setTab("calls");
           }}
         />
@@ -283,20 +284,6 @@ export function UsagePage() {
 const TAB_ICONS: Record<Tab, LucideIcon> = { process: Workflow, agent: Bot, user: Users, model: Hash, source: SlidersHorizontal, calls: BarChart3 };
 const FILTER_LABEL: Record<keyof Filters, string> = { process_id: "process", agent_id: "agent", user_id: "user", model: "model", source: "source" };
 const FILTER_OF: Record<GroupBy, keyof Filters> = { process: "process_id", agent: "agent_id", user: "user_id", model: "model", source: "source" };
-
-function FilterSlot({ label, value, name, onClear, children }: { label: string; value: string | null; name?: string; onClear: () => void; children: ReactNode }) {
-  const t = useT();
-  return (
-    <div className="flex min-w-0 items-end gap-1">
-      <div className="min-w-0 flex-1">{children}</div>
-      {value && (
-        <button type="button" onClick={onClear} aria-label={t("usage.filter.remove", { name: name ?? label })} className="mb-1.5 rounded p-1 text-muted hover:text-text">
-          <X size={14} aria-hidden />
-        </button>
-      )}
-    </div>
-  );
-}
 
 function useRows<T>(path: string, deps: string) {
   const [size, setSize] = usePageSize("rows");
@@ -344,7 +331,7 @@ const ENTITY_LINK: Partial<Record<GroupBy, (id: string) => string>> = {
   user: (id) => `/config/users/${id}`,
 };
 
-function GroupsView({ by, filterQuery, screenParams, onPick }: { by: GroupBy; filterQuery: string; screenParams: ListParam[]; onPick: (key: string, name: string) => void }) {
+function GroupsView({ by, filterQuery, screenParams, onPick }: { by: GroupBy; filterQuery: string; screenParams: ListParam[]; onPick: (key: string) => void }) {
   const t = useT();
   const [sort, setSort] = useState<GroupSort>("cost");
   const { data, error, size, offset, setOffset, setSize } = useRows<Group>(`/usage/groups?${filterQuery}&by=${by}&sort=${sort}`, `${filterQuery}|${by}|${sort}`);
@@ -373,7 +360,7 @@ function GroupsView({ by, filterQuery, screenParams, onPick }: { by: GroupBy; fi
               <li key={g.key ?? "none"} className="grid grid-cols-1 items-center gap-x-4 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <span className="min-w-0">
                   {g.key ? (
-                    <button type="button" onClick={() => onPick(g.key ?? "", name)} aria-label={t("usage.show_calls", { name })} className="block max-w-full truncate text-left text-sm font-medium link">
+                    <button type="button" onClick={() => onPick(g.key ?? "")} aria-label={t("usage.show_calls", { name })} className="block max-w-full truncate text-left text-sm font-medium link">
                       {name}
                     </button>
                   ) : (

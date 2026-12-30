@@ -67,7 +67,7 @@ describe("Przebiegi", () => {
     expect(await screen.findByRole("link", { name: /Ostatni/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Proces 0/ })).not.toBeInTheDocument();
     expect(screen.getByText("51-53 z 53")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Czekają na mnie" }));
+    await user.click(screen.getByRole("button", { name: "Czekają na mnie" }));
     expect(await screen.findByText("Brak przebiegów pasujących do filtra.")).toBeInTheDocument();
     queries.push(...calls.map((c) => c.path));
     expect(queries).toContain("/process-runs?limit=50&offset=0&status=waiting_human");

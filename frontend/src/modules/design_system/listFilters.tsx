@@ -17,6 +17,7 @@ export function yesNoFilter(t: ReturnType<typeof useT>, id: string, label: strin
     assistant: { options: [{ value: "", label: t("list.filter.all") }, { value: "true", label: t("list.filter.yes") }, { value: "false", label: t("list.filter.no") }] },
     control: (value, onChange) => (
       <Segmented<string>
+        chips
         label={label}
         value={value}
         onChange={onChange}

@@ -15,7 +15,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import filter_expr
+from app.core import filter_expr, listing
 from app.core.errors import DomainError, NotFound
 from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
@@ -471,8 +471,9 @@ class Visit:
         out: dict[str, str] = {}
         for c in self.pages[page_id].components:
             if c.type == "filter" and raw.get(c.param):
-                if raw[c.param] in await self.options(page_id, c.param):
-                    out[c.param] = raw[c.param]
+                allowed = await self.options(page_id, c.param)
+                if chosen := [v for v in listing.picked(raw[c.param]) if v in allowed]:
+                    out[c.param] = listing.VALUE_SEP.join(chosen)
         record_id = raw.get(RECORD_PARAM, "")
         if record_id and len(record_id) <= 36 and await self.reachable(page_id, record_id):
             out[RECORD_PARAM] = record_id

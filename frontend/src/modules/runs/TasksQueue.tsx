@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, SlidersHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Modal, Segmented } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
@@ -23,8 +23,8 @@ export function TasksQueue({
   current,
   onSelect,
   processes,
-  process,
-  onProcess,
+  selected,
+  onSelected,
   query,
   onQuery,
   order,
@@ -47,8 +47,8 @@ export function TasksQueue({
   current: HumanTask;
   onSelect: (id: string) => void;
   processes: { name: string; count: number }[];
-  process: string | null;
-  onProcess: (name: string | null) => void;
+  selected: string[];
+  onSelected: (names: string[]) => void;
 }) {
   const t = useT();
   const at = items.findIndex((i) => i.id === current.id);
@@ -94,14 +94,14 @@ export function TasksQueue({
           <>
             <Button variant="ghost" onClick={() => setPicking(true)} aria-haspopup="dialog">
               <Filter size={14} aria-hidden />
-              {process === null ? t("tasks.queue.process_all", { count: total, n: processes.length }) : t("tasks.queue.process_one", { name: nameOf(process), count: processes.find((p) => p.name === process)?.count ?? 0 })}
+              {selected.length === 0 ? t("tasks.queue.process_all", { count: total, n: processes.length }) : t("tasks.queue.process_one", { name: selected.map(nameOf).join(", "), count: processes.reduce((sum, p) => sum + (selected.includes(p.name) ? p.count : 0), 0) })}
             </Button>
-            {process !== null && (
-              <Button variant="ghost" aria-label={t("tasks.queue.process_clear")} title={t("tasks.queue.process_clear")} onClick={() => onProcess(null)}>
+            {selected.length > 0 && (
+              <Button variant="ghost" aria-label={t("tasks.queue.process_clear")} title={t("tasks.queue.process_clear")} onClick={() => onSelected([])}>
                 <X size={14} aria-hidden />
               </Button>
             )}
-            <ProcessPicker open={picking} onOpenChange={setPicking} processes={processes} total={total} current={process} nameOf={nameOf} onPick={onProcess} />
+            <ProcessPicker open={picking} onOpenChange={setPicking} processes={processes} total={total} selected={selected} nameOf={nameOf} onChange={onSelected} />
           </>
         )}
         <Button variant="ghost" className="ml-auto" aria-expanded={tools} onClick={() => setTools(!tools)}>
@@ -171,7 +171,7 @@ export function TasksQueue({
 }
 
 /** Wybór procesu do filtra kolejki: szukanie po nazwie i strony (procesów z zadaniami może być wiele). */
-function ProcessPicker({ open, onOpenChange, processes, total, current, nameOf, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; processes: { name: string; count: number }[]; total: number; current: string | null; nameOf: (name: string) => string; onPick: (name: string | null) => void }) {
+function ProcessPicker({ open, onOpenChange, processes, total, selected, nameOf, onChange }: { open: boolean; onOpenChange: (o: boolean) => void; processes: { name: string; count: number }[]; total: number; selected: string[]; nameOf: (name: string) => string; onChange: (names: string[]) => void }) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -179,16 +179,19 @@ function ProcessPicker({ open, onOpenChange, processes, total, current, nameOf, 
   const found = processes.filter((p) => !needle || nameOf(p.name).toLocaleLowerCase("pl").includes(needle));
   const pages = Math.max(1, Math.ceil(found.length / PAGE));
   const shown = Math.min(page, pages - 1);
+  /** `null` („wszystkie”) czyści wybór i zamyka okno; proces włącza się albo wyłącza, okno zostaje */
   const choose = (name: string | null) => {
-    onPick(name);
+    if (name !== null) return onChange(selected.includes(name) ? selected.filter((n) => n !== name) : [...selected, name]);
+    onChange([]);
     onOpenChange(false);
     setQuery("");
     setPage(0);
   };
   const row = (key: string, label: string, count: number, active: boolean, name: string | null) => (
     <li key={key}>
-      <button type="button" aria-current={active ? "true" : undefined} onClick={() => choose(name)} className={`flex w-full items-baseline gap-3 px-3 py-2 text-left text-sm hover:bg-raised ${active ? "bg-accent/10 font-medium" : ""}`}>
+      <button type="button" aria-pressed={active} onClick={() => choose(name)} className={`flex w-full items-baseline gap-3 px-3 py-2 text-left text-sm hover:bg-raised ${active ? "bg-accent/10 font-medium" : ""}`}>
         <span className="min-w-0 flex-1 truncate">{label}</span>
+        {active && <Check size={14} aria-hidden className="shrink-0 self-center text-accent" />}
         <span className="text-xs text-muted">{count}</span>
       </button>
     </li>
@@ -200,8 +203,8 @@ function ProcessPicker({ open, onOpenChange, processes, total, current, nameOf, 
         <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} placeholder={t("tasks.queue.process_search")} aria-label={t("tasks.queue.process_search")} className="h-9 min-w-0 flex-1 bg-transparent text-sm focus:outline-none" />
       </label>
       <ul aria-label={t("tasks.queue.process")} className="mt-2 divide-y divide-border rounded-md border border-border">
-        {!needle && shown === 0 && row("*", t("results.all"), total, current === null, null)}
-        {found.slice(shown * PAGE, (shown + 1) * PAGE).map((p) => row(`=${p.name}`, nameOf(p.name), p.count, current === p.name, p.name))}
+        {!needle && shown === 0 && row("*", t("results.all"), total, selected.length === 0, null)}
+        {found.slice(shown * PAGE, (shown + 1) * PAGE).map((p) => row(`=${p.name}`, nameOf(p.name), p.count, selected.includes(p.name), p.name))}
         {found.length === 0 && <li className="px-3 py-2 text-sm text-muted">{t("tasks.queue.no_match")}</li>}
       </ul>
       {pages > 1 && (

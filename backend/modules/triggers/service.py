@@ -803,7 +803,7 @@ async def page_services(
         ),
         in_folder=in_folder,
         q=q,
-        match=(lambda r: r.kind == kind) if kind else None,
+        match=(lambda r: r.kind in listing.picked(kind)) if kind else None,
         letter=letter,
         sort=sort,
         direction=direction,

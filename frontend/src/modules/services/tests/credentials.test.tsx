@@ -112,12 +112,12 @@ describe("Poświadczenia", () => {
     expect(await screen.findByText("Jira produkcja")).toBeInTheDocument();
     expect(screen.queryByText("Token CRM")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Filtry/ }));
-    const group = screen.getByRole("radiogroup", { name: "Rodzaj" });
-    expect(within(group).getAllByRole("radio")).toHaveLength(3);
-    await user.click(within(group).getAllByRole("radio")[2]!);
+    const group = screen.getByRole("group", { name: "Rodzaj" });
+    expect(within(group).getAllByRole("button")).toHaveLength(3);
+    await user.click(within(group).getAllByRole("button")[2]!);
     expect(screen.getByText("Token CRM")).toBeInTheDocument();
     expect(screen.queryByText("Jira produkcja")).not.toBeInTheDocument();
-    await user.click(within(group).getByRole("radio", { name: "Wszystkie rodzaje" }));
+    await user.click(within(group).getByRole("button", { name: "Wszystkie rodzaje" }));
     expect(screen.getByText("Jira produkcja")).toBeInTheDocument();
   });
 

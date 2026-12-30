@@ -78,7 +78,7 @@ describe("Strony", () => {
     expect(within(await screen.findByRole("table", { name: "Najwięksi" })).getByText("Acme")).toBeInTheDocument();
     expect(screen.getByText("Pokazano 1 z 5")).toBeInTheDocument();
     expect(screen.getByText("Uwagi do raportu")).toBeInTheDocument();
-    await user.click(await screen.findByRole("radio", { name: "A" }));
+    await user.click(await screen.findByRole("button", { name: "A" }));
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/pages/p1/components/liczba/data?params=") && decodeURIComponent(c.path).includes('"segment":"A"'))).toBe(true));
   });
 

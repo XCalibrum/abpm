@@ -19,6 +19,7 @@ import { QUEUE_PAGE, TasksQueue } from "./TasksQueue";
 import type { HumanTask } from "./runsApi";
 import { savedLocally } from "@/shared/saveStatus";
 import { useFilterState } from "@/shared/filterState";
+import { joinValues, splitValues } from "@/shared/filterValues";
 
 /** Zadanie naprawy startu albo zmiany procesu prowadzi do procesu, reszta do przebiegu. */
 function TaskLink({ task }: { task: HumanTask }) {
@@ -37,6 +38,8 @@ function TaskLink({ task }: { task: HumanTask }) {
 }
 
 const ORDER_KEY = "tasks.order";
+/** dla czatu na ekranie: zadania bez nazwy procesu */
+const NO_NAME = "-";
 const SEARCH_DELAY_MS = 250;
 type Order = "oldest" | "newest";
 
@@ -77,7 +80,8 @@ export function TasksPage() {
   const [order, setOrder] = useState<Order>(() => (localStorage.getItem(ORDER_KEY) === "newest" ? "newest" : "oldest"));
   const [query, setQuery] = useFilterState("query", "");
   const [needle, setNeedle] = useState(() => query.trim());
-  const [process, setProcess] = useFilterState<string | null>("process", null);
+  /** wybrane procesy (pusta nazwa: zadania bez procesu); pusta lista: wszystkie */
+  const [processes, setProcesses] = useFilterState<string[]>("processes", []);
   const [kept] = useState<Kept>(() => new Map());
   const [params, setParams] = useSearchParams();
   const selected = params.get("task");
@@ -97,13 +101,13 @@ export function TasksPage() {
       if (followRun) q.set("run_id", followRun);
       else {
         if (needle) q.set("q", needle);
-        if (process !== null) q.set("process", process);
+        for (const name of processes) q.append("process", name);
       }
       if (from > 0) q.set("offset", String(from));
       if (around) q.set("around", around);
       return api<TasksReply>(`/tasks?${q}`);
     },
-    [order, needle, process, followRun],
+    [order, needle, processes, followRun],
   );
   const show = useCallback(
     (r: TasksReply, asked: string | null) => {
@@ -115,7 +119,7 @@ export function TasksPage() {
     [followRun],
   );
   // po zmianie szukania, filtra albo kolejności zaczynamy od początku listy (wskazane zadanie zostaje, jeśli pasuje)
-  const filters = JSON.stringify([order, needle, process, followRun]);
+  const filters = JSON.stringify([order, needle, processes, followRun]);
   const shownFilters = useRef(filters);
   const [lastAt, setLastAt] = useState(0);
   // wejście z linku do zadania: zapamiętany filtr nie może go schować
@@ -129,10 +133,10 @@ export function TasksPage() {
         if (mine !== request.current) return;
         const wanted = linked.current;
         linked.current = null;
-        if (wanted && (needle || process !== null) && !r.items.some((i) => i.id === wanted)) {
+        if (wanted && (needle || processes.length > 0) && !r.items.some((i) => i.id === wanted)) {
           setQuery("");
           setNeedle("");
-          setProcess(null);
+          setProcesses([]);
           return;
         }
         if (changed) {
@@ -144,7 +148,7 @@ export function TasksPage() {
       },
       (e: unknown) => setError(humanMessage(e)),
     );
-  }, [fetchPage, show, selected, filters, needle, process, setQuery, setProcess]);
+  }, [fetchPage, show, selected, filters, needle, processes, setQuery, setProcesses]);
   useEffect(() => {
     void load();
     const timer = setInterval(() => void load(), followRun ? FOLLOW_POLL_MS : 5000);
@@ -185,7 +189,10 @@ export function TasksPage() {
   const items = data?.items ?? null;
   const filtered = items ?? [];
   // zadania wybranego procesu się skończyły: filtr nie ma już czego pokazać
-  if (data && process !== null && !data.processes.some((p) => p.name === process)) setProcess(null);
+  if (data) {
+    const known = processes.filter((name) => data.processes.some((p) => p.name === name));
+    if (known.length !== processes.length) setProcesses(known);
+  }
   // nazwa śledzonego procesu: z jego zadań (zapamiętana, gdy chwilowo żadnego nie ma)
   const [followName, setFollowName] = useState("");
   const runName = filtered[0]?.process_name ?? "";
@@ -261,7 +268,7 @@ export function TasksPage() {
             },
             options: (["oldest", "newest"] as const).map((v) => ({ value: v, label: t(`tasks.queue.order.${v}`) })),
           },
-          !!data?.processes.length && { key: "process", label: t("run.filter_process"), value: process ?? "*", set: (v: string) => setProcess(v === "*" ? null : v), options: [{ value: "*", label: t("run.filter_process_all") }, ...data.processes.map((p) => ({ value: p.name, label: p.name || t("results.no_process") }))] },
+          !!data?.processes.length && { key: "process", label: t("run.filter_process"), multi: true, value: joinValues(processes.map((n) => n || NO_NAME)) || "*", set: (v: string) => setProcesses(splitValues(v).filter((n) => n !== "*").map((n) => (n === NO_NAME ? "" : n))), options: [{ value: "*", label: t("run.filter_process_all") }, ...data.processes.map((p) => ({ value: p.name || NO_NAME, label: p.name || t("results.no_process") }))] },
           filtered.length > 0 && { key: "task", label: t("view.param.task"), value: current?.id ?? "", set: select, options: filtered.map((i) => ({ value: i.id, label: i.title })) },
         ],
     total: data?.total,
@@ -326,8 +333,8 @@ export function TasksPage() {
           current={current}
           onSelect={select}
           processes={data.processes}
-          process={process}
-          onProcess={setProcess}
+          selected={processes}
+          onSelected={setProcesses}
         />
       )}
       {data && data.totalAll > 1 && !current && <FilterBar search={query} onSearch={setQuery} searchLabel={t("tasks.queue.search")} label={t("filters.title")} active={[]} />}
@@ -356,7 +363,7 @@ export function TasksPage() {
                 className="text-xs link"
                 onClick={() => {
                   setQuery("");
-                  setProcess(null);
+                  setProcesses([]);
                   select(sameRun.id);
                 }}
               >

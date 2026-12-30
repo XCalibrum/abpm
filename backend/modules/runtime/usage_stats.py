@@ -14,6 +14,7 @@ from typing import Any, Literal
 from sqlalchemy import column, func, select, table
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from modules.runtime.models import AiUsage
 
 GroupBy = Literal["process", "agent", "user", "model", "source"]
@@ -48,8 +49,8 @@ class Filters:
             (AiUsage.source, self.source),
             (AiUsage.runtime, self.runtime),
         ):
-            if value:
-                out.append(col == value)
+            if wanted := listing.picked(value):
+                out.append(col.in_(wanted))
         return out
 
 

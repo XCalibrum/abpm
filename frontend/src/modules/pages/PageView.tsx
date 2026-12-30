@@ -4,7 +4,7 @@ import { outline } from "@/shared/outline";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Alert, Button, Card, ChoiceList, ConfirmDialog, ImageView, InputField, Modal, Page, ProgressIndicator, Segmented } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, ImageView, Page, ProgressIndicator, MultiChoiceField, MultiSegmented } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useFilterState } from "@/shared/filterState";
@@ -254,11 +254,14 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
     const options = (data.options as string[]) ?? [];
     const labels = (data.labels as Record<string, string> | undefined) ?? {};
     const value = params[c.param] ?? "";
-    if (pages.isPublic && options.length > 6) return <OptionPicker label={title} value={value} options={options} labels={labels} onChange={(v) => setParam(c.param, v)} />;
+    const choices = options.map((o) => ({ value: o, label: labels[o] ?? o }));
     return options.length <= 6 ? (
-      <Segmented<string> label={title} value={value} onChange={(v) => setParam(c.param, v)} options={[{ value: "", label: t("pages.all") }, ...options.map((o) => ({ value: o, label: labels[o] ?? o }))]} />
+      <MultiSegmented label={title} value={value} onChange={(v) => setParam(c.param, v)} allLabel={t("pages.all")} options={choices} />
     ) : (
-      <InputField label={title} value={value} onChange={(v) => setParam(c.param, v)} placeholder={t("pages.filter_hint")} />
+      <div className="space-y-1">
+        <span className="block text-sm text-muted">{title}</span>
+        <MultiChoiceField label={title} value={value} onChange={(v) => setParam(c.param, v)} allLabel={t("pages.all")} choices={choices} />
+      </div>
     );
   }
   // record: jeden rekord w układzie obiektu (sekcje i kolumny z definicji)
@@ -403,60 +406,6 @@ export function PageBody({ components, site: forced, ...shared }: { components: 
   );
 }
 
-/** Wybór wartości filtra przez gościa, gdy jest ich więcej niż mieści się w przyciskach: okno z szukaniem i stronami. */
-function OptionPicker({ label, value, options, labels, onChange }: { label: string; value: string; options: string[]; labels: Record<string, string>; onChange: (v: string) => void }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const [at, setAt] = useState(0);
-  const name = (o: string) => labels[o] ?? o;
-  const found = options.filter((o) => name(o).toLocaleLowerCase().includes(q.trim().toLocaleLowerCase()));
-  const size = 20;
-  const start = Math.min(at, Math.max(0, Math.ceil(found.length / size) - 1)) * size;
-  return (
-    <div className="space-y-1">
-      <span className="block text-sm text-muted">{label}</span>
-      <Button aria-label={`${t("choice.choose")}: ${label}`} onClick={() => setOpen(true)} className="h-auto max-w-full whitespace-normal">
-        {value ? name(value) : t("pages.all")}
-      </Button>
-      {open && (
-        <Modal open onOpenChange={setOpen} title={label}>
-          <div className="space-y-3">
-            <InputField
-              label={t("pages.public.search")}
-              value={q}
-              onChange={(v) => {
-                setQ(v);
-                setAt(0);
-              }}
-            />
-            <ChoiceList
-              label={label}
-              value={value}
-              choices={[{ value: "", label: t("pages.all") }, ...found.slice(start, start + size).map((o) => ({ value: o, label: name(o) }))]}
-              onChange={(v) => {
-                onChange(v);
-                setOpen(false);
-              }}
-            />
-            {found.length > size && (
-              <div className="flex items-center justify-end gap-2 text-xs text-muted">
-                <span>{t("picker.range", { from: start + 1, to: Math.min(start + size, found.length), total: found.length })}</span>
-                <Button variant="ghost" aria-label={t("pages.page_prev")} disabled={start === 0} onClick={() => setAt(start / size - 1)}>
-                  <ChevronLeft size={14} aria-hidden />
-                </Button>
-                <Button variant="ghost" aria-label={t("pages.page_next")} disabled={start + size >= found.length} onClick={() => setAt(start / size + 1)}>
-                  <ChevronRight size={14} aria-hidden />
-                </Button>
-              </div>
-            )}
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
-}
-
 /** Parametry strony z adresu (`?params=` jako JSON): filtry strony i rekord z linku. */
 export function readParams(raw: string | null): Params {
   try {
@@ -535,7 +484,7 @@ export function PageViewPage() {
   const shared = { pageId, params, setParam, setParams, targets: nav.targets, version, changed };
   // czat na ekranie: filtry strony i to, co oglądający widzi (w granicach udostępnienia strony)
   const filters = [...new Map((page?.components ?? []).filter((c) => c.type === "filter" && /^[a-zA-Z0-9_]{1,40}$/.test(c.param)).map((c) => [c.param, c])).values()];
-  useAssistantList(page ? { params: filters.map((c) => ({ key: c.param, label: c.title || c.param, value: params[c.param] ?? "", set: (v: string) => setParam(c.param, v) })), outline: () => outline() } : null);
+  useAssistantList(page ? { params: filters.map((c) => ({ key: c.param, label: c.title || c.param, value: params[c.param] ?? "", multi: true, set: (v: string) => setParam(c.param, v) })), outline: () => outline() } : null);
   return (
     <Page
       title={page?.name ?? t("nav.pages")}

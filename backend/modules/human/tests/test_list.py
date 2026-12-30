@@ -135,7 +135,7 @@ async def test_process_access_is_applied_before_the_page(container):
         assert await human.count_tasks(s, human.TaskFilter(me, q="łódź")) == 30
         assert await human.count_tasks(s, human.TaskFilter(me, q="faktura 2")) == 11
         assert await human.count_tasks(s, human.TaskFilter(me, q="%")) == 0
-        assert await human.count_tasks(s, human.TaskFilter(me, process="Urlopy")) == 0
+        assert await human.count_tasks(s, human.TaskFilter(me, process=["Urlopy"])) == 0
         assert await human.position(s, f, "task-00025", oldest_first=True) == 25
         assert await human.position(s, f, "task-00025") == 4
         assert await human.position(s, f, "task-00100") is None

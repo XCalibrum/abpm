@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -45,19 +45,20 @@ async def list_agents(
     letter: str = "",
     sort: listing.SortKey = "name",
     direction: listing.SortDir | None = Query(default=None, alias="dir"),
-    model: str = Query(default="", max_length=100),
-    effort: Literal["", "@default", "low", "medium", "high", "xhigh", "max"] = "",
-    skill: str = Query(default="", max_length=36),
+    model: str = Query(default="", max_length=2000),
+    effort: str = Query(default="", max_length=100),
+    skill: str = Query(default="", max_length=2000),
     sub_agents: bool | None = None,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Agenci widoczni dla użytkownika: ``scope`` = all | mine | public, opcjonalnie folder (``root`` — główny), tag, nazwa.
-    Filtry: ``model`` i ``effort`` (``@default`` = brak własnego), ``skill`` (id), ``sub_agents``.
+    Filtry przyjmują kilka wartości („a|b”, pasuje dowolna): ``model`` i ``effort`` (``@default`` = brak własnego), ``skill`` (id), ``sub_agents``.
     ``in_folder`` pokazuje zawartość folderu tak jak lista w UI (``root`` obejmuje agentów z niewidocznych folderów),
     z ``limit`` tak samo działa ``folder_id=root``. Bez ``limit`` wychodzi najwyżej 200 pozycji. ``text`` szuka słów w nazwie, roli i modelu.
     ``ids`` i ``exclude`` (po przecinku), ``letter``, ``sort``, ``dir``, ``limit`` i ``offset`` dają stronę: ``total``
     to wszyscy pasujący, ``letters`` i ``folder_counts`` opisują listę, ``models`` to modele do filtra."""
+    listing.only(effort, ("@default", "low", "medium", "high", "xhigh", "max"), "effort")
     if folder_id == "root" and limit is not None and in_folder is None:
         in_folder, folder_id = "root", None
     result = await service.page_agents(

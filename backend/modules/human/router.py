@@ -37,7 +37,7 @@ async def list_tasks(
     run_id: str | None = None,
     order: Literal["newest", "oldest"] = "newest",
     q: str = Query(default="", max_length=100),
-    process: str | None = Query(default=None, max_length=200),
+    process: list[str] | None = Query(default=None, max_length=200),
     limit: int = Query(default=PAGE_MAX, ge=1, le=PAGE_MAX),
     offset: int = Query(default=0, ge=0),
     around: str | None = Query(default=None, max_length=36),

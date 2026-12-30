@@ -1,5 +1,8 @@
 # CHANGELOG — A51 view_assistant
 
+## 0.5.0 (2026-12-30)
+- Ustawienie listy może przyjmować kilka wartości (`multi`, „a|b” albo po przecinku).
+
 ## 0.4.0 (2026-12-30)
 - Ekran, który zapisuje od razu, po obcej treści nie odmawia: w panelu czeka „Zapisz” albo „Anuluj” z polami „było, będzie” (`ViewAction` `confirm` `fill`, `POST /actions/{id}/failed` przy nieudanym zapisie). „Anuluj” zamyka też nieudane. Agent dostaje w instrukcjach stan ostatnich próśb o potwierdzenie (same nazwy pól).
 

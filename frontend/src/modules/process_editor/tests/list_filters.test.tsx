@@ -18,10 +18,12 @@ describe("filtry listy procesów", () => {
     const queries = () => calls.filter((c) => c.path.startsWith("/processes?")).map((c) => new URL(c.path, "http://x").searchParams);
     await u.click(await screen.findByRole("button", { name: "Filtry" }));
     await u.click(screen.getByRole("button", { name: "Wybierz: Element startowy" }));
-    await u.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: "Zdarzenie" }));
+    await u.click(within(await screen.findByRole("dialog")).getByRole("switch", { name: "Zdarzenie" }));
+    await u.keyboard("{Escape}");
     await u.click(within(screen.getByRole("radiogroup", { name: "Zadania dla ludzi" })).getByRole("radio", { name: "Tak" }));
     await u.click(screen.getByRole("button", { name: "Wybierz: Agent" }));
-    await u.click(await within(await screen.findByRole("dialog")).findByRole("radio", { name: /Analityk/ }));
+    await u.click(await within(await screen.findByRole("dialog")).findByRole("switch", { name: /Analityk/ }));
+    await u.keyboard("{Escape}");
     await waitFor(() => {
       const q = queries().at(-1)!;
       expect([q.get("trigger"), q.get("human_tasks"), q.get("agent")]).toEqual(["event", "true", "a1"]);

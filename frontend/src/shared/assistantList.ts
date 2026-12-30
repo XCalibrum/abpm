@@ -7,6 +7,7 @@
 import { useRef } from "react";
 import { pendingReads } from "./api";
 import { useAssistantView, type ApplyResult } from "./assistantView";
+import { joinValues, splitValues, VALUE_SEP } from "./filterValues";
 import { useT } from "./i18n";
 
 export interface Option {
@@ -22,6 +23,8 @@ export interface ListParam {
   set: (value: any) => void;
   /** wartość tylko z tej listy */
   options?: Option[];
+  /** kilka wartości naraz (napis „a|b”, jak w `filterValues`) */
+  multi?: boolean;
   type?: "text" | "number" | "flag" | "date";
   hint?: string;
   /** nazwa elementu z biblioteki → id (wybór z danych, które mogą urosnąć) */
@@ -68,9 +71,10 @@ function describe(list: AssistantList): Record<string, unknown> {
         key: p.key,
         label: short(p.label, 80),
         type: typeOf(p),
-        value: typeof p.value === "string" ? short(p.value, 200) : p.value,
+        value: typeof p.value === "string" ? short(p.value, p.multi ? 2000 : 200) : p.value,
         ...(p.options ? { options: p.options.slice(0, limit).map((o) => ({ value: o.value, label: short(o.label, 80) })), more: p.options.length > limit } : {}),
         ...(p.hint ? { hint: short(p.hint, 1000) } : {}),
+        ...(p.multi ? { multi: true } : {}),
       })),
       ...(list.total === undefined ? {} : { total: list.total }),
       items: (list.items ?? []).slice(0, MAX_ITEMS).map((i) => ({ id: i.id, name: short(i.name, 100) })),
@@ -81,18 +85,24 @@ function describe(list: AssistantList): Record<string, unknown> {
   }
 }
 
+/** Kilka wartości od agenta: „a|b” albo „a, b”. */
+const parted = (text: string) => (text.includes(VALUE_SEP) ? splitValues(text) : text.split(",").map((x) => x.trim()).filter(Boolean));
+
 /** Wartość od agenta sprowadzona do tego, co przyjmuje kontrolka. `undefined` = niepoprawna. */
 function coerce(p: ListParam, raw: unknown): string | number | boolean | undefined {
-  const text = String(raw ?? "");
+  const text = String(Array.isArray(raw) ? raw.join(VALUE_SEP) : (raw ?? ""));
   if (p.options) {
-    const found = p.options.find((o) => o.value === text) ?? p.options.find((o) => o.label.toLocaleLowerCase("pl") === text.toLocaleLowerCase("pl"));
-    return found?.value;
+    const match = (one: string) => (p.options!.find((o) => o.value === one) ?? p.options!.find((o) => o.label.toLocaleLowerCase("pl") === one.toLocaleLowerCase("pl")))?.value;
+    const whole = match(text);
+    if (whole !== undefined || !p.multi) return whole;
+    const parts = parted(text).map(match);
+    return parts.length && parts.every((v) => v !== undefined) ? joinValues(parts.filter(Boolean) as string[]) : undefined;
   }
   const type = typeOf(p);
   if (type === "flag") return raw === true || text === "true" ? true : raw === false || text === "false" ? false : undefined;
   if (type === "number") return Number.isInteger(Number(text)) && Number(text) > 0 ? Number(text) : undefined;
   if (type === "date") return text === "" || /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined;
-  return text.slice(0, 200);
+  return text.slice(0, p.multi ? 2000 : 200);
 }
 
 export function useAssistantList(list: AssistantList | null): void {
@@ -113,7 +123,8 @@ export function useAssistantList(list: AssistantList | null): void {
       if (value === undefined) return { ok: false, message: t("view.param.bad", { name: param.label }) };
       if (param.resolve) {
         try {
-          value = await param.resolve(String(value));
+          const resolve = param.resolve;
+          value = param.multi ? joinValues(await Promise.all(parted(String(value)).map((one) => resolve(one)))) : await resolve(String(value));
         } catch (e) {
           return { ok: false, message: (e as Error).message };
         }

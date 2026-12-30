@@ -82,7 +82,7 @@ describe("lista Biblioteki", () => {
     await waitFor(() => expect(calls(fetch).some((u) => u.includes("q=dane") && !u.includes("folder_id"))).toBe(true));
 
     await user.click(screen.getByRole("button", { name: /Filtry/ }));
-    await user.click(screen.getByRole("radio", { name: "Proces" }));
+    await user.click(screen.getByRole("button", { name: "Proces" }));
     await waitFor(() => expect(calls(fetch).some((u) => u.includes("source=process"))).toBe(true));
     await user.type(screen.getByLabelText("Utworzono do"), "2026-12-31");
     await waitFor(() => expect(calls(fetch).some((u) => u.includes("date_to=2027-01-01"))).toBe(true));

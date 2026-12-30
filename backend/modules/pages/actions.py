@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from modules import audit, engine, forms, objects, processes
 from modules.identity import Permission, Principal
@@ -55,7 +56,9 @@ def _split(spec: Any, c: Component, params: Params) -> tuple[dict[str, str], set
     otwarta bez rekordu) zostaje do wpisania."""
     known = {f.key for f in spec.inputs.input_fields()}
     mapped = {
-        i.key: params[i.param] for i in c.process_inputs if i.key in known and params.get(i.param)
+        i.key: chosen[0]
+        for i in c.process_inputs
+        if i.key in known and (chosen := listing.picked(params.get(i.param)))
     }
     return mapped, known - set(mapped) - _constants(spec)
 

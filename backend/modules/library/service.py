@@ -18,6 +18,7 @@ from typing import Any, cast
 from sqlalchemy import ColumnElement, Select, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core import listing
 from app.core.db import utcnow
 from app.core.errors import NotFound
 from app.core.text import contains
@@ -274,8 +275,8 @@ async def search(
     offset: int = 0,
 ) -> tuple[list[LibraryFile], int]:
     stmt = _visible(select(LibraryFile), p, scope)
-    if source in SOURCES:
-        stmt = stmt.where(LibraryFile.source == source)
+    if wanted := [x for x in listing.picked(source) if x in SOURCES]:
+        stmt = stmt.where(LibraryFile.source.in_(wanted))
     if folder_id == "root":
         stmt = stmt.where(LibraryFile.folder_id.is_(None))
     elif folder_id:

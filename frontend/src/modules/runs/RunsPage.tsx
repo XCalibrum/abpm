@@ -2,7 +2,7 @@
 import { AlertTriangle, CheckCircle2, CirclePause, Hourglass, Loader2, MessageCircleQuestion, Play, Search, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, EmptyState, EntityFilter, entityResolver, LinkButton, Page, Pagination, PAGE_SIZES, SavedViewsMenu, Segmented, useSavedViews, usePageSize, type SavedView } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, EmptyState, EntitiesFilter, entityResolver, LinkButton, MultiSegmented, Page, Pagination, PAGE_SIZES, SavedViewsMenu, Segmented, useSavedViews, usePageSize, type SavedView, FilterRow } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, savedViewParams, searchParam, useAssistantList } from "@/shared/assistantList";
@@ -13,6 +13,7 @@ import { WaitingEffects } from "./RunEffects";
 import { OPEN, statusKey, type RunStatus, type RunSummary } from "./runsApi";
 import { formatTime } from "./runsFormat";
 import { useFilterState } from "@/shared/filterState";
+import { joinValues, splitValues } from "@/shared/filterValues";
 
 export { formatTime };
 
@@ -59,13 +60,14 @@ type Period = "all" | "day" | "week" | "month";
 const PERIOD_MS: Record<Exclude<Period, "all">, number> = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 };
 
 interface RunsState {
-  filter: Filter;
+  filter: string;
   query: string;
   period: Period;
   process: string;
 }
 
 type Filter = "all" | "open" | "waiting" | "repair" | "failed" | "done";
+const FILTERS = ["open", "waiting", "repair", "failed", "done"] as const;
 const FILTER_STATUS: Record<Filter, string> = {
   all: "",
   open: OPEN.join(","),
@@ -87,7 +89,9 @@ export function RunsPage() {
   const [size, setSize] = usePageSize("rows");
   const saved = useSavedViews<RunsState>("runs");
   const [viewId, setViewId] = useFilterState("view", "");
-  const [filter, setFilter] = useFilterState<Filter>("status", "all");
+  // kilka stanów naraz; „all” to zapis sprzed wielokrotnego wyboru
+  const [filter, setFilter] = useFilterState<string>("status", "");
+  const states = splitValues(filter).filter((f): f is Filter => f !== "all" && f in FILTER_STATUS);
   const [query, setQuery] = useFilterState("query", "");
   const [search, setSearch] = useState(() => query.trim());
   const [items, setItems] = useState<RunSummary[] | null>(null);
@@ -112,8 +116,11 @@ export function RunsPage() {
 
   const fetchPage = useCallback(() => {
     const query = new URLSearchParams({ limit: String(size), offset: String(offset) });
-    if (FILTER_STATUS[filter]) query.set("status", FILTER_STATUS[filter]);
-    if (filter === "repair") query.set("repair", "true");
+    const chosen = splitValues(filter).filter((f): f is Filter => f !== "all" && f in FILTER_STATUS);
+    // „czeka na naprawę” to osobny warunek serwera: łączy się ze stanami przez LUB
+    const wanted = [...new Set(chosen.filter((f) => f !== "repair").flatMap((f) => FILTER_STATUS[f].split(",")))];
+    if (wanted.length) query.set("status", wanted.join(","));
+    if (chosen.includes("repair")) query.set("repair", "true");
     if (search) query.set("q", search);
     if (processId) query.set("process_id", processId);
     if (period !== "all") query.set("since", new Date(Date.now() - PERIOD_MS[period]).toISOString());
@@ -123,7 +130,7 @@ export function RunsPage() {
   const { items: startErrors, total: startErrorsTotal, pager: startErrorsPager } = useRepairCases({ noRun: true });
   const state: RunsState = { filter, query, period, process: processId };
   const active = saved.views.find((v) => v.id === viewId);
-  const dirty = active ? JSON.stringify(active.state) !== JSON.stringify(state) : filter !== "all" || query !== "" || period !== "all" || processId !== "";
+  const dirty = active ? JSON.stringify(active.state) !== JSON.stringify(state) : states.length > 0 || query !== "" || period !== "all" || processId !== "";
   const activeFilters = Number(period !== "all") + Number(processId !== "");
   const setProcess = (id: string) => {
     setKeptProcess(id);
@@ -132,7 +139,7 @@ export function RunsPage() {
     setParams(params, { replace: true });
   };
   const apply = (view: SavedView<RunsState> | null) => {
-    setFilter(view?.state.filter ?? "all");
+    setFilter(view?.state.filter === "all" ? "" : (view?.state.filter ?? ""));
     setQuery(view?.state.query ?? "");
     setPeriod(view?.state.period ?? "all");
     setProcess(view?.state.process ?? "");
@@ -167,10 +174,10 @@ export function RunsPage() {
 
   useAssistantList({
     params: [
-      { key: "status", label: t("run.filter"), value: filter, set: setFilter, options: (["all", "open", "waiting", "repair", "failed", "done"] as Filter[]).map((f) => ({ value: f, label: t(`run.filter.${f}`) })) },
+      { key: "status", label: t("run.filter"), value: joinValues(states), set: setFilter, multi: true, options: [{ value: "", label: t("run.filter.all") }, ...FILTERS.map((f) => ({ value: f, label: t(`run.filter.${f}`) }))] },
       searchParam(t, query, setQuery),
       { key: "period", label: t("run.period"), value: period, set: setPeriod, options: (["all", "day", "week", "month"] as Period[]).map((p) => ({ value: p, label: t(`run.period.${p}`) })) },
-      { key: "process", label: t("run.filter_process"), value: processId, set: setProcess, resolve: entityResolver(PROCESS_SOURCE, (name) => t("view.param.no_match", { name })) },
+      { key: "process", label: t("run.filter_process"), value: processId, set: setProcess, multi: true, resolve: entityResolver(PROCESS_SOURCE, (name) => t("view.param.no_match", { name })) },
       ...pageParams(t, Math.floor(offset / size) + 1, (p) => setOffset((p - 1) * size), size, (n) => (setSize(n), setOffset(0)), PAGE_SIZES.rows),
       ...savedViewParams(t, saved.views, viewId, apply, (name, id) => setViewId(saved.save(name, state, id).id)),
     ],
@@ -203,11 +210,12 @@ export function RunsPage() {
     <Page title={t("nav.runs")} actions={<LinkButton to="/runs/foreign">{t("foreign.open")}</LinkButton>}>
       {error && <Alert>{error}</Alert>}
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented
+        <MultiSegmented
           label={t("run.filter")}
-          value={filter}
+          value={joinValues(states)}
           onChange={setFilter}
-          options={(["all", "open", "waiting", "repair", "failed", "done"] as Filter[]).map((f) => ({ value: f, label: t(`run.filter.${f}`) }))}
+          allLabel={t("run.filter.all")}
+          options={FILTERS.map((f) => ({ value: f, label: t(`run.filter.${f}`) }))}
         />
         <label className="relative min-w-48 flex-1 sm:max-w-xs">
           <span className="sr-only">{t("run.search")}</span>
@@ -237,20 +245,19 @@ export function RunsPage() {
         )}
       </div>
       {(more || activeFilters > 0) && (
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-border bg-surface px-3 py-2">
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted">{t("run.filter_process")}</span>
-            <EntityFilter label={t("run.filter_process")} source={PROCESS_SOURCE} value={processId} onChange={setProcess} noneLabel={t("run.filter_process_all")} />
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted">{t("run.period")}</span>
+        <div className="space-y-2 rounded-lg border border-border bg-surface p-2.5">
+          <FilterRow label={t("run.filter_process")}>
+            <EntitiesFilter label={t("run.filter_process")} source={PROCESS_SOURCE} value={processId} onChange={setProcess} allLabel={t("run.filter_process_all")} />
+          </FilterRow>
+          <FilterRow label={t("run.period")}>
             <Segmented
+              chips
               label={t("run.period")}
               value={period}
               onChange={setPeriod}
               options={(["all", "day", "week", "month"] as Period[]).map((p) => ({ value: p, label: t(`run.period.${p}`) }))}
             />
-          </div>
+          </FilterRow>
           {activeFilters > 0 && (
             <button
               type="button"
@@ -268,7 +275,7 @@ export function RunsPage() {
       )}
       <ConfirmDialog open={confirming} onOpenChange={setConfirming} title={t("run.delete_title")} message={t("run.delete_selected_confirm", { count: selected.size })} confirmLabel={t("common.delete")} onConfirm={removeSelected} />
       <WaitingEffects />
-      {items && items.length === 0 && <EmptyState icon={CirclePause} text={t(filter === "all" && !search && !processId && period === "all" ? "empty.runs" : "empty.runs_filtered")} />}
+      {items && items.length === 0 && <EmptyState icon={CirclePause} text={t(states.length === 0 && !search && !processId && period === "all" ? "empty.runs" : "empty.runs_filtered")} />}
       {items && items.length > 0 && (
         <ul aria-label={t("nav.runs")} className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
           {items.map((r) => {

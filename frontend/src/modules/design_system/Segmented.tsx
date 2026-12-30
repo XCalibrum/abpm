@@ -2,6 +2,7 @@
 import type { LucideIcon } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/shared/cn";
+import { chip, CHIPS } from "./chips";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -26,6 +27,7 @@ export function Segmented<T extends string>({
   label,
   iconOnly,
   tone = "accent",
+  chips,
 }: {
   value: T;
   options: SegmentedOption<T>[];
@@ -35,6 +37,8 @@ export function Segmented<T extends string>({
   iconOnly?: boolean;
   /** kolor zaznaczenia: niebieski / zielony / bursztynowy (domyślnie niebieski) */
   tone?: SegmentedTone;
+  /** wygląd filtra w panelu: osobne przyciski, jak w filtrach z wieloma wartościami */
+  chips?: boolean;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent, index: number) => {
@@ -48,7 +52,7 @@ export function Segmented<T extends string>({
     refs.current[next]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap rounded-md border border-border bg-raised p-0.5">
+    <div role="radiogroup" aria-label={label} className={chips ? CHIPS : "inline-flex flex-wrap rounded-md border border-border bg-raised p-0.5"}>
       {options.map((o, i) => {
         const selected = o.value === value;
         const Icon = o.icon;
@@ -65,7 +69,7 @@ export function Segmented<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKey(e, i)}
-            className={cn(
+            className={chips ? chip(selected) : cn(
               "inline-flex items-center gap-1.5 rounded py-1 text-sm transition-colors",
               iconOnly && Icon ? "px-2" : "px-3",
               selected ? cn("font-medium text-text", TONE_BG[tone]) : "text-muted hover:text-text",

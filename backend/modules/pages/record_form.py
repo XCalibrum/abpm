@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import listing
 from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import Condition, FilterGroup
 from modules import objects
@@ -101,7 +102,7 @@ def fixed_values(obj: Any, c: Component, params: Params) -> dict[str, Any]:
     fields = {f["key"]: f for f in objects.to_dict(obj)["fields"]}
     out: dict[str, Any] = {}
     for p in c.prefill:
-        value = params.get(p.param, "")
+        value = next(iter(listing.picked(params.get(p.param))), "")
         field = fields.get(p.field)
         if not value or field is None or field["type"] == "file":
             continue
@@ -192,7 +193,7 @@ async def ref_search(
 
 async def _pinned(s: AsyncSession, obj: Any, c: Component, params: Params) -> str | None:
     """Rekord wskazany filtrem strony (``param`` i ``key_field``). ``None`` = filtr niewybrany albo brak rekordu."""
-    value = params.get(c.param, "")
+    value = next(iter(listing.picked(params.get(c.param))), "")
     if value == "":
         return None
     rec = await pinned_record(s, obj, c, value)

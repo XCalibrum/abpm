@@ -151,7 +151,7 @@ async def list_services(
     folder_id: str | None = None,
     q: str = "",
     ids: str = "",
-    kind: str = Query(default="", max_length=12),
+    kind: str = Query(default="", max_length=200),
     event: str = Query(default="", max_length=120),
     has_event: bool = False,
     limit: int | None = Query(default=None, ge=0, le=listing.MAX_PAGE),

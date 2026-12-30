@@ -2,37 +2,14 @@
 import { Download, Folder, FolderUp, Library as LibraryIcon, Pencil, SearchX, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  Alert,
-  Button,
-  ConfirmDialog,
-  EmptyState,
-  FilterBar,
-  folderChain,
-  folderPath,
-  PAGE_SIZES,
-  InputField,
-  LinkButton,
-  Page,
-  Pagination,
-  Segmented,
-  ShareButton,
-  Tile,
-  TileGrid,
-  TileIcon,
-  useFolders,
-  useListSort,
-  usePageSize,
-  type DragItem,
-  type FolderItem,
-  type TableSort,
-} from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, folderChain, folderPath, PAGE_SIZES, LinkButton, Page, Pagination, MultiSegmented, Segmented, ShareButton, Tile, TileGrid, TileIcon, useFolders, useListSort, usePageSize, type DragItem, type FolderItem, type TableSort, FilterRow } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
-import { downloadHref, formatSize, iconOf, listUrl, SOURCES, type LibraryFile, type LibraryQuery, type Source } from "./model";
+import { downloadHref, formatSize, iconOf, listUrl, SOURCES, type LibraryFile, type LibraryQuery } from "./model";
 import { useFilterState } from "@/shared/filterState";
+import { splitValues } from "@/shared/filterValues";
 
 const folderUrl = (id: string | null) => (id ? `/library?folder=${id}` : "/library");
 const day = (iso: string) => new Date(iso).toLocaleDateString("pl-PL");
@@ -63,7 +40,7 @@ export function LibraryPage() {
   const [query, setQuery] = useFilterState("query", "");
   const [debounced, setDebounced] = useState(() => query);
   const [scope, setScope] = useFilterState<"mine" | "shared">("scope", "mine");
-  const [source, setSource] = useFilterState<Source | "">("source", "");
+  const [source, setSource] = useFilterState("source", "");
   const [from, setFrom] = useFilterState("from", "");
   const [to, setTo] = useFilterState("to", "");
   const [{ key: sort, dir }, setSorting] = useListSort<"name" | "created">("/library", ["name", "created"], { key: "created", dir: "desc" });
@@ -167,7 +144,7 @@ export function LibraryPage() {
       searchParam(t, query, changed(setQuery)),
       folders.length > 0 && { key: "folder", label: t("view.param.folder"), value: hereId ?? "", set: (id: string) => navigate(folderUrl(id || null)), options: [{ value: "", label: t("nav.library") }, ...folders.map((f) => ({ value: f.id, label: folderPath(folders, f.id) }))] },
       { key: "scope", label: t("library.scope"), value: scope, set: changed(setScope), options: (["mine", "shared"] as const).map((v) => ({ value: v as string, label: t(`library.scope.${v}`) })) },
-      { key: "source", label: t("library.source"), value: source, set: (v: Source | "") => changed(setSource)(v), options: [{ value: "", label: t("library.source.all") }, ...SOURCES.map((s) => ({ value: s as string, label: t(`library.source.${s}`) }))] },
+      { key: "source", label: t("library.source"), value: source, multi: true, set: (v: string) => changed(setSource)(v), options: [{ value: "", label: t("library.source.all") }, ...SOURCES.map((s) => ({ value: s as string, label: t(`library.source.${s}`) }))] },
       { key: "from", label: t("library.from"), value: from, type: "date", set: changed(setFrom) },
       { key: "to", label: t("library.to"), value: to, type: "date", set: changed(setTo) },
       { key: "sort", label: t("view.param.sort"), value: sort, set: (v: "name" | "created") => (setSorting({ key: v, dir: v === "name" ? "asc" : "desc" }), setPage(1)), options: [{ value: "name", label: t("sort.name") }, { value: "created", label: t("audit.created") }] },
@@ -199,7 +176,7 @@ export function LibraryPage() {
   const countIn = (id: string) => folders.filter((f) => f.parent_id === id).length + (data?.folder_counts?.[id] ?? 0);
   const activeFilters = [
     ...(scope !== "mine" ? [t("library.scope.shared")] : []),
-    ...(source ? [t(`library.source.${source}`)] : []),
+    ...splitValues(source).map((s) => t(`library.source.${s}`)),
     ...(from || to ? [[from, to].filter(Boolean).join(" - ")] : []),
   ];
 
@@ -208,12 +185,22 @@ export function LibraryPage() {
       {error && <Alert>{error}</Alert>}
       {!empty && (
         <FilterBar viewToggle search={query} onSearch={changed(setQuery)} searchLabel={t("library.search")} label={t("filters.title")} active={activeFilters}>
-          <Segmented label={t("library.scope")} value={scope} onChange={changed(setScope)} options={(["mine", "shared"] as const).map((v) => ({ value: v, label: t(`library.scope.${v}`) }))} />
-          <Segmented label={t("library.source")} value={source || "all"} onChange={(v) => changed(setSource)(v === "all" ? "" : (v as Source))} options={[{ value: "all", label: t("library.source.all") }, ...SOURCES.map((s) => ({ value: s, label: t(`library.source.${s}`) }))]} />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <InputField type="date" label={t("library.from")} value={from} onChange={changed(setFrom)} max={to || undefined} />
-            <InputField type="date" label={t("library.to")} value={to} onChange={changed(setTo)} min={from || undefined} />
-          </div>
+          <FilterRow label={t("library.scope")}>
+            <Segmented chips label={t("library.scope")} value={scope} onChange={changed(setScope)} options={(["mine", "shared"] as const).map((v) => ({ value: v, label: t(`library.scope.${v}`) }))} />
+          </FilterRow>
+          <FilterRow label={t("library.source")}>
+            <MultiSegmented label={t("library.source")} value={source} onChange={changed(setSource)} allLabel={t("library.source.all")} options={SOURCES.map((s) => ({ value: s, label: t(`library.source.${s}`) }))} />
+          </FilterRow>
+          <FilterRow label={t("library.date")}>
+            <label className="flex items-center gap-2">
+              <span className="text-muted">{t("library.from")}</span>
+              <input type="date" value={from} max={to || undefined} onChange={(e) => changed(setFrom)(e.target.value)} className="rounded-md border border-field bg-surface px-2.5 py-1 text-sm" />
+            </label>
+            <label className="flex items-center gap-2">
+              <span className="text-muted">{t("library.to")}</span>
+              <input type="date" value={to} min={from || undefined} onChange={(e) => changed(setTo)(e.target.value)} className="rounded-md border border-field bg-surface px-2.5 py-1 text-sm" />
+            </label>
+          </FilterRow>
         </FilterBar>
       )}
       {empty && <EmptyState icon={LibraryIcon} text={t("library.empty")} />}

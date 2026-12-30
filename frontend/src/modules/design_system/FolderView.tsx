@@ -11,6 +11,8 @@ import { Button, LinkButton } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EmptyState } from "./EmptyState";
 import { FilterBar } from "./FilterBar";
+import { FilterRow } from "./FilterRow";
+import { MultiSegmented } from "./MultiFilter";
 import { folderChain, folderPath, useFolders, type FolderItem } from "./folders";
 import { FormPage } from "./FormPage";
 import { InputField } from "./InputField";
@@ -22,6 +24,7 @@ import { PAGE_SIZES, letterCounts, matchesLetter, pageCount, pageSlice, shownCol
 import { AlphaBar, Pagination, SavedViewsMenu } from "./ListControls";
 import { Tile, TileGrid, TileIcon, type TableColumn, type TableSort, type DragItem, type TileDnd } from "./Tile";
 import { useFilterState } from "@/shared/filterState";
+import { splitValues } from "@/shared/filterValues";
 
 export type Scope = "all" | "mine" | "public";
 
@@ -64,7 +67,7 @@ export interface ListFilter<M = unknown> {
   /** kontrolka w panelu filtrów; `meta` to odpowiedź serwera (np. modele w użyciu) */
   control: (value: string, onChange: (value: string) => void, meta: M | null) => ReactNode;
   /** jak agent na ekranie ustawia ten filtr (bez tego: dowolny tekst) */
-  assistant?: Pick<ListParam, "options" | "resolve" | "hint">;
+  assistant?: Pick<ListParam, "options" | "resolve" | "hint" | "multi">;
 }
 
 /** Strona listy z serwera (`GET …?in_folder&q&letter&sort&dir&limit&offset` i filtry). */
@@ -191,9 +194,9 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     return folder && known.has(folder) ? folder : null;
   };
   const toggleOn = (toggles ?? []).filter((t) => toggleState[t.id]);
-  const kindsShown = kinds?.options.filter((o) => o.value === kind || (items ?? []).some((i) => kinds.of(i) === o.value)) ?? [];
-  const kindLabel = kinds?.options.find((o) => o.value === kind)?.label;
-  const inScope = (items ?? []).filter((i) => (flat ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && (!kind || kinds?.of(i) === kind) && toggleOn.every((t) => t.match(i)));
+  const kindsShown = kinds?.options.filter((o) => splitValues(kind).includes(o.value) || (items ?? []).some((i) => kinds.of(i) === o.value)) ?? [];
+  const kindLabel = kinds?.options.filter((o) => splitValues(kind).includes(o.value)).map((o) => o.label).join(", ");
+  const inScope = (items ?? []).filter((i) => (flat ? nameOf(i).toLocaleLowerCase("pl").includes(q) : homeOf(i) === hereId) && (!kind || splitValues(kind).includes(kinds?.of(i) ?? "")) && toggleOn.every((t) => t.match(i)));
   const dateOf = (field: "updated_at" | "created_at") => (i: T) => (i as Record<string, string | undefined>)[field] ?? "";
   const subfoldersAll = flat ? [] : subfolders;
   // litery liczone z całej zawartości widoku (zasoby i podfoldery), żeby pasek nie zmieniał się po wyborze litery
@@ -359,7 +362,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         options: [{ value: "", label: title }, ...folders.map((f) => ({ value: f.id, label: folderPath(folders, f.id) }))],
       },
       letterParam(t, letter, letters, changed(setLetter)),
-      kinds !== undefined && { key: "kind", label: t("filters.kind"), value: kind, set: changed(setKind), options: [{ value: "", label: t("filters.kind.all") }, ...kinds.options] },
+      kinds !== undefined && { key: "kind", label: t("filters.kind"), value: kind, set: changed(setKind), multi: true, options: [{ value: "", label: t("filters.kind.all") }, ...kinds.options] },
       visibility && { key: "scope", label: t("visibility.scope"), value: scope, set: changed(setScope), options: (["all", "mine", "public"] as const).map((v) => ({ value: v as string, label: t(`visibility.scope.${v}`) })) },
       { key: "sort", label: t("view.param.sort"), value: sort, set: (v: SortKey) => pickSort(v), options: SORT_KEYS.map((v) => ({ value: v as string, label: sortNames[v] })) },
       { key: "dir", label: t("view.param.dir"), value: dir, set: (v: SortDir) => (setSorting({ key: sort, dir: v }), setPage(1)), options: (["asc", "desc"] as const).map((v) => ({ value: v as string, label: t(`view.param.${v}`) })) },
@@ -420,22 +423,29 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
               }}
             />
           } search={query} onSearch={changed(setQuery)} searchLabel={searchLabel} label={t("filters.title")} active={[...(kindLabel ? [kindLabel] : []), ...activeFilters.map((f) => f.summary(filterValues[f.id]!)), ...(scope !== "all" ? [t(`visibility.scope.${scope}`)] : []), ...(sort !== "name" || dir !== "asc" ? [t(sort === "created" ? "audit.created" : sort === "updated" ? "sort.updated" : "sort.name")] : []), ...toggleOn.map((t) => t.label)]}>
-            {kindsShown.length > 0 ? <Segmented label={t("filters.kind")} value={kind} onChange={changed(setKind)} options={[{ value: "", label: t("filters.kind.all") }, ...kindsShown]} /> : undefined}
-            {visibility ? <Segmented label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} /> : undefined}
-            <Segmented label={t("sort.label")} value={sort === "created" ? "" : sort} onChange={(v) => pickSort(v as SortKey)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
+            {kindsShown.length > 0 ? (
+              <FilterRow label={t("filters.kind")}>
+                <MultiSegmented label={t("filters.kind")} value={kind} onChange={changed(setKind)} allLabel={t("filters.kind.all")} options={kindsShown} />
+              </FilterRow>
+            ) : undefined}
+            {visibility ? (
+              <FilterRow label={t("visibility.scope")}>
+                <Segmented chips label={t("visibility.scope")} value={scope} onChange={changed(setScope)} options={(["all", "mine", "public"] as const).map((v) => ({ value: v, label: t(`visibility.scope.${v}`) }))} />
+              </FilterRow>
+            ) : undefined}
+            <FilterRow label={t("sort.label")}>
+              <Segmented chips label={t("sort.label")} value={sort === "created" ? "" : sort} onChange={(v) => pickSort(v as SortKey)} options={[{ value: "name", label: t("sort.name") }, { value: "updated", label: t("sort.updated") }]} />
+            </FilterRow>
             {(toggles ?? []).map((t) => (
-              <Switch key={t.id} label={t.label} checked={Boolean(toggleState[t.id])} onChange={(on) => { setToggleState((prev) => ({ ...prev, [t.id]: on })); setPage(1); }} />
+              <FilterRow key={t.id}>
+                <Switch label={t.label} checked={Boolean(toggleState[t.id])} onChange={(on) => { setToggleState((prev) => ({ ...prev, [t.id]: on })); setPage(1); }} />
+              </FilterRow>
             ))}
-            {filters && filters.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                {filters.map((f) => (
-                  <div key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="text-muted">{f.label}</span>
-                    {f.control(filterValues[f.id] ?? "", changed((v: string) => setFilterValues((prev) => ({ ...prev, [f.id]: v }))), data as never)}
-                  </div>
-                ))}
-              </div>
-            )}
+            {(filters ?? []).map((f) => (
+              <FilterRow key={f.id} label={f.label}>
+                {f.control(filterValues[f.id] ?? "", changed((v: string) => setFilterValues((prev) => ({ ...prev, [f.id]: v }))), data as never)}
+              </FilterRow>
+            ))}
           </FilterBar>
           <AlphaBar letters={letters} value={letter} onChange={changed(setLetter)} />
         </>

@@ -48,10 +48,10 @@ async def list_processes(
     letter: str = "",
     sort: listing.SortKey = "name",
     direction: listing.SortDir | None = Query(default=None, alias="dir"),
-    trigger: Literal["", "manual", "form", "event", "object", "process"] = "",
+    trigger: str = Query(default="", max_length=100),
     human_tasks: bool | None = None,
     published: bool | None = None,
-    agent: str = Query(default="", max_length=36),
+    agent: str = Query(default="", max_length=2000),
     actor: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
@@ -60,6 +60,7 @@ async def list_processes(
     ``startable=true`` zostawia tylko te, które można uruchomić ręcznie (opublikowane, bez uwag, start inny niż
     proces i zdarzenie). ``first_trigger=process`` daje procesy pomocnicze na początek. ``ids`` i ``exclude`` (po przecinku), ``in_folder``, ``letter``, ``sort``, ``dir``, ``limit`` i ``offset``
     działają jak na liście agentów. Bez ``limit`` wychodzi najwyżej 200 pozycji (``total`` mówi, ile jest, reszta przez ``offset``). Z ``limit`` ``folder_id=root`` obejmuje też procesy z niewidocznych folderów."""
+    listing.only(trigger, ("manual", "form", "event", "object", "process"), "trigger")
     if folder_id == "root" and limit is not None and in_folder is None:
         in_folder, folder_id = "root", None
     found = await service.page_processes(

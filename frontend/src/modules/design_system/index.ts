@@ -57,5 +57,7 @@ export { ToggleList, type ToggleItem } from "./ToggleList";
 export { AlphaBar, Pagination, SavedViewsMenu, useClientList } from "./ListControls";
 export { ColumnsMenu } from "./ColumnsMenu";
 export { EntityFilter, entityResolver, yesNoFilter } from "./listFilters";
+export { FilterRow } from "./FilterRow";
+export { EntitiesFilter, MultiChoiceField, MultiSegmented } from "./MultiFilter";
 export { Popover } from "./Popover";
 export { letterCounts, letterOf, matchesLetter, pageCount, pageSlice, pageWindow, PAGE_SIZES, useListSort, usePageSize, useSavedViews, type SavedView } from "./listState";

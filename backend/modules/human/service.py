@@ -29,7 +29,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import world
+from app.core import listing, world
 from app.core.db import utcnow
 from app.core.errors import DomainError, Forbidden, Issue, NotFound
 from app.core.redaction import redact
@@ -278,8 +278,8 @@ class TaskFilter:
     run_id: str | None = None
     #: szukanie w tytule i nazwie procesu
     q: str = ""
-    #: nazwa procesu (pusta: zadania bez nazwy), ``None``: wszystkie
-    process: str | None = None
+    #: nazwy procesów (pusta nazwa: zadania bez nazwy), ``None``: wszystkie
+    process: list[str] | None = None
     #: tylko te, które oglądający rozstrzyga sam (aplikacje na telefon i komputer)
     own: bool = False
 
@@ -294,7 +294,7 @@ class TaskFilter:
         if needle := self.q.strip():
             out.append(or_(_contains(HumanTask.title, needle), _contains(_name_column(), needle)))
         if self.process is not None:
-            out.append(_name_column() == self.process)
+            out.append(_name_column().in_(self.process))
         if self.own and self.viewer is not None:
             out += [*decide_where(self.viewer), _not_someone_elses(self.viewer)]
         return out
@@ -308,7 +308,7 @@ async def list_tasks(
     viewer: Principal | None = None,
     oldest_first: bool = False,
     q: str = "",
-    process: str | None = None,
+    process: list[str] | None = None,
     own: bool = False,
     limit: int | None = None,
     offset: int = 0,
@@ -848,8 +848,8 @@ async def list_results(
         stmt = stmt.where(TaskResult.folder_id.is_(None), _shelf() == process.strip())
     if folder:
         stmt = stmt.where(TaskResult.folder_id == folder)
-    if status.strip():
-        stmt = stmt.where(TaskResult.status == status.strip())
+    if wanted := [x.strip() for x in listing.picked(status) if x.strip()]:
+        stmt = stmt.where(TaskResult.status.in_(wanted))
     if subject.strip():
         stmt = stmt.where(func.lower(TaskResult.subject_value) == subject.strip().lower())
     total = await s.scalar(select(func.count()).select_from(stmt.subquery())) or 0

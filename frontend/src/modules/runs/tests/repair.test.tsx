@@ -132,11 +132,11 @@ describe("Asystent napraw", () => {
     const user = userEvent.setup();
     const calls = api([], {
       "GET /process-runs?limit=50&offset=0": () => ({ json: { items: [], total: 0 } }),
-      "GET /process-runs?limit=50&offset=0&status=failed&repair=true": () => ({ json: { items: [], total: 0 } }),
+      "GET /process-runs?limit=50&offset=0&repair=true": () => ({ json: { items: [], total: 0 } }),
     });
     renderApp(<App />, { route: "/runs" });
-    await user.click(await screen.findByRole("radio", { name: "Czekają na decyzję" }));
-    await waitFor(() => expect(calls.some((c) => c.path === "/process-runs?limit=50&offset=0&status=failed&repair=true")).toBe(true));
+    await user.click(await screen.findByRole("button", { name: "Czekają na decyzję" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/process-runs?limit=50&offset=0&repair=true")).toBe(true));
   });
 
   it("błędy startu bez przebiegu są pod listą przebiegów, z linkiem do procesu", async () => {

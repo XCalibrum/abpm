@@ -519,14 +519,15 @@ class ProcessFilters:
     def matches(self, process: Any) -> bool:
         """``process``: encja albo wiersz z ``published_version`` i (gdy ``needs_spec``) ``spec``."""
         spec = process.spec if self.needs_spec else {}
-        if self.trigger and trigger_kind_of(spec) != self.trigger:
+        if self.trigger and trigger_kind_of(spec) not in listing.picked(self.trigger):
             return False
         if self.human_tasks is not None and has_human_tasks(spec) != self.human_tasks:
             return False
         if self.published is not None and (process.published_version is not None) != self.published:
             return False
-        return not self.agent_id or any(
-            p.get("agent_id") == self.agent_id
+        agents = listing.picked(self.agent_id)
+        return not agents or any(
+            p.get("agent_id") in agents
             for p in [*(spec.get("pools") or []), *(spec.get("checkpoints") or [])]
         )
 

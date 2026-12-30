@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChoiceField, EntityFilter, yesNoFilter, type ListFilter, type PickerSource, type TableColumn } from "@/modules/design_system";
+import { EntitiesFilter, MultiChoiceField, yesNoFilter, type ListFilter, type PickerSource, type TableColumn } from "@/modules/design_system";
+import { splitValues } from "@/shared/filterValues";
 import { useT } from "@/shared/i18n";
 import { TRIGGER_KINDS } from "./processApi";
 
@@ -12,8 +13,9 @@ export function useProcessFilters(): { filters: ListFilter<never>[]; columns: Ta
     {
       id: "trigger",
       label: trigger,
-      summary: (v) => `${trigger}: ${t(`process.trigger.${v}`)}`,
-      control: (value, onChange) => <ChoiceField modal label={trigger} buttonLabel={t("list.filter.all")} value={value} onChange={onChange} choices={[{ value: "", label: t("list.filter.all") }, ...TRIGGER_KINDS.map((k) => ({ value: k, label: t(`process.trigger.${k}`) }))]} />,
+      summary: (v) => `${trigger}: ${splitValues(v).map((k) => t(`process.trigger.${k}`)).join(", ")}`,
+      assistant: { multi: true, options: [{ value: "", label: t("list.filter.all") }, ...TRIGGER_KINDS.map((k) => ({ value: k as string, label: t(`process.trigger.${k}`) }))] },
+      control: (value, onChange) => <MultiChoiceField label={trigger} allLabel={t("list.filter.all")} value={value} onChange={onChange} choices={[...TRIGGER_KINDS.map((k) => ({ value: k, label: t(`process.trigger.${k}`) }))]} />,
     },
     yesNoFilter(t, "human_tasks", t("list.filter.human")),
     yesNoFilter(t, "published", t("list.filter.published")),
@@ -21,7 +23,7 @@ export function useProcessFilters(): { filters: ListFilter<never>[]; columns: Ta
       id: "agent",
       label: t("list.filter.agent"),
       summary: () => t("list.filter.agent"),
-      control: (value, onChange) => <EntityFilter label={t("list.filter.agent")} source={AGENTS} value={value} onChange={onChange} />,
+      control: (value, onChange) => <EntitiesFilter label={t("list.filter.agent")} source={AGENTS} value={value} onChange={onChange} />,
     },
   ];
   return {

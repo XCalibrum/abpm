@@ -16,6 +16,8 @@ from typing import Any, Literal, Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import DomainError
+
 SortKey = Literal["name", "created", "updated"]
 SortDir = Literal["asc", "desc"]
 
@@ -24,6 +26,8 @@ MAX_PAGE = 200
 #: ile identyfikatorów w jednym zapytaniu (limit parametrów SQLite)
 _CHUNK = 900
 OTHER_LETTER = "#"
+#: rozdziela kilka wartości jednego filtra (nazwy i etykiety miewają przecinki)
+VALUE_SEP = "|"
 _ALPHABET = {c: i for i, c in enumerate("aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż")}
 
 
@@ -36,6 +40,19 @@ class Row(Protocol):
     def created_at(self) -> datetime: ...
     @property
     def updated_at(self) -> datetime: ...
+
+
+def picked(value: str | None) -> list[str]:
+    """Wartości jednego filtra: kilka naraz to „a|b”, pusto to filtr wyłączony."""
+    return [v for v in (value or "").split(VALUE_SEP) if v]
+
+
+def only(value: str | None, allowed: Collection[str], field: str) -> None:
+    """Każda z wartości filtra musi być znana (inaczej 422)."""
+    if any(v not in allowed for v in picked(value)):
+        raise DomainError(
+            "listing.bad_filter", f"Nieznana wartość filtra: {field}.", status_code=422
+        )
 
 
 def _plain(text: str) -> str:

@@ -79,7 +79,7 @@ describe("Wykorzystanie AI", () => {
     expect(link).toHaveTextContent("Zamówienia");
     expect(link).toHaveTextContent("błąd");
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/usage/calls?") && c.path.includes("process_id=p1"))).toBe(true));
-    expect(screen.getByRole("button", { name: /Filtry: Zamówienia/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filtry: Proces (1)" })).toBeInTheDocument();
   });
 
   it("sortuje widok i zmienia okres", async () => {

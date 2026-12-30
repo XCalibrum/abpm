@@ -432,11 +432,13 @@ class AgentFilters:
     def matches(self, agent: Any) -> bool:
         """``agent``: encja albo wiersz z ``spec``."""
         spec = agent.spec
-        if self.model and (spec.get("model") or DEFAULT_CHOICE) != self.model:
+        if self.model and (spec.get("model") or DEFAULT_CHOICE) not in listing.picked(self.model):
             return False
-        if self.effort and (spec.get("effort") or DEFAULT_CHOICE) != self.effort:
+        effort = spec.get("effort") or DEFAULT_CHOICE
+        if self.effort and effort not in listing.picked(self.effort):
             return False
-        if self.skill and self.skill not in (spec.get("skills") or []):
+        skills = spec.get("skills") or []
+        if self.skill and not any(x in skills for x in listing.picked(self.skill)):
             return False
         return self.sub_agents is None or bool(spec.get("sub_agents")) == self.sub_agents
 

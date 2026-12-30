@@ -883,7 +883,8 @@ def builtins(
             SET,
             "Zmienia widok listy na ekranie człowieka (nie zmienia danych): szukanie, filtry, sortowanie, folder, "
             "kolumny, zapisany widok, strona. Na rekordach obiektu pola niżej, na pozostałych listach `params` "
-            "z kluczami z view_get (tam też zapis widoku: save_view). Podaj tylko to, co ma się zmienić.",
+            "z kluczami z view_get (tam też zapis widoku: save_view). Podaj tylko to, co ma się zmienić. "
+            "Ustawienie z `multi` przyjmuje kilka wartości naraz: „a|b”, pusto to wszystkie.",
             {
                 "params": anything,
                 "search": text,

@@ -36,12 +36,12 @@ _PAGE = {
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
 _AGENT_FILTERS = {
     "model": {"type": "string", "description": "model agenta, @default = domyślny z Ustawień"},
-    "effort": {"type": "string", "enum": ["@default", "low", "medium", "high", "xhigh", "max"]},
+    "effort": {"type": "string", "description": "@default, low, medium, high, xhigh, max"},
     "skill_id": {"type": "string", "description": "id skilla, który ma agent"},
     "has_sub_agents": {"type": "boolean"},
 }
 _PROCESS_FILTERS = {
-    "trigger": {"type": "string", "enum": ["manual", "form", "event", "object", "process"]},
+    "trigger": {"type": "string", "description": "manual, form, event, object, process"},
     "human_tasks": {"type": "boolean", "description": "krok manualny, podgląd albo akceptacja"},
     "published": {"type": "boolean"},
     "startable": {"type": "boolean", "description": "tylko do ręcznego uruchomienia teraz"},
@@ -346,7 +346,7 @@ def read_tools(
             tool(
                 "builder_list_agents",
                 "Lista agentów widocznych dla użytkownika. Filtry jak na ekranie Agenci: model, wysiłek, skill, "
-                "sub-agenci.",
+                "sub-agenci. Model, wysiłek i skill przyjmują kilka wartości: „a|b”.",
                 _with_filters(_AGENT_FILTERS),
                 list_agents,
             ),
@@ -354,7 +354,8 @@ def read_tools(
             tool(
                 "builder_list_processes",
                 "Lista procesów (ready = gotowy do uruchomienia). Filtry jak na ekranie Procesy: element startowy, "
-                "zadania dla ludzi, opublikowany, agent. startable=true: tylko te, które można teraz uruchomić ręcznie.",
+                "zadania dla ludzi, opublikowany, agent. Element startowy i agent przyjmują kilka wartości: „a|b”. "
+                "startable=true: tylko te, które można teraz uruchomić ręcznie.",
                 _with_filters(_PROCESS_FILTERS),
                 list_processes,
             ),

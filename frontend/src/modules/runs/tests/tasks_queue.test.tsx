@@ -99,6 +99,7 @@ describe("kolejka zadań", () => {
     const dialog = await screen.findByRole("dialog", { name: "Proces" });
     await user.type(within(dialog).getByRole("searchbox", { name: "Szukaj procesu" }), "fakt");
     await user.click(within(dialog).getByRole("button", { name: /Faktury/ }));
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Proces: Faktury (2)" })).toBeInTheDocument();
     expect(within(queue()).getByText("Zadanie 1 z 2")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Pokaż kolejkę" }));

@@ -42,3 +42,5 @@ listy, formatowanie tekstu i blok kodu; wartość = Markdown, kolory poziomów `
 **Filtry:** każdy filtr, szukanie i litera listy to `useFilterState(nazwa, domyślna)` z `@/shared/filterState`, nie `useState` (zostają po powrocie na ekran).
 
 **Listy (widoki, kolumny, strony):** `SavedViewsMenu` w wierszu `FilterBar` (`extra`), `ColumnsMenu` w widoku tabeli (`columns` w `TileGrid` i `FilterBar`, wartości w `Tile cells`), `FolderView` z `fetchPage` i `filters` dla list stronicowanych na serwerze (`ListFilter`, `EntityFilter`, `yesNoFilter`).
+
+**Wygląd i wybór w filtrach:** w panelu każdy filtr to `FilterRow` (nazwa po lewej, kontrolka obok). Filtr po liście wartości pozwala wybrać kilka: `MultiSegmented`, `MultiChoiceField`, `EntitiesFilter`; wartość to jeden napis „a|b” (`@/shared/filterValues`, w API `listing.picked`), w `useAssistantList` z `multi: true`. Jeden z kilku (Tak/Nie, zakres, okres): `Segmented chips`.

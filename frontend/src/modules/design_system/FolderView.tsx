@@ -478,7 +478,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
           })}
         </TileGrid>
       )}
-      {items && !nothing && <Pagination page={here_page} size={size} total={total} onPage={setPage} onSize={changed(setSize)} />}
+      {items && !nothing && <Pagination top page={here_page} size={size} total={total} onPage={setPage} onSize={changed(setSize)} />}
       {!here && footer}
       <ConfirmDialog
         open={folderToDelete !== null}

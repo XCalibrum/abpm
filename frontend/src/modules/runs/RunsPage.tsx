@@ -299,7 +299,7 @@ export function RunsPage() {
           })}
         </ul>
       )}
-      {items && <Pagination kind="rows" label={t("run.pages")} page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
+      {items && <Pagination top kind="rows" label={t("run.pages")} page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
       {startErrors && startErrors.length > 0 && (
         <details className="group rounded-lg border border-border bg-surface">
           <summary className="cursor-pointer list-none px-4 py-2 text-sm font-medium">{t("run.start_errors", { count: startErrorsTotal })}</summary>

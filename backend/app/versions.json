@@ -359,6 +359,12 @@
       "date": "2026-12-30",
       "pl": "Aplikacja pamięta wybrane filtry po powrocie na ekran",
       "en": "The app remembers your filters when you come back to a screen"
+    },
+    {
+      "commits": 680,
+      "date": "2026-12-30",
+      "pl": "Stronicowanie list w nagłówku ekranu, styl Pingwiny, czat na ekranie widzi więcej ekranów, teksty dodatków w innych językach, ochrona przed obcymi danymi",
+      "en": "List paging moved to the screen header, Penguins look, on-screen chat covers more screens, add-on texts in other languages, foreign data protection"
     }
   ]
 }

@@ -277,7 +277,7 @@ export function LibraryPage() {
         </TileGrid>
       )}
       {data && !empty && data.total === 0 && subfolders.length === 0 && <EmptyState icon={SearchX} text={t("library.none_found")} />}
-      {data && !empty && <Pagination page={Math.min(page, Math.max(1, Math.ceil(data.total / size)))} size={size} total={data.total} onPage={setPage} onSize={changed(setSize)} />}
+      {data && !empty && <Pagination top page={Math.min(page, Math.max(1, Math.ceil(data.total / size)))} size={size} total={data.total} onPage={setPage} onSize={changed(setSize)} />}
       <ConfirmDialog
         open={folderToDelete !== null}
         onOpenChange={(o) => !o && setFolderToDelete(null)}

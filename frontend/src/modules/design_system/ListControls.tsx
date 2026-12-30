@@ -5,19 +5,20 @@ import { letterParam, pageParams, savedViewParams, searchParam, type ListParam }
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
+import { HeaderPager } from "./HeaderPager";
 import { Popover } from "./Popover";
 import { letterCounts, matchesLetter, pageCount, pageSlice, pageWindow, PAGE_SIZES, usePageSize, type ListKind, useSavedViews, type SavedView } from "./listState";
 import { Segmented } from "./Segmented";
 import { useFilterState } from "@/shared/filterState";
 
 /** Strony listy: numery z przerwami, poprzednia i następna, zakres i liczba pozycji na stronie. Przy jednej małej stronie znika. */
-export function Pagination({ page, size, total, onPage, onSize, label, kind = "tiles" }: { kind?: ListKind; page: number; size: number; total: number; onPage: (p: number) => void; onSize: (s: number) => void; label?: string }) {
+export function Pagination({ page, size, total, onPage, onSize, label, kind = "tiles", top = false }: { /** strony listy głównej ekranu: w nagłówku, po lewej od akcji */ top?: boolean; kind?: ListKind; page: number; size: number; total: number; onPage: (p: number) => void; onSize: (s: number) => void; label?: string }) {
   const t = useT();
   const sizes = PAGE_SIZES[kind];
   if (total <= sizes[0]!) return null;
   const pages = pageCount(total, size);
   const here = Math.min(page, pages);
-  return (
+  const nav = (
     <nav aria-label={label ?? t("list.page.label")} className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <span className="text-muted">{t("list.page.range", { from: (here - 1) * size + 1, to: Math.min(here * size, total), total })}</span>
       <div className="flex flex-wrap items-center gap-1">
@@ -49,6 +50,7 @@ export function Pagination({ page, size, total, onPage, onSize, label, kind = "t
       <Segmented<string> label={t("list.page.size")} value={String(size)} onChange={(s) => onSize(Number(s))} options={sizes.map((s) => ({ value: String(s), label: String(s) }))} />
     </nav>
   );
+  return top ? <HeaderPager>{nav}</HeaderPager> : nav;
 }
 
 /** Pasek liter: „Wszystkie” i litery, na które zaczynają się nazwy (z liczbą pozycji w podpowiedzi). */
@@ -155,9 +157,9 @@ interface SimpleState {
 /**
  * Listy wczytywane w całości (użytkownicy, strony…): filtr alfabetyczny, własne widoki (szukanie + litera) i strony.
  * Szukaniem zarządza wywołujący (`query`), bo bywa po stronie serwera. Zwraca pozycje bieżącej strony, menu widoków
- * (`views`, do `FilterBar extra`), pasek liter (`bar`, pod polem szukania) i stronicowanie (`pager`, pod listą).
+ * (`views`, do `FilterBar extra`), pasek liter (`bar`, pod polem szukania) i stronicowanie (`pager`, w nagłówku ekranu).
  */
-export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; views: ReactNode; bar: ReactNode; pager: ReactNode; /** ustawienia listy dla czatu na ekranie (`useAssistantList`) */ params: (ListParam | false)[] } {
+export function useClientList<T>({ key, items, nameOf, query, onQuery, inline = false }: { /** lista w karcie: strony zostają pod nią */ inline?: boolean; key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; views: ReactNode; bar: ReactNode; pager: ReactNode; /** ustawienia listy dla czatu na ekranie (`useAssistantList`) */ params: (ListParam | false)[] } {
   const t = useT();
   const [letter, setLetter] = useFilterState(`${key}.letter`, "");
   const [page, setPage] = useState(1);
@@ -192,7 +194,7 @@ export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: 
       }}
     />
   );
-  const pager = <Pagination page={here} size={size} total={filtered.length} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />;
+  const pager = <Pagination top={!inline} page={here} size={size} total={filtered.length} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />;
   const params = [
     searchParam(t, query, (q) => (onQuery(q), setPage(1))),
     letterParam(t, letter, letters, (l) => (setLetter(l), setPage(1))),

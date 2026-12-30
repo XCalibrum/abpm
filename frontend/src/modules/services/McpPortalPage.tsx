@@ -156,7 +156,7 @@ export function PortalCatalogPage() {
             </table>
           </div>
         )}
-        <Pagination page={page} size={size} total={data?.total ?? 0} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />
+        <Pagination top page={page} size={size} total={data?.total ?? 0} onPage={setPage} onSize={(s) => (setSize(s), setPage(1))} />
       </div>
     </Page>
   );

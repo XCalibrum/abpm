@@ -212,6 +212,7 @@ export function McpCatalogPage() {
           </div>
         )}
         <Pagination
+          top
           page={page}
           size={size}
           total={data?.total ?? 0}

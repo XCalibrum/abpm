@@ -397,7 +397,7 @@ function GroupsView({ by, filterQuery, screenParams, onPick }: { by: GroupBy; fi
           })}
         </ul>
       )}
-      {data && <Pagination kind="rows" label={t("usage.pages")} page={Math.floor(offset / size) + 1} size={size} total={data.total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
+      {data && <Pagination top kind="rows" label={t("usage.pages")} page={Math.floor(offset / size) + 1} size={size} total={data.total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
     </div>
   );
 }
@@ -460,7 +460,7 @@ function CallsView({ filterQuery, screenParams }: { filterQuery: string; screenP
           })}
         </ul>
       )}
-      {data && <Pagination kind="rows" label={t("usage.pages")} page={Math.floor(offset / size) + 1} size={size} total={data.total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
+      {data && <Pagination top kind="rows" label={t("usage.pages")} page={Math.floor(offset / size) + 1} size={size} total={data.total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
     </div>
   );
 }

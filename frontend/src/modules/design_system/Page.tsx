@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useInRouterContext, useLocation } from "react-router-dom";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { CommentsPanel, CommentsToggle, saveCommentsOpen, savedCommentsOpen, type CommentItem, type CommentTarget } from "./Comments";
+import { HeaderPagerSlot } from "./HeaderPager";
 import { PageHeader, type Crumb } from "./PageHeader";
 
 /** Stan stanu nawigacji ustawiany przez przewodnik: kolumna komentarzy ma być widoczna po przejściu do kroku. */
@@ -48,6 +49,13 @@ function useComments(target: CommentTarget | undefined) {
  */
 export function Page({ title, crumbs, actions, children, className, comments }: { title: string; crumbs?: Crumb[]; actions?: ReactNode; children: ReactNode; className?: string; /** element z komentarzami: ikona w nagłówku i kolumna po prawej (ekrany edycji elementu) */ comments?: CommentTarget }) {
   const c = useComments(comments);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [pagers, setPagers] = useState(0);
+  const register = useCallback(() => {
+    setPagers((n) => n + 1);
+    return () => setPagers((n) => n - 1);
+  }, []);
+  const pagerSlot = useMemo(() => ({ slot, register }), [slot, register]);
   const header = comments ? (
     <>
       <CommentsToggle open={c.open} onToggle={c.toggle} count={c.count} />
@@ -58,7 +66,8 @@ export function Page({ title, crumbs, actions, children, className, comments }: 
   );
   return (
     <section className={cn("w-full", className)}>
-      <PageHeader title={title} crumbs={crumbs} actions={header} />
+      <PageHeader title={title} crumbs={crumbs} actions={header} pagerSlot={pagers > 0 ? setSlot : undefined} />
+      <HeaderPagerSlot.Provider value={pagerSlot}>
       {comments && c.open ? (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="min-w-0 flex-1 space-y-4">{children}</div>
@@ -67,6 +76,7 @@ export function Page({ title, crumbs, actions, children, className, comments }: 
       ) : (
         <div className="space-y-4">{children}</div>
       )}
+      </HeaderPagerSlot.Provider>
     </section>
   );
 }

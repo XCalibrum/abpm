@@ -315,7 +315,7 @@ export function ResultsPage() {
           navigate(customUrl(target.parent_id), { replace: true });
         }}
       />
-      {!showFolders && <Pagination kind="rows" page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
+      {!showFolders && <Pagination top kind="rows" page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
     </Page>
   );
 }

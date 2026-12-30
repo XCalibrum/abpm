@@ -366,7 +366,7 @@ export function ActivityPage() {
               })}
             </ul>
           )}
-          {items && <Pagination kind="rows" label={t("log.pages")} page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
+          {items && <Pagination top kind="rows" label={t("log.pages")} page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
         </section>
       )}
     </Page>

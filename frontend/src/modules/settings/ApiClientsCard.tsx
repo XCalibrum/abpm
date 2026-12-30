@@ -38,7 +38,7 @@ export function ApiClientsCard({ items, errors, save, onOpen }: { items: Record<
   useEffect(load, [load]);
   const needle = query.trim().toLowerCase();
   const found = (clients ?? []).filter((c) => c.name.toLowerCase().includes(needle));
-  const list = useClientList({ key: "api-clients", items: found, nameOf: (c) => c.name, query, onQuery: setQuery });
+  const list = useClientList({ inline: true, key: "api-clients", items: found, nameOf: (c) => c.name, query, onQuery: setQuery });
   return (
     <Card
       title={t("api_clients.title")}

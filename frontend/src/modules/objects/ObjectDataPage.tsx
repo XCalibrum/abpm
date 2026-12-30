@@ -3,7 +3,7 @@ import { useLocalizedObject } from "./localize";
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, HeaderPager, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalizedMany } from "@/shared/fieldTranslations";
@@ -293,6 +293,7 @@ export function ObjectDataPage() {
       {runnable && <BulkBar objectId={objectId} selected={selection.selected} onClear={selection.clear} />}
       {items.length > 0 && <RecordTable label={object?.name ?? ""} objectId={objectId} columns={columns} items={items} refs={refs} name={name} selection={selection} runnable={runnable} />}
       {total > Number(PAGE_SIZES[0]) && (
+        <HeaderPager>
         <Pager
           page={page}
           size={size}
@@ -304,6 +305,7 @@ export function ObjectDataPage() {
             setPage(1);
           }}
         />
+        </HeaderPager>
       )}
     </Page>
   );

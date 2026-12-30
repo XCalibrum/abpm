@@ -38,6 +38,7 @@ export { AiAssist, NoAiAssist, type AiSuggestion } from "./AiAssist";
 export { ModelField } from "./ModelField";
 export { Alert, CardGrid, Page } from "./Page";
 export { PageHeader, type Crumb } from "./PageHeader";
+export { HeaderPager } from "./HeaderPager";
 export { RelatedList, type RelatedItem } from "./RelatedList";
 export { RichTextField, RichTextView } from "./RichTextField";
 export { ProgressIndicator, type ProgressIndicatorProps } from "./ProgressIndicator";

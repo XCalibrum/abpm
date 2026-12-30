@@ -14,12 +14,14 @@ export function AddonSlot<K extends keyof AddonModule>({ addon, part, props, fal
     let current = true;
     setModule(null);
     setFailed(false);
+    if (!addon.web) return;
     loadAddon(addon.web).then(
       (m) => current && setModule(m),
       () => current && setFailed(true),
     );
     return () => void (current = false);
   }, [addon.web]);
+  if (!addon.web) return fallback;
   if (failed) return <Alert>{t("addons.load_failed", { name: addon.name })}</Alert>;
   const Part = module?.[part] as ComponentType<object> | undefined;
   if (!module) return <ProgressIndicator active />;

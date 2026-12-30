@@ -1,5 +1,8 @@
 # addons
 
+## 0.14.1 (2026-12-30)
+- Dodatek bez interfejsu (X-Office, X-Reader) nie pokazuje w Ustawieniach błędu wczytywania.
+
 ## 0.14.0 (2026-12-30)
 - Pliki w dodatkach: `Host.read_file` i `Host.save_file`. `router.agent_server` zakłada przy instalacji wspólny serwer MCP z narzędziami. W katalogu X-Office i X-Reader.
 - `router.local_commands`: komendy lokalne dodatku zakładane przy instalacji, wyłączane i usuwane razem z nim.

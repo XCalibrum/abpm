@@ -49,8 +49,9 @@ def connect_servers(state: Any) -> None:
     state.container.addon_field_owner = addons.field_owner
 
 
-def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:
+def _public(addons: Addons, manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:
     addon_id = manifest["id"]
+    has_web = (addons.folder(addon_id) / "web" / "index.js").is_file()
     return {
         "id": addon_id,
         "enabled": enabled,
@@ -62,7 +63,8 @@ def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:
         "layer": bool(manifest.get("layer")),
         #: nazwa źródła zdarzeń na ekranie nowej usługi wyzwalającej, np. ``{"pl": "Urządzenie"}``
         "triggers": manifest.get("triggers"),
-        "web": f"/api/addons/{addon_id}/web/index.js?v={manifest.get('version', '')}",
+        #: pusty: dodatek bez interfejsu (same narzędzia), przeglądarka niczego nie wczytuje
+        "web": f"/api/addons/{addon_id}/web/index.js?v={manifest.get('version', '')}" if has_web else "",
     }
 
 
@@ -70,7 +72,7 @@ def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:
 async def listing(
     addons: Addons = Depends(get_addons), _: Principal = Depends(current_user)
 ) -> dict[str, Any]:
-    installed = [_public(m, addons.enabled(m["id"])) for m in addons.installed()]
+    installed = [_public(addons, m, addons.enabled(m["id"])) for m in addons.installed()]
     have = {m["id"] for m in installed}
     available = [
         {"id": k, **{f: v[f] for f in ("name", "description", "homepage")}}
@@ -124,7 +126,7 @@ async def upload(
     manifest = await addons.install_zip(bytes(data), expected)
     await _register(s, p, addons, manifest["id"])
     await _audit(s, p, "addon.install", manifest["id"], str(manifest.get("version", "")))
-    return _public(manifest, addons.enabled(manifest["id"]))
+    return _public(addons, manifest, addons.enabled(manifest["id"]))
 
 
 @router.post("/{addon_id}/install")
@@ -138,7 +140,7 @@ async def install(
     manifest = await addons.install_from_catalog(addon_id)
     await _register(s, p, addons, addon_id)
     await _audit(s, p, "addon.install", addon_id, str(manifest.get("version", "")))
-    return _public(manifest, addons.enabled(addon_id))
+    return _public(addons, manifest, addons.enabled(addon_id))
 
 
 async def _switch(
@@ -150,7 +152,7 @@ async def _switch(
     await _register(s, p, addons, addon_id)
     action = "addon.enable" if enabled else "addon.disable"
     await _audit(s, p, action, addon_id, str(manifest.get("version", "")))
-    return _public(manifest, enabled)
+    return _public(addons, manifest, enabled)
 
 
 @router.post("/{addon_id}/enable")

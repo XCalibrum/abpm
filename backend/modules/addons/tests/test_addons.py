@@ -75,6 +75,17 @@ async def test_install_load_update_and_remove(data_dir, client):
     assert (await client.get("/api/x/demo/hello")).status_code == 404
 
 
+async def test_addon_without_interface_gives_no_script_address(data_dir, client):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("addon.json", json.dumps({"id": "demo", "module": "demo_addon", "api_version": 1}))
+        z.writestr("python/demo_addon/__init__.py", CODE)
+    installed = await client.post("/api/addons/upload", content=out.getvalue())
+    assert installed.status_code == 200, installed.text
+    assert installed.json()["web"] == ""
+    assert (await client.get("/api/addons")).json()["installed"][0]["web"] == ""
+
+
 async def test_web_does_not_leave_the_addon_folder(data_dir, client):
     await client.post("/api/addons/upload", content=package())
     response = await client.get("/api/addons/demo/web/%2e%2e/addon.json")

@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { PermissionToggles } from "./PermissionToggles";
 import { useRoleName } from "./roles";
 import { BASE, type PermissionGroup, type RoleItem } from "./usersApi";
+import { useFilterState } from "@/shared/filterState";
 
 export const ROLES_BASE = `${BASE}/roles`;
 const LIST = `${BASE}?tab=roles`;
@@ -25,7 +26,7 @@ export function RolesTab({ tab }: { tab: ListParam }) {
   const t = useT();
   const roleName = useRoleName();
   const [items, setItems] = useState<RoleItem[] | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useFilterState("roles.query", "");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

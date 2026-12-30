@@ -2,6 +2,7 @@
 /** Wspólna logika list: strony, litera alfabetu i zapisane widoki (własne ustawienia listy). */
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
+import { setFilterUser } from "@/shared/filterState";
 import { savedLocally } from "@/shared/saveStatus";
 
 /** Rodzaje list: kafelki (mniej na stronie) i wiersze (zwarte, więcej na stronie). */
@@ -116,6 +117,7 @@ const sortListeners = new Set<() => void>();
 /** Kto korzysta z list (ustawia powłoka po `/me`): sortowanie każdy użytkownik ma własne. */
 export function setListUser(userId: string | undefined) {
   sortUser = userId ?? "";
+  setFilterUser(userId);
   sortListeners.forEach((cb) => cb());
 }
 

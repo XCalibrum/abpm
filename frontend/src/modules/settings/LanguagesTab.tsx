@@ -8,6 +8,7 @@ import { DICTIONARIES, getOverrides, useLanguages, useT, type Language } from "@
 import { addLanguage, removeLanguage, resetText, saveText, setMainLanguages } from "@/shared/translations";
 import { COMMON_LANGUAGES } from "./commonLanguages";
 import { byArea, TEXT_AREAS, textArea, type TextArea } from "./textAreas";
+import { useFilterState } from "@/shared/filterState";
 
 const SIZE = 25;
 export const LANGUAGES_PATH = "/settings?tab=languages";
@@ -131,9 +132,9 @@ function TextsCard({ lang, onLang, keys, onError }: { lang: string; onLang: (cod
   const fallbackRef = lang === "pl" ? "en" : "pl";
   const [refLang, setRefLang] = useState(fallbackRef);
   const reference = refLang !== lang && languages.some((l) => l.code === refLang) ? refLang : fallbackRef;
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>(DICTIONARIES[lang] ? "all" : "missing");
-  const [area, setArea] = useState<TextArea | "">("");
+  const [query, setQuery] = useFilterState("texts.query", "");
+  const [filter, setFilter] = useFilterState<Filter>("texts.filter", DICTIONARIES[lang] ? "all" : "missing");
+  const [area, setArea] = useFilterState<TextArea | "">("texts.area", "");
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(SIZE);
   const over = getOverrides()[lang] ?? {};

@@ -11,6 +11,7 @@ import { useT } from "@/shared/i18n";
 import { isRunBoundary, useLiveReload } from "@/shared/live";
 import { formatWait } from "./runsFormat";
 import { savedLocally } from "@/shared/saveStatus";
+import { useFilterState } from "@/shared/filterState";
 
 /** Jeden wiersz dziennika: przebieg agenta (`run`) albo krótkie wywołanie AI bez agenta (`call`). */
 export interface ActivityItem {
@@ -221,9 +222,9 @@ export function ActivityPage() {
   const [items, setItems] = useState<ActivityItem[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [group, setGroup] = useState<Group>("all");
-  const [outcome, setOutcome] = useState<Outcome>("all");
-  const [runtime, setRuntime] = useState("");
+  const [group, setGroup] = useFilterState<Group>("group", "all");
+  const [outcome, setOutcome] = useFilterState<Outcome>("outcome", "all");
+  const [runtime, setRuntime] = useFilterState("runtime", "");
   const [more, setMore] = useState(false);
   const [offset, setOffset] = useState(0);
   const [size, setSize] = usePageSize("rows");

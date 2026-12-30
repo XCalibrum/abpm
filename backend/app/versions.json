@@ -353,6 +353,12 @@
       "date": "2026-12-29",
       "pl": "Gość z kodem jednorazowym: wejście do formularza i strony bez konta, goście z listy albo z rekordów obiektu, każdy widzi swoje dane.",
       "en": "Guests with a one time code: access to a form or a page without an account, listed by hand or taken from object records, each seeing their own data."
+    },
+    {
+      "commits": 670,
+      "date": "2026-12-30",
+      "pl": "Aplikacja pamięta wybrane filtry po powrocie na ekran",
+      "en": "The app remembers your filters when you come back to a screen"
     }
   ]
 }

@@ -8,6 +8,7 @@ import { useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { ImportPanel } from "./ImportPanel";
 import { BASE, downloadUrl, type PackageSummary } from "./sharingApi";
+import { useFilterState } from "@/shared/filterState";
 
 type Tab = "packages" | "import";
 
@@ -53,7 +54,7 @@ export function SharingPage() {
 function PackageList({ tab }: { tab: ListParam }) {
   const t = useT();
   const [items, setItems] = useState<PackageSummary[] | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useFilterState("sharing.query", "");
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
     api<{ items: PackageSummary[] }>("/transfer/packages").then(

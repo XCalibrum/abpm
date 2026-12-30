@@ -7,6 +7,7 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { fileContentUrl, sizeText, type KnowledgeFile, type KnowledgeFilePage, type UploadResult } from "./sourcesApi";
+import { useFilterState } from "@/shared/filterState";
 
 const KNOWLEDGE = "/config/knowledge";
 
@@ -33,7 +34,7 @@ export function FilesCard({ knowledgeId, canEdit = true, onChanged }: { knowledg
   const t = useT();
   const base = `/knowledge/${knowledgeId}/files`;
   const input = useRef<HTMLInputElement>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useFilterState("files.query", "");
   const [page, setPage] = useState(1);
   const [size, setSize] = usePageSize("rows");
   const [data, setData] = useState<KnowledgeFilePage | null>(null);

@@ -11,6 +11,7 @@ import { pageParams, searchParam, useAssistantList } from "@/shared/assistantLis
 import { useLocale, useT } from "@/shared/i18n";
 import { letterIcon, pictureIcon } from "./appIcon";
 import { KioskHelp } from "./kioskHelp";
+import { useFilterState } from "@/shared/filterState";
 
 export interface Device {
   id: string;
@@ -102,7 +103,7 @@ export function PageDevicesPage() {
   const { serviceId = "" } = useParams();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useFilterState("devices.query", "");
   const [page, setPage] = useState(1);
   const [size, setSize] = usePageSize("tiles");
   const load = useCallback(async () => {

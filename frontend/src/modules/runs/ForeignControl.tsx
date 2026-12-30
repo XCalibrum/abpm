@@ -8,6 +8,7 @@ import { pageParams, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { POLL_MS, type ForeignFinding, type ForeignGroup, type TaintHold } from "./runsApi";
 import { formatTime } from "./runsFormat";
+import { useFilterState } from "@/shared/filterState";
 
 const SOURCES = ["event", "web_form", "app", "mail", "file", "record", "service", "web", "mcp", "knowledge", "error"];
 
@@ -145,7 +146,7 @@ type Period = (typeof PERIODS)[number];
 /** Raport `/runs/foreign`: w których procesach obca wartość steruje narzędziem, od najczęstszych. */
 export function ForeignControlPage() {
   const t = useT();
-  const [days, setDays] = useState<Period>("30");
+  const [days, setDays] = useFilterState<Period>("days", "30");
   const [page, setPage] = useState(1);
   const [size, setSize] = usePageSize("rows");
   const [data, setData] = useState<{ items: ForeignGroup[]; total: number } | null>(null);

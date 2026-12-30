@@ -12,6 +12,7 @@ import { RepairCaseList, useRepairCases } from "./RepairCases";
 import { WaitingEffects } from "./RunEffects";
 import { OPEN, statusKey, type RunStatus, type RunSummary } from "./runsApi";
 import { formatTime } from "./runsFormat";
+import { useFilterState } from "@/shared/filterState";
 
 export { formatTime };
 
@@ -85,17 +86,18 @@ export function RunsPage() {
   const t = useT();
   const [size, setSize] = usePageSize("rows");
   const saved = useSavedViews<RunsState>("runs");
-  const [viewId, setViewId] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
+  const [viewId, setViewId] = useFilterState("view", "");
+  const [filter, setFilter] = useFilterState<Filter>("status", "all");
+  const [query, setQuery] = useFilterState("query", "");
+  const [search, setSearch] = useState(() => query.trim());
   const [items, setItems] = useState<RunSummary[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const [params, setParams] = useSearchParams();
-  const processId = params.get("process") ?? "";
-  const [period, setPeriod] = useState<Period>("all");
+  const [keptProcess, setKeptProcess] = useFilterState("process", "");
+  const processId = params.get("process") ?? keptProcess;
+  const [period, setPeriod] = useFilterState<Period>("period", "all");
   const [more, setMore] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
@@ -124,6 +126,7 @@ export function RunsPage() {
   const dirty = active ? JSON.stringify(active.state) !== JSON.stringify(state) : filter !== "all" || query !== "" || period !== "all" || processId !== "";
   const activeFilters = Number(period !== "all") + Number(processId !== "");
   const setProcess = (id: string) => {
+    setKeptProcess(id);
     if (id) params.set("process", id);
     else params.delete("process");
     setParams(params, { replace: true });

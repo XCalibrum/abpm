@@ -6,6 +6,7 @@ import { AlphaBar, Alert, Button, ChoiceField, Page, PAGE_SIZES, Pagination, Seg
 import { api, humanMessage } from "@/shared/api";
 import { letterParam, pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
+import { useFilterState } from "@/shared/filterState";
 
 export interface PackageIcon {
   kind: "monogram" | "image";
@@ -79,11 +80,11 @@ export function McpCatalogPage() {
   const t = useT();
   const navigate = useNavigate();
   const [view, setView] = useState<"tiles" | "table">(readView);
-  const [q, setQ] = useState("");
-  const [letter, setLetter] = useState("");
-  const [readiness, setReadiness] = useState("");
-  const [kind, setKind] = useState("");
-  const [provider, setProvider] = useState("");
+  const [q, setQ] = useFilterState("query", "");
+  const [letter, setLetter] = useFilterState("letter", "");
+  const [readiness, setReadiness] = useFilterState("readiness", "");
+  const [kind, setKind] = useFilterState("kind", "");
+  const [provider, setProvider] = useFilterState("provider", "");
   const [size, setSize] = useState<number>(24);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<PackagePage | null>(null);

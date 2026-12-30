@@ -32,6 +32,7 @@ import { api, humanMessage } from "@/shared/api";
 import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { downloadHref, formatSize, iconOf, listUrl, SOURCES, type LibraryFile, type LibraryQuery, type Source } from "./model";
+import { useFilterState } from "@/shared/filterState";
 
 const folderUrl = (id: string | null) => (id ? `/library?folder=${id}` : "/library");
 const day = (iso: string) => new Date(iso).toLocaleDateString("pl-PL");
@@ -59,12 +60,12 @@ export function LibraryPage() {
       { replace: true },
     );
   const { folders, reload: reloadFolders } = useFolders("library");
-  const [query, setQuery] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [scope, setScope] = useState<"mine" | "shared">("mine");
-  const [source, setSource] = useState<Source | "">("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [query, setQuery] = useFilterState("query", "");
+  const [debounced, setDebounced] = useState(() => query);
+  const [scope, setScope] = useFilterState<"mine" | "shared">("scope", "mine");
+  const [source, setSource] = useFilterState<Source | "">("source", "");
+  const [from, setFrom] = useFilterState("from", "");
+  const [to, setTo] = useFilterState("to", "");
   const [{ key: sort, dir }, setSorting] = useListSort<"name" | "created">("/library", ["name", "created"], { key: "created", dir: "desc" });
   const [size, setSize] = usePageSize();
   const [data, setData] = useState<{ items: LibraryFile[]; total: number; folder_counts?: Record<string, number> } | null>(null);

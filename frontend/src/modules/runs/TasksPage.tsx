@@ -18,6 +18,7 @@ import { TaskGroupsCard, useTaskGroups } from "./TaskGroups";
 import { QUEUE_PAGE, TasksQueue } from "./TasksQueue";
 import type { HumanTask } from "./runsApi";
 import { savedLocally } from "@/shared/saveStatus";
+import { useFilterState } from "@/shared/filterState";
 
 /** Zadanie naprawy startu albo zmiany procesu prowadzi do procesu, reszta do przebiegu. */
 function TaskLink({ task }: { task: HumanTask }) {
@@ -74,9 +75,9 @@ export function TasksPage() {
   const [unread, setUnread] = useState(0);
   const [groups, loadGroups] = useTaskGroups();
   const [order, setOrder] = useState<Order>(() => (localStorage.getItem(ORDER_KEY) === "newest" ? "newest" : "oldest"));
-  const [query, setQuery] = useState("");
-  const [needle, setNeedle] = useState("");
-  const [process, setProcess] = useState<string | null>(null);
+  const [query, setQuery] = useFilterState("query", "");
+  const [needle, setNeedle] = useState(() => query.trim());
+  const [process, setProcess] = useFilterState<string | null>("process", null);
   const [kept] = useState<Kept>(() => new Map());
   const [params, setParams] = useSearchParams();
   const selected = params.get("task");
@@ -117,6 +118,8 @@ export function TasksPage() {
   const filters = JSON.stringify([order, needle, process, followRun]);
   const shownFilters = useRef(filters);
   const [lastAt, setLastAt] = useState(0);
+  // wejście z linku do zadania: zapamiętany filtr nie może go schować
+  const linked = useRef(selected);
   const load = useCallback(() => {
     void api<{ unread: number }>("/results?limit=1").then((r) => setUnread(r.unread), () => undefined);
     const mine = ++request.current;
@@ -124,6 +127,14 @@ export function TasksPage() {
     return fetchPage(changed ? 0 : offset.current, selected).then(
       (r) => {
         if (mine !== request.current) return;
+        const wanted = linked.current;
+        linked.current = null;
+        if (wanted && (needle || process !== null) && !r.items.some((i) => i.id === wanted)) {
+          setQuery("");
+          setNeedle("");
+          setProcess(null);
+          return;
+        }
         if (changed) {
           shownFilters.current = filters;
           held.current = null;
@@ -133,7 +144,7 @@ export function TasksPage() {
       },
       (e: unknown) => setError(humanMessage(e)),
     );
-  }, [fetchPage, show, selected, filters]);
+  }, [fetchPage, show, selected, filters, needle, process, setQuery, setProcess]);
   useEffect(() => {
     void load();
     const timer = setInterval(() => void load(), followRun ? FOLLOW_POLL_MS : 5000);

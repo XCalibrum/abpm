@@ -5,6 +5,7 @@ import { Button, Card, ConfirmDialog, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { useFilterState } from "@/shared/filterState";
 
 export interface MemoryItem {
   id: string;
@@ -26,8 +27,8 @@ export function MemoryCard({ agentId, remembers }: { agentId: string; remembers:
   const [items, setItems] = useState<MemoryItem[] | null>(null);
   const [total, setTotal] = useState(0);
   const [next, setNext] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
+  const [query, setQuery] = useFilterState("memory.query", "");
+  const [search, setSearch] = useState(() => query.trim());
   const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
   const [clearing, setClearing] = useState(false);

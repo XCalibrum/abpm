@@ -10,6 +10,7 @@ import { useAssistantList } from "@/shared/assistantList";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import type { PageSummary } from "./pagesApi";
+import { useFilterState } from "@/shared/filterState";
 
 /** Strony widoczne dla zalogowanego (własne, udostępnione, a dla zarządzających wszystkie). W edycji ułożone w foldery. */
 export function PagesPage({ config = false }: { config?: boolean }) {
@@ -18,7 +19,7 @@ export function PagesPage({ config = false }: { config?: boolean }) {
   const navigate = useNavigate();
   const [items, setItems] = useState<PageSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useFilterState("pages.query", "");
   // strona bez komponentów nie ma czego pokazać, więc w „Pracy" nie widać jej kafelka (w Konfiguracji zostaje, bo tam ją uzupełniasz albo usuwasz)
   const visible = (items ?? []).filter((p) => p.component_count > 0 && p.name.toLocaleLowerCase("pl").includes(query.trim().toLocaleLowerCase("pl")));
   const list = useClientList({ key: "pages", items: visible, nameOf: (p) => p.name, query, onQuery: setQuery });

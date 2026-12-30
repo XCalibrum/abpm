@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, Button, Card, ChoiceList, ConfirmDialog, ImageView, InputField, Modal, Page, ProgressIndicator, Segmented } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
+import { useFilterState } from "@/shared/filterState";
 import { useLocale, useT } from "@/shared/i18n";
 import { useLocalizedMany } from "@/shared/fieldTranslations";
 import { Markdown } from "@/shared/markdown";
@@ -487,6 +488,14 @@ function useNav(pageId: string): PageNav {
   };
 }
 
+/** Parametry strony z adresu, a po powrocie bez nich te wybrane ostatnio w filtrach (`keep` je zapamiętuje). */
+export function usePageParams(pageId: string, raw: string | null): { params: Params; keep: (name: string, value: string) => void } {
+  const [kept, setKept] = useFilterState<Params>(`params.${pageId}`, {});
+  const params = useMemo(() => ({ ...kept, ...readParams(raw) }), [kept, raw]);
+  const keep = useCallback((name: string, value: string) => setKept((prev) => Object.fromEntries(Object.entries({ ...prev, [name]: value }).filter(([, v]) => v))), [setKept]);
+  return { params, keep };
+}
+
 /** Strona do oglądania (`/pages/:id`): menu podstron, komponenty w dół, filtry strony nad danymi. */
 export function PageViewPage() {
   const t = useT();
@@ -496,7 +505,7 @@ export function PageViewPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useSearchParams();
   const raw = search.get("params");
-  const params = useMemo(() => readParams(raw), [raw]);
+  const { params, keep } = usePageParams(pageId, raw);
   const nav = useNav(pageId);
   const css = usePageCss(pageId);
   useEffect(() => {
@@ -515,7 +524,10 @@ export function PageViewPage() {
       },
       { replace: true },
     );
-  const setParam = (name: string, value: string) => setParams({ [name]: value });
+  const setParam = (name: string, value: string) => {
+    keep(name, value);
+    setParams({ [name]: value });
+  };
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const shared = { pageId, params, setParam, setParams, targets: nav.targets, version, changed };

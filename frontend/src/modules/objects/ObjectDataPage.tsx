@@ -19,6 +19,7 @@ import { RelatedRecords } from "./RelatedRecords";
 import { BulkBar, RunForRecord } from "./RunForRecord";
 import { pickLayout, withLayout, type ObjectSection, type RecordLayout } from "./layout";
 import { displayValue, type ObjectField } from "./ObjectsPage";
+import { useFilterState } from "@/shared/filterState";
 
 export { formFor } from "./RecordFields";
 
@@ -92,8 +93,8 @@ export function ObjectDataPage() {
   const { object, error: loadError } = useObject(objectId);
   const [views, setViews] = useState<ListView[] | null>(null);
   const [data, setData] = useState<{ items: RecordItem[]; total: number; refs: Record<string, Record<string, string>> } | null>(null);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<FilterGroup>(emptyFilter);
+  const [search, setSearch] = useFilterState("search", "");
+  const [filter, setFilter] = useFilterState<FilterGroup>("filter", emptyFilter());
   const [size, setSize] = useState(() => Number(pageSize()));
   const [error, setError] = useState<string | null>(null);
   // sortowanie i kolumny zmienia agent z czatu na ekranie, człowiek przywraca je jednym przyciskiem

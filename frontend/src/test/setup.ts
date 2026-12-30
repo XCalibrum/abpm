@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
+import { resetFilterState } from "../shared/filterState";
 import { setLocale } from "../shared/i18n";
 
 // jsdom melda navigator.language = "en-US"; testy asserują polskie teksty, więc wymuszamy PL.
@@ -24,4 +25,5 @@ afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
   localStorage.clear();
+  resetFilterState();
 });

@@ -10,6 +10,7 @@ import { GROUPS_BASE, GroupsTab } from "./GroupPages";
 import { ROLES_BASE, RolesTab } from "./RolePages";
 import { useRoleLabels } from "./roles";
 import { BASE, type UserItem } from "./usersApi";
+import { useFilterState } from "@/shared/filterState";
 
 /** Użytkownicy i grupy na jednej stronie, w zakładkach (`?tab=groups`); konto i grupa otwierają się w podwidokach. */
 export function UsersPage() {
@@ -61,10 +62,10 @@ function UsersTab({ tab }: { tab: ListParam }) {
   const t = useT();
   const roleLabel = useRoleLabels();
   const [data, setData] = useState<UsersReply | null>(null);
-  const [query, setQuery] = useState("");
-  const [letter, setLetter] = useState("");
+  const [query, setQuery] = useFilterState("users.query", "");
+  const [letter, setLetter] = useFilterState("users.letter", "");
   const [page, setPage] = useState(1);
-  const [viewId, setViewId] = useState("");
+  const [viewId, setViewId] = useFilterState("users.view", "");
   const [size, setSize] = usePageSize();
   const saved = useSavedViews<UsersState>("users");
   const [error, setError] = useState<string | null>(null);

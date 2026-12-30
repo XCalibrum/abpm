@@ -9,6 +9,7 @@ import { useT } from "@/shared/i18n";
 import { BrowseCard } from "./BrowseCard";
 import { FilesCard } from "./FilesCard";
 import { categoryNames, safeUrl, when, type CategoryFacet, type DocumentRow, type IndexOverview, type RecipeResult, type SearchHit, type SourceItem } from "./sourcesApi";
+import { useFilterState } from "@/shared/filterState";
 
 const PAGE = 20;
 /** stała liczba wyników próbnego wyszukiwania */
@@ -279,11 +280,11 @@ type DocumentPage = { items: DocumentRow[]; total: number; categories?: Category
 
 function DocumentsCard({ base, knowledgeId, revision, unclassified }: { base: string; knowledgeId: string; revision: number; unclassified: number }) {
   const t = useT();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useFilterState("documents.query", "");
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<DocumentPage | null>(null);
   /** wybrana kategoria jako „klucz:wartość”; pusto = wszystkie */
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useFilterState("documents.category", "");
   const facets = data?.categories ?? [];
   const several = new Set(facets.map((f) => f.key)).size > 1;
   const [error, setError] = useState("");

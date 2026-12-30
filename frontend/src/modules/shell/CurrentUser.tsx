@@ -49,6 +49,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     const load = (attempt: number) => {
       api<Me>("/me", { signal: ctrl.signal }).then(
         (me) => {
+          setListUser(me.id);
           setUser(me);
           setNeedsLogin(false);
         },
@@ -83,6 +84,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (username: string, password: string, domain = false) => {
     const me = await api<Me>("/auth/login", { method: "POST", body: { username, password, ...(domain ? { domain: true } : {}) } });
+    setListUser(me.id);
     setUser(me);
     setExpired(false);
     setNeedsLogin(false);

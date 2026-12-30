@@ -6,6 +6,7 @@ import { Alert, Button, Card, ConfirmDialog, InputField, Page, Pagination, Progr
 import { api, humanMessage } from "@/shared/api";
 import { GuestSource, type Source } from "./GuestSource";
 import { useLocale, useT } from "@/shared/i18n";
+import { useFilterState } from "@/shared/filterState";
 
 const BASE = "/config/triggers";
 /** Lista odświeża się sama: stan wysyłki i ostatnie wejście zmieniają się w tle. */
@@ -48,7 +49,7 @@ export function GuestsPage() {
   const { serviceId = "" } = useParams();
   const base = `/guests/trigger/${serviceId}`;
   const [data, setData] = useState<Overview | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useFilterState("guests.query", "");
   const [page, setPage] = useState(1);
   const [size, setSize] = usePageSize();
   const [error, setError] = useState<string | null>(null);

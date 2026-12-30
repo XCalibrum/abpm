@@ -9,6 +9,7 @@ import { pageParams, useAssistantList, type ListParam } from "@/shared/assistant
 import { useLocale, useT } from "@/shared/i18n";
 import { formatDuration } from "./RunMetrics";
 import { formatTime } from "./runsFormat";
+import { useFilterState } from "@/shared/filterState";
 
 const PERIODS = { day: 1, week: 7, month: 30, quarter: 90, year: 365 } as const;
 type Period = keyof typeof PERIODS;
@@ -133,9 +134,9 @@ export function UsagePage() {
   const num = useNumber();
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "process";
-  const [period, setPeriod] = useState<Period>("month");
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [names, setNames] = useState<Partial<Record<keyof Filters, string>>>({});
+  const [period, setPeriod] = useFilterState<Period>("period", "month");
+  const [filters, setFilters] = useFilterState<Filters>("filters", NO_FILTERS);
+  const [names, setNames] = useFilterState<Partial<Record<keyof Filters, string>>>("names", {});
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);

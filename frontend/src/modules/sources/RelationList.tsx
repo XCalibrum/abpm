@@ -8,6 +8,7 @@ import { pageParams, searchParam, useAssistantList } from "@/shared/assistantLis
 import { useT } from "@/shared/i18n";
 import { isElement, relationPath, relationRoute, type Relation } from "./relationsApi";
 import { safeUrl, when } from "./sourcesApi";
+import { useFilterState } from "@/shared/filterState";
 
 /** Rodzaj i nazwa powiązania z odnośnikiem: do elementu XBPM albo na zewnątrz. */
 export function RelationName({ item, name = item.title || item.element?.title || item.value }: { item: Relation; name?: string }) {
@@ -39,7 +40,7 @@ export function RelationName({ item, name = item.title || item.element?.title ||
  */
 export function RelationList({ path, global, onTotal }: { path: string; global?: boolean; onTotal?: (total: number) => void }) {
   const t = useT();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useFilterState("relations.query", "");
   const [page, setPage] = useState(1);
   const [size, setSize] = usePageSize("rows");
   const [data, setData] = useState<{ items: Relation[]; total: number } | null>(null);

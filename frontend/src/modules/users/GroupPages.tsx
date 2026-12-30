@@ -6,6 +6,7 @@ import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, FormPage, PERSON_S
 import { api, humanMessage } from "@/shared/api";
 import { useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
+import { useFilterState } from "@/shared/filterState";
 
 export const GROUPS_BASE = "/config/users/groups";
 const BASE = GROUPS_BASE;
@@ -23,7 +24,7 @@ interface GroupItem {
 export function GroupsTab({ tab }: { tab: ListParam }) {
   const t = useT();
   const [items, setItems] = useState<GroupItem[] | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useFilterState("groups.query", "");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

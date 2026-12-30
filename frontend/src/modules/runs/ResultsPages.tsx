@@ -13,6 +13,7 @@ import { Markdown } from "@/shared/markdown";
 import { formatTime } from "./RunsPage";
 import { DropBar, MoveButton, moveTargets, type MoveTarget, type ProcessFolder } from "./ResultMove";
 import type { ResultDetail, ResultItem } from "./runsApi";
+import { useFilterState } from "@/shared/filterState";
 
 export const RESULTS = "/tasks/results";
 interface ResultsState {
@@ -43,13 +44,13 @@ export function ResultsPage() {
   const t = useT();
   const [size, setSize] = usePageSize("rows");
   const saved = useSavedViews<ResultsState>("results");
-  const [viewId, setViewId] = useState("");
+  const [viewId, setViewId] = useFilterState("view", "");
   const [items, setItems] = useState<ResultItem[] | null>(null);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
-  const [query, setQuery] = useState("");
-  const [only, setOnly] = useState<"all" | "unread">("all");
-  const [status, setStatus] = useState("");
+  const [query, setQuery] = useFilterState("query", "");
+  const [only, setOnly] = useFilterState<"all" | "unread">("only", "all");
+  const [status, setStatus] = useFilterState("status", "");
   const [folders, setFolders] = useState<ProcessFolder[]>([]);
   const [folderCounts, setFolderCounts] = useState<Record<string, number>>({});
   const { folders: custom, reload: reloadFolders } = useFolders("results");

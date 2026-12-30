@@ -11,6 +11,7 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import type { ConversationPage, ConversationSummary, TagCount } from "./chatApi";
 import { ConversationTagsEdit, loadTags, TagFilter } from "./ConversationTags";
+import { useFilterState } from "@/shared/filterState";
 
 /** Tyle ostatnich rozmów pokazuje panel historii, reszta jest na stronie „Wszystkie rozmowy”. */
 export const HISTORY_LIMIT = 8;
@@ -148,9 +149,9 @@ export function ConversationsPage({ agentId }: { agentId: string }) {
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [page, setPage] = useState<ConversationPage | null>(null);
   const [offset, setOffset] = useState(0);
-  const [query, setQuery] = useState("");
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [query, setQuery] = useFilterState("query", "");
+  const [onlyFavorites, setOnlyFavorites] = useFilterState("favorites", false);
+  const [tagFilter, setTagFilter] = useFilterState<string[]>("tags", []);
   const [agentTags, setAgentTags] = useState<TagCount[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);

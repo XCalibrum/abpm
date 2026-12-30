@@ -15,7 +15,7 @@ import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { PageApiContext, publicPages, usePageApi } from "./pageApi";
 import { isSite, type Component, type PageNav } from "./pagesApi";
-import { PageBody, readParams } from "./PageView";
+import { PageBody, readParams, usePageParams } from "./PageView";
 import { StyledFrame } from "./PageStyle";
 import { SiteExtras } from "./site";
 import { RecordSections, type RecordField, type RecordSection } from "./RecordSections";
@@ -74,7 +74,7 @@ export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page
   const pages = usePageApi();
   const [search, setSearch] = useSearchParams();
   const raw = search.get("params");
-  const params = useMemo(() => readParams(raw), [raw]);
+  const { params, keep } = usePageParams(view.page.id, raw);
   const setParams = (values: Record<string, string>) =>
     setSearch(
       (p) => {
@@ -125,7 +125,7 @@ export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page
           <RecordDetails key={record} pageId={page.id} at={record} params={raw ?? ""} back={pages.link(page.id, params)} />
         </div>
       ) : (
-        <PageBody key={page.id} components={page.components} pageId={page.id} params={params} setParam={(name, value) => setParams({ [name]: value })} setParams={setParams} targets={nav.targets} version={version + refresh} changed={changed} />
+        <PageBody key={page.id} components={page.components} pageId={page.id} params={params} setParam={(name, value) => (keep(name, value), setParams({ [name]: value }))} setParams={setParams} targets={nav.targets} version={version + refresh} changed={changed} />
       )}
     </StyledFrame>
   );

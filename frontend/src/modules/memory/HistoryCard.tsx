@@ -6,6 +6,7 @@ import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Markdown } from "@/shared/markdown";
+import { useFilterState } from "@/shared/filterState";
 
 interface AgentRunItem {
   id: string;
@@ -34,7 +35,7 @@ export function HistoryCard({ agentId }: { agentId: string }) {
   const t = useT();
   const [items, setItems] = useState<AgentRunItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useFilterState<Filter>("history.status", "all");
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(

@@ -12,6 +12,7 @@
 - `PickerSource` może dać dymek pozycji (`title`), `EntityFilter` ma własny napis braku wyboru (`noneLabel`).
 
 ## Niewydane
+- Filtry, szukanie i wybrana litera list są zapamiętane w ciasteczku `abpm_filters` (`useFilterState` z `@/shared/filterState`), osobno dla użytkownika i ekranu. `AlphaBar` z wybraną literą nie znika.
 - `ImageView`: opcjonalne `src` dla zdjęć spoza API aplikacji (strony publiczne).
 - `TileGrid` i `FilterBar`: `without` ukrywa kolumny tabeli, które dla listy nic nie znaczą.
 - Ikona `mail` w `menu.icon` dodatku (moduł shell).

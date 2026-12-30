@@ -6,6 +6,7 @@ import { Alert, Button, Card, ConfirmDialog, FilterBar, FormPage, InputField, Pi
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { KEYS, type SettingItem } from "./api";
+import { useFilterState } from "@/shared/filterState";
 
 export interface ApiClient {
   id: string;
@@ -30,7 +31,7 @@ export function ApiClientsCard({ items, errors, save, onOpen }: { items: Record<
   const t = useT();
   const [clients, setClients] = useState<ApiClient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useFilterState("api-clients.query", "");
   const load = useCallback(() => {
     api<{ items: ApiClient[] }>("/ext/api-clients").then((r) => setClients(r.items), (e: unknown) => setError(humanMessage(e)));
   }, []);

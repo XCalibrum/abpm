@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { Popover } from "./Popover";
 import { letterCounts, matchesLetter, pageCount, pageSlice, pageWindow, PAGE_SIZES, usePageSize, type ListKind, useSavedViews, type SavedView } from "./listState";
 import { Segmented } from "./Segmented";
+import { useFilterState } from "@/shared/filterState";
 
 /** Strony listy: numery z przerwami, poprzednia i następna, zakres i liczba pozycji na stronie. Przy jednej małej stronie znika. */
 export function Pagination({ page, size, total, onPage, onSize, label, kind = "tiles" }: { kind?: ListKind; page: number; size: number; total: number; onPage: (p: number) => void; onSize: (s: number) => void; label?: string }) {
@@ -53,7 +54,7 @@ export function Pagination({ page, size, total, onPage, onSize, label, kind = "t
 /** Pasek liter: „Wszystkie” i litery, na które zaczynają się nazwy (z liczbą pozycji w podpowiedzi). */
 export function AlphaBar({ letters, value, onChange }: { letters: [string, number][]; value: string; onChange: (letter: string) => void }) {
   const t = useT();
-  if (letters.length < 2) return null;
+  if (letters.length < 2 && !value) return null;
   const item = "min-w-7 rounded-md px-1.5 py-0.5 text-center text-sm";
   return (
     <div role="group" aria-label={t("list.alpha")} className="flex flex-wrap items-center gap-0.5">
@@ -158,9 +159,9 @@ interface SimpleState {
  */
 export function useClientList<T>({ key, items, nameOf, query, onQuery }: { key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; views: ReactNode; bar: ReactNode; pager: ReactNode; /** ustawienia listy dla czatu na ekranie (`useAssistantList`) */ params: (ListParam | false)[] } {
   const t = useT();
-  const [letter, setLetter] = useState("");
+  const [letter, setLetter] = useFilterState(`${key}.letter`, "");
   const [page, setPage] = useState(1);
-  const [viewId, setViewId] = useState("");
+  const [viewId, setViewId] = useFilterState(`${key}.view`, "");
   const [size, setSize] = usePageSize();
   const saved = useSavedViews<SimpleState>(key);
   const sorted = [...items].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "pl"));

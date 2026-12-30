@@ -7,6 +7,7 @@ import { api, humanMessage } from "@/shared/api";
 import { letterParam, pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { ImportPanel } from "@/modules/sharing/ImportPanel";
+import { useFilterState } from "@/shared/filterState";
 
 interface PortalItem {
   slug: string;
@@ -48,9 +49,9 @@ const PACK_KINDS = "package,bundle";
 export function PortalCatalogPage() {
   const t = useT();
   const navigate = useNavigate();
-  const [q, setQ] = useState("");
-  const [letter, setLetter] = useState("");
-  const [view, setView] = useState<"tiles" | "table">("tiles");
+  const [q, setQ] = useFilterState("query", "");
+  const [letter, setLetter] = useFilterState("letter", "");
+  const [view, setView] = useFilterState<"tiles" | "table">("layout", "tiles");
   const [size, setSize] = useState<number>(24);
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);

@@ -6,6 +6,7 @@ import { Alert, Button, EmptyState, Page, PAGE_SIZES, Pagination, Segmented, use
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
+import { useFilterState } from "@/shared/filterState";
 
 const BASE = "/config/triggers";
 
@@ -161,7 +162,7 @@ function EventRow({ e, serviceId, onReplayed, schedule = false }: { e: TriggerEv
 export function TriggerEventsPage() {
   const t = useT();
   const { serviceId = "" } = useParams();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useFilterState<Filter>("status", "all");
   const [items, setItems] = useState<TriggerEvent[] | null>(null);
   const [total, setTotal] = useState(0);
   const [name, setName] = useState("");

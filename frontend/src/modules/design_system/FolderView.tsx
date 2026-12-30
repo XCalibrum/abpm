@@ -20,6 +20,7 @@ import { ImportButton, type TransferKind } from "./TransferButtons";
 import { PAGE_SIZES, letterCounts, matchesLetter, pageCount, pageSlice, shownColumns, useListColumns, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
 import { AlphaBar, Pagination, SavedViewsMenu } from "./ListControls";
 import { Tile, TileGrid, TileIcon, type TableColumn, type TableSort, type DragItem, type TileDnd } from "./Tile";
+import { useFilterState } from "@/shared/filterState";
 
 export type Scope = "all" | "mine" | "public";
 
@@ -135,13 +136,13 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<Scope>("all");
+  const [query, setQuery] = useFilterState("query", "");
+  const [scope, setScope] = useFilterState<Scope>("scope", "all");
   const [{ key: sort, dir }, setSorting] = useListSort<SortKey>(base, SORT_KEYS, { key: "name", dir: "asc" });
-  const [letter, setLetter] = useState("");
-  const [toggleState, setToggleState] = useState<Record<string, boolean>>({});
-  const [kind, setKind] = useState("");
-  const [viewId, setViewId] = useState("");
+  const [letter, setLetter] = useFilterState("letter", "");
+  const [toggleState, setToggleState] = useFilterState<Record<string, boolean>>("toggles", {});
+  const [kind, setKind] = useFilterState("kind", "");
+  const [viewId, setViewId] = useFilterState("view", "");
   const [size, setSize] = usePageSize();
   const saved = useSavedViews<ListState>(base);
   const page = Math.max(1, Number(params.get("page")) || 1);
@@ -157,14 +158,14 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     );
   const { folders, reload: reloadFolders } = useFolders(folderScope);
   const current = params.get("folder");
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [filterValues, setFilterValues] = useFilterState<Record<string, string>>("filters", {});
   const [savedColumns, setColumns] = useListColumns();
   const activeFilters = (filters ?? []).filter((f) => filterValues[f.id]);
   const searching = query.trim().length > 0;
   /** szukanie, rodzaj i filtry pokazują wyniki ze wszystkich folderów */
   const flat = searching || kind !== "" || activeFilters.length > 0;
   const server = fetchPage !== undefined;
-  const [needle, setNeedle] = useState("");
+  const [needle, setNeedle] = useState(() => query.trim());
   useEffect(() => {
     const timer = setTimeout(() => setNeedle(query.trim()), 250);
     return () => clearTimeout(timer);

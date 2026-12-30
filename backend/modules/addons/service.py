@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 import zipfile
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
@@ -79,6 +80,24 @@ CATALOG: dict[str, dict[str, Any]] = {
         },
         "url": "https://github.com/XCalibrum/xbpm-talker/releases/latest/download/xbpm-talker.zip",
         "homepage": "https://github.com/XCalibrum/xbpm-talker",
+    },
+    "x-office": {
+        "name": "X-Office",
+        "description": {
+            "pl": "Word i Excel dla agentów: czytanie, tworzenie i edycja plików DOC, DOCX, XLS i XLSX.",
+            "en": "Word and Excel for agents: read, create and edit DOC, DOCX, XLS and XLSX files.",
+        },
+        "url": "https://github.com/XCalibrum/x-office/releases/latest/download/x-office.zip",
+        "homepage": "https://github.com/XCalibrum/x-office",
+    },
+    "x-reader": {
+        "name": "X-Reader",
+        "description": {
+            "pl": "PDF dla agentów: czytanie tekstu i tabel, łączenie, dzielenie, obracanie i wypełnianie formularzy.",
+            "en": "PDF for agents: read text and tables, merge, split, rotate and fill in forms.",
+        },
+        "url": "https://github.com/XCalibrum/x-reader/releases/latest/download/x-reader.zip",
+        "homepage": "https://github.com/XCalibrum/x-reader",
     },
     "pilot": {
         "name": "Pilot",
@@ -288,13 +307,37 @@ class Addons:
 
     # -------------------------------------------------------- ładowanie
 
+    def site(self, folder: Path) -> Path:
+        """Biblioteki dodatku: ``<dodatek>/site``, a skompilowane (``site.txt``) w ``.sites/<id>/<nazwa>``."""
+        marker = folder / "site.txt"
+        if marker.is_file():
+            return self.root / ".sites" / folder.name / Path(marker.read_text("utf-8").strip()).name
+        return folder / "site"
+
+    def _set_aside(self, addon_id: str, staging: Path) -> None:
+        """Windows nie pozwala usunąć załadowanego modułu (``.pyd``), więc skompilowane biblioteki leżą poza
+        katalogiem dodatku: aktualizacja i usunięcie nie muszą ich ruszać."""
+        site = staging / "site"
+        if not any(p.suffix in (".pyd", ".so", ".dylib") for p in site.rglob("*")):
+            return
+        name = uuid.uuid4().hex[:12]
+        target = self.root / ".sites" / addon_id / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        site.rename(target)
+        (staging / "site.txt").write_text(name, encoding="utf-8")
+
+    def _drop_sites(self, addon_id: str, keep: Path | None = None) -> None:
+        """Zajęte przez działający proces zostają do następnej aktualizacji albo usunięcia."""
+        for old in (self.root / ".sites" / addon_id).glob("*"):
+            if old != keep:
+                shutil.rmtree(old, ignore_errors=True)
+
     def _purge(self, module: str, folder: Path) -> None:
         for name in [n for n in sys.modules if n == module or n.startswith(f"{module}.")]:
             del sys.modules[name]
-        for sub in ("python", "site"):
-            path = str(folder / sub)
-            while path in sys.path:
-                sys.path.remove(path)
+        own = (str(folder / "python"), str(folder / "site"))
+        aside = self.root / ".sites" / folder.name
+        sys.path[:] = [x for x in sys.path if x not in own and Path(x).parent != aside]
 
     def load(self, addon_id: str, *, even_disabled: bool = False) -> Loaded:
         """``even_disabled``: tylko do sprzątania przy usuwaniu dodatku."""
@@ -316,7 +359,7 @@ class Addons:
         module = str(manifest["module"])
         self._purge(module, folder)
         # na końcu ścieżki: biblioteki XBPM mają pierwszeństwo
-        sys.path += [str(folder / "python"), str(folder / "site")]
+        sys.path += [str(folder / "python"), str(self.site(folder))]
         importlib.invalidate_caches()
         data = self.data_root / addon_id
         data.mkdir(parents=True, exist_ok=True)
@@ -462,6 +505,7 @@ class Addons:
             requirements = staging / "requirements.txt"
             if requirements.is_file():
                 self._pip(requirements, staging / "site")
+                self._set_aside(addon_id, staging)
             target = self.folder(addon_id)
             self._purge(str(manifest["module"]), target)
             old = self.root / f".old-{addon_id}"
@@ -470,6 +514,7 @@ class Addons:
                 target.rename(old)
             staging.rename(target)
             shutil.rmtree(old, ignore_errors=True)
+            self._drop_sites(addon_id, keep=self.site(target))
             self._loaded.pop(addon_id, None)
             return manifest
         finally:
@@ -499,4 +544,5 @@ class Addons:
             self._loaded.pop(addon_id, None)
             self._purge(str(manifest["module"]), folder)
             await asyncio.to_thread(shutil.rmtree, folder)
+            await asyncio.to_thread(self._drop_sites, addon_id)
             self._off_marker(addon_id).unlink(missing_ok=True)

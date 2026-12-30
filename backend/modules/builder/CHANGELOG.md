@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.84.0 (2026-12-30)
+- `process_schema` opisuje pracę na plikach: X-Reader i X-Office w kroku agenta i nowy plik w dalszych krokach.
+
 ## 0.83.0 (2026-12-29)
 - `builder_set_guest_source`: goście usługi z rekordów obiektu. Agent nie widzi gości ani kodów i nie wysyła zaproszeń.
 

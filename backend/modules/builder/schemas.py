@@ -507,7 +507,15 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "input:, step:, field:, data:, const:, a ask:<opis> oddaje ten parametr AI). Wymagane parametry muszą mieć "
         "źródło albo musi być param_prompt.",
         "plik_na_wejsciu": "Osoba uruchamiająca dołącza plik: w inputs pole {label, type: file, required}. "
-        "Plik trafia do katalogu attachments/ agentów, więc agent potrzebuje skilla z grupą „Odczyt plików”.",
+        "Plik trafia do katalogu attachments/ agentów, więc agent potrzebuje skilla z grupą „Odczyt plików” albo z "
+        "serwerem MCP, którego narzędzia przyjmują ścieżkę pliku (patrz praca_na_plikach).",
+        "praca_na_plikach": "PDF, Word i Excel obsługują dodatki X-Reader i X-Office (serwery MCP o tych nazwach, "
+        "builder_list_mcp_servers, gdy ich nie ma, instaluje je administrator w Ustawieniach, zakładka Dodatki). Wzór: "
+        "parametr startu typu file, krok agenta ze skillem z tym serwerem, w instructions konkretne zmiany (np. obróć o "
+        "90 stopni, dopisz ZATWIERDZONE u góry pierwszej strony). Narzędzia zmieniające zapisują nowy plik i oddają "
+        "{file, download}. Dalsze kroki i formularze biorą go jako tool:<krok>.<narzędzie>.file (np. "
+        "tool:krok.stamp.file, tool:krok.arrange.file, tool:krok.edit.file), a kolejny agent dostaje to samo źródło "
+        "w swoim wejściu i podaje narzędziu jako file. Wynik do pobrania: pole typu file z tym źródłem.",
         "stale_dane_startu": "Stałe wartości z trigger.params są wartościami domyślnymi przy starcie manual, form i object (przy event "
         "dokłada je samo zdarzenie): "
         "formularz startu pokazuje je wypełnione, a start bez podanej wartości bierze stałą. Parametr może więc "

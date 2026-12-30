@@ -1867,6 +1867,12 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 "\n\nOsoba dołączyła pliki do zadania (w Twoim katalogu roboczym). Odczytaj je narzędziem "
                 f"Read, obrazy też:\n{listing}"
             )
+        if await agents.effective_mcp_servers(s, spec):
+            return (
+                "\n\nOsoba dołączyła pliki do zadania (w Twoim katalogu roboczym). Nie czytasz ich "
+                "bezpośrednio, ale otworzą je narzędzia, które przyjmują ścieżkę pliku (np. X-Reader i X-Office). "
+                f"Podaj im ścieżkę z listy:\n{listing}"
+            )
         return (
             "\n\nOsoba dołączyła pliki do zadania, ale nie masz umiejętności odczytu plików, więc ich "
             f"nie otworzysz. Napisz o tym w odpowiedzi, jeśli są potrzebne:\n{listing}"

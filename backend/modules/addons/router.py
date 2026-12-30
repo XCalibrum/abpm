@@ -80,6 +80,18 @@ async def listing(
     return {"installed": installed, "available": available}
 
 
+async def _register(s: AsyncSession, actor: Principal, addons: Addons, addon_id: str) -> None:
+    """To, co dodatek dokłada do XBPM przy instalacji: serwer MCP z narzędziami i komendy lokalne."""
+    if not addons.enabled(addon_id):
+        return
+    loaded = addons.load(addon_id)
+    if name := getattr(loaded.router, "agent_server", ""):
+        await loaded.host.ensure_agent_server(s, actor, str(name))
+    if declared := getattr(loaded.router, "local_commands", None):
+        await loaded.host.ensure_local_commands(s, actor, declared)
+    await loaded.host.switch_local_commands(s, True)
+
+
 async def _audit(
     s: AsyncSession, actor: Principal, action: str, addon_id: str, version: str
 ) -> None:
@@ -110,6 +122,7 @@ async def upload(
         if len(data) > MAX_ZIP_BYTES:
             raise DomainError("addons.invalid", "Paczka jest za duża.", status_code=413)
     manifest = await addons.install_zip(bytes(data), expected)
+    await _register(s, p, addons, manifest["id"])
     await _audit(s, p, "addon.install", manifest["id"], str(manifest.get("version", "")))
     return _public(manifest, addons.enabled(manifest["id"]))
 
@@ -123,6 +136,7 @@ async def install(
 ) -> dict[str, Any]:
     """Instalacja albo aktualizacja z najnowszego wydania."""
     manifest = await addons.install_from_catalog(addon_id)
+    await _register(s, p, addons, addon_id)
     await _audit(s, p, "addon.install", addon_id, str(manifest.get("version", "")))
     return _public(manifest, addons.enabled(addon_id))
 
@@ -130,7 +144,10 @@ async def install(
 async def _switch(
     addon_id: str, enabled: bool, addons: Addons, p: Principal, s: AsyncSession
 ) -> dict[str, Any]:
+    if not enabled and addons.enabled(addon_id):
+        await addons.load(addon_id).host.switch_local_commands(s, False)
     manifest = await addons.set_enabled(addon_id, enabled)
+    await _register(s, p, addons, addon_id)
     action = "addon.enable" if enabled else "addon.disable"
     await _audit(s, p, action, addon_id, str(manifest.get("version", "")))
     return _public(manifest, enabled)
@@ -170,6 +187,7 @@ async def remove(
     if cleanup is not None:
         await cleanup(s, p)
     await loaded.host.remove_agent_servers(s, p)
+    await loaded.host.remove_local_commands(s, p)
     await addons.remove(addon_id)
     await _audit(s, p, "addon.remove", addon_id, str(loaded.manifest.get("version", "")))
 

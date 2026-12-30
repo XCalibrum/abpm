@@ -207,7 +207,8 @@ async def collect_tools(s: AsyncSession, agent_run_id: str) -> list[dict[str, An
         if kept is not None:  # pełna odpowiedź z bramki, także gdy agent dostał jej kawałek
             text, error = kept.text, False
         parsed = _parse_result(text)
-        body = parsed.get("error") if error else parsed.get("data")
+        # usługi oddają ``{status, data}``, narzędzia dodatków i inne serwery MCP sam obiekt wyniku
+        body = parsed.get("error") if error else parsed.get("data", parsed)
         if not parsed:
             body = text
         if (size := size_of(body)) > MAX_VALUE_CHARS:

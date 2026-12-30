@@ -3,7 +3,7 @@
 Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`, Apache 2.0) wydawane jako ZIP.
 
 - Układ ZIP: `addon.json`, `python/<pakiet>/` (z funkcją `create(host) -> APIRouter`), `web/index.js` (ES module),
-  opcjonalnie `requirements.txt` (instalowane do `<dodatek>/site`, nie do środowiska aplikacji).
+  opcjonalnie `requirements.txt` (instalowane do `<dodatek>/site`, nie do środowiska aplikacji, a skompilowane do `addons/.sites/<id>/<nazwa>` z nazwą w `<dodatek>/site.txt`).
 - `"layer": true` w `addon.json`: interfejs eksportuje `Layer`, pokazywany na każdym ekranie (XBPM Voice).
 - Zdarzenia z dodatku: `router.trigger_stream(source)` to asynchroniczny generator, który oddaje `None`, gdy źródło jest
   gotowe, potem ładunki (dict). Usługę wyzwalającą (`kind = addon`, A19) zakłada `Host.save_trigger`, a `"triggers":
@@ -20,6 +20,8 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
 - Serwery MCP obsługiwane wewnątrz XBPM: `router.mcp_servers` (kontrakt w `agent_servers.py`). Dodatek zakłada wpis `Host.save_agent_server` (wymaga `mcp.manage`), po zmianie elementu woła `refresh_agent_server`. Stronę elementu daje pod `/addons/<id>/<item_id>`. Narzędzia dostają prawa osoby, która uruchomiła agenta, bez niej nie działają.
 - Wyłączenie (`POST /api/addons/{id}/disable`) niczego nie usuwa: znacznik `addons/.disabled-<id>` zatrzymuje trasy,
   interfejs, narzędzia agentów, słuchaczy wyzwalaczy i serwery MCP, których argumenty wskazują katalog dodatku.
+- Pliki: `Host.read_file(s, actor, odnośnik, run_id)` (id, `{"$file": …}` albo `attachments/…` przebiegu, z prawami osoby) i `Host.save_file`. Dodatek z samymi narzędziami ustawia `router.agent_server = "Nazwa"`, a XBPM przy instalacji zakłada jeden wspólny serwer MCP.
+- Komendy lokalne: `router.local_commands = [definicja jak w A33]` (`id` bez przedrostka dodatku, ścieżki skryptów pełne, z katalogu dodatku). XBPM zakłada brakujące przy instalacji (istniejących nie zmienia), wyłącza razem z dodatkiem i usuwa przy odinstalowaniu.
 - Dane dodatku: `<data_dir>/addons-data/<id>` (przetrwają aktualizację i usunięcie).
 - Poczta: `Host.send_mail` i `mail_login` idą tym samym zabezpieczonym transportem co poczta systemowa (A28). Treść spoza firmy, którą narzędzie oddaje agentowi, dodatek zgłasza `Host.mark_foreign`, a przed własną drogą na zewnątrz woła `Host.ensure_real`.
 - Zdarzenia z dodatku mogą nieść `_dedupe` (stały klucz wiadomości u źródła), a `{"_waiting": "powód"}` pokazuje, na co słuchacz czeka.

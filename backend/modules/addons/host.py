@@ -7,6 +7,7 @@ Metody zmieniające dane działają na sesji żądania, commit należy do wołaj
 from __future__ import annotations
 
 import json
+import mimetypes
 import sys
 from collections.abc import Callable
 from dataclasses import asdict
@@ -29,8 +30,10 @@ from modules import (
     audit,
     credentials,
     engine,
+    files,
     guests,
     identity,
+    local_commands,
     mail,
     mcp_gateway,
     processes,
@@ -81,6 +84,11 @@ async def _client_actor(s: AsyncSession = Depends(db_session)) -> Principal:
         raise DomainError("not_found", "Nie ma takiego adresu.", status_code=404)
     library.set_actor(s, call.principal.user_id)
     return call.principal
+
+
+def _points_into(args: list[str], home: Path) -> bool:
+    root = home.resolve()
+    return any(Path(a).is_absolute() and Path(a).resolve().is_relative_to(root) for a in args)
 
 
 class Host:
@@ -300,6 +308,75 @@ class Host:
         """``username`` oraz ``password`` albo ``token`` (XOAUTH2). Trzymaj tylko w pamięci, na czas połączenia."""
         auth = await self._container().mail_auth.resolve(credential_id, mailbox)
         return {"username": auth.username, "password": auth.password, "token": auth.token}
+
+    # -------------------------------------------------------- pliki
+
+    async def read_file(
+        self, s: AsyncSession, actor: Principal, ref: Any, run_id: str | None = None
+    ) -> dict[str, Any]:
+        """Plik dla tej osoby: id, odnośnik ``{"$file": …}`` albo ścieżka ``attachments/…`` z katalogu przebiegu
+        ``run_id``. Oddaje ``id`` (pusty dla ścieżki), ``name``, ``content_type``, ``data`` i ``created_by``.
+        Cudzy plik wygląda jak nieistniejący. Treść spoza firmy zgłoś ``mark_foreign``."""
+        if isinstance(ref, str) and ref.replace("\\", "/").startswith("attachments/"):
+            return await self._attachment(s, actor, ref.replace("\\", "/"), run_id)
+        file_id = files.file_id(ref)
+        if file_id is None:
+            raise self.error('Podaj id pliku, odnośnik {"$file": …} albo ścieżkę attachments/….')
+        row = await files.get(s, file_id)
+        if not (
+            await files.can_read(s, actor, row) or await self._in_process(s, actor, row, run_id)
+        ):
+            raise NotFound("plik", file_id)
+        row, data = await files.content(s, file_id)
+        return {
+            "id": row.id,
+            "name": row.name,
+            "content_type": row.content_type,
+            "data": data,
+            "created_by": row.created_by,
+        }
+
+    async def _in_process(
+        self, s: AsyncSession, actor: Principal, row: Any, run_id: str | None
+    ) -> bool:
+        """Plik z wyzwalacza albo usługi, który niesie proces tego przebiegu agenta."""
+        if not row.created_by.startswith(("trigger:", "service:")) or not run_id:
+            return False
+        run = await s.get(runtime.AgentRun, run_id)
+        if run is None or run.kind != "process" or not run.context_ref:
+            return False
+        process = await s.get(engine.ProcessRun, run.context_ref)
+        if process is None or not await engine.visibility.can_access(s, actor, process):
+            return False
+        return str(row.id) in json.dumps(process.state or {})
+
+    async def _attachment(
+        self, s: AsyncSession, actor: Principal, path: str, run_id: str | None
+    ) -> dict[str, Any]:
+        run = await s.get(runtime.AgentRun, run_id) if run_id else None
+        if run is None or run.owner_id != actor.user_id:
+            raise NotFound("plik", path)
+        home = self._container().runs.runs_dir / run.workdir
+        target = (home / path).resolve()
+        if not target.is_relative_to((home / "attachments").resolve()) or not target.is_file():
+            raise NotFound("plik", path)
+        if target.stat().st_size > files.MAX_FILE_BYTES:
+            raise self.error("Plik jest zbyt duży.", 413)
+        return {
+            "id": "",
+            "name": target.name,
+            "content_type": mimetypes.guess_type(target.name)[0] or "application/octet-stream",
+            "data": target.read_bytes(),
+            "created_by": actor.user_id,
+        }
+
+    async def save_file(
+        self, s: AsyncSession, actor: Principal, name: str, data: bytes, content_type: str
+    ) -> dict[str, Any]:
+        """Nowy plik tej osoby. Oddaje opis (``id``, ``name``, ``content_type``, ``size``), pobranie jest pod
+        ``/api/files/<id>``."""
+        row = await files.save(s, data, name, content_type, created_by=actor.user_id)
+        return files.ref(row)
 
     # -------------------------------------------------------- klucze API z sejfu
 
@@ -740,6 +817,51 @@ class Host:
         used = await agents.mcp_server_usage(s, server_id, actor)
         return {"skills": skills, "agents": [{"id": a["id"], "name": a["name"]} for a in used]}
 
+    # -------------------------------------------------------- komendy lokalne dodatku
+    # ``router.local_commands``: definicje jak w A33, ``id`` bez przedrostka dodatku. Commit należy do wołającego.
+
+    def _command_id(self, name: str) -> str:
+        return f"{self.addon_id.replace('-', '_')}_{name}"
+
+    async def _own_commands(self, s: AsyncSession) -> list[local_commands.CommandSpec]:
+        """Komendy, które wskazują na kod tego dodatku (komendy o podobnej nazwie zostają)."""
+        home = self.data_dir.parent.parent / "addons" / self.addon_id
+        return [
+            c
+            for c in await local_commands.list_commands(s)
+            if c.id.startswith(self._command_id("")) and _points_into(c.args, home)
+        ]
+
+    async def ensure_local_commands(
+        self, s: AsyncSession, actor: Principal, declared: list[dict[str, Any]]
+    ) -> None:
+        """Zakłada brakujące komendy przy instalacji. Istniejącej (także poprawionej przez administratora) nie
+        zmienia. Bez prawa ``command.manage`` nic nie powstaje."""
+        if not actor.can(Permission.COMMAND_MANAGE):
+            return
+        existing = await local_commands.existing_ids(s, only_enabled=False)
+        for item in declared:
+            command_id = self._command_id(str(item["id"]))
+            if command_id not in existing:
+                await local_commands.save(
+                    s,
+                    local_commands.parse(item, command_id=command_id),
+                    create=True,
+                    user_id=actor.user_id,
+                    username=actor.username,
+                    commit=False,
+                )
+
+    async def switch_local_commands(self, s: AsyncSession, enabled: bool) -> None:
+        for command in await self._own_commands(s):
+            row = await s.get(local_commands.LocalCommand, command.id)
+            if row is not None:
+                row.enabled = enabled
+
+    async def remove_local_commands(self, s: AsyncSession, actor: Principal) -> None:
+        for command in await self._own_commands(s):
+            await local_commands.delete(s, command.id, user_id=actor.user_id)
+
     # -------------------------------------------------------- serwery MCP obsługiwane przez dodatek
     # Narzędzia daje ``router.mcp_servers`` (``agent_servers.py``), tu tylko wpis w zakładce MCP. Commit należy do
     # wołającego.
@@ -754,6 +876,15 @@ class Host:
         )
         await mcp_gateway.discover(s, server, gateway=self._container().services)
         return str(server.id)
+
+    async def ensure_agent_server(self, s: AsyncSession, actor: Principal, name: str) -> None:
+        """Dodatek z samymi narzędziami (``router.agent_server = "Nazwa"``): jeden wspólny serwer MCP, zakładany
+        przy instalacji. Dostępny dla wszystkich, bo narzędzia działają prawami osoby uruchamiającej agenta."""
+        rows, _ = await mcp_gateway.search_servers(s, limit=1000)
+        if any(r.transport == mcp_gateway.ADDON and r.command == self.addon_id for r in rows):
+            return
+        server_id = await self.save_agent_server(s, actor, server_id=None, name=name, item_id="")
+        (await mcp_gateway.get_server(s, server_id)).visibility = "public"
 
     async def refresh_agent_server(
         self, s: AsyncSession, actor: Principal, server_id: str, *, name: str, item_id: str

@@ -49,3 +49,37 @@ async def test_constants_and_files_reach_the_run(client, container, agent_reply)
     await container.engine.wait(r.json()["id"])
     assert "Dział: Zakupy" in fake.prompts[0] and "Umowa: umowa.txt" in fake.prompts[0]
     assert "dołączyła pliki" in fake.prompts[0]
+
+
+async def test_files_for_an_agent_with_mcp_tools(client, container, agent_reply) -> None:
+    """Agent bez „Odczytu plików”, ale z serwerem MCP, dostaje ścieżki dla narzędzi (np. X-Reader)."""
+    fake = agent_reply(lambda _: "ok")
+    server = await client.post(
+        "/api/mcp/servers", json={"name": "PDF", "transport": "http", "url": "http://10.0.0.1/mcp"}
+    )
+    skill = await client.post(
+        "/api/skills", json={"name": "PDF", "mcp_servers": [server.json()["id"]]}
+    )
+    agent = await _agent(client, "Pieczątka")
+    spec = (await client.get(f"/api/agents/{agent}")).json()["spec"]
+    saved = await client.put(f"/api/agents/{agent}", json={**spec, "skills": [skill.json()["id"]]})
+    assert saved.status_code == 200, saved.text
+    pid = await _process(
+        client,
+        {
+            "name": "Plik dla narzędzi",
+            "pools": [{"id": "a", "agent_id": agent}],
+            "steps": [_task("analiza"), _end()],
+            "edges": [_edge(1, "analiza", "end")],
+            "start": "analiza",
+            "inputs": {"sections": [{"fields": [{"label": "Umowa", "type": "file"}]}]},
+        },
+    )
+    upload = await client.post(
+        "/api/files", files={"file": ("u.pdf", b"%PDF-1.4", "application/pdf")}
+    )
+    body = {"process_id": pid, "values": {"umowa": upload.json()["id"]}}
+    r = await client.post("/api/process-runs", json=body)
+    assert r.status_code == 201, r.text
+    await container.engine.wait(r.json()["id"])
+    assert "attachments/u.pdf" in fake.prompts[0] and "narzędzia" in fake.prompts[0]

@@ -1,5 +1,9 @@
 # CHANGELOG — A15 engine
 
+## 0.64.0 — 2026-12-30
+- Wynik narzędzia MCP bez pola `data` jest dostępny w `tool:<krok>.<narzędzie>.<ścieżka>` (np. nowy plik z X-Reader).
+- Agent bez odczytu plików, ale z serwerem MCP, dostaje ścieżki załączników dla narzędzi.
+
 ## 0.63.0 — 2026-12-29
 - Oś czasu przebiegu podaje przy kroku model i wykonawcę, którzy go zrobili (`model`, `runtime`).
 

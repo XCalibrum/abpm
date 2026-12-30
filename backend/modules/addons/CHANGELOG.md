@@ -1,5 +1,10 @@
 # addons
 
+## 0.14.0 (2026-12-30)
+- Pliki w dodatkach: `Host.read_file` i `Host.save_file`. `router.agent_server` zakłada przy instalacji wspólny serwer MCP z narzędziami. W katalogu X-Office i X-Reader.
+- `router.local_commands`: komendy lokalne dodatku zakładane przy instalacji, wyłączane i usuwane razem z nim.
+- Skompilowane biblioteki dodatku leżą w `addons/.sites`, więc na Windows da się go zaktualizować i usunąć.
+
 ## 0.13.0 (2026-12-30)
 - `Host.trigger_runs(s, usługa, klucz)`: przebiegi uruchomione przez zdarzenie dodatku (dziennik rozmów Talkera).
 

@@ -4,6 +4,7 @@
 from modules.local_commands.models import LocalCommand
 from modules.local_commands.runner import Result, build_argv, run
 from modules.local_commands.service import (
+    delete,
     describe_tool,
     existing_ids,
     export_spec,
@@ -30,6 +31,7 @@ __all__ = [
     "Param",
     "Result",
     "build_argv",
+    "delete",
     "describe_tool",
     "existing_ids",
     "export_spec",

@@ -18,3 +18,7 @@ Każda lista woła `useAssistantList` (`shared/assistantList.ts`): parametry wid
 zapisany widok), liczba, elementy strony i adres elementu. `FolderView` robi to sam. Parametry zmieniają wyłącznie
 widok. `tests/lists.test.tsx` sprawdza trasy z `App.tsx` i psuje się, gdy nowa lista nie zgłasza stanu. Na ekranie jest
 jedno zgłoszenie, więc ekran z zakładkami podaje zakładkę do listy w środku.
+
+## Jedna ośmiornica
+Zadanie, edytor procesu i edytor strony mają własny czat i wołają `useOwnAssistant`, więc ekranowa ośmiornica
+wtedy znika. Na ekranie jest zawsze jedna, a każda ma inny opis dla czytnika niż przyciski obok.

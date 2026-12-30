@@ -7,7 +7,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 export interface ScreenSnapshot {
-  kind: "generic" | "object_data" | "record" | "list";
+  kind: "generic" | "object_data" | "record" | "list" | "form";
   path: string;
   title: string;
   object_id?: string;
@@ -19,10 +19,12 @@ export interface ScreenSnapshot {
 export interface ApplyResult {
   ok: boolean;
   message?: string;
+  /** co agent wpisał w formularzu, z cofnięciem w tej karcie */
+  filled?: { labels: string[]; saves: boolean; undo: () => void | Promise<void> };
 }
 
 export interface AssistantView {
-  kind: "object_data" | "record" | "list";
+  kind: "object_data" | "record" | "list" | "form";
   objectId?: string;
   recordId?: string;
   /** brak = nagłówek ekranu */
@@ -33,6 +35,10 @@ export interface AssistantView {
   apply: (op: string, args: Record<string, unknown>) => ApplyResult | Promise<ApplyResult>;
   /** po zapisie albo usunięciu przez agenta (`recordIds`: zmienione rekordy) */
   refresh?: (recordIds: string[]) => void;
+  /** treść ekranu czytana w chwili wysyłania (ustawienia, strona dla oglądającego) */
+  outline?: () => string;
+  /** człowiek zapisał formularz: wyróżnienia znikają */
+  saved?: () => void;
   /** lista skończyła się wczytywać po zmianie widoku */
   ready?: boolean;
 }
@@ -65,7 +71,7 @@ export function snapshot(path: string): ScreenSnapshot {
     title: heading,
     object_id: view.objectId ?? "",
     record_id: view.recordId ?? "",
-    state: view.state,
+    state: view.outline ? { ...view.state, outline: view.outline() } : view.state,
     selected: (view.selected ?? []).slice(0, 200),
   };
 }

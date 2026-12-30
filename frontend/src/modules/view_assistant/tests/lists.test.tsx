@@ -29,6 +29,7 @@ import { SharingPage } from "@/modules/sharing/SharingPage";
 import { RelationsSearchPage } from "@/modules/sources";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
 import { TriggersPage } from "@/modules/triggers/TriggersPage";
+import { GuestsPage } from "@/modules/triggers/GuestsPage";
 import { UsersPage } from "@/modules/users/UsersPage";
 import { currentView, snapshot } from "@/shared/assistantView";
 
@@ -81,6 +82,7 @@ const LISTS: Record<string, ListRoute[]> = {
   TriggerEventsPage: [{ route: "config/triggers/:serviceId/events", element: <TriggerEventsPage />, url: "/config/triggers/s1/events" }],
   PageDevicesPage: [{ route: "config/triggers/:serviceId/devices", element: <PageDevicesPage />, url: "/config/triggers/s1/devices" }],
   RelationsSearchPage: [{ route: "config/knowledge/relations", element: <RelationsSearchPage /> }],
+  GuestsPage: [{ route: "config/triggers/:serviceId/guests", element: <GuestsPage />, url: "/config/triggers/s1/guests" }],
   // lista rekordów zgłasza się własnym rodzajem (etap 1)
   ObjectDataPage: [{ route: "config/objects/:objectId/data", element: <ObjectDataPage />, url: "/config/objects/o1/data" }],
 };
@@ -96,7 +98,7 @@ const OTHERS = new Set(
     "ProcessChannelsPage ProcessCreatePage ProcessEditorPage ProcessHistoryPage ProcessInputsPage ProcessPropertiesPage " +
     "ProcessPublishPage ProcessStartPage ProcessVersionPreviewPage PublicFormPage PublicPagePage QuickActionFormPage RecordFormPage " +
     "RecordLayoutPage RecordTriggerFormPage RelatedFormPage RelationFormPage ResourceVersionPage ResultPage RoleCreatePage RolePage " +
-    "RunPage RunStartPage ServiceDetailPage ServiceOperationFormPage ServiceWizardPage SetPasswordPage SetUserPasswordPage " +
+    "PublicAddonPage RunPage RunStartPage ServiceDetailPage ServiceOperationFormPage ServiceWizardPage SetPasswordPage SetUserPasswordPage " +
     "SettingsPage SkillFormPage SourceDocumentPage StepFormBuilderPage StepFormPage SubRunPage TaskGroupPage TemplatePage " +
     "TriggerFormPage TriggerHookPage TriggerTestPage UserCreatePage UserPage ViewFormPage"
   ).split(" "),
@@ -109,7 +111,7 @@ const EMPTY = {
   permissions: ["*"],
   items: [], total: 0, letters: [], folders: [], folder_counts: {}, all_total: 0, unread: 0, processes: [], total_all: 0, statuses: [],
   providers: [], credential_kinds: {}, groups: {}, series: [], calls: 0, priced_calls: 0, running: [], queued: [], running_total: 0,
-  queued_total: 0, limit: 1, online: true, fields: [], name: "X", id: "o1", page: "Strona", published: true, consent: true, slug: "s", icon: "",
+  queued_total: 0, limit: 1, config: {}, online: true, fields: [], name: "X", id: "o1", page: "Strona", published: true, consent: true, slug: "s", icon: "",
 };
 
 beforeEach(() => {

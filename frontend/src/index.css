@@ -406,3 +406,6 @@ html[data-look="sea"] .login-helm:hover .login-helm-label { background: #f0ebde;
 @keyframes drone-rotor { 50% { transform: scaleX(0.2); } }
 @keyframes drone-hover { 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .tower-dish, .tower-scan, .tower-recoil, .tower-lock, .tower-blink, .drone-rotor, .drone-body { animation: none !important; } }
+
+/* pole wpisane przez agenta na ekranie, do czasu zapisania albo cofnięcia */
+[data-agent-filled] { outline: 2px solid rgb(var(--accent)); outline-offset: 3px; border-radius: 0.375rem; background-color: rgb(var(--accent) / 0.06); }

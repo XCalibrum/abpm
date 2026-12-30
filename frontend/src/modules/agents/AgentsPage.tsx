@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { BookOpen, Bot, Copy, Cpu, GitBranchPlus, GitFork, Loader2, MessageSquare, Network, Sparkles, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -206,6 +207,7 @@ export function AgentChildCreatePage() {
     }
   };
 
+  useAssistantForm({ fields: [textField("name", t("agent.name"), name, setName, { required: true })] });
   return (
     <FormPage title={t("agent.child.create")} crumbs={[{ label: t("nav.agents"), to: "/agents" }, ...(parent ? [{ label: parent.name, to: `/agents/${parent.id}` }] : [])]} cancelTo="/agents" onSubmit={create} submitLabel={t("agent.create")} busy={busy} errors={errors}>
       <InputField label={t("agent.name")} value={name} onChange={setName} required error={issues.find((i) => i.path === "name")?.message} />
@@ -247,6 +249,7 @@ export function AgentCreatePage() {
     }
   };
 
+  useAssistantForm({ fields: [textField("name", t("agent.name"), name, setName, { required: true }), textField("role", t("agent.role"), role, setRole)] });
   return (
     <FormPage title={t("agent.new")} crumbs={[{ label: t("nav.agents"), to: "/agents" }]} cancelTo="/agents" onSubmit={create} submitLabel={t("agent.create")} busy={busy} errors={errors}>
       <div className="grid gap-4 sm:grid-cols-2">

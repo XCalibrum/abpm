@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { formFields } from "@/modules/forms/assistantFields";
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, ChoiceField, FormPage, PickerChoiceField, RichTextField } from "@/modules/design_system";
@@ -104,6 +106,17 @@ export function RunStartPage() {
     }
   };
 
+  useAssistantForm(
+    agent
+      ? null
+      : {
+          fields: [
+            ...(form ? formFields(form, values, setValues) : []),
+            describe && textField("description", t("run.describe"), description, setDescription),
+            !!base && textField("continue_prompt", t("run.continue_prompt"), extra, setExtra),
+          ],
+        },
+  );
   if (agent) return null;
   return (
     <FormPage title={fixed && chosen ? t("run.start_named", { name: chosen.name }) : t("run.start")} crumbs={[{ label: t("nav.runs"), to: "/runs" }]} cancelTo="/runs" onSubmit={submit} submitLabel={t("run.start_submit")} busy={busy} errors={errors}>

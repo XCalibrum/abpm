@@ -15,6 +15,8 @@ import { useAccess } from "@/modules/shell/access";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { chosenAgent, rememberAgent, screenKey } from "./choice";
+import { Confirms, Fills, TurnReads, type Confirm, type Fill, type Turn } from "./panelParts";
+import { clearMarks } from "@/shared/agentMarks";
 import { currentView, snapshot, useHasOwnAssistant, type ApplyResult } from "./screen";
 
 const AGENTS = "/view-assistant/agents";
@@ -104,6 +106,9 @@ export function ScreenAssistant() {
   const [convId, setConvId] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [changes, setChanges] = useState<Change[]>([]);
+  const [confirms, setConfirms] = useState<Confirm[]>([]);
+  const [turns, setTurns] = useState<Record<string, Turn>>({});
+  const [fills, setFills] = useState<Fill[]>([]);
   const [error, setError] = useState<string | null>(null);
   const fresh = useRef(false);
   const starts = useRef(0);
@@ -113,6 +118,22 @@ export function ScreenAssistant() {
   useEffect(() => {
     if (hidden) setOpen(false);
   }, [hidden]);
+
+  // wpisane w formularzu należy do ekranu: po wyjściu i po zapisaniu przez człowieka nie ma czego cofać
+  const route = location.pathname;
+  useEffect(() => {
+    setFills([]);
+    clearMarks();
+  }, [route]);
+  useEffect(() => {
+    const saved = () => {
+      currentView()?.saved?.();
+      clearMarks();
+      setFills([]);
+    };
+    document.addEventListener("submit", saved, true);
+    return () => document.removeEventListener("submit", saved, true);
+  }, []);
 
   // człowiek przeszedł na ekran innego rodzaju, dla którego wybrał innego agenta: panel przechodzi do niego.
   // W trakcie odpowiedzi zostaje (ekran mógł otworzyć sam agent).
@@ -153,7 +174,7 @@ export function ScreenAssistant() {
       const same = now.kind === action.screen.kind && (now.object_id ?? "") === action.screen.object_id && (now.record_id ?? "") === action.screen.record_id;
       // lista trzyma stronę i zakładkę w adresie: ta sama ścieżka to ten sam ekran
       const bare = (p: string) => p.split("?")[0];
-      const moved = now.kind === "generic" ? now.path !== action.screen.path : now.kind === "list" && bare(now.path) !== bare(action.screen.path);
+      const moved = now.kind === "generic" ? now.path !== action.screen.path : (now.kind === "list" || now.kind === "form") && bare(now.path) !== bare(action.screen.path);
       if (!same || moved) return { ok: false, message: t("view.moved") };
       if (action.op !== "open") return (await currentView()?.apply(action.op, action.args)) ?? { ok: false, message: t("view.cannot") };
       const target = String(action.args.path);
@@ -175,11 +196,15 @@ export function ScreenAssistant() {
 
   const sync = useCallback(async () => {
     if (!convId) return;
-    const r = await api<{ pending: Pending[]; changes: Change[] }>(`/view-assistant/conversations/${convId}/actions?tab=${TAB}`);
+    const r = await api<{ pending: Pending[]; changes: Change[]; confirms?: Confirm[]; turns?: Record<string, Turn> }>(`/view-assistant/conversations/${convId}/actions?tab=${TAB}`);
     for (const action of r.pending) {
       if (handled.current.has(action.id)) continue;
       handled.current.add(action.id);
       const result = await perform(action);
+      if (result.filled) {
+        const filled = { id: action.id, ...result.filled };
+        setFills((all) => [...all, filled]);
+      }
       // stan ekranu po działaniu (np. nowy ekran po przejściu), po ponownym narysowaniu
       await sleep(0);
       await api(`/view-assistant/actions/${action.id}/result`, {
@@ -188,6 +213,8 @@ export function ScreenAssistant() {
       }).catch(() => undefined);
     }
     setChanges(r.changes);
+    setConfirms(r.confirms ?? []);
+    setTurns(r.turns ?? {});
     // nowe zmiany danych: ekran wczytuje je od nowa (pierwsze wczytanie rozmowy tylko zapamiętuje)
     const added = known.current ? r.changes.filter((c) => !known.current!.has(c.id)) : [];
     known.current = new Set(r.changes.map((c) => c.id));
@@ -197,6 +224,8 @@ export function ScreenAssistant() {
   useEffect(() => {
     known.current = null;
     setChanges([]);
+    setConfirms([]);
+    setTurns({});
   }, [convId]);
 
   useEffect(() => {
@@ -214,6 +243,22 @@ export function ScreenAssistant() {
       stop = true;
     };
   }, [convId, working, sync]);
+
+  const answer = async (id: string, accept: boolean) => {
+    setError(null);
+    try {
+      const done = await api<Confirm>(`/view-assistant/actions/${id}/confirm`, { method: "POST", body: { accept } });
+      setConfirms((list) => list.map((c) => (c.id === id ? done : c)).filter((c) => c.status === "pending" || c.status === "conflict"));
+      await sync();
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+
+  const undoFill = async (fill: Fill) => {
+    await fill.undo();
+    setFills((all) => all.filter((f) => f.id !== fill.id));
+  };
 
   const undo = async (id: string) => {
     setError(null);
@@ -253,6 +298,7 @@ export function ScreenAssistant() {
           onClose={() => setOpen(false)}
           beforeSend={() => Promise.resolve()}
           onActivity={() => void sync().catch(() => undefined)}
+          extra={(runId) => <TurnReads turn={turns[runId]} />}
           onWorking={setWorking}
           actions={(_, busy) => (
             <>
@@ -275,6 +321,8 @@ export function ScreenAssistant() {
           )}
           footer={
             <>
+              <Confirms items={confirms} onAnswer={(id, accept) => void answer(id, accept)} />
+              <Fills items={fills} onUndo={(f) => void undoFill(f)} />
               <Changes items={changes} onUndo={(id) => void undo(id)} />
               {error && (
                 <p role="alert" className="border-t border-border px-3 py-2 text-sm text-danger">

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Wyzwalacz rekordu (`/config/objects/:id/record-triggers/new|:triggerId`): zdarzenie, proces z danymi wejściowymi
  *  z rekordu, warunek na polach rekordu, pola zmiany i ostatnie uruchomienia z odnośnikiem do przebiegu. */
+import { flagField, textField, useAssistantForm } from "@/shared/assistantForm";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -206,6 +207,7 @@ export function RecordTriggerFormPage() {
   };
   const pickable = fields.filter((f) => f.type !== "file");
 
+  useAssistantForm({ fields: [textField("label", t("rtrigger.label"), label, setLabel, { required: true }), textField("description", t("rtrigger.description"), description, setDescription), flagField("enabled", t("rtrigger.enabled"), enabled, setEnabled)] });
   return (
     <>
       <FormPage

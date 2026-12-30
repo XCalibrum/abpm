@@ -34,6 +34,7 @@ export function AssistantPanel({
   onClose,
   actions,
   footer,
+  extra,
   beforeSend,
   onActivity,
   onWorking,
@@ -49,6 +50,8 @@ export function AssistantPanel({
   onClose: () => void;
   actions?: (conv: ConversationDetail | null, working: boolean) => ReactNode;
   footer?: ReactNode;
+  /** treść pod odpowiedzią (np. co agent przeczytał i ile to kosztowało) */
+  extra?: (runId: string) => ReactNode;
   beforeSend: () => Promise<void>;
   onActivity: () => void;
   onWorking?: (working: boolean) => void;
@@ -176,6 +179,7 @@ export function AssistantPanel({
               <p className="whitespace-pre-wrap break-words text-sm">{splitPrompt(m.prompt).text}</p>
             </div>
             <div className="min-w-0 break-words">{ACTIVE.includes(m.status) ? <LiveAnswer run={m} labels={labels} onDone={onDone} onTool={onTool} /> : <AgentAnswer run={m} labels={labels} />}</div>
+            {!ACTIVE.includes(m.status) && extra?.(m.id)}
           </li>
         ))}
         <li ref={end} aria-hidden />

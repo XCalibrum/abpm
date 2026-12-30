@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -47,6 +48,7 @@ export function ViewFormPage() {
   }, [objectId, viewId, editing]);
 
   const back = `${BASE}/${objectId}/data`;
+  useAssistantForm({ fields: [textField("name", t("obj.view.name"), name, setName, { required: true })] });
   const submit = async () => {
     if (!name.trim()) return setErrors([t("obj.view.no_name")]);
     if (!columns.length) return setErrors([t("obj.view.no_columns")]);

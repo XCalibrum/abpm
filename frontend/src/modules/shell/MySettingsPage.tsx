@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { useAssistantList } from "@/shared/assistantList";
+import { outline } from "@/shared/outline";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { Card, PageHeader, Segmented } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
@@ -13,6 +15,7 @@ import { LocaleSwitcher } from "./LocaleSwitcher";
 export function MySettingsPage() {
   const t = useT();
   const { choice, setChoice } = useTheme();
+  useAssistantList({ params: [], outline: () => outline() });
   return (
     <>
       <PageHeader title={t("user.my_settings")} crumbs={[{ label: t("app.name"), to: "/" }]} />

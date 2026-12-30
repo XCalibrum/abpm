@@ -3,9 +3,11 @@ import { Copy, KeyRound, LogOut, Send, Trash2, UserCheck, UserX } from "lucide-r
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, InputField, Page, Pagination, ProgressIndicator, Switch, TextArea, usePageSize } from "@/modules/design_system";
+import { PAGE_SIZES } from "@/modules/design_system/listState";
 import { api, humanMessage } from "@/shared/api";
 import { GuestSource, type Source } from "./GuestSource";
 import { useLocale, useT } from "@/shared/i18n";
+import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 
 const BASE = "/config/triggers";
 /** Lista odświeża się sama: stan wysyłki i ostatnie wejście zmieniają się w tle. */
@@ -97,6 +99,9 @@ export function GuestsPage() {
     // tylko przy wejściu i zmianie źródła, nie przy każdym odświeżeniu listy
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasObject, sync]);
+
+  // czat na ekranie: lista gości bez kodów wejścia
+  useAssistantList(data ? { params: [searchParam(t, q, (v) => (setQ(v), setPage(1))), ...pageParams(t, page, setPage, size, setSize, PAGE_SIZES.tiles)], total: data.total, items: data.items.map((g) => ({ id: g.id, name: g.name || g.email })), ready: true } : null);
 
   const act = async (work: () => Promise<unknown>) => {
     setError(null);

@@ -4,17 +4,19 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import json
 from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.db import utcnow
+from app.core.db import begin_write, utcnow
 from app.core.errors import Conflict, DomainError, NotFound
-from app.core.taint import OWN_DATA, Mark
+from app.core.taint import OWN_DATA, Mark, foreign
 from modules import agents, chat, objects, runtime
 from modules.identity import Permission, Principal, new_id
-from modules.view_assistant import data
+from modules.view_assistant import data, lists
+from modules.view_assistant.external import external
 from modules.view_assistant.models import ViewAction, ViewChat, ViewMessage
 from modules.view_assistant.screen import RECORD_KINDS, Screen, sanitize
 
@@ -136,21 +138,126 @@ async def send(
         screen=seen,
     )
     s.add(row)
+    await s.flush()
+    log_read(s, row, "screen", brief(seen), name=seen["title"])
     return await chat.send(s, runs, actor, conv, text, [], context_ref=row.id, extra_taint=mark)
 
 
 async def limit(s: AsyncSession, actor: Principal, seen: dict[str, Any]) -> Mark | None:
     """Przycina ekran do praw człowieka i zwraca pochodzenie danych, które ekran niesie do agenta. Dla każdego ekranu,
     który trafia do agenta: z wiadomości i po przejściu przez ``view_open``."""
-    if seen["kind"] == "list":
-        # nazwy z listy to dane firmy widziane przez człowieka
-        return OWN_DATA if seen["state"].get("items") else None
-    if seen["kind"] not in RECORD_KINDS:
-        return None
+    kind = seen["kind"]
+    if kind == "list":
+        state = seen["state"]
+        if not state.get("items") and not state.get("outline"):
+            return None
+        return foreign("screen", seen["path"]) if external(seen["path"], kind) else OWN_DATA
+    if kind == "form":
+        return OWN_DATA
+    if kind not in RECORD_KINDS:
+        return foreign("screen", seen["path"]) if external(seen["path"], kind) else None
     if not actor.can(Permission.RECORD_VIEW):
         seen.update(state={}, selected=[])
     ids = [x for x in [seen["record_id"], *seen["selected"]] if x]
     return await objects.records.origin(s, ids) if ids else None
+
+
+def brief(screen: dict[str, Any]) -> dict[str, Any]:
+    """Ekran do opisu w poleceniu systemowym. Treść danych (pozycje list, wartości pól, sekcje, obce tytuły) agent
+    czyta narzędziem ``view_get``, więc nie trafia do poleceń i widać ją w tym, co przeczytał."""
+    out = {k: v for k, v in screen.items() if v not in ("", [], {})}
+    if screen["kind"] == "list":
+        out["state"] = lists.brief(screen["state"])
+    elif screen["kind"] == "form":
+        out["state"] = {
+            "fields": [f["key"] for f in screen["state"]["fields"] if not f["secret"]],
+            "saves": screen["state"]["saves"],
+        }
+    if external(screen["path"], screen["kind"]):
+        out.pop("title", None)
+    return out
+
+
+def log_read(
+    s: AsyncSession, msg: ViewMessage, what: str, content: Any, *, name: str = "", count: int = 0
+) -> None:
+    """Co agent przeczytał przy tej wiadomości i ile to mniej więcej tekstu (bez samej treści)."""
+    s.add(
+        ViewAction(
+            message_id=msg.id,
+            conversation_id=msg.conversation_id,
+            user_id=msg.user_id,
+            tab=msg.tab,
+            type="read",
+            op=what,
+            status="done",
+            payload={
+                "name": name[:200],
+                "count": count,
+                "chars": len(json.dumps(content, ensure_ascii=False, default=str)),
+            },
+        )
+    )
+
+
+#: ile ostatnich wiadomości dostaje w panelu opis odczytów i kosztu
+MAX_TURNS = 50
+#: przybliżenie: tyle znaków na token
+CHARS_PER_TOKEN = 4
+
+
+async def turns(s: AsyncSession, conv: chat.Conversation) -> dict[str, Any]:
+    """Dla każdej odpowiedzi: co agent przeczytał (szacunek tokenów) i ile zużył (z licznika przebiegu)."""
+    runs = list(
+        await s.scalars(
+            select(runtime.AgentRun)
+            .where(
+                runtime.AgentRun.conversation_id == conv.id,
+                runtime.AgentRun.parent_run_id.is_(None),
+                runtime.AgentRun.context_ref.is_not(None),
+            )
+            .order_by(runtime.AgentRun.created_at.desc())
+            .limit(MAX_TURNS)
+        )
+    )
+    rows = await s.scalars(
+        select(ViewAction)
+        .where(
+            ViewAction.message_id.in_([r.context_ref for r in runs] or [""]),
+            ViewAction.type == "read",
+        )
+        .order_by(ViewAction.created_at, ViewAction.id)
+    )
+    reads: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        p = row.payload
+        reads.setdefault(row.message_id, []).append(
+            {
+                "what": row.op,
+                "name": p.get("name", ""),
+                "count": p.get("count", 0),
+                "tokens": max(1, round(p.get("chars", 0) / CHARS_PER_TOKEN)),
+            }
+        )
+    out: dict[str, Any] = {}
+    for run in runs:
+        usage = run.usage or {}
+
+        def number(key: str) -> int:
+            value = usage.get(key)  # noqa: B023
+            return int(value) if isinstance(value, int | float) else 0
+
+        cached = number("cache_read_input_tokens")
+        out[run.id] = {
+            "reads": reads.get(str(run.context_ref), []),
+            "input_tokens": number("input_tokens")
+            + number("cache_creation_input_tokens")
+            + cached,
+            "cached_tokens": cached,
+            "output_tokens": number("output_tokens"),
+            "cost_usd": run.cost_usd,
+        }
+    return out
 
 
 async def message_of_run(s: AsyncSession, run_id: str | None) -> ViewMessage | None:
@@ -194,7 +301,19 @@ async def actions(
         .order_by(ViewAction.created_at.desc(), ViewAction.id)
         .limit(MAX_CHANGES_SHOWN)
     )
+    confirms = await s.scalars(
+        select(ViewAction)
+        .where(
+            ViewAction.conversation_id == conv.id,
+            ViewAction.user_id == actor.user_id,
+            ViewAction.type == "confirm",
+            ViewAction.status.in_(("pending", "conflict")),
+        )
+        .order_by(ViewAction.created_at)
+    )
     return {
+        "confirms": [confirm_view(a) for a in confirms],
+        "turns": await turns(s, conv),
         "pending": [{"id": a.id, "op": a.op, **a.payload} for a in pending],
         "changes": [data.change_view(a) for a in changes],
     }
@@ -240,3 +359,71 @@ async def undo(s: AsyncSession, actor: Principal, action_id: str) -> dict[str, A
         raise NotFound("działanie", action_id)
     await data.undo(s, actor, row)
     return data.change_view(row)
+
+
+def confirm_view(row: ViewAction) -> dict[str, Any]:
+    p = row.payload
+    return {
+        "id": row.id,
+        "status": row.status,
+        "object": p.get("object", ""),
+        "items": [x["title"] for x in p.get("items") or []],
+        "message": (row.result or {}).get("message", ""),
+    }
+
+
+async def confirm(
+    s: AsyncSession, actor: Principal, action_id: str, *, accept: bool
+) -> dict[str, Any]:
+    """„Usuń” albo „Anuluj” z panelu. Usunięcie idzie z prawami człowieka i sprawdza wersje od nowa (wszystko albo
+    nic). Odpowiedź przyjmowana raz."""
+    row = await _own_action(s, actor, action_id)
+    if row.type != "confirm":
+        raise NotFound("działanie", action_id)
+    if accept:
+        actor.require(Permission.RECORD_MANAGE)
+    await begin_write(s)
+    claimed = await s.execute(
+        update(ViewAction)
+        .where(ViewAction.id == row.id, ViewAction.status == "pending")
+        .values(status="done" if accept else "rejected")
+        .returning(ViewAction.id)
+    )
+    if claimed.first() is None:
+        raise Conflict("view_assistant.expired", "Na to pytanie już odpowiedziano.")
+    await s.refresh(row)
+    if not accept:
+        return confirm_view(row)
+    p = row.payload
+    try:
+        async with s.begin_nested():
+            obj = await objects.get_live(s, p["object_id"])
+            for item in p["items"]:
+                rec, undo = await data.delete_record(
+                    s, obj, actor, record_id=item["record_id"], version=item["version"]
+                )
+                data.change(
+                    s,
+                    message_id=row.message_id,
+                    conversation_id=row.conversation_id,
+                    actor_id=actor.user_id,
+                    tab=row.tab,
+                    run_id=p["run_id"],
+                    op="delete",
+                    payload={
+                        "object_id": obj.id,
+                        "object": obj.name,
+                        "record_id": rec.id,
+                        "title": item["title"],
+                        "version_after": rec.updated_at.isoformat(),
+                        **undo,
+                    },
+                )
+    except DomainError as exc:
+        if exc.status_code == 403:
+            raise
+        row.status = "conflict"
+        row.result = {
+            "message": "Nie usunięto: rekord zmienił się albo już go nie ma. Poproś agenta jeszcze raz."
+        }
+    return confirm_view(row)

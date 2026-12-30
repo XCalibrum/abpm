@@ -40,6 +40,8 @@ export interface AssistantList {
   items?: ListItem[];
   /** adres elementu z `{id}`, np. `/agents/{id}` */
   open?: string;
+  /** treść ekranu widoczna dla człowieka (sekcje ustawień, komponenty strony) */
+  outline?: () => string;
   /** false, dopóki lista się wczytuje */
   ready?: boolean;
 }
@@ -132,7 +134,7 @@ export function useAssistantList(list: AssistantList | null): void {
     return { ok: true };
   };
 
-  useAssistantView(list ? { kind: "list", state: describe(list), ready: list.ready, apply } : null);
+  useAssistantView(list ? { kind: "list", state: describe(list), ready: list.ready, outline: list.outline, apply } : null);
 }
 
 type T = ReturnType<typeof useT>;

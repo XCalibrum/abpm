@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { Database, Download, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -195,6 +196,12 @@ export function ObjectFormPage() {
   const overwrite = async () => {
     if (await sync.rebase()) await submit();
   };
+  useAssistantForm({
+    fields: [
+      textField("name", t("obj.name"), name, setName, { required: true }),
+      textField("description", t("obj.description"), description, setDescription),
+    ],
+  });
   const remove = async () => {
     try {
       await api(`/objects/${objectId}`, { method: "DELETE" });

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import type { AuditInfo } from "@/modules/design_system";
 import { BookOpen, Bot, Boxes, Files, FileText, Waypoints, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -197,6 +198,14 @@ export function SkillFormPage() {
     if (await sync.rebase()) await submit();
   };
 
+  // bez narzędzi i zakresów: to są uprawnienia, wybiera je człowiek
+  useAssistantForm({
+    fields: [
+      textField("name", t("skill.name"), draft.name, (name) => setDraft((d) => ({ ...d, name })), { required: true }),
+      textField("instructions", t("skill.instructions"), draft.instructions, (instructions) => setDraft((d) => ({ ...d, instructions }))),
+      textField("output_template", t("skill.output"), draft.output_template, (output_template) => setDraft((d) => ({ ...d, output_template }))),
+    ],
+  });
   return (
     <div {...touched.props}>
     <FormPage
@@ -480,6 +489,13 @@ export function KnowledgeFormPage() {
     }
   };
   const issue = (path: string) => issues.find((i) => i.path === path)?.message;
+  // adresów i poświadczeń agent nie ustawia: tylko nazwa i treść źródła tekstowego
+  useAssistantForm({
+    fields: [
+      textField("title", t("agent.knowledge.title"), draft.title, (title) => setDraft((d) => ({ ...d, title })), { required: true }),
+      draft.kind === "text" && textField("text", t("agent.knowledge.text"), draft.value, (value) => setDraft((d) => ({ ...d, value }))),
+    ],
+  });
 
   const KindIcon = KIND_ICONS[draft.kind];
 

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -84,6 +85,8 @@ export function RoleCreatePage() {
     }
   };
 
+  // uprawnienia roli zaznacza człowiek
+  useAssistantForm({ fields: [textField("name", t("role.name"), name, setName, { required: true }), textField("description", t("role.description"), description, setDescription)] });
   return (
     <FormPage title={t("role.new")} crumbs={[{ label: t("nav.roles"), to: LIST }]} cancelTo={LIST} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
       <InputField label={t("role.name")} value={name} onChange={setName} required />
@@ -128,6 +131,11 @@ export function RolePage() {
     }
   };
 
+  useAssistantForm(
+    role && role.role !== "administrator"
+      ? { saves: true, fields: [textField("name", t("role.name"), roleName(role.role, role.name), (v) => void patch({ name: v })), textField("description", t("role.description"), role.description, (v) => void patch({ description: v }))] }
+      : null,
+  );
   if (!role) return <Page title="" crumbs={[{ label: t("nav.roles"), to: LIST }]}>{error ? <Alert>{error}</Alert> : null}</Page>;
 
   return (

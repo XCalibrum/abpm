@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { useAssistantList } from "@/shared/assistantList";
+import { outline } from "@/shared/outline";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -519,6 +521,9 @@ export function PageViewPage() {
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const shared = { pageId, params, setParam, setParams, targets: nav.targets, version, changed };
+  // czat na ekranie: filtry strony i to, co oglądający widzi (w granicach udostępnienia strony)
+  const filters = [...new Map((page?.components ?? []).filter((c) => c.type === "filter" && /^[a-zA-Z0-9_]{1,40}$/.test(c.param)).map((c) => [c.param, c])).values()];
+  useAssistantList(page ? { params: filters.map((c) => ({ key: c.param, label: c.title || c.param, value: params[c.param] ?? "", set: (v: string) => setParam(c.param, v) })), outline: () => outline() } : null);
   return (
     <Page
       title={page?.name ?? t("nav.pages")}

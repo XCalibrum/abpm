@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Szybka akcja obiektu (`/config/objects/:id/quick-actions/new|:actionId`): etykieta, opis, ikona, proces z danymi
  *  wejściowymi z pól rekordu albo stałymi i reguła widoczności. */
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -194,6 +195,7 @@ export function QuickActionFormPage() {
     }
   };
 
+  useAssistantForm({ fields: [textField("label", t("quick.label"), label, setLabel, { required: true }), textField("description", t("quick.description"), description, setDescription)] });
   return (
     <>
       <FormPage

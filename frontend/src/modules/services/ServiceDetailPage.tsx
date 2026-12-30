@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { CheckCircle2, ListChecks, Pencil, Play, Plug, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -58,6 +59,15 @@ export function ServiceDetailPage() {
   };
 
   const issueAt = (path: string) => issues.find((i) => i.path === path)?.message ?? null;
+  // ekran zapisuje od razu, więc bez adresów, poświadczeń i przełączników bezpieczeństwa
+  useAssistantForm(
+    svc
+      ? {
+          saves: true,
+          fields: [textField("name", t("svc.name"), svc.name, (name) => void patch({ name })), textField("timeout_seconds", t("svc.timeout"), String(svc.timeout_seconds), (v) => void patch({ timeout_seconds: Number.parseInt(v, 10) }), { type: "number" })],
+        }
+      : null,
+  );
 
   const updateEnvironment = (environment: "test" | "production", changes: { base_url?: string | null; credential_id?: string | null }) => {
     if (!svc) return;

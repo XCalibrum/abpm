@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { KIND_FIELDS } from "./credentialKinds";
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -178,6 +180,8 @@ export function CredentialFormPage() {
   };
 
   const title = editing ? (original?.name ?? "…") : t("cred.add");
+  // formularz poświadczeń: same nazwy pól, agent ich nie czyta i nie wypełnia
+  useAssistantForm({ fields: [textField("name", t("cred.name"), "", () => undefined, { secret: true }), ...(KIND_FIELDS[draft.kind] ?? []).map((f) => textField(f.key, t(f.labelKey), "", () => undefined, { secret: true }))] });
   return (
     <FormPage
       title={title}

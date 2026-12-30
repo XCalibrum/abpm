@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { ConnectedAppsCard } from "@/modules/ext_apps";
 import { AccessSummary } from "@/modules/sharing/AccessSummary";
 import { KeyRound, Lock, LockOpen, Mail, UserRound } from "lucide-react";
@@ -46,6 +47,10 @@ export function UserCreatePage() {
   const [busy, setBusy] = useState(false);
 
   const canSend = options.mail_ready && !domainOnly && !!email.trim();
+  // rolę i sposób logowania wybiera człowiek
+  useAssistantForm({
+    fields: [textField("email", t("user.email"), email, setEmail), textField("username", t(email.trim() ? "user.username_optional" : "auth.username"), username, setUsername), textField("display_name", t("user.display_name"), displayName, setDisplayName)],
+  });
 
   const submit = async () => {
     setBusy(true);
@@ -145,6 +150,8 @@ export function UserPage() {
     setUser((u) => (u ? { ...u, locked: false } : u));
   };
 
+  // ekran zapisuje od razu: agent zmienia tylko nazwę wyświetlaną (e-mail to droga do konta, uprawnienia to prawa)
+  useAssistantForm(user ? { saves: true, fields: [textField("display_name", t("user.display_name"), user.display_name, (v) => void patch({ display_name: v }))] } : null);
   if (!user) return <Page title="" crumbs={[{ label: t("nav.users"), to: BASE }]}>{error ? <Alert>{error}</Alert> : null}</Page>;
   const isAdmin = user.roles.includes("administrator");
   const self = me?.id === user.id;
@@ -270,6 +277,7 @@ export function SetUserPasswordPage() {
     }
   };
 
+  useAssistantForm({ fields: [textField("password", t("user.new_password"), "", () => undefined, { secret: true }), textField("repeat", t("user.repeat_password"), "", () => undefined, { secret: true })] });
   return (
     <FormPage title={t("user.set_password")} crumbs={[{ label: t("nav.users"), to: BASE }, { label: name, to: back }]} cancelTo={back} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
       <InputField label={t("user.new_password")} value={password} onChange={setPassword} type="password" autoComplete="new-password" required />

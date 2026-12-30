@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { PenLine, Workflow, Zap } from "lucide-react";
@@ -213,6 +214,7 @@ function PropertiesFields({
     setDraft(next);
     onChange(next);
   };
+  useAssistantForm({ fields: [textField("name", t("process.name"), draft.name, (name) => set({ name }), { required: true }), textField("description", t("process.description"), draft.description, (description) => set({ description }))] });
   return (
     <>
       <InputField

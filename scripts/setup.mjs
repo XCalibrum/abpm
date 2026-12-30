@@ -2,9 +2,11 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { requireNode } from "../installer/lib/node.mjs";
 import { dirname, join } from "node:path";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+requireNode(root);
 const backend = join(root, "backend");
 const frontend = join(root, "frontend");
 const python = process.platform === "win32"

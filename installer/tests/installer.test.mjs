@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 import { test } from "node:test";
 import { databaseUrlOf, defaults, envFor, parseEnv, validate, writeEnv } from "../lib/config.mjs";
+import { downloadNode, ensureNode, ownNode, requirement, satisfies, withNodeOnPath } from "../lib/node.mjs";
 import { launchdPlist, systemdUnit, vbsScript } from "../lib/service.mjs";
 import { icoFromPng, shortcutFiles } from "../lib/shortcut.mjs";
 import { firstFreePort, plan } from "../lib/steps.mjs";
@@ -252,4 +253,52 @@ test("install.cmd czyści PSModulePath przed Windows PowerShell (terminal PowerS
   const cmd = readFileSync(new URL("../../install.cmd", import.meta.url), "utf8");
   assert.ok(cmd.indexOf('set "PSModulePath="') > 0);
   assert.ok(cmd.indexOf('set "PSModulePath="') < cmd.indexOf("powershell -NoProfile"));
+});
+
+test("Node: wymagana wersja i wybór najnowszej kopii z runtime", () => {
+  assert.ok(satisfies(process.versions.node, requirement().min));
+  assert.ok(satisfies("22.1.0", "20.19") && !satisfies("20.18.0", "20.19"));
+  const root = mkdtempSync(join(tmpdir(), "xbpm-node-"));
+  assert.equal(ownNode(root, "20.0"), null);
+  const versions = { node: "18.0.0", "node-v22.9.0": "22.9.0", "node-v22.11.0": "22.11.0" };
+  for (const dir of Object.keys(versions)) put(join(root, "runtime", dir, "node.exe"), "");
+  const probe = (exe) => versions[exe.split(/[\\/]/).at(-2)];
+  assert.equal(ownNode(root, "20.0", { windows: true, probe }), join(root, "runtime", "node-v22.11.0", "node.exe"));
+  assert.equal(ownNode(root, "24.0", { windows: true, probe }), null);
+});
+
+test("Node: za stary pobiera nowszy, a nieudane pobranie daje czytelny błąd", async () => {
+  const required = { min: "22.0", download: "22" };
+  const current = { exe: "/stary/node", version: "20.1.0" };
+  assert.equal(await ensureNode(required, { current: { exe: "/ok/node", version: "22.1.0" } }), "/ok/node");
+  let downloaded = false;
+  const find = () => (downloaded ? "/nowy/node" : null);
+  const download = async () => ((downloaded = true), "/nowy/node");
+  assert.equal(await ensureNode(required, { current, find, download }), "/nowy/node");
+  const offline = async () => {
+    throw new Error("brak sieci");
+  };
+  await assert.rejects(ensureNode(required, { current, find: () => null, download: offline }), { code: "node_old", min: "22.0", current: "20.1.0" });
+});
+
+test("Node: pobranie sprawdza sumę i trafia do osobnego katalogu", async () => {
+  const { createHash } = await import("node:crypto");
+  const root = mkdtempSync(join(tmpdir(), "xbpm-dl-"));
+  const data = Buffer.from("archiwum");
+  const serve = (hash) => async (url) => {
+    const body = url.endsWith(".txt") ? Buffer.from(`${hash}  node-v22.11.0-linux-x64.tar.gz\n`) : data;
+    return { ok: true, arrayBuffer: async () => body };
+  };
+  const extract = (archive, dir) => put(join(dir, "node-v22.11.0-linux-x64", "bin", "node"), "program");
+  const options = { extract, platform: "linux", arch: "x64" };
+  await assert.rejects(downloadNode(root, "22", { ...options, fetcher: serve("0".repeat(64)) }), /SHA-256/);
+  const exe = await downloadNode(root, "22", { ...options, fetcher: serve(createHash("sha256").update(data).digest("hex")) });
+  assert.equal(exe, join(root, "runtime", "node-v22.11.0", "bin", "node"));
+  assert.equal(readFileSync(exe, "utf8"), "program");
+});
+
+test("Node: jego katalog na początku PATH, także gdy klucz to Path", () => {
+  const exe = join("nowy", "node");
+  assert.equal(withNodeOnPath({ Path: ["a", "nowy"].join(delimiter) }, exe).Path, ["nowy", "a"].join(delimiter));
+  assert.equal(withNodeOnPath({}, exe).PATH, "nowy");
 });

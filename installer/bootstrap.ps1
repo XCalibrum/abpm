@@ -7,6 +7,8 @@ $ProgressPreference = "SilentlyContinue"
 $root = Split-Path -Parent $PSScriptRoot
 $runtime = Join-Path $root "runtime"
 $downloads = Join-Path $runtime "download"
+$required = Get-Content -Raw (Join-Path $PSScriptRoot "node.json") | ConvertFrom-Json
+$minMajor, $minMinor = $required.min -split "\." | ForEach-Object { [int]$_ }
 $polish = (Get-UICulture).Name -like "pl*"
 $arm = ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") -or ($env:PROCESSOR_ARCHITEW6432 -eq "ARM64")
 
@@ -45,7 +47,7 @@ function Expand-Zip($zip, $target) {
 
 function Install-Node {
     $platform = if ($arm) { "win-arm64" } else { "win-x64" }
-    $base = "https://nodejs.org/dist/latest-v22.x/"
+    $base = "https://nodejs.org/dist/latest-v$($required.download).x/"
     $sums = Invoke-RestMethod -Uri ($base + "SHASUMS256.txt") -UseBasicParsing
     foreach ($line in ($sums -split "`n")) {
         if ($line -match "^([0-9a-f]{64})\s+(node-v[\d.]+-$platform\.zip)\s*$") { $hash = $Matches[1]; $name = $Matches[2]; break }
@@ -54,9 +56,22 @@ function Install-Node {
     $zip = Get-Verified ($base + $name) $hash
     $unpacked = Join-Path $downloads "node"
     Expand-Zip $zip $unpacked
-    $target = Join-Path $runtime "node"
+    # osobny katalog na wersję: starego node.exe może właśnie używać działająca aplikacja
+    $target = Join-Path $runtime ($name -replace "-$platform\.zip$", "")
     if (Test-Path $target) { Remove-Item -Recurse -Force $target }
     Move-Item (Join-Path $unpacked ($name -replace "\.zip$", "")) $target
+    return (Join-Path $target "node.exe")
+}
+
+# Node z katalogu aplikacji w wystarczającej wersji (najnowszy) albo $null
+function Find-OwnNode {
+    if (-not (Test-Path $runtime)) { return $null }
+    return Get-ChildItem $runtime -Directory |
+        Where-Object { $_.Name -eq "node" -or $_.Name -like "node-v*" } |
+        ForEach-Object { Join-Path $_.FullName "node.exe" } |
+        Where-Object { (Test-Path $_) -and (Test-Version $_ @("--version") $minMajor $minMinor) } |
+        Sort-Object { [version]((& $_ --version).TrimStart("v")) } -Descending |
+        Select-Object -First 1
 }
 
 function Find-OwnPython {
@@ -101,15 +116,14 @@ Say "Nie zamykaj tego okna, dopóki instalacja trwa." "Keep this window open whi
 
 try {
     Step 1 "Node.js" "Node.js"
-    $ownNode = Join-Path $runtime "node\node.exe"
-    if (Test-Path $ownNode) {
+    $ownNode = Find-OwnNode
+    if ($ownNode) {
         Say "gotowe (katalog aplikacji)" "ready (application folder)" "Green"
-    } elseif (Test-Version "node" @("--version") 20 0) {
+    } elseif (Test-Version "node" @("--version") $minMajor $minMinor) {
         Say "gotowe (zainstalowane w systemie)" "ready (installed on this computer)" "Green"
-        $ownNode = $null
     } else {
         Say "Pobieram wersję przenośną, około 30 MB..." "Downloading the portable version, about 30 MB..."
-        Install-Node
+        $ownNode = Install-Node
         Say "gotowe" "ready" "Green"
     }
 
@@ -146,7 +160,7 @@ try {
 
 Step 3 "Kreator instalacji otwiera się w przeglądarce" "The installation wizard opens in your browser"
 if ($ownNode) {
-    $env:Path = (Join-Path $runtime "node") + ";" + $env:Path
+    $env:Path = (Split-Path -Parent $ownNode) + ";" + $env:Path
     $node = $ownNode
 } else {
     $node = "node"

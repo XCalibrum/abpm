@@ -5,6 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readEnv } from "./lib/config.mjs";
+import { withNodeOnPath } from "./lib/node.mjs";
 import { PID_FILE } from "./lib/service.mjs";
 import { ROOT, venvPython } from "./lib/system.mjs";
 
@@ -13,7 +14,8 @@ if (!config.XBPM_MODE) {
   console.error("Brak xbpm.env. Najpierw uruchom instalator: node installer/install.mjs");
   process.exit(1);
 }
-const env = { ...process.env, ...config, PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" };
+// backend szuka "node" w PATH (autostart, aktualizacja), a przenośny po restarcie komputera w nim nie jest
+const env = withNodeOnPath({ ...process.env, ...config, PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" }, process.execPath);
 const bridgeOnly = config.XBPM_MODE === "bridge";
 const backend = join(ROOT, "backend");
 const frontend = join(ROOT, "frontend");

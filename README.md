@@ -30,6 +30,8 @@ is in preparation. The code is source-available. Third-party libraries: [`THIRD-
 - Nothing to install up front. If Node.js 20+ or Python 3.12+ is missing, the installer downloads portable
   versions into `runtime/` (no administrator rights, SHA-256 checksums verified). For development: Python 3.12+,
   Node.js 22, npm.
+- Updating an installed XBPM downloads a newer portable Node.js into `runtime/` when the new version needs it.
+  Node.js installed on the computer is left unchanged.
 - [Claude CLI](https://docs.claude.com/en/docs/claude-code) (Claude Code) logged in to your own account
   (`claude auth status`), needed to run agents with the Claude CLI executor. It is not bundled with XBPM.
   Claude Code requires a paid Claude.ai plan, **Pro or higher**. You log in with your own subscription.

@@ -49,20 +49,39 @@ get_verified() {
   [ "$(sha256 "$2")" = "$3" ] || { rm -f "$2"; fail "SHA-256 $1"; }
 }
 
-have_node() {
-  command -v node >/dev/null 2>&1 && node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)'
+node_setting() { sed -n "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"\([0-9.]*\)\".*/\1/p" "$root/installer/node.json"; }
+node_min=$(node_setting min)
+node_line=$(node_setting download)
+
+# czy program $1 to Node w wystarczającej wersji
+node_ok() {
+  "$1" -e 'const [a, b] = process.versions.node.split(".").map(Number); const [x, y = 0] = process.argv[1].split(".").map(Number); process.exit(a > x || (a === x && b >= y) ? 0 : 1)' "$node_min" 2>/dev/null
+}
+
+have_node() { command -v node >/dev/null 2>&1 && node_ok node; }
+
+# Node z katalogu aplikacji w wystarczającej wersji (najnowszy katalog wygrywa)
+own_node() {
+  # sortowanie po numerach: node-v22.11.0 przed node-v22.9.0
+  for name in $(ls -1 "$runtime" 2>/dev/null | grep '^node-v' | sort -t. -k1.7,1nr -k2,2nr -k3,3nr) node; do
+    if [ -x "$runtime/$name/bin/node" ] && node_ok "$runtime/$name/bin/node"; then echo "$runtime/$name/bin/node"; return 0; fi
+  done
+  return 1
 }
 
 install_node() {
-  base="https://nodejs.org/dist/latest-v22.x"
+  base="https://nodejs.org/dist/latest-v$node_line.x"
   line=$(fetch "$base/SHASUMS256.txt" | grep -E "  node-v[0-9.]+-$os-$arch\.tar\.gz\$" | head -n 1) || true
   [ -n "$line" ] || fail "Node.js $os-$arch"
   hash=${line%% *}
   name=${line##* }
   get_verified "$base/$name" "$downloads/$name" "$hash"
   tar -xzf "$downloads/$name" -C "$downloads"
-  rm -rf "$runtime/node"
-  mv "$downloads/${name%.tar.gz}" "$runtime/node"
+  # osobny katalog na wersję: starego Node może właśnie używać działająca aplikacja
+  version=${name%-$os-$arch.tar.gz}
+  rm -rf "$runtime/$version"
+  mv "$downloads/${name%.tar.gz}" "$runtime/$version"
+  node="$runtime/$version/bin/node"
 }
 
 # Python z katalogu aplikacji (najnowszy katalog wygrywa)
@@ -103,8 +122,7 @@ printf '  %s└─────────────────────�
 say "Nie zamykaj tego okna, dopóki instalacja trwa." "Keep this window open while the installation runs." "$yellow"
 
 step 1 "Node.js" "Node.js"
-node="$runtime/node/bin/node"
-if [ -x "$node" ]; then
+if node=$(own_node); then
   say "gotowe (katalog aplikacji)" "ready (application folder)" "$green"
 elif have_node; then
   node=node
@@ -135,5 +153,5 @@ rm -rf "$downloads"
 export XBPM_PYTHON="$python"
 
 step 3 "Kreator instalacji otwiera się w przeglądarce" "The installation wizard opens in your browser"
-[ "$node" = node ] || export PATH="$runtime/node/bin:$PATH"
+[ "$node" = node ] || export PATH="$(dirname "$node"):$PATH"
 exec "$node" "$root/installer/install.mjs" "$@"

@@ -29,6 +29,8 @@ Kod jest jawny (source-available). Biblioteki firm trzecich: [`THIRD-PARTY-NOTIC
 
 - Do instalacji nic. Gdy brakuje Node.js 20+ albo Pythona 3.12+, instalator pobiera ich wersje przenośne do
   katalogu `runtime/` (bez uprawnień administratora, z kontrolą sum SHA-256). Do pracy nad kodem: Python 3.12+, Node.js 22, npm.
+- Gdy nowa wersja wymaga nowszego Node.js, aktualizacja zainstalowanego XBPM sama pobiera wersję przenośną do
+  `runtime/`. Node.js zainstalowany na komputerze zostaje bez zmian.
 - [Claude CLI](https://docs.claude.com/en/docs/claude-code) (Claude Code) zalogowane na Twoje konto
   (`claude auth status`), potrzebne do uruchamiania agentów wykonawcy Claude CLI. Nie jest dołączane do XBPM.
   Claude Code wymaga płatnego planu Claude.ai, **minimum Pro**. Logujesz się na własnej subskrypcji.

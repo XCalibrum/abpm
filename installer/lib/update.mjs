@@ -7,6 +7,7 @@ import { closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFi
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { readEnv } from "./config.mjs";
+import { ensureNode, requirement, withNodeOnPath } from "./node.mjs";
 import * as service from "./service.mjs";
 import { ROOT, capture, findPython, healthy } from "./system.mjs";
 
@@ -115,9 +116,9 @@ export function bundleProblem(source, python = findPython()) {
   return fits ? null : "bundle_mismatch";
 }
 
-const childInstall = () =>
+const childInstall = (node) =>
   new Promise((done) => {
-    const child = spawn(process.execPath, [join(ROOT, "installer", "install.mjs"), "--yes", "--cli"], { cwd: ROOT, stdio: "inherit", windowsHide: true });
+    const child = spawn(node, [join(ROOT, "installer", "install.mjs"), "--yes", "--cli"], { cwd: ROOT, env: withNodeOnPath(process.env, node), stdio: "inherit", windowsHide: true });
     child.on("close", (code) => done(code === 0));
     child.on("error", () => done(false));
   });
@@ -144,6 +145,9 @@ export async function runUpdate({ from, say }) {
     const problem = bundleProblem(source);
     if (problem) throw Object.assign(new Error(archive), { code: problem });
     if (!existsSync(join(source, "offline", "manifest.json")) && !(await online())) throw Object.assign(new Error(archive), { code: "needs_internet" });
+    // nowsze wydanie może wymagać nowszego Node: pobieramy go, zanim zatrzymamy działającą aplikację
+    const required = requirement(source);
+    const node = await ensureNode(required, { onDownload: () => say("node.download", { min: required.min, current: process.versions.node }) });
 
     const dataDir = env.ABPM_DATA_DIR || join(ROOT, "backend", "var");
     const dest = join(dataDir, "backups", stamp());
@@ -155,7 +159,7 @@ export async function runUpdate({ from, say }) {
 
     say("update.replace");
     replaceCode(ROOT, source);
-    if (await childInstall()) {
+    if (await childInstall(node)) {
       say("update.done", { dir: dest });
       return 0;
     }
@@ -167,7 +171,7 @@ export async function runUpdate({ from, say }) {
     say(back ? "update.rolled_back" : "update.rollback_failed", { dir: dest });
     return 1;
   } catch (error) {
-    say(`update.error.${error.code ?? "other"}`, { detail: error.message });
+    say(`update.error.${error.code ?? "other"}`, { detail: error.message, min: error.min, current: error.current });
     return 1;
   } finally {
     rmSync(work, { recursive: true, force: true });

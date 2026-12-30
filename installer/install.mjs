@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 // Instalator XBPM: kreator w przeglądarce (domyślnie) albo w terminalu, oraz zarządzanie instalacją.
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { runCli } from "./cli.mjs";
 import { defaults, readEnv } from "./lib/config.mjs";
+import { ensureNode, requirement, withNodeOnPath } from "./lib/node.mjs";
 import * as service from "./lib/service.mjs";
 import { removeShortcuts } from "./lib/shortcut.mjs";
-import { MAC, WINDOWS, offlineBundle, versionAtLeast } from "./lib/system.mjs";
+import { MAC, WINDOWS, offlineBundle } from "./lib/system.mjs";
 import { detectLang, translator } from "./lib/texts.mjs";
 import { detach, runUpdate } from "./lib/update.mjs";
 import { runWeb } from "./web.mjs";
@@ -29,10 +32,6 @@ const flags = ["web", "cli", "no-open", "yes", "bridge", "no-autostart", "no-sho
 const values = ["mode", "access", "port", "public-url", "data-dir", "database-url", "bridge-port", "bridge-url", "bridge-target", "lang", "from"];
 
 async function main() {
-  if (!versionAtLeast(process.versions.node, 20)) {
-    console.error(`Node.js 20+ (${process.versions.node})`);
-    return 1;
-  }
   const { values: args } = parseArgs({
     options: Object.fromEntries([...flags.map((f) => [f, { type: "boolean" }]), ...values.map((v) => [v, { type: "string" }])]),
   });
@@ -43,6 +42,23 @@ async function main() {
   const lang = args.lang === "en" || args.lang === "pl" ? args.lang : detectLang();
   const t = translator(lang);
   const existing = readEnv();
+
+  // za stary Node: doinstaluj przenośny i uruchom ten sam instalator na nim (polecenia zarządzania działają bez tego)
+  if (!(args.status || args.stop || args.uninstall)) {
+    const required = requirement();
+    let node;
+    try {
+      node = await ensureNode(required, { onDownload: () => console.log(t("node.download", { min: required.min, current: process.versions.node })) });
+    } catch (error) {
+      if (error.code !== "node_old") throw error;
+      console.error(t("node.failed", { min: error.min, current: error.current, detail: error.message }));
+      return 1;
+    }
+    if (node !== process.execPath) {
+      const argv = [fileURLToPath(import.meta.url), ...process.argv.slice(2)];
+      return spawnSync(node, argv, { stdio: "inherit", env: withNodeOnPath(process.env, node), windowsHide: true }).status ?? 1;
+    }
+  }
 
   if (args.update) {
     if (!args.from) {

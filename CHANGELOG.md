@@ -3,6 +3,14 @@
 Wersje według [SemVer](https://semver.org). Do wydania 1.0 wersje `0.x` mogą zmieniać zachowanie bez
 zgodności wstecz. Szczegóły modułów są w ich plikach `CHANGELOG.md`.
 
+## 0.7.3 (2026-12-30)
+
+- Czat z agentem jest też przy zadaniach oceny i zapoznania się: agent czyta i wyjaśnia, a decyzję podejmuje człowiek.
+- Edytor strony ma tę samą ośmiornicę co inne ekrany.
+- Pole „Asystent zadania” zniknęło z kroku procesu, agenta do pomocy wybiera się w czacie.
+- Listy poświadczeń i usług wyzwalających wczytują się także wtedy, gdy któregoś sekretu nie da się odszyfrować.
+- Dziennik pokazuje nazwę dodatku zamiast technicznego oznaczenia, a pusta strona mówi, że nie ma elementów.
+
 ## 0.7.2 (2026-12-30)
 
 - Dane spoza firmy nigdy nie są poleceniem. Przebieg, który czytał pocztę, formularz albo stronę WWW, niczego sam nie usuwa: w procesie właściciel procesu dostaje zadanie „Usunąć?” i proces czeka, w rozmowie decyzja czeka na ekranie obcych danych w Przebiegach. Działa niezależnie od bariery.

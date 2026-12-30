@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.26.0 (2026-12-30)
+- `immunity.barrier` domyślnie `warn`: bariera na obce dane zapisuje, co by zatrzymała, i nie blokuje.
+
 ## 0.25.0 (2026-12-30)
 - `ui.look` przyjmuje `penguins`.
 

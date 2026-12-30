@@ -314,7 +314,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(LIBRARY_MAX_FILE_MB, "int", 25, minimum=1, maximum=1024),
         SettingDef(LIBRARY_RETENTION_DAYS, "int", 365, minimum=0, maximum=3650),
         SettingDef(REPAIR_ENABLED, "bool", True),
-        SettingDef(IMMUNITY_BARRIER, "choice", "off", choices=BARRIER_MODES),
+        SettingDef(IMMUNITY_BARRIER, "choice", "warn", choices=BARRIER_MODES),
         SettingDef(DOCTOR_AFTER_RUNS, "int", 10, minimum=0, maximum=1000),
         SettingDef(TWIN_ENABLED, "bool", False, advanced=True),
         SettingDef(COMPILER_ENABLED, "bool", False),

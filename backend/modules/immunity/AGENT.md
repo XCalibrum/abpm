@@ -6,7 +6,7 @@
 
 ## (a) Cel
 Pokazać, w których procesach wartość spoza firmy steruje narzędziem: które wywołanie, który argument, skąd wartość.
-Etap 1 obserwuje. Etap 2 to bariera na argumentach sterujących: `immunity.barrier` = `off` (domyślnie), `warn`, `block`.
+Etap 1 obserwuje. Etap 2 to bariera na argumentach sterujących: `immunity.barrier` = `off`, `warn` (domyślnie od 2026-12-30), `block`.
 
 ## (b) Kontrakt
 - **provides:** `Watch` (port `services.ToolWatch`), `report`, `for_process_run`, `for_agent_run`, encje `TaintFinding` i `TaintHold`,

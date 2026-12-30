@@ -71,6 +71,15 @@ CATALOG: dict[str, dict[str, Any]] = {
         "url": "https://github.com/XCalibrum/xbpm-voice/releases/latest/download/xbpm-voice.zip",
         "homepage": "https://github.com/XCalibrum/xbpm-voice",
     },
+    "talker": {
+        "name": "Talker",
+        "description": {
+            "pl": "Rozmowy głosowe z agentem na stronie z linku. Głos i rozpoznawanie mowy na serwerze XBPM.",
+            "en": "Voice conversations with an agent on a page from a link. Speech stays on the XBPM server.",
+        },
+        "url": "https://github.com/XCalibrum/xbpm-talker/releases/latest/download/xbpm-talker.zip",
+        "homepage": "https://github.com/XCalibrum/xbpm-talker",
+    },
     "pilot": {
         "name": "Pilot",
         "description": {

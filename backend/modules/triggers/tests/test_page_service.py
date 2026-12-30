@@ -52,6 +52,9 @@ async def test_only_page_editors_who_own_the_service_manage_the_link(client, con
     base = f"/api/trigger-services/{sid}"
     assert (await _new(client, page, "Druga")).status_code == 409
     token = await _enable(client, page)
+    # ikonę zmienia edytor stron, choć nie ma uprawnień do usług
+    png = {"icon": ("a.png", b"\x89PNG\r\n\x1a\n" + b"0" * 16, "image/png")}
+    assert (await client.put(f"/api/icons/trigger/{sid}", files=png)).status_code == 200
     listed = (await client.get("/api/trigger-services")).json()["items"]
     assert [(i["id"], i["enabled"], i["page"]["name"]) for i in listed] == [(sid, True, "Oferta")]
     # bez uprawnień do usług nie zakłada innych rodzajów

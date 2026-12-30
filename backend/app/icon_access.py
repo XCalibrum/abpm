@@ -10,8 +10,13 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Forbidden, NotFound
-from modules import builder, objects, pages, sharing
-from modules.identity import Principal, access
+from modules import builder, objects, pages, sharing, triggers
+from modules.identity import Permission, Principal, access
+
+
+async def _page_service(s: AsyncSession, service_id: str) -> bool:
+    found = await s.get(triggers.TriggerService, service_id)
+    return found is not None and found.kind == "page"
 
 
 async def guard(s: AsyncSession, actor: Principal, kind: str, element_id: str) -> None:
@@ -22,6 +27,8 @@ async def guard(s: AsyncSession, actor: Principal, kind: str, element_id: str) -
     perm = builder.ICON_PERMS.get(kind)
     if perm is None:
         raise NotFound("rodzaj elementu", kind)
+    if kind == "trigger" and await _page_service(s, element_id):
+        perm = Permission.OBJECT_MANAGE  # usługę „Strona” prowadzi edytor stron
     if not actor.can(perm):
         raise Forbidden()
     if access.is_admin(actor):

@@ -42,7 +42,9 @@ describe("Strony: link publiczny", () => {
       "PUT /trigger-services/s1/public": () => ({ json: state({ enabled: true, path: "/public/page/abc", origins: ["https://firma.pl"] }) }),
     });
     renderApp(<App />, { route: "/config/triggers/s1" });
-    await user.click(await screen.findByRole("switch", { name: "Strona dostępna pod linkiem publicznym" }));
+    await user.click(await screen.findByRole("switch", { name: "Włączona" }));
+    expect(screen.getByRole("group", { name: /Ikona/ })).toBeInTheDocument();
+    for (const section of ["Podstawowe informacje", "Konfiguracja"]) expect(screen.getByRole("region", { name: section })).toBeInTheDocument();
     expect(screen.getByText("Czat z agentem nie jest dostępny publicznie.", { exact: false })).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Gość może zmieniać wskazany rekord: Terminy" }));
     // adresy to lista: dodanie w oknie z jednym polem, usunięcie pojedynczego

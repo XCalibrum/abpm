@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.27.0 (2026-12-30)
+- Usługa „Strona” ma ikonę oraz sekcje „Podstawowe informacje” i „Konfiguracja”. Zamiast przełącznika „Strona dostępna pod linkiem publicznym” jest „Włączona” w pierwszym wierszu.
+
 ## 0.26.1 (2026-12-29)
 - Lista stron i urządzeń zgłasza stan czatowi na ekranie (`useAssistantList`).
 

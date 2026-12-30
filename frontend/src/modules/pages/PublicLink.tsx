@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-/** Usługa „Strona” (`/config/triggers/:serviceId`): link publiczny, zgoda na to, co widzi i robi gość, lista adresów
+/** Usługa „Strona” (`/config/triggers/:serviceId`): „Włączona” (link publiczny działa), zgoda na to, co widzi i robi gość, lista adresów
  *  ramki, paczka i urządzenia. Do edytora stron prowadzi tylko odnośnik. */
-import { Copy, ExternalLink, Plus, RefreshCw, Tablet, Trash2, X } from "lucide-react";
+import { Copy, ExternalLink, Globe, Plus, RefreshCw, Tablet, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, LinkButton, Modal, ProgressIndicator, Segmented, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, IconField, InputField, LinkButton, Modal, ProgressIndicator, Segmented, Switch, TileIcon } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { PackageCard } from "./PackageCard";
@@ -289,116 +289,126 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
         </Button>
       }
     >
-      <InputField label={t("trigger.name")} value={name} onChange={setName} required />
-      {!state && !errors.length && <ProgressIndicator active step={t("pages.loading")} />}
-      {saved && <p role="status" className="text-sm text-success">{t("pages.public.saved")}</p>}
       {state && root && (
-        <>
-          <p className="break-words text-sm">
-            {t("trigger.kind.page")}:
-            <LinkButton to={`/config/pages/${service.page_id}`} variant="ghost">
-              {root.name}
-            </LinkButton>
-          </p>
-          {staleCount(state) > 0 && <Alert>{t("pages.public.stale", { count: staleCount(state) })}</Alert>}
-          <Card title={t("pages.public.link_section")} collapseKey="page.public.link">
-            <div className="space-y-3">
-              {!root.published && <Alert>{t("pages.public.unpublished")}</Alert>}
-              <Switch checked={enabled} onChange={setEnabled} label={t("pages.public.enabled")} />
-              <Segmented label={t("pages.public.access")} value={access} onChange={setAccess} options={(["open", "login", "guest"] as const).map((v) => ({ value: v, label: t(`pages.public.access.${v}`) }))} />
-              {access === "guest" &&
-                (state.guest_required ? (
-                  <LinkButton to={`/config/triggers/${service.id}/guests`}>{t("trigger.guests")}</LinkButton>
-                ) : (
-                  <p className="text-xs text-muted">{t("trigger.guests.after_save")}</p>
-                ))}
-              {state.bridge && <Switch checked={external} onChange={setExternal} label={t("pages.public.external")} info={t("pages.public.external_hint")} />}
-              {url && state.enabled && (
-                <>
-                  <CopyRow label={t("pages.public.url")} value={url} />
-                  <div className="flex flex-wrap gap-2">
-                    <a href={url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 text-sm">
-                      <ExternalLink size={14} aria-hidden />
-                      {t("pages.public.open")}
-                    </a>
-                    <Button variant="ghost" onClick={() => setAsking("rotate")}>
-                      <RefreshCw size={14} aria-hidden />
-                      {t("pages.public.rotate")}
-                    </Button>
-                  </div>
-                </>
-              )}
-            </div>
-          </Card>
-          {state.pages.map((p, i) => (
-            <Card key={p.id} title={t(i === 0 ? "pages.public.page" : "pages.public.subpage", { name: p.name })} collapseKey={`page.public.p.${p.id}`}>
-              <div className="space-y-3">
-                {i > 0 && <Switch checked={!!choice.pages[p.id]} onChange={(on) => setChoice((c) => ({ ...c, pages: { ...c.pages, [p.id]: on } }))} label={t("pages.public.include")} ariaLabel={`${t("pages.public.include")}: ${p.name}`} />}
-                {!p.published && <p className="text-sm text-muted">{t("pages.public.unpublished")}</p>}
-                {choice.pages[p.id] && (
-                  <ul className="divide-y divide-border">
-                    {p.components.map((c) => {
-                      const key = `${p.id}/${c.id}`;
-                      return (
-                        <li key={c.id} className="space-y-1.5 py-2">
-                          <p className="break-words text-sm font-semibold">
-                            {label(c)}
-                            {c.object && <span className="font-normal text-muted"> ({c.object})</span>}
-                          </p>
-                          {c.blocked ? (
-                            <p className="text-sm text-muted">
-                              {t("pages.public.hidden")} {c.blocked}
+        // jak w pozostałych usługach: „Włączona” w pierwszym wierszu, włączona usługa to działający link
+        <div className="flex">
+          <div className="flex !min-w-0 !flex-none items-center rounded-lg border border-border px-3 py-2">
+            <Switch checked={enabled} onChange={setEnabled} label={t("trigger.enabled")} />
+          </div>
+        </div>
+      )}
+      {saved && <p role="status" className="text-sm text-success">{t("pages.public.saved")}</p>}
+      <Card title={t("trigger.section.basics")} collapseKey="trigger.sections.basics">
+        <div className="space-y-3">
+          <InputField label={t("trigger.name")} value={name} onChange={setName} required />
+          <IconField owner={{ kind: "trigger", id: service.id }} fallback={<TileIcon icon={Globe} />} />
+        </div>
+      </Card>
+      {!state && !errors.length && <ProgressIndicator active step={t("pages.loading")} />}
+      {state && root && (
+        <Card title={t("trigger.section.config")} collapseKey="trigger.sections.config">
+          <div className="space-y-3">
+            <p className="break-words text-sm">
+              {t("trigger.kind.page")}:
+              <LinkButton to={`/config/pages/${service.page_id}`} variant="ghost">
+                {root.name}
+              </LinkButton>
+            </p>
+            {staleCount(state) > 0 && <Alert>{t("pages.public.stale", { count: staleCount(state) })}</Alert>}
+            {!root.published && <Alert>{t("pages.public.unpublished")}</Alert>}
+            <Segmented label={t("pages.public.access")} value={access} onChange={setAccess} options={(["open", "login", "guest"] as const).map((v) => ({ value: v, label: t(`pages.public.access.${v}`) }))} />
+            {access === "guest" &&
+              (state.guest_required ? (
+                <LinkButton to={`/config/triggers/${service.id}/guests`}>{t("trigger.guests")}</LinkButton>
+              ) : (
+                <p className="text-xs text-muted">{t("trigger.guests.after_save")}</p>
+              ))}
+            {state.bridge && <Switch checked={external} onChange={setExternal} label={t("pages.public.external")} info={t("pages.public.external_hint")} />}
+            {url && state.enabled && (
+              <>
+                <CopyRow label={t("pages.public.url")} value={url} />
+                <div className="flex flex-wrap gap-2">
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 text-sm">
+                    <ExternalLink size={14} aria-hidden />
+                    {t("pages.public.open")}
+                  </a>
+                  <Button variant="ghost" onClick={() => setAsking("rotate")}>
+                    <RefreshCw size={14} aria-hidden />
+                    {t("pages.public.rotate")}
+                  </Button>
+                </div>
+              </>
+            )}
+            {state.pages.map((p, i) => (
+              <Card key={p.id} title={t(i === 0 ? "pages.public.page" : "pages.public.subpage", { name: p.name })} collapseKey={`page.public.p.${p.id}`}>
+                <div className="space-y-3">
+                  {i > 0 && <Switch checked={!!choice.pages[p.id]} onChange={(on) => setChoice((c) => ({ ...c, pages: { ...c.pages, [p.id]: on } }))} label={t("pages.public.include")} ariaLabel={`${t("pages.public.include")}: ${p.name}`} />}
+                  {!p.published && <p className="text-sm text-muted">{t("pages.public.unpublished")}</p>}
+                  {choice.pages[p.id] && (
+                    <ul className="divide-y divide-border">
+                      {p.components.map((c) => {
+                        const key = `${p.id}/${c.id}`;
+                        return (
+                          <li key={c.id} className="space-y-1.5 py-2">
+                            <p className="break-words text-sm font-semibold">
+                              {label(c)}
+                              {c.object && <span className="font-normal text-muted"> ({c.object})</span>}
                             </p>
-                          ) : c.static ? (
-                            <>
-                              {!!state.path && !c.on && <p className="text-sm text-warning">{t("pages.public.static_new")}</p>}
-                              <p className="text-sm text-muted">{t("pages.public.static")}</p>
-                            </>
-                          ) : (
-                            <>
-                              {c.changed && <p className="text-sm text-warning">{t("pages.public.changed")}</p>}
-                              <Switch checked={!!choice.shown[key]} onChange={(on) => setChoice((x) => ({ ...x, shown: { ...x.shown, [key]: on } }))} label={t("pages.public.show")} ariaLabel={`${t("pages.public.show")}: ${label(c)}`} />
-                              <p className="break-words text-xs text-muted">{t("pages.public.sees", { fields: c.sees.join(", ") })}</p>
-                              {c.dropped.length > 0 && <p className="break-words text-xs text-muted">{t("pages.public.dropped", { fields: c.dropped.join(", ") })}</p>}
-                              {choice.shown[key] && c.actions.map((a) => <Switch key={a} checked={(choice.actions[key] ?? []).includes(a)} onChange={(on) => toggleAction(key, a, on)} label={t(`pages.public.can_${a}`)} ariaLabel={`${t(`pages.public.can_${a}`)}: ${label(c)}`} />)}
-                            </>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                            {c.blocked ? (
+                              <p className="text-sm text-muted">
+                                {t("pages.public.hidden")} {c.blocked}
+                              </p>
+                            ) : c.static ? (
+                              <>
+                                {!!state.path && !c.on && <p className="text-sm text-warning">{t("pages.public.static_new")}</p>}
+                                <p className="text-sm text-muted">{t("pages.public.static")}</p>
+                              </>
+                            ) : (
+                              <>
+                                {c.changed && <p className="text-sm text-warning">{t("pages.public.changed")}</p>}
+                                <Switch checked={!!choice.shown[key]} onChange={(on) => setChoice((x) => ({ ...x, shown: { ...x.shown, [key]: on } }))} label={t("pages.public.show")} ariaLabel={`${t("pages.public.show")}: ${label(c)}`} />
+                                <p className="break-words text-xs text-muted">{t("pages.public.sees", { fields: c.sees.join(", ") })}</p>
+                                {c.dropped.length > 0 && <p className="break-words text-xs text-muted">{t("pages.public.dropped", { fields: c.dropped.join(", ") })}</p>}
+                                {choice.shown[key] && c.actions.map((a) => <Switch key={a} checked={(choice.actions[key] ?? []).includes(a)} onChange={(on) => toggleAction(key, a, on)} label={t(`pages.public.can_${a}`)} ariaLabel={`${t(`pages.public.can_${a}`)}: ${label(c)}`} />)}
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </Card>
+            ))}
+            <Card title={t("pages.public.summary")} collapseKey="page.public.summary">
+              {summary.length ? (
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {summary.map((line, i) => (
+                    <li key={i} className="break-words">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted">{t("pages.public.sum_nothing")}</p>
+              )}
+            </Card>
+            <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
+              <div className="space-y-3">
+                <p className="text-sm text-muted">{t("pages.public.origins")}</p>
+                <Origins value={origins} onChange={setOrigins} />
+                {url && state.enabled && state.origins.length > 0 && <CopyRow label={t("pages.public.code")} value={embedCode(url, root.name)} />}
               </div>
             </Card>
-          ))}
-          <Card title={t("pages.public.summary")} collapseKey="page.public.summary">
-            {summary.length ? (
-              <ul className="list-disc space-y-1 pl-5 text-sm">
-                {summary.map((line, i) => (
-                  <li key={i} className="break-words">
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">{t("pages.public.sum_nothing")}</p>
-            )}
-          </Card>
-          <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
-            <div className="space-y-3">
-              <p className="text-sm text-muted">{t("pages.public.origins")}</p>
-              <Origins value={origins} onChange={setOrigins} />
-              {url && state.enabled && state.origins.length > 0 && <CopyRow label={t("pages.public.code")} value={embedCode(url, root.name)} />}
-            </div>
-          </Card>
-          <PackageCard key={state.path ?? ""} state={state} name={root.name} />
-          <Card title={t("pages.devices.list")} info={t("pages.devices.consent_info")} collapseKey="page.public.devices">
-            <LinkButton to={`/config/triggers/${service.id}/devices`} variant="ghost">
-              <Tablet size={14} aria-hidden />
-              {t("pages.devices.button")}
-            </LinkButton>
-          </Card>
-        </>
+            <PackageCard key={state.path ?? ""} state={state} name={root.name} />
+            <Card title={t("pages.devices.list")} info={t("pages.devices.consent_info")} collapseKey="page.public.devices">
+              <LinkButton to={`/config/triggers/${service.id}/devices`} variant="ghost">
+                <Tablet size={14} aria-hidden />
+                {t("pages.devices.button")}
+              </LinkButton>
+            </Card>
+          </div>
+        </Card>
       )}
       <ConfirmDialog open={asking === "save"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.confirm_title")} message={`${t(access === "login" ? "pages.public.confirm_login" : access === "guest" ? "pages.public.confirm_guest" : "pages.public.confirm")} ${summary.length ? summary.join(" ") : t("pages.public.sum_nothing")}`} confirmLabel={t("pages.public.confirm_ok")} onConfirm={save} />
       <ConfirmDialog open={asking === "rotate"} onOpenChange={(o) => !o && setAsking(null)} title={t("pages.public.rotate")} message={t("pages.public.rotate_confirm")} confirmLabel={t("pages.public.rotate")} onConfirm={() => run(() => api<Publication>(`${base}/public/rotate`, { method: "POST" }))} />

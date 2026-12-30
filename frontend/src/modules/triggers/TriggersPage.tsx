@@ -426,10 +426,11 @@ export function TriggerFormPage() {
     }
   };
   const field = (path: string) => issues.find((i) => i.path === path)?.message;
-  /** Usługi mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Bez nich zostają usługi z dodatków i „Strona”. */
+  /** Usługi mają ustawienia w sekcjach (podstawowe informacje, konfiguracja). Bez nich zostają usługi z dodatków,
+   *  zapisaną „Stronę” prowadzi osobny ekran z tymi samymi sekcjami. */
   const broker = kind === "rabbitmq" || kind === "kafka";
   const kindSection = (title: string, key: string, content: ReactNode) =>
-    broker || hasAddress(kind) || scheduled(kind) || isForm(kind) ? (
+    broker || hasAddress(kind) || scheduled(kind) || isForm(kind) || kind === "page" ? (
       <Card title={title} collapseKey={`trigger.sections.${key}`}>
         {content}
       </Card>
@@ -611,7 +612,7 @@ export function TriggerFormPage() {
             }
           />
         )}
-        {kind === "page" && !editing && <PickerChoiceField label={t("trigger.kind.page")} source={PAGE_SOURCE} value={pageId || null} onChange={setPageId} modalOnly />}
+        {kind === "page" && !editing && kindSection(t("trigger.section.config"), "config", <PickerChoiceField label={t("trigger.kind.page")} source={PAGE_SOURCE} value={pageId || null} onChange={setPageId} modalOnly />)}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
         {scheduled(kind) && kindSection(t("trigger.section.config"), "config", <>
           <CronField value={cron} onChange={setCron} error={field("config.cron")} />

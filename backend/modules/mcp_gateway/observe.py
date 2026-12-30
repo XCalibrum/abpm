@@ -7,6 +7,7 @@ wstrzymuje wywołanie z obcą wartością w argumencie sterującym, a błąd spr
 
 from __future__ import annotations
 
+import functools
 import logging
 from typing import TYPE_CHECKING, Any
 
@@ -37,11 +38,25 @@ async def before(ctx: Context, tool: ToolInfo | BuiltinTool, args: dict[str, Any
     watch, run_id = ctx.services.watch, ctx.grant.run_id
     if watch is None or run_id is None:
         return ""
+    # usuwanie i komendy przy obcej treści są wstrzymywane także bez bariery, więc ich błąd sprawdzenia zatrzymuje
+    strict = not isinstance(tool, ToolInfo) and (
+        tool.destructive or tool.name.startswith(COMMAND_PREFIX)
+    )
     try:
+        request: dict[str, Any] | None = None
+        describe = None
         if isinstance(tool, ToolInfo):
             svc = await services.get(ctx.session, tool.ref.service_id)
             op = services.operations_of(svc)[tool.ref.operation]
             shape = services.operation_shape(svc, tool.ref.operation, op)
+            strict = shape.destructive
+            if shape.destructive:
+                request = {
+                    "via": "service",
+                    "name": tool.ref.operation,
+                    "service_id": svc.id,
+                    "args": args,
+                }
         else:
             shape = services.ToolShape(
                 name=tool.name,
@@ -50,11 +65,22 @@ async def before(ctx: Context, tool: ToolInfo | BuiltinTool, args: dict[str, Any
                 read_only=tool.read_only,
                 runs_command=tool.name.startswith(COMMAND_PREFIX),
                 all_control=tool.name.startswith(BUILDER_PREFIX) and not tool.read_only,
+                destructive=tool.destructive,
             )
-        gate = await watch.gate_agent(run_id, shape, args)
+            if tool.destructive:
+                request = {
+                    "via": "builtin",
+                    "name": tool.name,
+                    "args": args,
+                    "builtins": sorted(ctx.grant.builtins),
+                    "agent_id": ctx.grant.agent_id,
+                }
+                if (found := tool.describe) is not None:
+                    describe = functools.partial(found, ctx.grant, args)
+        gate = await watch.gate_agent(run_id, shape, args, request=request, describe=describe)
     except Exception:
         log.warning("Bariera: pominięte %s", tool.name, exc_info=True)
-        return UNCHECKED if await _blocking(watch) else ""
+        return UNCHECKED if strict or await _blocking(watch) else ""
     return "" if gate.ok else gate.message
 
 

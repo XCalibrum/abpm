@@ -519,6 +519,10 @@ async def complete(
         if decision == "reject" and not text and not task.final:
             raise _invalid("Napisz, co poprawić — agent dostanie Twoje uwagi.", "text")
         response = {"decision": decision, "text": text, "by": actor.user_id}
+        # zgoda na usunięcie wymaga praw decydującego (sprawdza je moduł immunity)
+        check = VALIDATORS.get("deletion")
+        if (task.prefill or {}).get("deletion") and decision == "approve" and check is not None:
+            await check(s, task, actor, response)
     elif task.kind in REPAIR_KINDS:
         response = _repair_response(task, decision, text, values or {})
         response["by"] = actor.user_id
@@ -672,6 +676,8 @@ def to_dict(task: HumanTask) -> dict[str, Any]:
         "undecided": task.undecided if task.kind in ("manual", "review", "repair") else None,
         "final": task.final,
         "assignees": task.assignees or None,
+        #: decyzja „usuń” albo „anuluj” przebiegu z obcą treścią (A46)
+        "deletion": bool((task.prefill or {}).get("deletion")),
         "allow_reject": task.allow_reject,
         "notify": task.notify,
         "assistant": (

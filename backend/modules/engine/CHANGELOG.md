@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.64.0 (2026-12-30)
+- Przebieg z obcą treścią nie usuwa sam: krok „Wywołaj usługę” z operacją DELETE i prośby agentów o usunięcie dają zadanie właściciela procesu („Usuń” albo „Anuluj”, bez terminu), przebieg czeka i wznawia się po decyzji.
+
 ## 0.63.0 — 2026-12-29
 - Oś czasu przebiegu podaje przy kroku model i wykonawcę, którzy go zrobili (`model`, `runtime`).
 

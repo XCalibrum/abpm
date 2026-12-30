@@ -15,7 +15,15 @@ from __future__ import annotations
 
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from app.core.filter_expr import FilterGroup, Op
 from modules.agents import ToolScope
@@ -507,6 +515,21 @@ class ProcessSpec(_Strict):
     channels: list[Channel] = Field(default_factory=list, max_length=len(CHANNEL_KINDS))
     #: punkty kontrolne (linie poziome między krokami)
     checkpoints: list[Checkpoint] = Field(default_factory=list, max_length=MAX_CHECKPOINTS)
+    #: A46: agenci tego procesu mogą używać powłoki i komend lokalnych także po przeczytaniu danych spoza firmy.
+    #: Domyślnie nie. Włącza tylko człowiek (``service.create`` i ``service.update`` z ``allow_shell``)
+    foreign_shell: bool = Field(
+        default=False,
+        description="Powłoka i komendy lokalne także po przeczytaniu danych spoza firmy. Włącza tylko człowiek w "
+        "edytorze procesu, narzędzia Budowniczego tego nie zrobią.",
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_off(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Wyłączone ustawienie nie trafia do zapisu, więc dotychczasowe definicje zostają bez zmian."""
+        data: dict[str, Any] = handler(self)
+        if not self.foreign_shell:
+            data.pop("foreign_shell", None)
+        return data
 
     def channel(self, kind: str) -> Channel | None:
         return next((c for c in self.channels if c.kind == kind), None)

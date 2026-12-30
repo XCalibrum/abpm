@@ -17,6 +17,7 @@ from app.core.errors import DomainError
 from modules import agents, identity, mcp_gateway, services, settings
 from modules.builder import session
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
+from modules.builder.targets import require_session
 
 MCP_PACKAGE_TOOLS = (
     "builder_list_mcp_packages",
@@ -277,6 +278,20 @@ def mcp_package_tools(
             await s.commit()
             return {"uninstalled": count, "slug": slug}
 
+    async def describe_uninstall(grant: mcp_gateway.Grant, args: dict[str, Any]) -> tuple[str, str]:
+        """Co zniknie przy odinstalowaniu (A46: przy obcej treści decyduje człowiek)."""
+        slug = _str(args, "slug")
+        async with sessionmaker() as s:
+            await actor_for(s, grant, _PERM)
+            await require_session(s, grant, "Odinstalowanie")
+            view = await mcp_gateway.get_package(s, slug)
+            server_ids = sorted(x["server_id"] for x in view["installed"])
+            if not server_ids:
+                raise DomainError("builder.not_found", "Ten pakiet nie jest zainstalowany.")
+            for server_id in server_ids:
+                await session.require_owned(s, grant, "mcp", server_id, link_for("mcp", server_id))
+            return f"pakiet MCP „{view.get('name') or slug}”", ",".join(server_ids)
+
     async def export_package(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         async with sessionmaker() as s:
             await actor_for(s, grant, _PERM)
@@ -441,6 +456,8 @@ def mcp_package_tools(
             ),
             input_schema=slug_only,
             handler=uninstall,
+            destructive=True,
+            describe=describe_uninstall,
         ),
         "builder_export_mcp_package": mcp_gateway.BuiltinTool(
             name="builder_export_mcp_package",

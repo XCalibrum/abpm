@@ -341,7 +341,8 @@ async def _create_item(
             agent = await agents.create_agent(s, actor, agents.AgentSpec.model_validate(body))
             return {"id": agent.id, "kind": kind, "name": agent.name}
         if kind == "process":
-            spec = processes.ProcessSpec.model_validate(body)
+            # import nie włącza powłoki przy danych spoza firmy (A46): robi to człowiek w edytorze
+            spec = processes.ProcessSpec.model_validate({**body, "foreign_shell": False})
             process = await processes.create_process(s, actor, spec)
             return {"id": process.id, "kind": kind, "name": process.name}
         if kind == "mcp":

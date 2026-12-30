@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.19.1 (2026-12-30)
+- Port `ToolWatch`: usuwanie i powłoka przy obcej treści.
+
 ## 0.19.0
 - `ServiceGateway.addon_mcp`: serwery MCP obsługiwane przez dodatki. Formularz serwera MCP z dodatku pokazuje narzędzia i użycie, a zmiany odsyła do dodatku.
 

@@ -62,4 +62,21 @@ describe("obce wartości sterujące narzędziem", () => {
     await userEvent.setup().click(within(first!).getByRole("button", { name: "Zezwól" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ approve: true }));
   });
+
+  it("prośba o usunięcie ma „Usuń” i „Anuluj” i pokazuje, co się stało", async () => {
+    const hold = { id: "h3", kind: "delete", status: "pending", process_run_id: null, step_id: null, task_id: null, service_name: "", title: "skill „Raporty”", arguments: [{ argument: "rzecz", value: "skill „Raporty”", sources: [] }], created_at: "2026-12-30T10:00:00Z" };
+    let done = false;
+    const calls = mockApi({
+      ...ME,
+      "GET /immunity/report": () => ({ json: { items: [], total: 0, days: 30 } }),
+      "GET /immunity/holds": () => ({ json: done ? { items: [], total: 0 } : { items: [hold], total: 1 } }),
+      "POST /immunity/holds/h3": () => ((done = true), { json: { ...hold, status: "done", outcome: "Usunięte." } }),
+    });
+    renderApp(<App />, { route: "/runs/foreign" });
+    const list = await screen.findByRole("list", { name: "Wstrzymane wywołania" });
+    expect(within(list).getByRole("button", { name: "Anuluj" })).toBeVisible();
+    await userEvent.setup().click(within(list).getByRole("button", { name: "Usuń" }));
+    expect(await screen.findByText("skill „Raporty”: Usunięte.")).toBeVisible();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ approve: true });
+  });
 });

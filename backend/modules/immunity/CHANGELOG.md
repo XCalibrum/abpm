@@ -1,5 +1,9 @@
 # CHANGELOG — A46 immunity
 
+## 0.4.0 (2026-12-30)
+- Usuwanie przy obcej treści czeka na człowieka, niezależnie od `immunity.barrier`: `TaintHold.kind = delete` (migracja `0143`), moduł `deletes` z wykonawcami (`EXECUTORS`). W procesie zadanie właściciela procesu, w rozmowie `/runs/foreign`.
+- Powłoka i komendy lokalne przy obcej treści są zablokowane (`shell_policy`, `shell_call`, `POST /api/immunity/shell/{run_id}`), chyba że proces ma `foreign_shell`. Audyt `immunity.shell_blocked` i `immunity.shell_removed`.
+
 ## 0.3.1
 - Wynik `knowledge_relation_search` jest oznaczany jak treść wiedzy.
 

@@ -3,18 +3,20 @@
 
 from __future__ import annotations
 
+import hmac
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFound
-from app.deps import db_session
+from app.core.crypto import shell_hook_key
+from app.core.errors import Forbidden, NotFound
+from app.deps import db_session, get_container
 from modules import engine, runtime
 from modules.identity import Principal
 from modules.identity.deps import current_user
-from modules.immunity import service
+from modules.immunity import deletes, service
 
 router = APIRouter(tags=["immunity"])
 
@@ -50,12 +52,34 @@ async def waiting_calls(
 async def decide_waiting_call(
     hold_id: str,
     body: DecisionIn,
+    request: Request,
     me: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     out = await service.decide_hold(s, me, hold_id, body.approve)
     await s.commit()
+    if out["kind"] == deletes.KIND and body.approve:
+        for _, text in await deletes.execute(get_container(request).db.sessionmaker, [hold_id]):
+            out = {**out, "status": "done", "outcome": text}
     return out
+
+
+class ShellIn(BaseModel):
+    tool_name: str
+    tool_input: dict[str, Any] = {}
+
+
+@router.post("/immunity/shell/{run_id}")
+async def shell_hook(run_id: str, key: str, body: ShellIn, request: Request) -> dict[str, Any]:
+    """Hak Claude CLI przed narzędziem poza bramą. Bez logowania: ``key`` pozwala tylko zapytać o ten przebieg."""
+    container = get_container(request)
+    expected = shell_hook_key(container.settings.resolved_secret_key(), run_id)
+    if not hmac.compare_digest(key.encode(), expected.encode()):
+        raise Forbidden("Niepoprawny klucz.")
+    watch = container.runs.services.watch
+    assert isinstance(watch, service.Watch)
+    refusal = await watch.shell_call(run_id, body.tool_name, body.tool_input)
+    return {"allow": not refusal, "message": refusal}
 
 
 @router.get("/process-runs/{run_id}/taint")

@@ -25,6 +25,7 @@ function Holds() {
   const [data, setData] = useState<{ items: TaintHold[]; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [round, setRound] = useState(0);
+  const [outcome, setOutcome] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     api<{ items: TaintHold[]; total: number }>(`/immunity/holds?limit=${size}&offset=${(page - 1) * size}`).then(
@@ -35,17 +36,24 @@ function Holds() {
   }, [page, size, round]);
   const decide = async (id: string, approve: boolean) => {
     try {
-      await api(`/immunity/holds/${id}`, { method: "POST", body: { approve } });
+      const done = await api<TaintHold>(`/immunity/holds/${id}`, { method: "POST", body: { approve } });
+      setOutcome(done.outcome ? `${done.title}: ${done.outcome}` : null);
       setError(null);
     } catch (e) {
       setError(humanMessage(e));
     }
     setRound((x) => x + 1);
   };
-  if (!data?.total) return error ? <Alert>{t("foreign.error", { message: error })}</Alert> : null;
+  const report = outcome && (
+    <p role="status" className="break-words text-sm">
+      {outcome}
+    </p>
+  );
+  if (!data?.total) return error ? <Alert>{t("foreign.error", { message: error })}</Alert> : report;
   return (
     <Card title={t("foreign.holds")} collapseKey="foreign.holds">
       {error && <Alert>{t("foreign.error", { message: error })}</Alert>}
+      {report}
       <ul aria-label={t("foreign.holds")} className="space-y-1">
         {data.items.map((h) => (
           <li key={h.id} className={ROW}>
@@ -58,16 +66,16 @@ function Holds() {
             ))}
             <div className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 text-xs text-muted">{formatTime(h.created_at)}</span>
-              {h.task_id && h.process_run_id ? (
+              {h.process_run_id && (h.task_id || h.kind === "delete") ? (
                 <Link to={`/runs/${h.process_run_id}`} className="link text-xs">
                   {t("foreign.holds.task")}
                 </Link>
               ) : (
                 <>
                   <Button variant="primary" onClick={() => void decide(h.id, true)}>
-                    {t("foreign.holds.approve")}
+                    {t(h.kind === "delete" ? "foreign.holds.delete" : "foreign.holds.approve")}
                   </Button>
-                  <Button onClick={() => void decide(h.id, false)}>{t("foreign.holds.reject")}</Button>
+                  <Button onClick={() => void decide(h.id, false)}>{t(h.kind === "delete" ? "foreign.holds.cancel" : "foreign.holds.reject")}</Button>
                 </>
               )}
             </div>

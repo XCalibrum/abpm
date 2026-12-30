@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterator, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -337,8 +337,44 @@ class ToolWatch(Protocol):
     ) -> Gate:
         """Krok „Wywołaj usługę”: każdy argument ma własną etykietę."""
 
-    async def gate_agent(self, run_id: str, shape: ToolShape, args: Mapping[str, Any]) -> Gate:
-        """Narzędzie przez bramę MCP XBPM, przed wywołaniem: zapis obserwacji i decyzja bariery."""
+    async def gate_agent(
+        self,
+        run_id: str,
+        shape: ToolShape,
+        args: Mapping[str, Any],
+        request: dict[str, Any] | None = None,
+        describe: Callable[[], Awaitable[tuple[str, str]]] | None = None,
+    ) -> Gate:
+        """Narzędzie przez bramę MCP XBPM, przed wywołaniem: zapis obserwacji i decyzja bariery. ``request``:
+        wywołanie usuwa (przy obcej treści zawsze czeka na człowieka), ``describe``: nazwa i wersja usuwanej rzeczy."""
+
+    async def shell_policy(self, s: AsyncSession, run_id: str, builtins: list[str]) -> str:
+        """Start przebiegu z powłoką: ``""``, ``allow``, ``removed`` albo ``guard``."""
+
+    async def step_delete(
+        self,
+        run_id: str,
+        step_run_id: str,
+        shape: ToolShape,
+        args: Mapping[str, Any],
+        mark: Mark,
+        operation: str,
+    ) -> str:
+        """Prośba o usunięcie z kroku „Wywołaj usługę”. Zwraca identyfikator prośby."""
+
+    async def delete_waiting(self, run_id: str) -> list[str]:
+        """Prośby agentów przebiegu o usunięcie, o które nikt jeszcze nie zapytał człowieka."""
+
+    async def delete_question(self, holds: list[str]) -> str:
+        """Treść zadania z decyzją o usunięciu (Markdown)."""
+
+    async def delete_answer(
+        self, holds: list[str], approve: bool, user_id: str | None
+    ) -> list[tuple[str, str, str]]:
+        """Decyzja i wykonanie z prawami decydującego. Zwraca ``(krok, rzecz, wynik)``."""
+
+    async def delete_step_done(self, holds: list[str], outcome: str) -> None:
+        """Krok „Wywołaj usługę” wykonał zatwierdzone usunięcie."""
 
     async def agent_call(
         self, run_id: str, shape: ToolShape, args: Mapping[str, Any], via: Via

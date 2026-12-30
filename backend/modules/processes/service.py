@@ -413,14 +413,36 @@ def _process_ids(spec: ProcessSpec) -> list[str]:
     return [*ids, spec.error_process_id] if spec.error_process_id else ids
 
 
-async def create(s: AsyncSession, actor: Principal, spec: ProcessSpec) -> Process:
+def _turns_shell_on(spec: ProcessSpec, before: dict[str, Any] | None, allowed: bool) -> None:
+    """Powłokę przy danych spoza firmy (A46) włącza tylko człowiek w edytorze procesu."""
+    if spec.foreign_shell and not (before or {}).get("foreign_shell") and not allowed:
+        raise DomainError(
+            "processes.foreign_shell",
+            "Powłokę przy danych spoza firmy włącza tylko człowiek w edytorze procesu.",
+            status_code=403,
+        )
+
+
+def _audit_shell(
+    s: AsyncSession, actor: Principal, process: Process, before: dict[str, Any] | None
+) -> None:
+    now = bool((process.spec or {}).get("foreign_shell"))
+    if now != bool((before or {}).get("foreign_shell")):
+        _audit(s, actor, "process.foreign_shell", process, enabled=now)
+
+
+async def create(
+    s: AsyncSession, actor: Principal, spec: ProcessSpec, *, allow_shell: bool = False
+) -> Process:
     """Nowy proces to szkic bez wersji: dopiero „Opublikuj” tworzy wersję, według której działają przebiegi."""
+    _turns_shell_on(spec, None, allow_shell)
     await _check_name(s, spec.name)
     await _check_access(s, actor, spec)
     process = Process(name=spec.name, spec=spec.model_dump(), owner_id=actor.user_id, version=0)
     s.add(process)
     await s.flush()
     _audit(s, actor, "process.create", process)
+    _audit_shell(s, actor, process, None)
     return process
 
 
@@ -439,7 +461,13 @@ async def get(s: AsyncSession, process_id: str) -> Process:
 
 
 async def update(
-    s: AsyncSession, actor: Principal, process_id: str, spec: ProcessSpec, base: str | None = None
+    s: AsyncSession,
+    actor: Principal,
+    process_id: str,
+    spec: ProcessSpec,
+    base: str | None = None,
+    *,
+    allow_shell: bool = False,
 ) -> Process:
     """Zapis zmienia tylko szkic. Opublikowana wersja (i działające przebiegi) zostaje bez zmian.
 
@@ -458,9 +486,12 @@ async def update(
         await _check_name(s, spec.name, process.id)
         data = spec.model_dump()
         if data != process.spec:
+            before = process.spec
+            _turns_shell_on(spec, before, allow_shell)
             await _check_access(s, actor, spec, _stored_spec(process))
             process.name, process.spec = spec.name, data
             _audit(s, actor, "process.update", process)
+            _audit_shell(s, actor, process, before)
     return process
 
 
@@ -471,7 +502,8 @@ async def duplicate(s: AsyncSession, actor: Principal, process_id: str) -> Proce
     name, n = base, 2
     while await s.scalar(select(Process.id).where(func.lower(Process.name) == name.lower())):
         name, n = f"{base} {n}", n + 1
-    return await create(s, actor, spec.model_copy(update={"name": name}))
+    # kopia zaczyna bez wyjątku dla powłoki: nowy właściciel włącza go sam
+    return await create(s, actor, spec.model_copy(update={"name": name, "foreign_shell": False}))
 
 
 async def delete(s: AsyncSession, actor: Principal, process_id: str) -> None:
@@ -803,7 +835,9 @@ async def has_unpublished_changes(s: AsyncSession, process: Process) -> bool:
     return row is None or row.spec != process.spec
 
 
-async def publish(s: AsyncSession, actor: Principal, process_id: str, note: str = "") -> Process:
+async def publish(
+    s: AsyncSession, actor: Principal, process_id: str, note: str = "", *, allow_shell: bool = False
+) -> Process:
     """Szkic staje się nową wersją opublikowaną. Odmowa 422, gdy proces ma uwagi grafu (``ready=false``)."""
     process = await get(s, process_id)
     spec = ProcessSpec.model_validate(process.spec)
@@ -815,6 +849,8 @@ async def publish(s: AsyncSession, actor: Principal, process_id: str, note: str 
             issues=found,
             status_code=422,
         )
+    published = await _published_row(s, process)
+    _turns_shell_on(spec, published.spec if published else None, allow_shell)
     if not await has_unpublished_changes(s, process):
         raise Conflict(
             "processes.nothing_to_publish", "Szkic nie różni się od opublikowanej wersji."
@@ -839,8 +875,10 @@ async def restore(s: AsyncSession, actor: Principal, process_id: str, version: i
     process = await get(s, process_id)
     spec = await get_version(s, process_id, version)
     await _check_name(s, spec.name, process.id)
+    before = process.spec
     process.name, process.spec = spec.name, spec.model_dump()
     _audit(s, actor, "process.restore", process, from_version=version)
+    _audit_shell(s, actor, process, before)
     return process
 
 
@@ -853,8 +891,10 @@ async def discard_draft(s: AsyncSession, actor: Principal, process_id: str) -> P
             "processes.not_published", "Proces nie ma opublikowanej wersji, do której można wrócić."
         )
     await _check_name(s, str(row.spec.get("name", process.name)), process.id)
+    before = process.spec
     process.name, process.spec = str(row.spec.get("name", process.name)), dict(row.spec)
     _audit(s, actor, "process.discard_draft", process, version=row.version)
+    _audit_shell(s, actor, process, before)
     return process
 
 

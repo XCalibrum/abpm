@@ -411,8 +411,13 @@ def write_resource_tools(
         async def work(s: AsyncSession, actor: identity.Principal) -> Any:
             current = await processes.get_for(s, actor, process_id, edit=True)
             ensure_process(spec, processes.ProcessSpec.model_validate(current.spec))
+            wanted = spec
+            if "foreign_shell" not in (args.get("spec") or {}):
+                # cała definicja bez tego pola nie wyłącza tego, co ustawił człowiek
+                kept = bool(current.spec.get("foreign_shell"))
+                wanted = spec.model_copy(update={"foreign_shell": kept})
             try:
-                saved = await processes.update_process(s, actor, process_id, spec, base=base)
+                saved = await processes.update_process(s, actor, process_id, wanted, base=base)
             except Conflict as exc:
                 if exc.code != "processes.stale":
                     raise

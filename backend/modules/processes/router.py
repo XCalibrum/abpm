@@ -128,7 +128,7 @@ async def update_process(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     await service.get_for(s, p, process_id, edit=True)
-    process = await service.update(s, p, process_id, body, base=base)
+    process = await service.update(s, p, process_id, body, base=base, allow_shell=True)
     await s.commit()
     return await service.detail(s, process)
 
@@ -241,7 +241,7 @@ async def publish_process(
 ) -> dict[str, Any]:
     """Szkic staje się nową opublikowaną wersją (422 z listą uwag, gdy proces nie jest gotowy)."""
     await service.get_for(s, p, process_id, edit=True)
-    process = await service.publish(s, p, process_id, body.note)
+    process = await service.publish(s, p, process_id, body.note, allow_shell=True)
     await s.commit()
     return await service.detail(s, process)
 

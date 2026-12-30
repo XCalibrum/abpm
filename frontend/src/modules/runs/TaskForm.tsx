@@ -207,11 +207,11 @@ function PlainTaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: 
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" busy={busy} onClick={() => void send({ decision: "approve", text })}>
             <Check size={14} aria-hidden />
-            {task.final ? t("task.accept_last") : t("task.accept")}
+            {task.deletion ? t("task.delete") : task.final ? t("task.accept_last") : t("task.accept")}
           </Button>
           <Button busy={busy} onClick={() => void send({ decision: "reject", text })}>
             <X size={14} aria-hidden />
-            {task.final ? t("task.stop") : t("task.reject")}
+            {task.deletion ? t("task.delete_cancel") : task.final ? t("task.stop") : t("task.reject")}
           </Button>
         </div>
       </div>

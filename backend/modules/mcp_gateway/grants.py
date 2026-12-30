@@ -26,6 +26,10 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+#: ``Grant.id`` przy wykonaniu usunięcia, które zatwierdził człowiek (A46): narzędzie działa jego prawami
+DECIDED_GRANT = "delete-decision"
+
+
 @dataclass(frozen=True)
 class Grant:
     id: str

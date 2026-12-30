@@ -70,6 +70,12 @@ class BuiltinTool:
     read_only: bool = True
     #: przyznane przez dostawcę dla tej przepustki (narzędzia serwerów dodatków), a nie nazwą w przepustce
     granted: bool = False
+    #: usuwa coś: w przebiegu z obcą treścią nie działa sam, tylko czeka na decyzję człowieka (A46). Każde nowe
+    #: narzędzie usuwające musi to ustawić
+    destructive: bool = False
+    #: ``(przepustka, argumenty)`` → nazwa usuwanej rzeczy dla człowieka i jej wersja. ``DomainError``, gdy usunięcie
+    #: i tak by się nie udało
+    describe: Callable[[Grant, dict[str, Any]], Awaitable[tuple[str, str]]] | None = None
 
     def mcp(self) -> dict[str, Any]:
         return {

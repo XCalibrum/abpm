@@ -415,6 +415,7 @@ KNOWN = {
     "modules/runtime/catalog.py": "hak audytu (httpx)",
     "modules/runtime/cli.py": "brama runtime.cli",
     "modules/runtime/jobs.py": "zadania systemowe Windows dla procesów z runtime/cli.py, bez sieci",
+    "modules/runtime/shell_hook.py": "proces haka Claude CLI (brama runtime.cli), pyta tylko API XBPM",
     "modules/runtime/openai_compat.py": "brama runtime.agent i hak audytu (httpx)",
     "modules/services/brokers.py": "brama brokers.publish i brokers.check",
     "modules/settings/claude_cli.py": "hak audytu (podproces)",

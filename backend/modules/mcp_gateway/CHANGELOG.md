@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.16.0 (2026-12-30)
+- `BuiltinTool.destructive` i `describe`, `DECIDED_GRANT`. Brama przekazuje barierze wywołania usuwające (także operacje DELETE usług).
+
 ## 0.15.0
 - Transport `addon`: serwer obsługiwany przez dodatek (`save_addon_server`). Nie da się go utworzyć ani zmienić przez API, CLI go nie uruchamia, eksport `mcpServers` go pomija. `BuiltinTool.granted`.
 

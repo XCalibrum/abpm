@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Każda lista zgłasza czatowi na ekranie swój stan. Trasy bierzemy z `App.tsx`: nowa trasa musi trafić na listę
  * list (i przejść próbę zgłoszenia) albo pozostałych ekranów, inaczej test pada.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 /** Zmiana listy przez agenta: karta stosuje ustawienia po kolei, czeka na wczytanie i odsyła nowy stan. */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
 // Strona publiczna dodatku XBPM: cały wygląd robi moduł public.js dodatku (mount).
 const [, addon, token] = location.pathname.match(/^\/public\/x\/([^/]+)\/([^/]+)\/?$/) || [];
 const root = document.getElementById("root");

@@ -66,17 +66,17 @@ export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
             {call ? (
               <>
                 <p className="break-all font-mono text-xs">{c.request}</p>
-                {c.details && <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all text-xs">{c.details}</pre>}
+                {c.details && <pre className="max-h-40 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-all text-xs">{c.details}</pre>}
               </>
             ) : fill ? (
               <dl className="space-y-1">
                 {c.fields?.map((f) => (
                   <div key={f.key}>
                     <dt className="break-words font-medium">{f.label}</dt>
-                    <dd className="max-h-20 overflow-y-auto pl-3 text-xs text-muted">
+                    <dd className="max-h-20 overflow-y-auto overflow-x-hidden pl-3 text-xs text-muted">
                       {t("view.confirm.before")} <Value value={f.before} />
                     </dd>
-                    <dd className="max-h-40 overflow-y-auto pl-3">
+                    <dd className="max-h-40 overflow-y-auto overflow-x-hidden pl-3">
                       {t("view.confirm.after")} <Value value={f.after} />
                     </dd>
                   </div>

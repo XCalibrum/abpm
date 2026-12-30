@@ -265,8 +265,8 @@ async def _page_preview(
                 "actions": e.actions,
                 "fp": e.fingerprint,
                 #: zatwierdzony w obecnej postaci, z jakimi działaniami
-                "on": fresh and not grant.get("hidden"),
-                "hidden": bool(fresh and grant.get("hidden")),
+                "on": fresh and not (grant or {}).get("hidden"),
+                "hidden": bool(fresh and (grant or {}).get("hidden")),
                 "on_actions": [a for a in (grant or {}).get("actions", []) if a in e.actions]
                 if fresh
                 else [],

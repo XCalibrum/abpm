@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.29.1 (2026-12-30)
+- Podgląd dla gości bez kart: elementy jeden pod drugim, po prawej klamra z oczkiem i opisem.
+
 ## 0.29.0 (2026-12-30)
 - Usługa „Strona”: zamiast listy przełączników jest „Podgląd dla gości”, czyli strona tylko do odczytu z oczkiem przy każdym elemencie. To, co gość zobaczy i zrobi, stoi przy elemencie.
 

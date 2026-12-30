@@ -371,7 +371,6 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
             )}
               {!internal && <Card title={t("pages.public.frame")} info={t("pages.public.origins_hint")} collapseKey="page.public.frame">
               <div className="space-y-3">
-                <p className="text-sm text-muted">{t("pages.public.origins")}</p>
                 <Origins value={origins} onChange={setOrigins} />
                 {url && state.enabled && state.origins.length > 0 && <CopyRow label={t("pages.public.code")} value={embedCode(url, root.name)} />}
               </div>

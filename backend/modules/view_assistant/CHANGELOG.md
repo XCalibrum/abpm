@@ -1,5 +1,8 @@
 # CHANGELOG — A51 view_assistant
 
+## 0.4.0 (2026-12-30)
+- Ekran, który zapisuje od razu, po obcej treści nie odmawia: w panelu czeka „Zapisz” albo „Anuluj” z polami „było, będzie” (`ViewAction` `confirm` `fill`, `POST /actions/{id}/failed` przy nieudanym zapisie). „Anuluj” zamyka też nieudane. Agent dostaje w instrukcjach stan ostatnich próśb o potwierdzenie (same nazwy pól).
+
 ## 0.3.0 (2026-12-30)
 - Czat na ekranie, etap 3: formularze (`kind: form`, `view_fill`, pola tajne tylko z nazwy), odczyt ekranu przebiegu, treść ekranów z danymi z zewnątrz oznaczana jako obca, usunięcie po obcej treści dopiero po przycisku człowieka (`/actions/{id}/confirm`), odczyty i koszt przy każdej odpowiedzi.
 

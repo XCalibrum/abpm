@@ -1,11 +1,11 @@
 {
   "id": "A51",
   "name": "view_assistant",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "status": "IN PROGRESS",
   "source": "nowy (plan: todo/agenteverywhere-PLAN.md)",
   "provides": [
-    "API (agent.run): GET /api/view-assistant/agents, POST /api/view-assistant/conversations {agent_id, fresh}, POST …/conversations/{id}/messages {text, tab, screen}, GET …/conversations/{id}/actions?tab=, POST …/actions/{id}/result, POST …/actions/{id}/undo, POST …/actions/{id}/confirm {accept}; GET …/actions oddaje też confirms (usunięcia czekające na człowieka) i turns (odczyty i koszt odpowiedzi)",
+    "API (agent.run): GET /api/view-assistant/agents, POST /api/view-assistant/conversations {agent_id, fresh}, POST …/conversations/{id}/messages {text, tab, screen}, GET …/conversations/{id}/actions?tab=, POST …/actions/{id}/result, POST …/actions/{id}/undo, POST …/actions/{id}/confirm {accept}, POST …/actions/{id}/failed {message}; GET …/actions oddaje też confirms (usunięcia i zapisy czekające na człowieka, `op` delete albo fill) i turns (odczyty i koszt odpowiedzi)",
     "narzędzia MCP `view_get|view_query|view_set|view_open|view_fill|view_save|view_delete` tylko dla wiadomości z panelu (`tools_for_run`, `prompt_for`)",
     "encje `ViewChat`, `ViewMessage`, `ViewAction`"
   ],

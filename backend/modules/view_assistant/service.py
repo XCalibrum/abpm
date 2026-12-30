@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import begin_write, utcnow
 from app.core.errors import Conflict, DomainError, NotFound
 from app.core.taint import OWN_DATA, Mark, foreign
-from modules import agents, chat, objects, runtime
+from modules import agents, audit, chat, objects, runtime
 from modules.identity import Permission, Principal, new_id
 from modules.view_assistant import data, lists
 from modules.view_assistant.external import external
@@ -359,31 +359,92 @@ async def undo(s: AsyncSession, actor: Principal, action_id: str) -> dict[str, A
     return data.change_view(row)
 
 
+_ANSWERS = {
+    "done": "człowiek potwierdził",
+    "rejected": "człowiek anulował",
+    "conflict": "nie udało się",
+}
+
+
+async def asked(s: AsyncSession, conversation_id: str) -> str:
+    """Co stało się z ostatnimi prośbami o potwierdzenie. Bez tego agent powtarza z historii rozmowy, że zapisane
+    albo anulowane nadal czeka. Tylko nazwy pól i liczby, żadnych wartości."""
+    rows = list(
+        await s.scalars(
+            select(ViewAction)
+            .where(ViewAction.conversation_id == conversation_id, ViewAction.type == "confirm")
+            .order_by(ViewAction.created_at.desc())
+            .limit(8)
+        )
+    )
+    if not rows:
+        return ""
+    waiting: list[str] = []
+    answered: list[str] = []
+    for row in reversed(rows):
+        if (row.result or {}).get("superseded"):
+            continue
+        p = row.payload
+        what = (
+            "zapis pól " + ", ".join(f["label"] for f in p["fields"])
+            if row.op == "fill"
+            else f"usunięcie (liczba elementów: {len(p['items'])})"
+        )
+        if row.status == "pending":
+            waiting.append(what)
+        else:
+            answered.append(f"{what}: {_ANSWERS.get(row.status, row.status)}")
+    out = f"Na kliknięcie w panelu czeka teraz tylko: {'; '.join(waiting) or 'nic'}. "
+    if answered:
+        out += f"Już rozstrzygnięte: {'; '.join(answered)}. "
+    return out + "To stan z serwera, ważniejszy niż Twoje wcześniejsze odpowiedzi w tej rozmowie. "
+
+
+async def save_failed(
+    s: AsyncSession, actor: Principal, action_id: str, message: str
+) -> dict[str, Any]:
+    """Karta po „Zapisz”: ekran nie zapisał (np. brak praw w tej chwili). Panel pokazuje powód."""
+    row = await _own_action(s, actor, action_id)
+    if row.type != "confirm" or row.op != "fill" or row.status != "done":
+        raise NotFound("działanie", action_id)
+    row.status = "conflict"
+    row.result = {"message": message}
+    return confirm_view(row)
+
+
 def confirm_view(row: ViewAction) -> dict[str, Any]:
     p = row.payload
-    return {
+    out = {
         "id": row.id,
+        "op": row.op,
         "status": row.status,
         "object": p.get("object", ""),
         "items": [x["title"] for x in p.get("items") or []],
         "message": (row.result or {}).get("message", ""),
     }
+    if row.op == "fill":
+        # zapis wykonuje karta zwykłymi kontrolkami ekranu: potrzebuje ekranu, wartości i stanu sprzed propozycji
+        out.update({k: p[k] for k in ("path", "fields", "values", "before")})
+    return out
 
 
 async def confirm(
     s: AsyncSession, actor: Principal, action_id: str, *, accept: bool
 ) -> dict[str, Any]:
-    """„Usuń” albo „Anuluj” z panelu. Usunięcie idzie z prawami człowieka i sprawdza wersje od nowa (wszystko albo
-    nic). Odpowiedź przyjmowana raz."""
+    """„Usuń” albo „Zapisz” i „Anuluj” z panelu. Usunięcie idzie z prawami człowieka i sprawdza wersje od nowa
+    (wszystko albo nic). Zapis na ekranie, który zapisuje od razu, serwer tylko zatwierdza: wykonuje go karta
+    zwykłymi żądaniami ekranu, więc prawa do elementu sprawdza ten sam endpoint co przy ręcznej zmianie.
+    Odpowiedź przyjmowana raz. „Anuluj” zamyka też nieudane."""
     row = await _own_action(s, actor, action_id)
     if row.type != "confirm":
         raise NotFound("działanie", action_id)
-    if accept:
+    if accept and row.op == "delete":
         actor.require(Permission.RECORD_MANAGE)
     await begin_write(s)
+    open_states = ("pending",) if accept else ("pending", "conflict")
     claimed = await s.execute(
         update(ViewAction)
-        .where(ViewAction.id == row.id, ViewAction.status == "pending")
+        .where(ViewAction.id == row.id, ViewAction.status.in_(open_states))
         .values(status="done" if accept else "rejected")
         .returning(ViewAction.id)
     )
@@ -393,6 +454,18 @@ async def confirm(
     if not accept:
         return confirm_view(row)
     p = row.payload
+    if row.op == "fill":
+        audit.record(
+            s,
+            action="view_assistant.fill",
+            actor_type=audit.ActorType.USER,
+            actor_id=actor.user_id,
+            run_id=p["run_id"],
+            target_type="screen",
+            target_id=p["path"][:36],
+            data={"path": p["path"], "fields": list(p["values"]), "confirmed": True},
+        )
+        return confirm_view(row)
     try:
         async with s.begin_nested():
             obj = await objects.get_live(s, p["object_id"])

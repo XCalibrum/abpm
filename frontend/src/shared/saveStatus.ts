@@ -31,7 +31,7 @@ function emit(next: SaveState) {
  * Żądania, które nie są zapisem danych użytkownika: logowanie, wylogowanie, linki do hasła i próby połączeń
  * (`/test`), podgląd wiadomości, a także pulsy obecności i przyjęcia zadania. Reszta `/auth/` (poczta, logowanie domenowe, zmiana hasła) to prawdziwe zapisy.
  */
-const NOT_A_SAVE = /^(\/auth\/(login|logout|forgot|password-link\/|provider\/test|mail\/test|mail\/design\/(preview|test))|\/presence\/|\/tasks\/[^/]+\/claim\/renew|\/view-assistant\/actions\/[^/]+\/result)/;
+const NOT_A_SAVE = /^(\/auth\/(login|logout|forgot|password-link\/|provider\/test|mail\/test|mail\/design\/(preview|test))|\/presence\/|\/tasks\/[^/]+\/claim\/renew|\/view-assistant\/actions\/[^/]+\/(result|failed))/;
 
 export function isTrackedSave(method: string, path: string): boolean {
   return method !== "GET" && method !== "HEAD" && !NOT_A_SAVE.test(path);
@@ -46,8 +46,30 @@ export function savedLocally(note?: string) {
   saveFinished();
 }
 
+interface Watch {
+  count: number;
+  error: string | null;
+}
+const watches = new Set<Watch>();
+const WATCH_MS = 30_000;
+
+/**
+ * Obserwuje zapisy od tej chwili. Zwrócona funkcja czeka, aż się skończą, i mówi, ile ich było i z jakim błędem.
+ * Czat na ekranie sprawdza tak, czy zatwierdzony zapis naprawdę przeszedł (`done` = nic już nie czeka).
+ */
+export function watchSaves(): () => Promise<Watch & { done: boolean }> {
+  const watch: Watch = { count: 0, error: null };
+  watches.add(watch);
+  return async () => {
+    for (let waited = 0; pending > 0 && waited < WATCH_MS; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    watches.delete(watch);
+    return { ...watch, done: pending === 0 };
+  };
+}
+
 export function saveStarted(note?: string) {
   clearTimeout(timer);
+  watches.forEach((w) => (w.count += 1));
   pending += 1;
   failure = null;
   if (note) notes.add(note);
@@ -57,7 +79,10 @@ export function saveStarted(note?: string) {
 
 export function saveFinished(error?: string) {
   pending = Math.max(0, pending - 1);
-  if (error) failure = error;
+  if (error) {
+    failure = error;
+    watches.forEach((w) => (w.error = error));
+  }
   if (pending > 0) return emit({ phase: "saving", pending });
   clearTimeout(timer);
   // cała partia to jedna notowana operacja → ośmiornica powie konkretnie, co się stało; inaczej ogólnie

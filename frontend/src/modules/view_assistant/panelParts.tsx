@@ -7,10 +7,16 @@ import { useLocale, useT } from "@/shared/i18n";
 
 export interface Confirm {
   id: string;
+  op: "delete" | "fill";
   status: "pending" | "done" | "rejected" | "conflict";
   object: string;
   items: string[];
   message: string;
+  /** zapis na ekranie, który zapisuje od razu: ekran, pola „było, będzie” i wartości dla kontrolek */
+  path?: string;
+  fields?: { key: string; label: string; before: unknown; after: unknown }[];
+  values?: Record<string, unknown>;
+  before?: Record<string, unknown>;
 }
 
 export interface Fill {
@@ -27,40 +33,87 @@ export interface Turn {
   output_tokens: number;
 }
 
-export function Confirms({ items, onAnswer }: { items: Confirm[]; onAnswer: (id: string, accept: boolean) => void }) {
+function Value({ value }: { value: unknown }) {
+  const t = useT();
+  const text = typeof value === "boolean" ? t(value ? "view.confirm.on" : "view.confirm.off") : Array.isArray(value) ? value.join(", ") : String(value ?? "");
+  if (!text) return <span className="text-muted">{t("view.confirm.empty")}</span>;
+  return <span className="whitespace-pre-wrap break-words">{text}</span>;
+}
+
+interface ConfirmsProps {
+  items: Confirm[];
+  /** powód, dla którego kliknięcie nic nie zrobiło (inny ekran, zmienione pole) */
+  notes: Record<string, string>;
+  busy: boolean;
+  onAnswer: (item: Confirm, accept: boolean) => void;
+}
+
+export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
   const t = useT();
   if (!items.length) return null;
   return (
-    <div className="max-h-[40%] shrink-0 space-y-2 overflow-y-auto overflow-x-hidden border-t border-border px-3 py-2">
-      {items.map((c) => (
-        <section key={c.id} aria-label={t("view.confirm.title", { object: c.object })} className="space-y-1 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
-          <p className="font-semibold">{t("view.confirm.title", { object: c.object })}</p>
-          <ul className="list-disc pl-5">
-            {c.items.map((name, i) => (
-              <li key={i} className="break-words">
-                {name}
-              </li>
-            ))}
-          </ul>
-          {c.status === "conflict" ? (
-            <p role="alert" className="text-xs text-danger">
-              {c.message}
-            </p>
-          ) : (
-            <>
-              <p className="text-xs text-muted">{t("view.confirm.why")}</p>
-              <div className="flex justify-end gap-2">
-                <Button variant="ghost" onClick={() => onAnswer(c.id, false)}>
-                  {t("view.confirm.no")}
-                </Button>
-                <Button variant="primary" onClick={() => onAnswer(c.id, true)}>
-                  {t("view.confirm.yes")}
-                </Button>
-              </div>
-            </>
-          )}
-        </section>
-      ))}
+    <div className="max-h-[50%] shrink-0 space-y-2 overflow-y-auto overflow-x-hidden border-t border-border px-3 py-2">
+      {items.map((c) => {
+        const fill = c.op === "fill";
+        const title = t(fill ? "view.confirm.save_title" : "view.confirm.title", { object: c.object });
+        return (
+          <section key={c.id} aria-label={title} className="space-y-1 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
+            <p className="break-words font-semibold">{title}</p>
+            {fill ? (
+              <dl className="space-y-1">
+                {c.fields?.map((f) => (
+                  <div key={f.key}>
+                    <dt className="break-words font-medium">{f.label}</dt>
+                    <dd className="max-h-20 overflow-y-auto pl-3 text-xs text-muted">
+                      {t("view.confirm.before")} <Value value={f.before} />
+                    </dd>
+                    <dd className="max-h-40 overflow-y-auto pl-3">
+                      {t("view.confirm.after")} <Value value={f.after} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <ul className="list-disc pl-5">
+                {c.items.map((name, i) => (
+                  <li key={i} className="break-words">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {c.status === "conflict" ? (
+              <>
+                <p role="alert" className="text-xs text-danger">
+                  {c.message}
+                </p>
+                <div className="flex justify-end">
+                  <Button variant="ghost" disabled={busy} onClick={() => onAnswer(c, false)}>
+                    {t("view.confirm.close")}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-muted">{t(fill ? "view.confirm.why_save" : "view.confirm.why")}</p>
+                {notes[c.id] && (
+                  <p role="alert" className="text-xs text-danger">
+                    {notes[c.id]}
+                  </p>
+                )}
+                <div className="flex justify-end gap-2">
+                  <Button variant="ghost" disabled={busy} onClick={() => onAnswer(c, false)}>
+                    {t("view.confirm.no")}
+                  </Button>
+                  <Button variant="primary" disabled={busy} onClick={() => onAnswer(c, true)}>
+                    {t(fill ? "view.confirm.save" : "view.confirm.yes")}
+                  </Button>
+                </div>
+              </>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

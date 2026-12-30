@@ -14,6 +14,7 @@ import { Button, Modal } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell/access";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { watchSaves } from "@/shared/saveStatus";
 import { chosenAgent, rememberAgent, screenKey } from "./choice";
 import { Confirms, Fills, TurnReads, type Confirm, type Fill, type Turn } from "./panelParts";
 import { clearMarks } from "@/shared/agentMarks";
@@ -49,6 +50,8 @@ interface Pending {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** lista i formularz trzymają stronę i zakładkę w adresie: ta sama ścieżka to ten sam ekran */
+const bare = (p: string) => p.split("?")[0];
 
 function Changes({ items, onUndo }: { items: Change[]; onUndo: (id: string) => void }) {
   const t = useT();
@@ -107,6 +110,8 @@ export function ScreenAssistant() {
   const [working, setWorking] = useState(false);
   const [changes, setChanges] = useState<Change[]>([]);
   const [confirms, setConfirms] = useState<Confirm[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [answering, setAnswering] = useState(false);
   const [turns, setTurns] = useState<Record<string, Turn>>({});
   const [fills, setFills] = useState<Fill[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -172,8 +177,6 @@ export function ScreenAssistant() {
     async (action: Pending): Promise<ApplyResult> => {
       const now = snapshot(pathRef.current);
       const same = now.kind === action.screen.kind && (now.object_id ?? "") === action.screen.object_id && (now.record_id ?? "") === action.screen.record_id;
-      // lista trzyma stronę i zakładkę w adresie: ta sama ścieżka to ten sam ekran
-      const bare = (p: string) => p.split("?")[0];
       const moved = now.kind === "generic" ? now.path !== action.screen.path : (now.kind === "list" || now.kind === "form") && bare(now.path) !== bare(action.screen.path);
       if (!same || moved) return { ok: false, message: t("view.moved") };
       if (action.op !== "open") return (await currentView()?.apply(action.op, action.args)) ?? { ok: false, message: t("view.cannot") };
@@ -225,6 +228,7 @@ export function ScreenAssistant() {
     known.current = null;
     setChanges([]);
     setConfirms([]);
+    setNotes({});
     setTurns({});
   }, [convId]);
 
@@ -244,14 +248,56 @@ export function ScreenAssistant() {
     };
   }, [convId, working, sync]);
 
-  const answer = async (id: string, accept: boolean) => {
+  const confirm = (id: string, accept: boolean) => api<Confirm>(`/view-assistant/actions/${id}/confirm`, { method: "POST", body: { accept } });
+  const settle = (done: Confirm) => setConfirms((list) => list.map((c) => (c.id === done.id ? done : c)).filter((c) => c.status === "pending" || c.status === "conflict"));
+
+  /** dlaczego tego zapisu nie da się teraz wykonać na ekranie (`null` = da się) */
+  const blocked = (c: Confirm): string | null => {
+    const now = snapshot(pathRef.current);
+    if (now.kind !== "form" || bare(now.path) !== c.path) return t("view.confirm.elsewhere", { object: c.object });
+    const fields = (now.state?.fields ?? []) as { key: string; value: unknown }[];
+    const same = Object.entries(c.before ?? {}).every(([key, before]) => {
+      const field = fields.find((f) => f.key === key);
+      return !!field && JSON.stringify(field.value ?? null) === JSON.stringify(before ?? null);
+    });
+    return same ? null : t("view.confirm.changed");
+  };
+
+  /** „Zapisz”: serwer zatwierdza raz, a ta karta wpisuje wartości kontrolkami ekranu, które zapisują z prawami
+   *  człowieka. Nieudany zapis wraca do panelu z powodem. */
+  const saveConfirmed = async (c: Confirm) => {
+    const before = blocked(c);
+    if (before) return setNotes((all) => ({ ...all, [c.id]: before }));
+    const done = await confirm(c.id, true);
+    const after = blocked(c);
+    const view = currentView();
+    const finish = watchSaves();
+    const result = after || !view ? { ok: false, message: after ?? t("view.cannot") } : await view.apply("fill", { values: c.values });
+    const saves = await finish();
+    const problem = !result.ok ? result.message : (saves.error ?? (!saves.done ? t("view.confirm.slow") : !saves.count ? t("view.confirm.nothing") : null));
+    if (!problem) {
+      settle(done);
+      const filled = "filled" in result ? result.filled : undefined;
+      if (filled) setFills((all) => [...all, { id: c.id, ...filled }]);
+      return;
+    }
+    view?.saved?.();
+    clearMarks();
+    settle(await api<Confirm>(`/view-assistant/actions/${c.id}/failed`, { method: "POST", body: { message: t("view.confirm.failed", { message: problem }).slice(0, 500) } }));
+  };
+
+  const answer = async (c: Confirm, accept: boolean) => {
     setError(null);
+    setNotes((all) => ({ ...all, [c.id]: "" }));
+    setAnswering(true);
     try {
-      const done = await api<Confirm>(`/view-assistant/actions/${id}/confirm`, { method: "POST", body: { accept } });
-      setConfirms((list) => list.map((c) => (c.id === id ? done : c)).filter((c) => c.status === "pending" || c.status === "conflict"));
+      if (accept && c.op === "fill") await saveConfirmed(c);
+      else settle(await confirm(c.id, accept));
       await sync();
     } catch (e) {
       setError(humanMessage(e));
+    } finally {
+      setAnswering(false);
     }
   };
 
@@ -321,7 +367,7 @@ export function ScreenAssistant() {
           )}
           footer={
             <>
-              <Confirms items={confirms} onAnswer={(id, accept) => void answer(id, accept)} />
+              <Confirms items={confirms} notes={notes} busy={answering} onAnswer={(c, accept) => void answer(c, accept)} />
               <Fills items={fills} onUndo={(f) => void undoFill(f)} />
               <Changes items={changes} onUndo={(id) => void undo(id)} />
               {error && (

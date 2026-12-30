@@ -111,6 +111,16 @@ def _value(field: dict[str, Any], raw: Any) -> Any:
             return text if len(text) <= MAX_VALUE else None
 
 
+def shown(field: dict[str, Any], value: Any) -> Any:
+    """Wartość do pokazania człowiekowi: zamiast klucza opcji jej etykieta."""
+    labels = {o["value"]: o["label"] for o in field.get("options") or []}
+    if isinstance(value, list):
+        return [labels.get(str(x), str(x)) for x in value]
+    if isinstance(value, bool) or value is None:
+        return value
+    return labels.get(str(value), str(value))
+
+
 def changes(state: dict[str, Any], wanted: dict[str, Any]) -> dict[str, Any]:
     """Wartości z ``view_fill`` sprawdzone z polami formularza. Błąd w jednej nie wpisuje żadnej."""
     known = {f["key"]: f for f in state.get("fields") or []}

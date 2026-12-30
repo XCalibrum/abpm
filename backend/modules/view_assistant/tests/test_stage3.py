@@ -84,24 +84,87 @@ async def test_credential_form_gives_only_names(world: World) -> None:
         await world.call(run, "view_fill", values={"name": "x"})
 
 
-async def test_saving_form_is_audited_and_refused_after_outside_content(world: World) -> None:
+async def _outside(world: World, run_id: str) -> None:
+    async with world.container.db.sessionmaker() as s:
+        await runtime.provenance.worsen(s, run_id, foreign("web", "example"))
+        await s.commit()
+
+
+async def _fill_audits(world: World) -> list[audit.AuditLog]:
+    async with world.container.db.sessionmaker() as s:
+        stmt = select(audit.AuditLog).where(audit.AuditLog.action == "view_assistant.fill")
+        return list(await s.scalars(stmt))
+
+
+def _confirm(ask: dict[str, Any], what: str = "confirm") -> str:
+    return f"/api/view-assistant/actions/{ask['id']}/{what}"
+
+
+async def test_saving_form_is_audited_and_waits_for_the_button_after_outside_content(
+    world: World,
+) -> None:
     screen = form_screen("/agents/a1", saves=True)
     run = await world.say(screen)
     task = asyncio.create_task(world.call(run, "view_fill", values={"name": "Nowa"}))
     await _answer(world)
     assert "zapisuje od razu" in (await task)["status"]
-    async with world.container.db.sessionmaker() as s:
-        rows = list(
-            await s.scalars(
-                select(audit.AuditLog).where(audit.AuditLog.action == "view_assistant.fill")
-            )
-        )
+    rows = await _fill_audits(world)
     assert len(rows) == 1 and rows[0].run_id == run
+
+    await _outside(world, run)
+    out = await world.call(
+        run, "view_fill", values={"effort": "Wysoki", "enabled": "false", "name": "Inna"}
+    )
+    assert out["status"].startswith("NIE zapisane") and out["waiting"] == 3
+    panel = await _panel(world)
+    assert panel["pending"] == [] and len(await _fill_audits(world)) == 1
+    (ask,) = panel["confirms"]
+    assert ask["op"] == "fill" and ask["object"] == "Formularz" and ask["path"] == "/agents/a1"
+    assert ask["fields"] == [
+        {"key": "effort", "label": "Wysiłek", "before": "Niski", "after": "Wysoki"},
+        {"key": "enabled", "label": "Włączona", "before": True, "after": False},
+        {"key": "name", "label": "Nazwa", "before": "Stara", "after": "Inna"},
+    ]
+    assert ask["values"] == {"effort": "high", "enabled": False, "name": "Inna"}
+    assert ask["before"] == {"effort": "low", "enabled": True, "name": "Stara"}
+
+    done = await world.client.post(_confirm(ask), json={"accept": True})
+    assert done.json()["status"] == "done", done.text
+    assert (await world.client.post(_confirm(ask), json={"accept": True})).status_code == 409
+    audited = await _fill_audits(world)
+    assert len(audited) == 2 and any(r.data.get("confirmed") for r in audited)
+    assert (await _panel(world))["confirms"] == []
+
+    # ekran nie zapisał (np. 403): powód zostaje w panelu, dopóki człowiek go nie zamknie
+    failed = await world.client.post(_confirm(ask, "failed"), json={"message": "Brak praw."})
+    assert failed.json()["status"] == "conflict", failed.text
+    assert (await _panel(world))["confirms"][0]["message"] == "Brak praw."
+    assert (await world.client.post(_confirm(ask), json={"accept": True})).status_code == 409
+    closed = await world.client.post(_confirm(ask), json={"accept": False})
+    assert closed.json()["status"] == "rejected" and (await _panel(world))["confirms"] == []
+
+
+async def test_fill_confirmation_cancel_and_newer_proposal(world: World, fake) -> None:  # type: ignore[no-untyped-def]
+    run = await world.say(form_screen("/agents/a1", saves=True))
+    await _outside(world, run)
+    await world.call(run, "view_fill", values={"name": "Pierwsza"})
+    await world.call(run, "view_fill", values={"name": "Druga"})
+    (ask,) = (await _panel(world))["confirms"]
+    assert ask["values"] == {"name": "Druga"}
+    assert (
+        await world.client.post(_confirm(ask, "failed"), json={"message": "x"})
+    ).status_code == 404
+    cancelled = await world.client.post(_confirm(ask), json={"accept": False})
+    assert cancelled.json()["status"] == "rejected" and await _fill_audits(world) == []
+    await world.say(form_screen("/agents/a1", saves=True))
+    prompt = fake.specs[-1].system_prompt
+    assert "czeka teraz tylko: nic" in prompt and prompt.count("zapis pól Nazwa") == 1
+    assert "zapis pól Nazwa: człowiek anulował" in prompt
+    assert "Druga" not in fake.specs[-1].system_prompt
     async with world.container.db.sessionmaker() as s:
-        await runtime.provenance.worsen(s, run, foreign("web", "example"))
-        await s.commit()
-    with pytest.raises(DomainError, match="z zewnątrz"):
-        await world.call(run, "view_fill", values={"name": "Inna"})
+        other = identity.Principal("obcy", "x", "X", permissions=frozenset({"agent.run"}))
+        with pytest.raises(DomainError):
+            await service.confirm(s, other, ask["id"], accept=True)
 
 
 @pytest.mark.parametrize(

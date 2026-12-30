@@ -114,8 +114,25 @@ async def confirm_action(
     p: Principal = Depends(run_perm),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    """Przyciski „Usuń” i „Anuluj” przy usunięciu, które czeka na człowieka."""
+    """Przyciski „Usuń” albo „Zapisz” i „Anuluj” przy działaniu, które czeka na człowieka."""
     out = await service.confirm(s, p, action_id, accept=body.accept)
+    await s.commit()
+    return out
+
+
+class FailedIn(BaseModel):
+    message: str = Field(min_length=1, max_length=500)
+
+
+@router.post("/actions/{action_id}/failed")
+async def save_failed(
+    action_id: str,
+    body: FailedIn,
+    p: Principal = Depends(run_perm),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Zatwierdzony zapis się nie udał: powód zostaje w panelu."""
+    out = await service.save_failed(s, p, action_id, body.message)
     await s.commit()
     return out
 

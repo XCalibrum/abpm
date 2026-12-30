@@ -148,7 +148,7 @@ export function EmbeddedChat({ endpoints, height, showHistory, label }: { endpoi
           {error}
         </p>
       )}
-      <div className="flex items-end gap-2">
+      <div className="flex">
         <label htmlFor={inputId} className="sr-only">
           {t("chat.input")}
         </label>
@@ -166,6 +166,8 @@ export function EmbeddedChat({ endpoints, height, showHistory, label }: { endpoi
           placeholder={t("pages.chat.placeholder")}
           className="min-w-0 flex-1 resize-none rounded-md border border-field bg-surface px-3 py-2 text-sm"
         />
+      </div>
+      <div className="flex justify-end">
         {active && conv ? (
           <Button aria-label={t("chat.stop")} onClick={() => void api.current.stop(conv.id).catch(() => undefined)}>
             <Square size={14} aria-hidden />

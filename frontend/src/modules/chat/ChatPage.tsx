@@ -463,7 +463,7 @@ export function ChatPage() {
             <AttachmentChips items={conv?.pending_attachments ?? []} onRemove={(a) => void removeAttachment(a)} />
             <RecordChips items={records} onRemove={(i) => setRecords((all) => all.filter((_, j) => j !== i))} />
             {attaching && <RecordAttachDialog onClose={() => setAttaching(false)} onPick={(ref) => setRecords((all) => (all.some((x) => x.record_id === ref.record_id) ? all : [...all, ref]))} />}
-            <div className="flex items-end gap-2">
+            <div className="flex">
               <label htmlFor="chat-input" className="sr-only">
                 {t("chat.input")}
               </label>
@@ -476,18 +476,8 @@ export function ChatPage() {
                 placeholder={t("chat.placeholder")}
                 className="min-w-0 flex-1 resize-none whitespace-pre-wrap break-words rounded-md border border-field bg-surface px-3 py-2 text-sm"
               />
-              {active ? (
-                <Button variant="secondary" onClick={() => void stop()} aria-label={t("chat.stop")}>
-                  <Square size={14} aria-hidden />
-                  {t("chat.stop")}
-                </Button>
-              ) : (
-                <Button variant="primary" busy={busy} onClick={() => void send()} aria-label={t("chat.send")}>
-                  <Send size={14} aria-hidden />
-                </Button>
-              )}
             </div>
-            {/* ikony załączników pod polem wpisywania; informacja o kontekście wyrównana do prawej w tym samym wierszu */}
+            {/* pod polem wpisywania: ikony załączników, informacja o kontekście i przycisk wysłania po prawej */}
             <div className="flex items-center gap-1">
               {canRead && (
                 <>
@@ -503,6 +493,16 @@ export function ChatPage() {
               <div className="min-w-0 flex-1 text-right">
                 <ContextLine agent={agent} context={conv?.context} />
               </div>
+              {active ? (
+                <Button variant="secondary" onClick={() => void stop()} aria-label={t("chat.stop")}>
+                  <Square size={14} aria-hidden />
+                  {t("chat.stop")}
+                </Button>
+              ) : (
+                <Button variant="primary" busy={busy} onClick={() => void send()} aria-label={t("chat.send")}>
+                  <Send size={14} aria-hidden />
+                </Button>
+              )}
             </div>
           </div>
         </div>

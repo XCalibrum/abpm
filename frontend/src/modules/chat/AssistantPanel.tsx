@@ -192,7 +192,7 @@ export function AssistantPanel({
             {error}
           </p>
         )}
-        <div className="flex items-end gap-2">
+        <div className="flex">
           <label htmlFor={`assistant-${id}`} className="sr-only">
             {t("chat.input")}
           </label>
@@ -211,6 +211,8 @@ export function AssistantPanel({
             placeholder={t("assistant.placeholder")}
             className="min-w-0 flex-1 resize-none rounded-md border border-field bg-surface px-3 py-2 text-sm"
           />
+        </div>
+        <div className="flex justify-end">
           {active ? (
             <Button aria-label={t("chat.stop")} onClick={() => void api(`/runs/${active.id}/cancel`, { method: "POST" }).catch(() => undefined)}>
               <Square size={14} aria-hidden />

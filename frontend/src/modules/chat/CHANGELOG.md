@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.13.0 (2026-12-30)
+- Przycisk „Wyślij” (i „Stop”) jest pod polem wpisywania, po prawej: czat, panel asystenta i czat osadzony.
+
 ## 0.12.0 (2026-12-30)
 - `AssistantPanel` ma `extra(runId)`: treść pod odpowiedzią (w czacie na ekranie odczyty i koszt).
 

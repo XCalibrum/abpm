@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError
 from app.deps import db_session, get_container
 from app.wiring import Container
-from modules.identity import Permission, Principal
+from modules.identity import Permission, Principal, access
 from modules.identity.deps import current_user, require
 from modules.translations import service
 
@@ -98,10 +98,32 @@ def _author(p: Principal = Depends(current_user)) -> Principal:
     return p
 
 
+#: teksty elementów dodatków (`x.<dodatek>:<element>:<pole>`) widzi i zmienia tylko ten, kto zmienia element
+ADDON_PREFIX = "x."
+
+
+async def _addon_item(c: Container, s: AsyncSession, p: Principal, ref: str) -> None:
+    kind, _, rest = ref.partition(":")
+    if not kind.startswith(ADDON_PREFIX):
+        return
+    owner = None
+    if c.addon_field_owner is not None:
+        addon_id = kind.removeprefix(ADDON_PREFIX)
+        owner = await c.addon_field_owner(s, addon_id, rest.partition(":")[0])
+    if owner is None or not access.can_edit(p, owner):
+        raise DomainError(
+            "identity.forbidden", "Nie masz uprawnień do tej operacji.", status_code=403
+        )
+
+
 @router.get("/fields")
 async def field_values(
-    ref: str, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+    ref: str,
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
 ) -> dict[str, str]:
+    await _addon_item(c, s, p, ref)
     return await service.field_values(s, ref)
 
 
@@ -109,7 +131,8 @@ async def field_values(
 async def resolve_fields(
     body: ResolveBody, _: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, str]:
-    return await service.resolve_fields(s, body.refs, body.locale)
+    refs = [r for r in body.refs if not r.startswith(ADDON_PREFIX)]
+    return await service.resolve_fields(s, refs, body.locale)
 
 
 @router.post("/fields/translate")
@@ -136,12 +159,14 @@ async def put_field_value(
     body: FieldValueBody,
     p: Principal = Depends(current_user),
     s: AsyncSession = Depends(db_session),
+    c: Container = Depends(get_container),
 ) -> Response:
     # teksty poczty systemowej trafiają do wiadomości z linkami do haseł: tylko zarządzający kontami
     if ref.startswith("mail:"):
         p.require(Permission.USER_MANAGE)
     else:
         _author(p)
+    await _addon_item(c, s, p, ref)
     await service.set_field_value(s, ref, locale, body.value)
     await s.commit()
     return Response(status_code=204)

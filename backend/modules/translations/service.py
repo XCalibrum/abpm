@@ -191,5 +191,14 @@ async def set_field_value(s: AsyncSession, ref: str, locale: str, value: str) ->
     await s.flush()
 
 
+async def forget_fields(s: AsyncSession, prefix: str) -> None:
+    """Usuwa wartości (wszystkie języki) odnośników zaczynających się od `prefix`."""
+    _check_ref(prefix)
+    await s.execute(
+        delete(FieldTranslation).where(FieldTranslation.ref.startswith(prefix, autoescape=True))
+    )
+    await s.flush()
+
+
 async def language_name(s: AsyncSession, locale: str) -> str:
     return (await _get(s, locale)).name

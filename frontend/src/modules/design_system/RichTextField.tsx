@@ -148,12 +148,15 @@ function RichTextFieldBase({
   extra,
   tools,
   translateRef,
+  translateFrom,
   inserts,
 }: {
   /** wstawki (np. `{link}`) do wybrania z listy, trafiają w miejsce kursora */
   inserts?: string[];
   /** odnośnik pola dla wartości w innych językach, pokazuje ikonę języków w wierszu etykiety */
   translateRef?: string;
+  /** język, w którym jest wartość pola, gdy to nie język interfejsu */
+  translateFrom?: string;
   /** dodatkowy przycisk w wierszu etykiety, obok przełącznika (np. asystent AI) */
   extra?: ReactNode;
   /** przyciski otoczenia w wierszu etykiety przed przełącznikiem (np. szablony zadania) */
@@ -267,7 +270,7 @@ function RichTextFieldBase({
           ))}
           </div>
           {extra}
-          {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} format="markdown" />}
+          {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} format="markdown" original={translateFrom} />}
         </div>
       </div>
       {source && hasUnsupportedMarkdown(value) && <p className="text-xs text-muted">{t("rich.unsupported")}</p>}

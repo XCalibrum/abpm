@@ -46,6 +46,7 @@ def connect_servers(state: Any) -> None:
     state.container.mcp_dynamic.append(servers.load)
     state.container.credential_usage.append(addons.credential_usage)
     state.container.guest_subjects.addon_subject = addons.guest_subject
+    state.container.addon_field_owner = addons.field_owner
 
 
 def _public(manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:

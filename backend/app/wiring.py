@@ -7,8 +7,11 @@ sprawdzenia użycia poświadczeń przez usługi) są składane tutaj.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import command_tools, cooperation, graphics, icon_access, mail_tools
 from app.core import crypto, local_dirs
@@ -110,6 +113,8 @@ class Container:
     guest_subjects: TriggerSubjects
     #: kto używa poświadczenia (blokada usunięcia) — moduły dopisują swoje sprawdzenia
     credential_usage: list[UsageCheck] = field(default_factory=list)
+    #: właściciel elementu dodatku (teksty w innych językach), ustawia go moduł ``addons``
+    addon_field_owner: Callable[[AsyncSession, str, str], Awaitable[str | None]] | None = None
     #: po odpowiedzi człowieka (A16) — np. silnik wznawia proces (A15)
     task_listeners: list[TaskListener] = field(default_factory=list)
     #: wbudowane narzędzia MCP XBPM (np. pamięć — A12), nazwa → narzędzie

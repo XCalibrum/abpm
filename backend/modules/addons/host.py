@@ -35,6 +35,7 @@ from modules import (
     mcp_gateway,
     processes,
     runtime,
+    translations,
     triggers,
 )
 from modules.addons.agent_servers import PRESS, noted
@@ -193,6 +194,26 @@ class Host:
             return str(crypto.unseal({crypto.SEALED: sealed}, f"addon:{self.addon_id}:{context}"))
         except ValueError:
             return ""
+
+    # -------------------------------------------------------- teksty w innych językach (moduł ``translations``)
+    # Autor wpisuje je przy polach ikoną tłumaczeń (``translateRef`` = ``x.<dodatek>:<element>:<pole>``). Zapisać je
+    # może tylko właściciel z ``router.field_owners(s, element)`` albo administrator.
+
+    def _field_prefix(self, item_id: str) -> str:
+        if not item_id or ":" in item_id:
+            raise self.error("Nieprawidłowy element.")
+        return f"x.{self.addon_id}:{item_id}:"
+
+    async def field_values(self, item_id: str, locale: str) -> dict[str, str]:
+        """``pole -> tekst`` w jednym języku, tylko te, które ktoś wpisał. Na własnej sesji."""
+        prefix = self._field_prefix(item_id)
+        async with self.session() as s:
+            found = await translations.prefix_values(s, prefix, locale[:16])
+        return {ref.removeprefix(prefix): value for ref, value in found.items()}
+
+    async def forget_field_values(self, s: AsyncSession, item_id: str, field: str = "") -> None:
+        """Przy usuwaniu elementu albo jednego jego pola: teksty we wszystkich językach."""
+        await translations.forget_fields(s, self._field_prefix(item_id) + field)
 
     # -------------------------------------------------------- błędy
 

@@ -22,13 +22,15 @@ export interface InputFieldProps {
   maxLength?: number;
   /** odnośnik pola dla wartości w innych językach (np. `skill:<id>:name`), pokazuje ikonę języków */
   translateRef?: string;
+  /** język, w którym jest wartość pola, gdy to nie język interfejsu */
+  translateFrom?: string;
   /** podpowiedź przy etykiecie (ikona informacji zamiast przypisu pod polem) */
   info?: string;
 }
 
 /** Pole formularza (kontrolowane) z etykietą i błędem pod polem — do okien i kreatorów. */
 export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function InputField(
-  { label, value, onChange, type = "text", error, placeholder, autoComplete, required, className, min, max, step, maxLength, translateRef, info },
+  { label, value, onChange, type = "text", error, placeholder, autoComplete, required, className, min, max, step, maxLength, translateRef, translateFrom, info },
   ref,
 ) {
   const t = useT();
@@ -42,7 +44,7 @@ export const InputField = forwardRef<HTMLInputElement, InputFieldProps>(function
           {required && <span aria-hidden> *</span>}
         </label>
         {info && <InfoTip text={info} label={`${t("info.more")}: ${label}`} />}
-        {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} />}
+        {translateRef && <FieldTranslations fieldRef={translateRef} label={label} value={value} original={translateFrom} />}
       </span>
       <input
         ref={ref}

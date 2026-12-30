@@ -1,5 +1,8 @@
 # addons
 
+## 0.12.0 (2026-12-30)
+- Teksty elementów dodatków w innych językach: `router.field_owners`, `Host.field_values`, `Host.forget_field_values`.
+
 ## 0.11.0 (2026-12-30)
 - Goście z kodem przy elementach dodatków: `router.guest_subjects`, `Host.guest_can_request`, `guest_request_code`, `guest_login`, `guest_visitor`, `guest_logout`, `guest_forget`, `seal`, `unseal`, panel `Guests` dla dodatków.
 - `Host.ask_ai(effort=...)`. Ostrzeżenie przy starcie od gościa mówi agentowi, żeby na takich danych niczego nie usuwał.

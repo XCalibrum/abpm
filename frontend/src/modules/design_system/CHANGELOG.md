@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.44.0 (2026-12-30)
+- `InputField`, `TextArea` i `RichTextField`: `translateFrom` (język wartości pola) dla ikony tłumaczeń.
+
 ## 0.43.0 (2026-12-29)
 - `FolderView` zgłasza stan czatowi na ekranie (`useAssistantList`). Filtry mogą mieć opis dla agenta (`assistant`), nowe `entityResolver`, `useClientList` oddaje `params`.
 

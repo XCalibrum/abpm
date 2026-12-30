@@ -1,5 +1,8 @@
 # translations — historia zmian
 
+## 0.3.0 (2026-12-30)
+- Teksty elementów dodatków (`x.<dodatek>:<element>:<pole>`) czyta i zapisuje tylko właściciel elementu albo administrator, a `resolve` ich nie oddaje. `forget_fields` usuwa wartości o wspólnym początku odnośnika.
+
 ## 0.2.0 — 2026-12-29
 - Odnośniki `mail:*` (teksty poczty systemowej) zapisuje tylko `user.manage`; tłumaczyć AI może też zarządzający kontami. Tłumaczenie zachowuje wstawki w nawiasach klamrowych.
 

@@ -386,6 +386,16 @@ class Addons:
         found: dict[str, Any] | None = await find(s, item_id) if find else None
         return found
 
+    async def field_owner(self, s: Any, addon_id: str, item_id: str) -> str | None:
+        """``router.field_owners(s, id)`` dodatku: właściciel elementu z tekstami w innych językach."""
+        try:
+            router = self.load(addon_id).router
+        except DomainError:  # nie ma dodatku albo jest wyłączony
+            return None
+        find = getattr(router, "field_owners", None)
+        owner: str | None = await find(s, item_id) if find else None
+        return owner
+
     async def credential_usage(self, s: Any, credential_id: str) -> list[str]:
         """``router.credential_usage(s, id)`` włączonych dodatków: gdzie poświadczenie jest używane
         (blokuje usunięcie)."""

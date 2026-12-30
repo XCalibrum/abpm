@@ -287,7 +287,8 @@ class GuestMail:
             "link": link,
             "ważny do": self.content.when(letter.expires_at, locale),
         }
-        composed = await self.content.compose(s, "guest_code", values, [locale])
+        template = "guest_welcome" if letter.first else "guest_code"
+        composed = await self.content.compose(s, template, values, [locale])
 
         async def deliver() -> None:
             auth = None

@@ -1,5 +1,8 @@
 # CHANGELOG A52 guests
 
+## 0.7.0 (2026-12-30)
+- `Letter.first`: pierwsza wiadomość do osoby, która nie była jeszcze zalogowana, idzie szablonem `guest_welcome`.
+
 ## 0.6.0 (2026-12-30)
 - Goście elementów dodatków: rodzaj `x.<dodatek>` w API właściciela, ekran gości jako wspólny panel.
 

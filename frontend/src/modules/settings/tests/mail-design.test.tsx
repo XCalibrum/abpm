@@ -13,6 +13,7 @@ const DATA: MailDesignData = {
   company_logo_id: "",
   main_language: "pl",
   templates: [
+    { key: "welcome", variables: ["nazwa", "login", "link", "ważny do"], required: ["link"], defaults: { pl: { subject: "Witaj w XBPM", body: "{link}" }, en: { subject: "Welcome", body: "{link}" } } },
     { key: "password", variables: ["nazwa", "login", "link", "ważny do"], required: ["link"], defaults: { pl: { subject: "XBPM: ustaw hasło", body: "Cześć {nazwa}\n\n{link}" }, en: { subject: "Set your password", body: "{link}" } } },
     { key: "guest_code", variables: ["nazwa", "usługa", "kod", "link", "ważny do"], required: ["kod"], defaults: { pl: { subject: "Twój kod", body: "{kod}" }, en: { subject: "Your code", body: "{code}" } } },
   ],
@@ -38,8 +39,9 @@ describe("Wygląd wiadomości", () => {
   it("zapisuje własny temat, przywraca gotowy i wysyła próbę", async () => {
     const calls = routes({ data: DATA });
     const user = userEvent.setup();
-    renderApp(<App />, { route: "/settings?tab=mail" });
-    const templates = await screen.findByRole("region", { name: "Szablony" });
+    renderApp(<App />, { route: "/settings?tab=mail&mail=templates" });
+    await user.click(await screen.findByRole("button", { name: /Reset hasła/ }));
+    const templates = await screen.findByRole("region", { name: "Tekst wiadomości" });
     const subject = within(templates).getByLabelText("Temat");
     expect(subject).toHaveValue("XBPM: ustaw hasło");
     await user.clear(subject);
@@ -82,8 +84,8 @@ describe("Wygląd wiadomości", () => {
       "POST /auth/mail/design/preview": () => ({ json: { subject: "x", html: "<p>x</p>", text: "x" } }),
     });
     const user = userEvent.setup();
-    renderApp(<App />, { route: "/settings?tab=mail" });
-    const templates = await screen.findByRole("region", { name: "Szablony" });
+    renderApp(<App />, { route: "/settings?tab=mail&mail=templates&template=password" });
+    const templates = await screen.findByRole("region", { name: "Tekst wiadomości" });
     const body = within(templates).getByRole("textbox", { name: "Treść" });
     await user.type(body, " szkic");
     body.blur();
@@ -101,6 +103,20 @@ describe("Wygląd wiadomości", () => {
     await user.type(footer, " Firma");
     footer.blur();
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT").at(-1)?.body).toEqual({ footer: "[Strona](https://firma.test) Firma" }));
+  });
+
+  it("lista szablonów dzieli je na użytkowników i gości i zaznacza własny tekst", async () => {
+    routes({ data: { ...DATA, design: { ...DATA.design, templates: { guest_code: { subject: "Kod" } } } } });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/settings?tab=mail" });
+    await user.click(await screen.findByRole("radio", { name: "Szablony" }));
+    const users = await screen.findByRole("region", { name: "Użytkownicy" });
+    expect(within(users).getAllByRole("button", { name: /Powitanie użytkownika|Reset hasła/ })).toHaveLength(2);
+    const guests = screen.getByRole("region", { name: "Goście" });
+    expect(within(guests).getByRole("button", { name: /Kod jednorazowy/ })).toHaveTextContent("własny tekst");
+    await user.click(within(guests).getByRole("button", { name: /Powitanie gościa/ }));
+    expect(await screen.findByRole("heading", { name: "Powitanie gościa" })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: /ścieżka|okruszki|breadcrumb/i })).getByRole("link", { name: "Szablony" })).toHaveAttribute("href", "/settings?tab=mail&mail=templates");
   });
 
   it("zapisuje kolor i przełącznik dla wiadomości agentów", async () => {

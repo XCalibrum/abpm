@@ -397,7 +397,7 @@ async def test_without_mail_nothing_is_queued(client, container, service_id, mai
 
 
 async def test_system_mail_carries_code_and_link_after_hash(client, container, service_id):
-    """Prawdziwe składanie wiadomości z szablonu ``guest_code``, bez łączenia z serwerem."""
+    """Prawdziwe składanie wiadomości z szablonów gościa, bez łączenia z serwerem."""
     guest = await _add(client, service_id)
     sent: list[Any] = []
 
@@ -421,7 +421,13 @@ async def test_system_mail_carries_code_and_link_after_hash(client, container, s
         patch.setattr(mail_service, "deliver", capture)
         await client.post(_url(service_id, f"/{guest['id']}/send"))
         await container.guests.drain()
-    [message] = sent
+        # druga wiadomość do tej samej osoby to już sam kod, bez powitania
+        await _set(container, guest["id"], send_requested_at=None)
+        await client.post(_url(service_id, f"/{guest['id']}/send"))
+        await container.guests.drain()
+    message, following = sent
+    assert message["Subject"].startswith("Zaproszenie:")
+    assert following["Subject"].startswith("Twój kod dostępu:")
     text = message.get_body(("plain",)).get_content()
     code = codes.normalize_code(guest["code"])
     assert guest["code"] in text and "Rezerwacja" in message["Subject"]

@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.30.0 (2026-12-30)
+- Poczta ma podmenu „Skrzynka i wygląd” oraz „Szablony”. Szablony to lista (Użytkownicy, Goście), każdy z podwidokiem tekstu i podglądu.
+
 ## 0.29.0 (2026-12-30)
 - Czwarty styl graficzny „Pingwiny (Antarktyda)”.
 

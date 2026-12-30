@@ -906,7 +906,7 @@ const PL: Record<string, string> = {
   "user.username_optional": "Login (puste: z adresu e-mail)",
   "user.username_is": "Login: {username}",
   "user.send_link": "Wyślij link do hasła",
-  "user.send_link_on_create": "Wyślij e-mail z linkiem do ustawienia hasła",
+  "user.send_link_on_create": "Wyślij e-mail powitalny z linkiem do ustawienia hasła",
   "user.link_sent": "Link do ustawienia hasła wysłany na {email}.",
   "user.domain_only": "Tylko logowanie domenowe",
   "user.domain_only_enable": "Włącz",

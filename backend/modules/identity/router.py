@@ -372,14 +372,18 @@ class MailDesignIn(BaseModel):
     templates: dict[str, TemplateTextIn] | None = Field(default=None, max_length=10)
 
 
+#: klucze z ``mail.TEMPLATES``
+TemplateKey = Literal["welcome", "password", "guest_welcome", "guest_code"]
+
+
 class MailPreviewIn(BaseModel):
-    template: Literal["password", "guest_code"]
+    template: TemplateKey
     locale: str = Field(default="", max_length=16)
     theme: Literal["light", "dark"] = "light"
 
 
 class MailDesignTestIn(BaseModel):
-    template: Literal["password", "guest_code"]
+    template: TemplateKey
     locale: str = Field(default="", max_length=16)
     to: str = Field(min_length=3, max_length=254)
 
@@ -573,6 +577,7 @@ async def _send_link(
     user: User,
     hours: int,
     locale: str = "",
+    template: str = "password",
 ) -> None:
     """Zapisuje link i wysyła go poza transakcją. Nieudana wysyłka unieważnia link."""
     address = passwords.ensure_can_receive(user)
@@ -586,7 +591,7 @@ async def _send_link(
             utcnow() + timedelta(hours=hours), locale or await content.main_language(s)
         ),
     }
-    composed = await content.compose(s, "password", values, [locale])
+    composed = await content.compose(s, template, values, [locale])
     await s.commit()
     try:
         await _post(container, cfg, address, composed.subject, composed.text, composed.rich)
@@ -1020,7 +1025,14 @@ async def create_user(
     extra: dict[str, Any] = {"temporary_password": temp} if temp else {}
     if cfg is not None:
         try:
-            await _send_link(get_container(request), s, cfg, user, passwords.ADMIN_HOURS)
+            await _send_link(
+                get_container(request),
+                s,
+                cfg,
+                user,
+                passwords.ADMIN_HOURS,
+                template="welcome",
+            )
         except DomainError as exc:
             extra["mail_error"] = exc.message
         else:

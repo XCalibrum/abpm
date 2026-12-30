@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.18.0 (2026-12-30)
+- Link wysyłany przy zakładaniu konta idzie szablonem `welcome`. „Wyślij link” i „Nie pamiętam hasła” zostają przy `password`.
+
 ## 0.17.0 — 2026-12-29
 - Link do hasła w nowym wyglądzie wiadomości; `POST /auth/forgot` przyjmuje `locale` ekranu logowania, link od administratora idzie w języku głównym.
 - `/api/auth/mail/design` (odczyt i zapis), `/preview` i `/test`, tylko `user.manage`.

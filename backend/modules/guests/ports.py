@@ -33,6 +33,8 @@ class Letter:
     language: str
     code: str
     expires_at: datetime
+    #: nic jeszcze do tej osoby nie wyszło i nie była zalogowana: wiadomość powitalna zamiast samego kodu
+    first: bool = False
 
 
 class Subjects(Protocol):

@@ -868,7 +868,7 @@ export const EN: Record<string, string> = {
   "user.username_optional": "Username (empty: from the e-mail)",
   "user.username_is": "Username: {username}",
   "user.send_link": "Send password link",
-  "user.send_link_on_create": "Send an e-mail with a link to set the password",
+  "user.send_link_on_create": "Send a welcome e-mail with a link to set the password",
   "user.link_sent": "Password link sent to {email}.",
   "user.domain_only": "Domain sign-in only",
   "user.domain_only_enable": "Turn on",

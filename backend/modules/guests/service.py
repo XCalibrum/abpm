@@ -378,6 +378,7 @@ class Guests:
                     guest.language,
                     codes.pretty(code),
                     guest.code_expires_at,
+                    first=guest.sent_at is None and guest.last_login_at is None,
                 )
                 deliver = await self.mailer.prepare(s, letter)
                 await s.commit()

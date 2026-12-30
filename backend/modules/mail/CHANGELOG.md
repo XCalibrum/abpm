@@ -1,5 +1,8 @@
 # CHANGELOG A28 mail
 
+## 0.6.0 (2026-12-30)
+- Nowe szablony `welcome` (powitanie użytkownika) i `guest_welcome` (pierwsza wiadomość do gościa, z kodem), PL i EN.
+
 ## 0.5.2 (2026-12-29)
 - Szablony: bez nazwy odbiorcy powitanie nie zostawia przecinka (samo „Dzień dobry!”).
 

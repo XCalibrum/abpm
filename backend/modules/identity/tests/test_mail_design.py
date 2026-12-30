@@ -59,7 +59,8 @@ async def test_design_is_saved_and_survives_server_settings(auth, smtp):  # noqa
     await _mail_on(auth, smtp)
     got = await auth.get("/api/auth/mail/design", headers=await _admin(auth))
     assert got.json()["design"]["footer"] == "Firma Testowa"
-    assert [t["key"] for t in got.json()["templates"]] == ["password", "guest_code"]
+    keys = ["welcome", "password", "guest_welcome", "guest_code"]
+    assert [t["key"] for t in got.json()["templates"]] == keys
     preview = await _preview(auth, theme="dark")
     assert "Firma Testowa" in preview["text"] and "#aa0000" in preview["html"]
     assert "prefers-color-scheme" not in preview["html"]
@@ -82,6 +83,7 @@ async def test_logo_and_header_travel_with_the_password_link(auth, container, sm
     await _mail_on(auth, smtp)
     assert (await _create(auth, email="anna@firma.test", send_link=True)).status_code == 201
     message = smtp.messages[-1]
+    assert message["Subject"] == "Witaj w XBPM"
     ids = {part["Content-ID"] for part in message.walk() if part["Content-ID"]}
     assert ids == {"<logo@xbpm>", "<header@xbpm>"}
     html = message.get_body(("html",)).get_content()

@@ -37,6 +37,37 @@ class Template:
     builtin: dict[str, Text]
 
 
+WELCOME = Template(
+    key="welcome",
+    variables=("nazwa", "login", "link", "ważny do"),
+    required=("link",),
+    builtin={
+        "pl": Text(
+            subject="Witaj w XBPM",
+            body=(
+                "## Witaj w XBPM, {nazwa}!\n\n"
+                "Masz już konto. Ustaw hasło, żeby się zalogować.\n\n"
+                "{link}\n\n"
+                "Do logowania służy adres **{login}**.\n\n"
+                "Link działa tylko raz i jest ważny do {ważny do}. Po tym czasie poproś administratora o nowy."
+            ),
+            button="Ustaw hasło",
+        ),
+        "en": Text(
+            subject="Welcome to XBPM",
+            body=(
+                "## Welcome to XBPM, {name}!\n\n"
+                "Your account is ready. Set a password to sign in.\n\n"
+                "{link}\n\n"
+                "You sign in with **{login}**.\n\n"
+                "The link works only once and is valid until {valid until}. After that ask your administrator "
+                "for a new one."
+            ),
+            button="Set password",
+        ),
+    },
+)
+
 PASSWORD = Template(
     key="password",
     variables=("nazwa", "login", "link", "ważny do"),
@@ -101,7 +132,43 @@ GUEST_CODE = Template(
     },
 )
 
-TEMPLATES: dict[str, Template] = {t.key: t for t in (PASSWORD, GUEST_CODE)}
+#: pierwsza wiadomość do gościa, z kodem, żeby mógł od razu wejść; następne to ``guest_code``
+GUEST_WELCOME = Template(
+    key="guest_welcome",
+    variables=("nazwa", "usługa", "kod", "link", "ważny do"),
+    required=("kod",),
+    builtin={
+        "pl": Text(
+            subject="Zaproszenie: {usługa}",
+            body=(
+                "## Dzień dobry, {nazwa}!\n\n"
+                "Zapraszamy do: **{usługa}**.\n\n"
+                "{link}\n\n"
+                "Twój kod dostępu:\n\n"
+                "{kod}\n\n"
+                "Kod działa tylko raz i jest ważny do {ważny do}.\n\n"
+                "Jeśli ta wiadomość Cię nie dotyczy, zignoruj ją."
+            ),
+            button="Otwórz",
+        ),
+        "en": Text(
+            subject="Invitation: {service}",
+            body=(
+                "## Hello {name}!\n\n"
+                "You are invited to **{service}**.\n\n"
+                "{link}\n\n"
+                "Your access code:\n\n"
+                "{code}\n\n"
+                "The code works only once and is valid until {valid until}.\n\n"
+                "If this message is not for you, ignore it."
+            ),
+            button="Open",
+        ),
+    },
+)
+
+#: w tej kolejności pokazuje je lista w Ustawieniach
+TEMPLATES: dict[str, Template] = {t.key: t for t in (WELCOME, PASSWORD, GUEST_WELCOME, GUEST_CODE)}
 
 _ALIASES = {alias.casefold(): name for name, en in VARIABLES.items() for alias in (name, en)}
 PLACEHOLDER = re.compile(

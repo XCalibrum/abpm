@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Eye, FileText, Palette, RotateCcw, Send } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { Alert, Button, Card, ChoiceField, FieldTranslations, InputField, ProgressIndicator, RichTextField, Segmented, Switch, TextField } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceField, FieldTranslations, InputField, Page, ProgressIndicator, RichTextField, Segmented, Switch, TextField } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useLanguages, useLocale, useT } from "@/shared/i18n";
 import { MailImage } from "./MailImage";
 
-type Key = "password" | "guest_code";
+type Key = "welcome" | "password" | "guest_welcome" | "guest_code";
 interface Texts {
   subject?: string;
   body?: string;
@@ -22,7 +22,37 @@ export interface MailDesignData {
 /** Angielskie odpowiedniki nazw wstawek, serwer rozumie obie wersje. */
 const ENGLISH: Record<string, string> = { nazwa: "name", kod: "code", usługa: "service", "ważny do": "valid until" };
 
+/** Do kogo idą wiadomości, w kolejności na liście. Nowy szablon dopisuje się do swojej grupy. */
+const GROUPS: { key: string; templates: Key[] }[] = [
+  { key: "users", templates: ["welcome", "password"] },
+  { key: "guests", templates: ["guest_welcome", "guest_code"] },
+];
+
+export const TEMPLATES_PATH = "/settings?tab=mail&mail=templates";
+
 type Save = (body: Record<string, unknown>) => Promise<void>;
+
+/** Dane wyglądu i szablonów. `revision` rośnie po każdym zapisie, żeby podgląd się odświeżył. */
+function useMailDesign() {
+  const [data, setData] = useState<MailDesignData | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<MailDesignData>("/auth/mail/design").then(setData, (e: unknown) => setError(humanMessage(e)));
+  }, []);
+
+  const save: Save = async (body) => {
+    setError(null);
+    try {
+      setData(await api<MailDesignData>("/auth/mail/design", { method: "PUT", body }));
+      setRevision((n) => n + 1);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+  return { data: data?.design ? data : null, save, error, revision, touch: () => setRevision((n) => n + 1) };
+}
 
 function Appearance({ data, save }: { data: MailDesignData; save: Save }) {
   const t = useT();
@@ -43,11 +73,11 @@ function Appearance({ data, save }: { data: MailDesignData; save: Save }) {
   );
 }
 
-function Templates({ data, template, onTemplate, save, onTranslated }: { data: MailDesignData; template: Key; onTemplate: (k: Key) => void; save: Save; onTranslated: () => void }) {
+function Editor({ data, template, save, onTranslated }: { data: MailDesignData; template: Key; save: Save; onTranslated: () => void }) {
   const t = useT();
   const locale = useLocale();
   const main = data.main_language;
-  const info = data.templates.find((x) => x.key === template) ?? data.templates[0];
+  const info = data.templates.find((x) => x.key === template);
   const builtin = info?.defaults[main] ?? info?.defaults.en;
   const own = data.design.templates[template] ?? {};
   // po „Przywróć” pola powstają od nowa: odrzucony przez serwer szkic nie może w nich zostać
@@ -59,18 +89,17 @@ function Templates({ data, template, onTemplate, save, onTranslated }: { data: M
   const translations = (field: "subject" | "body", label: string, value: string) => (
     // okno tłumaczeń zapisuje samo, więc po wyjściu z niego odświeżamy podgląd
     <span onBlur={onTranslated}>
-      <FieldTranslations key={`${template}:${field}`} fieldRef={`mail:${template}:${field}`} label={label} value={value} format={field === "body" ? "markdown" : "plain"} original={main} />
+      <FieldTranslations fieldRef={`mail:${template}:${field}`} label={label} value={value} format={field === "body" ? "markdown" : "plain"} original={main} />
     </span>
   );
   return (
-    <Card title={t("maildesign.templates")} icon={FileText} info={t("maildesign.templates.info")} collapseKey="mail-templates">
-      <Segmented<Key> label={t("maildesign.template")} value={template} onChange={onTemplate} options={data.templates.map((x) => ({ value: x.key, label: t(`maildesign.template.${x.key}`) }))} />
+    <Card title={t("maildesign.text")} icon={FileText} info={t("maildesign.templates.info")} collapseKey="mail-template-text">
       <div className="flex items-end gap-1">
-        <TextField key={`${template}:${resets}`} className="min-w-0 flex-1" label={t("maildesign.subject")} value={subject} onCommit={(v) => commit("subject", v.trim())} />
+        <TextField key={resets} className="min-w-0 flex-1" label={t("maildesign.subject")} value={subject} onCommit={(v) => commit("subject", v.trim())} />
         {translations("subject", t("maildesign.subject"), subject)}
       </div>
       <RichTextField
-        key={`${template}:${resets}`}
+        key={resets}
         minRows={8}
         label={t("maildesign.body")}
         value={body}
@@ -178,35 +207,75 @@ function Preview({ template, main, revision }: { template: Key; main: string; re
   );
 }
 
-/** Wygląd wiadomości systemowych, ich teksty i podgląd. Pola zapisują się po wyjściu z pola. */
-export function MailDesignCards() {
+function Pending({ error }: { error: string | null }) {
   const t = useT();
-  const [data, setData] = useState<MailDesignData | null>(null);
-  const [template, setTemplate] = useState<Key>("password");
-  const [revision, setRevision] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  return error ? <Alert>{error}</Alert> : <ProgressIndicator active step={t("maildesign.loading")} />;
+}
 
-  useEffect(() => {
-    api<MailDesignData>("/auth/mail/design").then(setData, (e: unknown) => setError(humanMessage(e)));
-  }, []);
-
-  const save: Save = async (body) => {
-    setError(null);
-    try {
-      setData(await api<MailDesignData>("/auth/mail/design", { method: "PUT", body }));
-      setRevision((n) => n + 1);
-    } catch (e) {
-      setError(humanMessage(e));
-    }
-  };
-
-  if (!data?.design) return error ? <Alert>{error}</Alert> : <ProgressIndicator active step={t("maildesign.loading")} />;
+/** Wygląd wszystkich wiadomości systemowych z podglądem. Pola zapisują się po wyjściu z pola. */
+export function MailDesignCards() {
+  const { data, save, error, revision } = useMailDesign();
+  if (!data) return <Pending error={error} />;
   return (
     <>
       {error && <Alert>{error}</Alert>}
       <Appearance data={data} save={save} />
-      <Templates data={data} template={template} onTemplate={setTemplate} save={save} onTranslated={() => setRevision((n) => n + 1)} />
-      <Preview template={template} main={data.main_language} revision={revision} />
+      <Preview template="welcome" main={data.main_language} revision={revision} />
     </>
+  );
+}
+
+/** Lista szablonów. Edycja to podwidok z breadcrumbem. */
+export function MailTemplatesCard({ onOpen }: { onOpen: (key: string) => void }) {
+  const t = useT();
+  const { data, error } = useMailDesign();
+  if (!data) return <Pending error={error} />;
+  return (
+    <>
+      {GROUPS.map((group) => (
+        <Card key={group.key} title={t(`maildesign.group.${group.key}`)} icon={FileText} collapseKey={`mail-templates-${group.key}`}>
+          <ul className="flex flex-col gap-1">
+            {group.templates.map((key) => (
+              <li key={key}>
+                <button type="button" onClick={() => onOpen(key)} className="flex w-full flex-wrap items-baseline justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-raised">
+                  <span className="text-sm font-medium">{t(`maildesign.template.${key}`)}</span>
+                  <span className="text-xs text-muted">
+                    {t(`maildesign.template.${key}.when`)}
+                    {data.design.templates[key] ? ` · ${t("maildesign.template.own")}` : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ))}
+    </>
+  );
+}
+
+export const isTemplate = (value: string | null): value is Key => GROUPS.some((g) => g.templates.includes(value as Key));
+
+/** Jeden szablon: tekst i podgląd. */
+export function MailTemplatePage({ template }: { template: Key }) {
+  const t = useT();
+  const { data, save, error, revision, touch } = useMailDesign();
+  return (
+    <Page
+      title={t(`maildesign.template.${template}`)}
+      crumbs={[
+        { label: t("nav.settings"), to: "/settings?tab=mail" },
+        { label: t("maildesign.templates"), to: TEMPLATES_PATH },
+      ]}
+    >
+      {!data ? (
+        <Pending error={error} />
+      ) : (
+        <>
+          {error && <Alert>{error}</Alert>}
+          <Editor key={template} data={data} template={template} save={save} onTranslated={touch} />
+          <Preview template={template} main={data.main_language} revision={revision} />
+        </>
+      )}
+    </Page>
   );
 }

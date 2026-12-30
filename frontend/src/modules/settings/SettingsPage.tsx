@@ -31,7 +31,7 @@ import { OptimizationTab } from "./OptimizationTab";
 import { AddLanguagePage, LanguagesTab } from "./LanguagesTab";
 import { LogsCard } from "./LogsCard";
 import { MailCard } from "./MailCard";
-import { MailDesignCards } from "./MailDesignCards";
+import { isTemplate, MailDesignCards, MailTemplatePage, MailTemplatesCard } from "./MailDesignCards";
 import { PacksCard } from "./PacksCard";
 import { AddonsTab } from "@/modules/addons";
 
@@ -67,6 +67,8 @@ type Tab = "cli" | "processes" | "optimization" | "login" | "mail" | "languages"
 const TABS: Tab[] = ["cli", "processes", "optimization", "login", "mail", "languages", "addons", "system"];
 type CliTab = "claude" | "copilot" | "cursor" | "openai";
 const CLI_TABS: CliTab[] = ["claude", "copilot", "cursor", "openai"];
+type MailTab = "account" | "templates";
+const MAIL_TABS: MailTab[] = ["account", "templates"];
 
 export function SettingsPage() {
   const t = useT();
@@ -102,6 +104,8 @@ export function SettingsPage() {
   const tab: Tab = TABS.includes(requested as Tab) && gated[requested as Tab] !== false ? (requested as Tab) : "cli";
   const commandId = tab === "system" && can("command.manage") ? params.get("command") : null;
   const apiClientId = tab === "system" && can("settings.manage") ? params.get("api_client") : null;
+  const mailTab: MailTab = params.get("mail") === "templates" ? "templates" : "account";
+  const openTemplate = tab === "mail" && isTemplate(params.get("template")) ? params.get("template") : null;
   const tabs: TabItem<Tab>[] = [
     { value: "cli", label: t("settings.tab.cli"), icon: Terminal },
     { value: "processes", label: t("settings.tab.processes"), icon: Workflow },
@@ -119,12 +123,13 @@ export function SettingsPage() {
 
   // czat na ekranie widzi sekcje i listy otwartej zakładki, przełącza zakładki, ale ustawień nie zmienia
   useAssistantList(
-    apiClientId || commandId || (tab === "languages" && params.get("lang") === "new")
+    apiClientId || commandId || openTemplate || (tab === "languages" && params.get("lang") === "new")
       ? null
       : {
           params: [
             { key: "tab", label: t("view.param.tab"), value: tab, options: tabs.map((x) => ({ value: x.value, label: String(x.label) })), set: (v: string) => setParams(v === "cli" ? {} : { tab: v }, { replace: true }) },
             tab === "cli" && { key: "cli", label: "CLI", value: cliTab, options: CLI_TABS.map((c) => ({ value: c, label: c })), set: (v: string) => setParams({ cli: v }, { replace: true }) },
+            tab === "mail" && { key: "mail", label: t("settings.tab.mail"), value: mailTab, options: MAIL_TABS.map((m) => ({ value: m, label: t(`mail.sub.${m}`) })), set: (v: string) => setParams({ tab: "mail", mail: v }, { replace: true }) },
           ],
           outline: () => outline(),
         },
@@ -136,6 +141,7 @@ export function SettingsPage() {
   if (apiClientId) return <ApiClientFormPage clientId={apiClientId} onDone={() => setParams({ tab: "system" }, { replace: true })} onCreated={(id) => setParams({ tab: "system", api_client: id }, { replace: true })} />;
   if (commandId) return <CommandFormPage commandId={commandId} onDone={() => setParams({ tab: "system" })} />;
   if (tab === "languages" && params.get("lang") === "new") return <AddLanguagePage />;
+  if (isTemplate(openTemplate)) return <MailTemplatePage template={openTemplate} />;
 
   return (
     <Page title={t("nav.settings")}>
@@ -212,8 +218,20 @@ export function SettingsPage() {
 
       {tab === "mail" && (
         <>
-          <MailCard />
-          <MailDesignCards />
+          <Segmented<MailTab>
+            label={t("settings.tab.mail")}
+            value={mailTab}
+            onChange={(next) => setParams(next === "account" ? { tab: "mail" } : { tab: "mail", mail: next }, { replace: true })}
+            options={MAIL_TABS.map((value) => ({ value, label: t(`mail.sub.${value}`) }))}
+          />
+          {mailTab === "account" ? (
+            <>
+              <MailCard />
+              <MailDesignCards />
+            </>
+          ) : (
+            <MailTemplatesCard onOpen={(key) => setParams({ tab: "mail", mail: "templates", template: key })} />
+          )}
         </>
       )}
 

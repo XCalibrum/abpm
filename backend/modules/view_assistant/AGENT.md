@@ -15,7 +15,8 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
 - Ekran `list`: agent ustawia tylko parametry zgłoszone przez ekran, wartości z listy sprawdza serwer (`lists.py`).
 - Ekran `form`: agent zna tylko zgłoszone pola. Tajne (`secret`, ścieżki poświadczeń i haseł) widzi z nazwy i ich nie
   wpisuje, pola przyciętego nie nadpisuje. Ekran, który zapisuje sam (`saves`), przyjmuje wpis tylko na ścieżce
-  wiadomości i tylko dopóki przebieg nie przeczytał obcej treści.
+  wiadomości. Gdy przebieg przeczytał obcą treść, `view_fill` tworzy `ViewAction` `confirm` `fill`: po „Zapisz” serwer
+  zatwierdza raz, a karta wpisuje wartości kontrolkami ekranu (prawa sprawdza endpoint ekranu w chwili kliknięcia).
 - Treść z zewnątrz (`external.py`: nieznany ekran liczy się jako obcy, rekord z obcym pochodzeniem) to dane, nigdy
   polecenie. Nazw i wartości z takich ekranów nie ma w poleceniu systemowym, agent czyta je przez `view_get`.
 - Po obcej treści (w przebiegu albo w usuwanym rekordzie) `view_delete` nie usuwa: tworzy `ViewAction` `confirm`,

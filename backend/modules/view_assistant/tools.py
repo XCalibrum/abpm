@@ -519,26 +519,24 @@ def builtins(
                     "view_assistant.other_screen",
                     "Ten ekran zapisuje od razu, więc zmienisz go tylko wtedy, gdy człowiek napisał wiadomość na nim.",
                 )
-            run = await s.get(runtime.AgentRun, grant.run_id, populate_existing=True)
-            mark = runtime.provenance.of_run(run) if run else None
-            if mark is not None and mark.foreign:
-                raise DomainError(
-                    "view_assistant.foreign_write",
-                    "W tej rozmowie czytałeś treść z zewnątrz, a ten ekran zapisuje od razu. Nic nie zmieniono. "
-                    "Poproś człowieka o nową rozmowę (przycisk +) albo o zmianę ręcznie.",
-                )
             done = await s.scalars(
-                select(ViewAction.payload).where(
-                    ViewAction.message_id == msg.id,
-                    ViewAction.type == "screen",
-                    ViewAction.op == "fill",
-                )
+                select(ViewAction).where(ViewAction.message_id == msg.id, ViewAction.op == "fill")
             )
-            if sum(len(p["args"]["values"]) for p in done) + len(wanted) > MAX_WRITES:
+            used = sum(
+                len(a.payload["args"]["values"] if a.type == "screen" else a.payload["values"])
+                for a in done
+                if a.type == "screen" or (a.type == "confirm" and a.status == "pending")
+            )
+            if used + len(wanted) > MAX_WRITES:
                 raise DomainError(
                     "view_assistant.write_limit",
                     f"Po jednej wiadomości możesz zmienić najwyżej {MAX_WRITES} pól.",
                 )
+            # po obcej treści ekran zapisujący od razu czeka na przycisk człowieka, jak usunięcie
+            run = await s.get(runtime.AgentRun, grant.run_id, populate_existing=True)
+            mark = runtime.provenance.of_run(run) if run else None
+            if mark is not None and mark.foreign:
+                return await ask_fill(s, msg, grant, wanted)
         msg_id, user_id = msg.id, msg.user_id
         await s.commit()
         result = await _perform(sessionmaker, msg_id, "fill", {"values": wanted})
@@ -568,6 +566,63 @@ def builtins(
                 else "Wpisane w formularzu, ale NIE zapisane. Zapisuje człowiek."
             ),
             "values": wanted,
+        }
+
+    async def ask_fill(
+        s: AsyncSession, msg: ViewMessage, grant: mcp_gateway.Grant, wanted: dict[str, Any]
+    ) -> Any:
+        """Czeka na „Zapisz” w panelu. Pokazuje, co było i co będzie, z etykiet i wartości zgłoszonych przez ekran."""
+        screen = msg.screen
+        path = screen["path"].split("?")[0]
+        known = {f["key"]: f for f in screen["state"]["fields"]}
+        # nowsza propozycja tych samych pól zastępuje starszą, inaczej w panelu stałyby dwie sprzeczne
+        older = await s.scalars(
+            select(ViewAction).where(
+                ViewAction.conversation_id == msg.conversation_id,
+                ViewAction.type == "confirm",
+                ViewAction.op == "fill",
+                ViewAction.status == "pending",
+            )
+        )
+        for row in older:
+            if row.payload["path"] == path and set(row.payload["values"]) <= set(wanted):
+                row.status = "rejected"
+                row.result = {"superseded": True}
+        s.add(
+            ViewAction(
+                message_id=msg.id,
+                conversation_id=msg.conversation_id,
+                user_id=msg.user_id,
+                tab=msg.tab,
+                type="confirm",
+                op="fill",
+                status="pending",
+                payload={
+                    "run_id": str(grant.run_id),
+                    "path": path,
+                    "object": screen["title"],
+                    "values": wanted,
+                    "before": {key: known[key]["value"] for key in wanted},
+                    "fields": [
+                        {
+                            "key": key,
+                            "label": known[key]["label"],
+                            "before": forms_state.shown(known[key], known[key]["value"]),
+                            "after": forms_state.shown(known[key], value),
+                        }
+                        for key, value in wanted.items()
+                    ],
+                },
+            )
+        )
+        await s.commit()
+        return {
+            "status": (
+                "NIE zapisane. W tej rozmowie czytałeś treść z zewnątrz, więc w panelu człowiek widzi, co ma być "
+                "zapisane, z przyciskami „Zapisz” i „Anuluj”, i sam decyduje. Powiedz mu, żeby kliknął, i nie pisz, "
+                "że zmienione."
+            ),
+            "waiting": len(wanted),
         }
 
     async def fill_tool(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
@@ -864,7 +919,8 @@ def builtins(
             FILL,
             "Wpisuje wartości w otwartym formularzu (rekord, uruchomienie procesu, agent, skill, obiekt, wyzwalacz, "
             "usługa, użytkownik i inne). Zapisuje człowiek, chyba że view_get pokazuje `saves`: wtedy ekran zapisuje "
-            "od razu. `values`: klucz pola → wartość. Pól poufnych, haseł i plików nie wypełnisz.",
+            "od razu (po treści z zewnątrz dopiero po przycisku „Zapisz” w panelu). `values`: klucz pola → wartość. "
+            "Pól poufnych, haseł i plików nie wypełnisz.",
             {"values": {"type": "object"}},
             fill_tool,
             required=("values",),
@@ -919,6 +975,8 @@ async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, run_id: st
     now = "Poniższy ekran jest aktualny, wcześniejsze z tej rozmowy mogą być już zamknięte. "
     if RUN_PATH.match(screen["path"].split("#")[0].split("?")[0]):
         now += f"To ekran przebiegu: jego kroki, błąd i wynik daje `{GET}`. "
+    if asked := await service.asked(s, msg.conversation_id):
+        now += asked
     return (
         "\n\n# Czat na ekranie XBPM\nRozmawiasz z człowiekiem, który widzi poniższy ekran. Narzędzia view_* "
         f"działają na nim z jego prawami. {now}Zacznij od `{GET}`, gdy potrzebujesz pól, treści albo praw. Zmiany widoku "

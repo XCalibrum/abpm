@@ -10,6 +10,9 @@ zapisuje się sama. Hasła, klucze i tokeny tylko z `secret` (bez wartości). `t
 formularz nie zgłasza pól i nie jest na liście wyjątków. Treść ekranu do czytania (strony, ustawienia) zbiera
 `shared/outline.ts`, a to, czego agent nie ma widzieć, oznacza się `data-private`.
 
+Po obcej treści zapis takiego ekranu czeka na „Zapisz” w panelu: `watchSaves` (`shared/saveStatus.ts`) sprawdza, czy
+żądania przeszły, więc pole ekranu `saves` musi zapisywać przez `api()`.
+
 ## Listy
 Każda lista woła `useAssistantList` (`shared/assistantList.ts`): parametry widoku (szukanie, filtry, sortowanie, strona,
 zapisany widok), liczba, elementy strony i adres elementu. `FolderView` robi to sam. Parametry zmieniają wyłącznie

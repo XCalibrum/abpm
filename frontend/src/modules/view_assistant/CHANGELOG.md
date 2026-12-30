@@ -1,5 +1,8 @@
 # CHANGELOG — view_assistant (UI)
 
+## 0.4.0 (2026-12-30)
+- Na ekranach, które zapisują od razu, po treści z zewnątrz panel pokazuje, co ma być zapisane, z przyciskami „Zapisz” i „Anuluj”. Zapis sprawdza prawa w chwili kliknięcia, a nieudany zostaje w panelu z powodem.
+
 ## 0.3.0 (2026-12-30)
 - Czat na ekranie, etap 3: agent wypełnia formularze i ekrany szczegółów (wyróżnione pola i „Cofnij”), widzi treść stron i ustawień, przyciski „Usuń” i „Anuluj” przy usunięciu po obcej treści, pod odpowiedzią co przeczytał i ile to kosztowało.
 

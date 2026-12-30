@@ -308,8 +308,9 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
       {state && root && (
         <Card title={t("trigger.section.config")} collapseKey="trigger.sections.config">
           <div className="space-y-3">
-            {/* wygląd jak „Proces do uruchomienia” w formularzu, ale strony usługi nie da się podmienić */}
-            <Card title={t("trigger.kind.page")} collapseKey="page.public.target">
+            {/* wybrane widać jak proces w formularzu, ale bez sekcji i wyboru: strony usługi nie da się podmienić */}
+            <div className="space-y-1">
+              <span className="block text-sm text-muted">{t("trigger.kind.page")}</span>
               <div className="flex items-center gap-1">
                 <span className="inline-flex min-w-0 items-center gap-2 rounded-md border border-border bg-raised px-3 py-1.5 text-sm font-medium">
                   <Globe size={14} aria-hidden className="shrink-0" />
@@ -319,7 +320,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
                   <ExternalLink size={14} aria-hidden />
                 </LinkButton>
               </div>
-            </Card>
+            </div>
             {staleCount(state) > 0 && <Alert>{t("pages.public.stale", { count: staleCount(state) })}</Alert>}
             {!root.published && <Alert>{t("pages.public.unpublished")}</Alert>}
             <Segmented label={t("pages.public.access")} value={access} onChange={setAccess} options={(["open", "login", "guest"] as const).map((v) => ({ value: v, label: t(`pages.public.access.${v}`) }))} />

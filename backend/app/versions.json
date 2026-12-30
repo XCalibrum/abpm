@@ -431,6 +431,12 @@
       "date": "2026-12-30",
       "pl": "Dane spoza firmy nigdy nie są poleceniem: usuwanie czeka na człowieka, a powłoka jest zablokowana. Goście we wspólnym katalogu z grupami, tabele w odpowiedziach agentów.",
       "en": "Outside data is never a command: deleting waits for a person and the shell stays blocked. Guests in a shared catalog with groups, tables in agent answers."
+    },
+    {
+      "commits": 720,
+      "date": "2026-12-30",
+      "pl": "Czat z agentem także przy ocenie i zapoznaniu się, ta sama ośmiornica w edytorze strony, poprawki list, dziennika i pustych stron.",
+      "en": "Agent chat also on review and acknowledgement tasks, the same octopus in the page editor, fixes to lists, the log and empty pages."
     }
   ]
 }

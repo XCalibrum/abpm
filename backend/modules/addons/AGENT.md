@@ -8,6 +8,7 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
 - Zdarzenia z dodatku: `router.trigger_stream(source)` to asynchroniczny generator, który oddaje `None`, gdy źródło jest
   gotowe, potem ładunki (dict). Usługę wyzwalającą (`kind = addon`, A19) zakłada `Host.save_trigger`, a `"triggers":
   {"pl": "Urządzenie"}` w `addon.json` pokazuje źródło na ekranie nowej usługi. Aktualizacja dodatku uruchamia słuchaczy od nowa.
+  `Host.trigger_runs(s, usługa, _dedupe)` oddaje przebiegi uruchomione przez to zdarzenie.
 - Własne elementy dodatku do udostępniania: `router.share_kinds = {"<nazwa>": {"label", "get", "set_visibility"}}`,
   `get(id)` oddaje `{owner_id, name, visibility}` albo `None`. W UI `ShareButton kind="x.<id>.<nazwa>"`.
 - Narzędzia dla agentów: `router.agent_tools = {"scopes": [...], "tools": [...]}`, pola opisuje

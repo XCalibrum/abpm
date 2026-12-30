@@ -856,6 +856,12 @@ class Host:
             if not p["inactive"]
         ]
 
+    async def trigger_runs(self, s: AsyncSession, trigger_id: str, dedupe: str) -> list[str]:
+        """Przebiegi, które zdarzenie o kluczu ``_dedupe`` naprawdę uruchomiło. Prawo do ich oglądania sprawdza
+        platforma przy otwarciu przebiegu."""
+        await self._own_trigger(s, trigger_id)
+        return await triggers.event_runs(s, trigger_id, dedupe[:200])
+
     async def set_trigger_enabled(self, s: AsyncSession, trigger_id: str, enabled: bool) -> None:
         await self._own_trigger(s, trigger_id)
         await triggers.set_enabled(s, trigger_id, enabled)

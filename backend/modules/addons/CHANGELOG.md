@@ -1,5 +1,8 @@
 # addons
 
+## 0.13.0 (2026-12-30)
+- `Host.trigger_runs(s, usługa, klucz)`: przebiegi uruchomione przez zdarzenie dodatku (dziennik rozmów Talkera).
+
 ## 0.12.0 (2026-12-30)
 - Teksty elementów dodatków w innych językach: `router.field_owners`, `Host.field_values`, `Host.forget_field_values`.
 

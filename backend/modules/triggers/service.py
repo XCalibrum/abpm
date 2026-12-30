@@ -596,6 +596,16 @@ async def addon_services(s: AsyncSession, addon_id: str) -> list[TriggerService]
     return [r for r in rows if r.config.get("addon") == addon_id]
 
 
+async def event_runs(s: AsyncSession, service_id: str, dedupe_key: str) -> list[str]:
+    """Przebiegi uruchomione przez zdarzenie o tym kluczu (np. dodatek pokazuje je przy swoim wpisie)."""
+    event = await s.scalar(
+        select(TriggerEvent).where(
+            TriggerEvent.service_id == service_id, TriggerEvent.dedupe_key == dedupe_key
+        )
+    )
+    return list(event.runs.values()) if event is not None else []
+
+
 SAMPLE_KINDS = ("json", "file", "files")
 MAX_SAMPLE_FILES = 20
 

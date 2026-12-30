@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.38.0 (2026-12-30)
+- `event_runs`: przebiegi uruchomione przez zdarzenie o danym kluczu (dla dodatków).
+
 ## 0.37.0 (2026-12-29)
 - Dane zalogowanego gościa w wiadomości dla agenta stoją pod ostrzeżeniem o treści niezaufanej.
 - Formularz po wylogowaniu i po wygaśnięciu sesji gościa czyści wpisane wartości i rozmowę (wspólny komputer).

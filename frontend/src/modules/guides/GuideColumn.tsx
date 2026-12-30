@@ -8,12 +8,15 @@ import { cn } from "@/shared/cn";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
+import { useAssistantOpen } from "@/shared/useAssistantOpen";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { KIND_ICON, PromptPreview } from "./StepEditor";
 import { setActiveGuide, showPresented, stepTarget, useActiveGuide, type Guide, type GuideStep, type Progress } from "./model";
 
 /** Od tej szerokości kolumna stoi obok treści, poniżej jest zwijanym panelem przy dolnej krawędzi. */
 const WIDE_QUERY = "(min-width: 1100px)";
+/** Od tej szerokości kolumna mieści się obok czatu z agentem, poniżej staje nad nim. */
+const BESIDE_CHAT_QUERY = "(min-width: 1280px)";
 const POLL_MS = 4000;
 const TOAST_MS = 4500;
 const CLOSE_AFTER_MS = 1800;
@@ -69,6 +72,8 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const wide = useMediaQuery(WIDE_QUERY);
+  const besideChat = useMediaQuery(BESIDE_CHAT_QUERY);
+  const chat = useAssistantOpen();
   const [open, setOpen] = useState(false);
   const [guide, setGuide] = useState<Guide | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -144,9 +149,17 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
       </ol>
     </>
   );
+  // czat z agentem leży na prawej krawędzi: przewodnik ma być widoczny razem z nim (index.css)
+  if (chat && !besideChat) {
+    return (
+      <aside aria-label={t("guides.column")} data-guide-dock="top" className="fixed right-0 top-0 z-[51] flex h-[40vh] w-full flex-col border-b border-l border-border bg-surface shadow-xl sm:w-[26rem]">
+        {body}
+      </aside>
+    );
+  }
   if (wide) {
     return (
-      <aside aria-label={t("guides.column")} className="flex w-80 shrink-0 flex-col border-l border-border bg-surface">
+      <aside aria-label={t("guides.column")} data-guide-dock="side" className={cn("flex w-80 shrink-0 flex-col border-l border-border bg-surface transition-[margin] duration-300 ease-out", chat && "mr-[26rem]")}>
         {body}
       </aside>
     );

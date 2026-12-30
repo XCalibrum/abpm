@@ -1,5 +1,8 @@
 # guides (frontend) — historia zmian
 
+## 0.4.0 (2026-12-30)
+- Otwarty czat z agentem nie zasłania już kroków: kolumna staje obok niego, a poniżej 1280 px nad nim.
+
 ## 0.3.0 (2026-12-17)
 - Krok „Prezentuj”: wybór ekranu i elementu, tekst WYSIWYG, dymek ośmiornicy w lewym dolnym rogu (`PresentOctopus` w powłoce), zamykany „x” albo „Rozumiem”.
 

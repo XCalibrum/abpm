@@ -154,6 +154,7 @@ export function AssistantPanel({
     <aside
       aria-label={title}
       ref={panel}
+      data-assistant-panel
       className={cn(
         "fixed bottom-0 right-0 top-0 z-50 flex w-full flex-col sm:w-[26rem] border-l border-border bg-surface shadow-2xl",
         "transition-[transform,visibility] duration-300 ease-out motion-reduce:transition-none",

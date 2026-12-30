@@ -121,6 +121,19 @@ describe("kolumna z krokami", () => {
     expect(screen.queryByText("Utwórz agenta")).toBeNull();
   });
 
+  it("przy otwartym czacie z agentem zostaje widoczny obok niego", async () => {
+    mockApi(routes([]));
+    setActiveGuide("g1");
+    renderApp(<GuideColumn />);
+    await screen.findByText("Utwórz agenta");
+    const column = screen.getByRole("complementary", { name: /przewodnik/i });
+    expect(column).not.toHaveClass("mr-[26rem]");
+    document.body.dataset.assistant = "open";
+    await waitFor(() => expect(column).toHaveClass("mr-[26rem]"));
+    delete document.body.dataset.assistant;
+    await waitFor(() => expect(column).not.toHaveClass("mr-[26rem]"));
+  });
+
   it("znika, gdy przewodnika już nie ma", async () => {
     mockApi({ "GET /me": () => ({ json: ADMIN }) });
     setActiveGuide("g1");

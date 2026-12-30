@@ -56,6 +56,7 @@ async def _setup(client, inputs: dict, params: dict) -> str:
 async def _send(client, container, hook: str, payload: dict) -> None:
     r = await client.post(f"/api/trigger-services/{hook}/test-event", json={"payload": payload})
     assert r.status_code == 202, r.text
+    await container.triggers.wait()
     await asyncio.sleep(0.4)
     await container.repair.wait()
 

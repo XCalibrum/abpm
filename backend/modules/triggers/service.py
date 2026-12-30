@@ -1336,6 +1336,11 @@ class Triggers:
         self._background.add(task)
         task.add_done_callback(self._background.discard)
 
+    async def wait(self) -> None:
+        """Testy: poczekaj na przetworzenie zdarzeń w tle."""
+        while self._background:
+            await asyncio.gather(*list(self._background), return_exceptions=True)
+
     async def receive(
         self,
         svc_id: str,

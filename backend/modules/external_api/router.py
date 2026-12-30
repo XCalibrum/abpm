@@ -306,6 +306,8 @@ async def me(
         },
         # motyw sezonowy systemu (Ustawienia, System, Wygląd): aplikacje pokazują te same dodatki co XBPM
         "season": str(await settings.get_value(s, settings.SEASON) or "none"),
+        # styl graficzny (`ui.look`): aplikacje pokazują tę samą maskotkę co XBPM
+        "look": str(await settings.get_value(s, settings.LOOK) or "sea"),
     }
 
 

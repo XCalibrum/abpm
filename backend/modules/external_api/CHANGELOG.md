@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.11.0 (2026-12-30)
+- `GET /me` zwraca `look` (styl graficzny), żeby aplikacje pokazały tę samą maskotkę co XBPM.
+
 ## 0.10.0 (2026-12-28)
 - `GET /v1/runs/{id}/knowledge` (`runs.read`): dokumenty wiedzy przeczytane w przebiegu i powiązania wyniku, tylko widoczne dla osoby. Trasa jest też w moście (wymaga wydania mostu).
 

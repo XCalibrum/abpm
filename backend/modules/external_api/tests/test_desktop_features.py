@@ -62,6 +62,7 @@ async def test_features_are_off_until_administrator_turns_them_on(client, contai
     me = (await client.get("/api/ext/v1/me", headers=bearer(tokens))).json()
     assert me["features"] == {"tasks": False, "files": False, "agents": False, "pilot": False}
     assert me["season"] == "none"
+    assert me["look"] == "sea"
     r = await client.put("/api/settings/ui.season", json={"value": "christmas"})
     assert r.status_code == 200, r.text
     me = (await client.get("/api/ext/v1/me", headers=bearer(tokens))).json()

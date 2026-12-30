@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.28.0 (2026-12-30)
+- Ikona menu `talk` dla dodatku (Talker).
+
 ## 0.27.0 (2026-12-29)
 - Ośmiornica i czat z agentem na każdym ekranie (moduł `view_assistant`).
 

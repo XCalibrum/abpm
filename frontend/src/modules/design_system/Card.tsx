@@ -49,6 +49,8 @@ export function Card({
   const collapsed = invalid?.length ? false : own ? local : remembered;
   const toggle = own ? () => setLocal((c) => !c) : toggleRemembered;
   const collapsible = own || !!collapseKey;
+  /** kliknięcie w ikonę, tytuł albo podgląd działa jak przycisk ze strzałką (z klawiatury służy przycisk) */
+  const onTitle = collapsible ? toggle : undefined;
   return (
     <section aria-label={title} className={cn("flex min-w-0 flex-col rounded-lg border bg-surface", invalid?.length ? "border-danger" : "border-border", className)}>
       {title && (
@@ -59,10 +61,18 @@ export function Card({
                 {collapsed ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
               </button>
             )}
-            {Icon && <Icon size={16} className="shrink-0 text-accent" aria-hidden />}
-            <span className="truncate">{title}</span>
+            {Icon && <Icon size={16} onClick={onTitle} className={cn("shrink-0 text-accent", collapsible && "cursor-pointer")} aria-hidden />}
+            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- klawiaturę obsługuje przycisk ze strzałką */}
+            <span onClick={onTitle} className={cn("truncate", collapsible && "cursor-pointer select-none")}>
+              {title}
+            </span>
             {info && <InfoTip text={info} label={`${t("info.more")}: ${title}`} />}
-            {collapsed && summary && <span className="min-w-0 truncate font-normal text-muted">{summary}</span>}
+            {collapsed && summary && (
+              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+              <span onClick={onTitle} className="min-w-0 cursor-pointer truncate font-normal text-muted">
+                {summary}
+              </span>
+            )}
           </h2>
           {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
         </header>

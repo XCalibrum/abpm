@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.45.1 (2026-12-30)
+- `Card`: kliknięcie w tytuł (także ikonę i podgląd treści) zwija i rozwija sekcję.
+
 ## 0.45.0 (2026-12-30)
 - Strony i liczba pozycji listy głównej ekranu są w nagłówku, po lewej od przycisków akcji (`Pagination top`, `HeaderPager`). Listy w kartach mają je dalej pod sobą.
 

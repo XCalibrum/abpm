@@ -3,13 +3,18 @@
 
 from __future__ import annotations
 
+import atexit
 import os
 import re
+import shutil
+import tempfile
 from collections.abc import AsyncIterator
+from functools import cache
 from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import create_engine, event
 
 import app.models  # noqa: F401  — rejestruje tabele modułów
 from app.core.config import Settings
@@ -23,7 +28,27 @@ from modules.external_api import router as ext_router
 PG_URL = os.environ.get("ABPM_TEST_PG_URL")
 
 
+@cache
+def _template() -> Path:
+    """Pusta baza SQLite ze schematem, zakładana raz na proces testów. Zakładanie tabel w pliku przed każdym
+    testem trwało około sekundy, skopiowanie gotowego pliku trwa milisekundy."""
+    folder = tempfile.TemporaryDirectory(prefix="abpm-test-db-")
+    atexit.register(folder.cleanup)
+    path = Path(folder.name) / "template.db"
+    engine = create_engine(f"sqlite:///{path.as_posix()}")
+    # plik jest jednorazowy: bez czekania na fizyczny zapis po każdej tabeli
+    event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA synchronous=OFF"))
+    Base.metadata.create_all(engine)
+    engine.dispose()
+    return path
+
+
 async def _reset(database: Database) -> None:
+    if not PG_URL:
+        target = Path(database.engine.url.database or "")
+        if not target.exists():  # noqa: ASYNC240  (testy, nic nie czeka na pętli)
+            shutil.copyfile(_template(), target)
+            return
     async with database.engine.begin() as conn:
         if PG_URL:
             await conn.run_sync(Base.metadata.drop_all)

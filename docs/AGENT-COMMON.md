@@ -82,6 +82,8 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 
 - Backend: `pytest` (async), fixtures w `backend/tests/fixtures.py` (`db`, `settings`,
   `container`, `client`). Testy modułu w `<moduł>/tests/`; nazwy `test_<co>_<kiedy>`.
+  Idą równolegle (`pytest-xdist`, najwyżej 8 procesów), więc test nie może zależeć od kolejności ani od
+  wspólnych plików i portów. Po kolei: `pytest -n 0`. Na PostgreSQL zawsze po kolei.
 - Claude CLI w testach **nie jest uruchamiane** — runtime (A09) testujemy na nagranych
   strumieniach `stream-json` w `<moduł>/tests/fixtures/`.
 - Frontend: Vitest + Testing Library, `src/test/utils.tsx` (`mockApi`, `renderApp`);

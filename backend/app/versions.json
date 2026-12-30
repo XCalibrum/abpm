@@ -163,6 +163,18 @@
       "en": "Salesforce: a ready XBPM app with the component, sign in from Salesforce works with a long state parameter, results for apps without the agent's summary, a readable run summary without AI"
     },
     {
+      "commits": 270,
+      "date": "2026-12-19",
+      "pl": "Formularz w trybie rozmowy, historia dostępu do rekordu i paczki Salesforce.",
+      "en": "Conversational form, record access history and Salesforce packages."
+    },
+    {
+      "commits": 280,
+      "date": "2026-12-19",
+      "pl": "Limity tokenów, praca na wielu węzłach i logo firmy.",
+      "en": "Token limits, running on several nodes and a company logo."
+    },
+    {
       "commits": 290,
       "date": "2026-12-19",
       "pl": "Chatbot w formularzu: wymagany parametr z historią rozmowy nie zatrzymuje już pierwszego pytania",
@@ -173,6 +185,18 @@
       "date": "2026-12-20",
       "pl": "Klaster sprawdzony na PostgreSQL i w Dockerze: lider kończy porzucone uruchomienia agentów, nginx widzi nowe repliki, do 100 równoległych agentów",
       "en": "Cluster tested on PostgreSQL and Docker: the leader ends abandoned agent runs, nginx sees new replicas, up to 100 parallel agents"
+    },
+    {
+      "commits": 310,
+      "date": "2026-12-20",
+      "pl": "Osobna zakładka języków, domyślny motyw organizacji i eksport agenta w formacie dostawcy.",
+      "en": "A separate languages tab, an organization default theme and agent export in a provider format."
+    },
+    {
+      "commits": 320,
+      "date": "2026-12-20",
+      "pl": "Zadania i formularze rozstrzygane w aplikacji na pulpicie, odbiorcy wiedzy także jako grupy.",
+      "en": "Tasks and forms handled in the desktop app, knowledge audiences also as groups."
     },
     {
       "commits": 330,
@@ -191,6 +215,24 @@
       "date": "2026-12-21",
       "pl": "Katalog gotowych paczek MCP i integracji: 100 aplikacji z przewodnikami, paczki z portalu xbpm.pl, wybór z gotowych w Współdzieleniu i paczki agentów tematycznych",
       "en": "Ready-made MCP pack catalog: 100 apps with guides, packs from the xbpm.pl portal, picking ready packs in Sharing and themed agent packs"
+    },
+    {
+      "commits": 360,
+      "date": "2026-12-21",
+      "pl": "Katalog paczek MCP i paczek z portalu, sortowanie list po kolumnie.",
+      "en": "A catalog of MCP and portal packages, list sorting by column."
+    },
+    {
+      "commits": 370,
+      "date": "2026-12-22",
+      "pl": "XBPM i XBPM Desktop jako aplikacje w przeglądarce, start aplikacji na telefon.",
+      "en": "XBPM and XBPM Desktop as browser apps, the first step of the mobile app."
+    },
+    {
+      "commits": 380,
+      "date": "2026-12-22",
+      "pl": "Uprawnienia ułożone według menu z osobnym podglądem, XBPM Desktop przez most.",
+      "en": "Permissions arranged by menu with separate view rights, XBPM Desktop through the bridge."
     },
     {
       "commits": 390,
@@ -239,6 +281,12 @@
       "date": "2026-12-26",
       "pl": "Adresy stron są zdaniami po polsku i po angielsku, z nazwą elementu w adresie. Dawne adresy działają dalej.",
       "en": "Page addresses now read as sentences in Polish and English, with the item name in them. Old addresses keep working."
+    },
+    {
+      "commits": 470,
+      "date": "2026-12-26",
+      "pl": "Wynik z dowodem z jedną poprawką i adresy stron zdaniami.",
+      "en": "Results with evidence and one correction, sentence style page addresses."
     },
     {
       "commits": 480,

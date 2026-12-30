@@ -31,44 +31,11 @@ function cached(): Look {
 
 let current: Look = cached();
 
-/**
- * Styl „ołówek” logowania w looku `sea`: wspólny filtr SVG (drżąca kreska i przygaszone kolory), do którego odwołuje
- * się `index.css`. Atrybut `data-look` na `<html>` włącza go wszędzie naraz.
- */
+/** Atrybut `data-look` na `<html>`: po nim `index.css` dopasowuje szczegóły do stylu. */
 function applyLook(look: Look): void {
-  if (typeof document === "undefined") return;
-  document.documentElement.dataset.look = look;
-  if (document.getElementById("abpm-filters")) return;
-  const host = document.createElement("div");
-  host.setAttribute("aria-hidden", "true");
-  host.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
-  // Rysik jak czarny ołówek: tylko kontury (krawędzie koloru i sylwetki), bez wypełnień. Siła krawędzi daje odcień
-  // grafitu, z drżeniem ręki. Używa go statek na ekranie logowania.
-  const edges = (slope: number, cut: number, blur: number) =>
-    '<feFlood flood-color="#8a8a8a" result="bg"/>' +
-    '<feComposite in="SRC" in2="bg" operator="over" result="flat"/>' +
-    '<feConvolveMatrix in="flat" order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true" edgeMode="duplicate" result="e1"/>' +
-    '<feConvolveMatrix in="flat" order="3" kernelMatrix="1 1 1 1 -8 1 1 1 1" preserveAlpha="true" edgeMode="duplicate" result="e2"/>' +
-    '<feComposite in="e1" in2="e2" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/>' +
-    '<feColorMatrix type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.16  0 0 0 0 0.19  2.4 2.4 2.4 0 0"/>' +
-    `<feComponentTransfer><feFuncA type="linear" slope="${slope}" intercept="${-cut}"/></feComponentTransfer>` +
-    // lekkie rozmycie i ponowne wzmocnienie sklejają przerywane odcinki w ciągłą linię (bez migotania przy ruchu)
-    `<feGaussianBlur stdDeviation="${blur}"/><feComponentTransfer><feFuncA type="linear" slope="1.7" intercept="-0.05"/></feComponentTransfer>`;
-  host.innerHTML =
-    '<svg width="0" height="0"><defs>' +
-    '<filter id="abpm-pencil" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">' +
-    '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="wob"/>' +
-    '<feDisplacementMap in="SourceGraphic" in2="wob" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="SRC"/>' +
-    edges(1.1, 0.55, 0.5) +
-    '</filter>' +
-    '</defs></svg>';
-  host.id = "abpm-filters";
-  document.body.appendChild(host);
+  if (typeof document !== "undefined") document.documentElement.dataset.look = look;
 }
-if (typeof document !== "undefined") {
-  if (document.body) applyLook(current);
-  else document.addEventListener("DOMContentLoaded", () => applyLook(current), { once: true });
-}
+applyLook(current);
 const listeners = new Set<() => void>();
 
 export const readLook = (): Look => current;

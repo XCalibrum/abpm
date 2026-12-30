@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useRef } from "react";
-import { useLook } from "@/shared/look";
-import { createPencil } from "@/shared/pencil";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { drawSinkingShip, type SunkShip } from "./sinkingShip";
 import { DAY, DUSK, drawMarineSnow, drawSchools, drawShip, drawSky, drawUnderwater, drawWaterline, mixPalette, waterlinePath, type FishSpot, type Scare, type ShipKind } from "@/shared/ocean";
@@ -44,7 +42,6 @@ function vesselX(v: Vessel, w: number, L: number, time: number): number {
  * a pod wodą promienie światła, zawiesina i ławice ryb. ``dusk`` przechodzi płynnie w zmierzch (logowanie domenowe),
  * ``ships={false}`` chowa statki na horyzoncie (np. strona hasła w module users).
  * ``sunk`` to statki zatopione błędnym hasłem (`sinkingShip.ts`), rysowane też przy schowanych statkach.
- * W stylu `sea` całość rysuje się na płótnie w pamięci, a na ekran trafia ołówkiem (`shared/pencil.ts`).
  * Animacja stoi w ukrytej karcie i przy ograniczonym ruchu (wtedy jedna nieruchoma klatka).
  */
 export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO_SHIPS }: { dusk?: boolean; ships?: boolean; sunk?: SunkShip[] }) {
@@ -60,7 +57,6 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
   sinking.current = sunk;
   /** chwila pierwszej klatki każdego tonącego statku */
   const sinkStart = useRef(new Map<number, number>());
-  const look = useLook();
 
   useEffect(() => {
     const m = mood.current;
@@ -73,9 +69,7 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    const pencil = look === "sea" ? createPencil(el) : null;
-    const sheet = pencil ? document.createElement("canvas") : el;
-    const ctx = sheet.getContext("2d");
+    const ctx = el.getContext("2d");
     if (!ctx) return;
     let frame = 0;
     let w = 0;
@@ -83,14 +77,11 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
     const start = performance.now();
 
     const resize = () => {
-      // kreska ołówka i tak jest miękka, więc pod nią wystarcza jeden piksel na piksel CSS
-      const dpr = pencil ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       w = el.clientWidth;
       h = el.clientHeight;
-      for (const c of [el, sheet]) {
-        c.width = Math.round(w * dpr);
-        c.height = Math.round(h * dpr);
-      }
+      el.width = Math.round(w * dpr);
+      el.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
@@ -126,7 +117,7 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
         ctx.globalAlpha = 1;
       }
       clock.current = time;
-      spots.current = drawSchools(ctx, w, line + 50, h - 70, time, p, scared.current);
+      spots.current = drawSchools(ctx, w, line + 50, h - 70, time, scared.current);
       drawMarineSnow(ctx, w, line, h, time);
       ctx.restore();
       drawWaterline(ctx, w, line, time, p);
@@ -137,7 +128,6 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
         const progress = (now - from) / (ship.dur * 1000);
         if (progress < 1) drawSinkingShip(ctx, ship, Math.max(0, progress), { w, line, time, above, below });
       }
-      pencil?.draw(sheet);
     };
 
     let painted = 0;
@@ -177,9 +167,8 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
       observer?.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
       redraw.current = () => undefined;
-      pencil?.destroy();
     };
-  }, [reduced, showShips, look]);
+  }, [reduced, showShips]);
 
   /** Ryba pod kursorem (najbliższa w obrębie swojej długości). */
   const fishAt = (e: { clientX: number; clientY: number }): FishSpot | undefined => {
@@ -210,8 +199,6 @@ export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO
 
   return (
     <canvas
-      // płótno ma jeden rodzaj kontekstu na całe życie, więc zmiana stylu daje nowe
-      key={look}
       ref={canvas}
       aria-hidden
       className="login-ocean absolute inset-0 h-full w-full"

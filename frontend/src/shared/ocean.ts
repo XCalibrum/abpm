@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /**
- * Realistyczne morze na canvasie, wspólne dla ekranu logowania, Zatoki i sceny w czacie: niebo ze słońcem i chmurami,
- * powierzchnia morza w perspektywie z odblaskami, widok pod wodą (promienie światła, zawiesina, dno), statki
- * (kontenerowiec, jacht, kuter, szkuner) i ryby. Bez zewnętrznych obrazów i bez stanu: położenie wynika z czasu,
+ * Płaskie morze na canvasie (ekran logowania i tła poza aplikacją): nocne niebo z księżycem i wysepkami, widok pod
+ * wodą (promienie światła, zawiesina, dno), statki (kontenerowiec, jacht, kuter, szkuner) i ryby, w przygaszonych
+ * kolorach jak styl „Pingwiny”. Bez zewnętrznych obrazów i bez stanu: położenie wynika z czasu,
  * więc kolejne klatki można rysować w dowolnym rytmie (karta ukryta, ograniczony ruch).
  */
 
@@ -23,53 +23,47 @@ export interface OceanPalette {
   deepMid: string;
   deepBottom: string;
   ray: string;
-  fishBack: string;
-  fishBelly: string;
   haze: string;
 }
 
-/** Pogodny dzień. */
+/** Spokojna noc z księżycem, te same błękity co w Zatoce. */
 export const DAY: OceanPalette = {
-  skyTop: "#4f86bd",
-  skyMid: "#8fb9db",
-  skyHorizon: "#dde8ee",
+  skyTop: "#141f36",
+  skyMid: "#283a58",
+  skyHorizon: "#46607f",
   sunX: 0.78,
-  sunY: 0.28,
-  sunCore: "#fffdf4",
-  sunGlow: "#fff3d6",
-  cloud: "#ffffff",
-  surfaceFar: "#6d97ad",
-  surfaceNear: "#123d58",
-  glint: "#fffbea",
-  deepTop: "#2b7d99",
-  deepMid: "#0e4864",
-  deepBottom: "#03192a",
-  ray: "#d9f4ff",
-  fishBack: "#22394a",
-  fishBelly: "#c3d1d8",
-  haze: "#c9d9e2",
+  sunY: 0.36,
+  sunCore: "#dfe6ee",
+  sunGlow: "#9fb6d0",
+  cloud: "#8ea3bd",
+  surfaceFar: "#3b657a",
+  surfaceNear: "#14304a",
+  glint: "#cfe0ee",
+  deepTop: "#2f5a70",
+  deepMid: "#173450",
+  deepBottom: "#0a182a",
+  ray: "#bcd6e6",
+  haze: "#6d829c",
 };
 
-/** Zmierzch (strona logowania domenowego). */
+/** Zmierzch (strona logowania domenowego), przygaszony. */
 export const DUSK: OceanPalette = {
-  skyTop: "#27365f",
-  skyMid: "#8a6f8f",
-  skyHorizon: "#f1bf8a",
+  skyTop: "#232844",
+  skyMid: "#554d6b",
+  skyHorizon: "#a98a86",
   sunX: 0.24,
-  sunY: 0.82,
-  sunCore: "#fff1cf",
-  sunGlow: "#ffb067",
-  cloud: "#f4c6a7",
-  surfaceFar: "#a77f78",
-  surfaceNear: "#14263c",
-  glint: "#ffd9a0",
-  deepTop: "#285c72",
-  deepMid: "#0b3046",
-  deepBottom: "#020f1b",
-  ray: "#ffe2bf",
-  fishBack: "#1c2c3a",
-  fishBelly: "#a9b4bb",
-  haze: "#d9b59e",
+  sunY: 0.72,
+  sunCore: "#ecd9bd",
+  sunGlow: "#c99a80",
+  cloud: "#b89a98",
+  surfaceFar: "#6f6676",
+  surfaceNear: "#18263c",
+  glint: "#dcc3a8",
+  deepTop: "#355268",
+  deepMid: "#162e47",
+  deepBottom: "#0a1626",
+  ray: "#d8c6b8",
+  haze: "#8f7f8c",
 };
 
 function hex(c: string): [number, number, number] {
@@ -118,124 +112,42 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, horizon: numbe
   sky.addColorStop(1, p.skyHorizon);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, horizon + 1);
-  // słońce: szeroka poświata i jasna tarcza
+  // księżyc (o zmierzchu niskie słońce): tarcza z delikatną obwódką światła
   const sx = p.sunX * w;
   const sy = p.sunY * horizon;
-  const big = Math.max(w, horizon) * 0.55;
-  const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, big);
-  glow.addColorStop(0, rgba(p.sunGlow, 0.75));
-  glow.addColorStop(0.18, rgba(p.sunGlow, 0.3));
-  glow.addColorStop(1, rgba(p.sunGlow, 0));
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, w, horizon + 1);
-  const core = Math.max(10, Math.min(w, 1600) * 0.016);
-  const disc = ctx.createRadialGradient(sx, sy, 0, sx, sy, core * 2.4);
-  disc.addColorStop(0, rgba(p.sunCore, 1));
-  disc.addColorStop(0.42, rgba(p.sunCore, 0.95));
-  disc.addColorStop(1, rgba(p.sunCore, 0));
-  ctx.fillStyle = disc;
+  const core = Math.max(12, Math.min(w, 1600) * 0.018);
+  ctx.fillStyle = rgba(p.sunGlow, 0.18);
   ctx.beginPath();
-  ctx.arc(sx, sy, core * 2.4, 0, Math.PI * 2);
+  ctx.arc(sx, sy, core * 1.9, 0, Math.PI * 2);
   ctx.fill();
-  // chmury: miękkie, rozciągnięte kłęby wolno płynące w prawo
-  for (let i = 0; i < 7; i += 1) {
+  ctx.fillStyle = p.sunCore;
+  ctx.beginPath();
+  ctx.arc(sx, sy, core, 0, Math.PI * 2);
+  ctx.fill();
+  // chmury: płaskie kłęby wolno płynące w prawo
+  ctx.fillStyle = rgba(p.cloud, 0.22);
+  for (let i = 0; i < 5; i += 1) {
     const span = w + 600;
     const cx = ((seeded(i) * span + time * (3 + seeded(i + 9) * 4)) % span) - 300;
-    const cy = horizon * (0.16 + seeded(i + 3) * 0.5);
-    const cw = 120 + seeded(i + 5) * 260;
-    const ch = cw * (0.12 + seeded(i + 7) * 0.08);
-    const alpha = 0.18 + seeded(i + 11) * 0.22;
-    for (let j = 0; j < 5; j += 1) {
-      const ox = (j - 2) * cw * 0.2 + seeded(i * 10 + j) * cw * 0.1;
-      const oy = -Math.abs(2 - j) * -ch * 0.15 - seeded(i * 7 + j) * ch * 0.4;
-      const r = cw * (0.22 + seeded(i * 3 + j) * 0.12);
-      const g = ctx.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, r);
-      g.addColorStop(0, rgba(p.cloud, alpha));
-      g.addColorStop(1, rgba(p.cloud, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(cx + ox, cy + oy, r, r * 0.45, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const cy = horizon * (0.14 + seeded(i + 3) * 0.4);
+    const cw = 50 + seeded(i + 5) * 90;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, cw, cw * 0.14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - cw * 0.1, cy - cw * 0.1, cw * 0.5, cw * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
-  // mgiełka przy horyzoncie
-  const haze = ctx.createLinearGradient(0, horizon - horizon * 0.18, 0, horizon);
-  haze.addColorStop(0, rgba(p.haze, 0));
-  haze.addColorStop(1, rgba(p.haze, 0.55));
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, horizon - horizon * 0.18, w, horizon * 0.18 + 1);
-}
-
-// --------------------------------------------------------------------------------------- powierzchnia (widok z góry)
-
-/** Morze od horyzontu do dołu: kolor głębi, rozkołys, drobne grzbiety fal i ścieżka odblasku słońca. */
-export function drawOpenSea(ctx: CanvasRenderingContext2D, w: number, h: number, horizon: number, p: OceanPalette, time: number, detail = 1): void {
-  const water = ctx.createLinearGradient(0, horizon, 0, h);
-  water.addColorStop(0, p.surfaceFar);
-  water.addColorStop(0.35, mixHex(p.surfaceFar, p.surfaceNear, 0.55));
-  water.addColorStop(1, p.surfaceNear);
-  ctx.fillStyle = water;
-  ctx.fillRect(0, horizon, w, h - horizon);
-  // długa fala: szerokie, ciemniejsze i jaśniejsze pasy
-  for (let i = 0; i < 6; i += 1) {
-    const k = (i + ((time * 0.04) % 1)) / 6;
-    const y = horizon + k ** 1.8 * (h - horizon);
-    const band = 6 + k * 40;
-    const g = ctx.createLinearGradient(0, y - band, 0, y + band);
-    g.addColorStop(0, "rgba(255,255,255,0)");
-    g.addColorStop(0.5, `rgba(255,255,255,${0.025 + k * 0.03})`);
-    g.addColorStop(1, "rgba(0,20,40,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, y - band, w, band * 2);
+  // wysepki na horyzoncie
+  ctx.fillStyle = rgba(p.haze, 0.55);
+  for (const [at, height] of [[0.06, 0.3], [0.14, 0.18], [0.58, 0.16], [0.92, 0.26]] as const) {
+    const x = at * w;
+    const half = w * 0.06;
+    const top = horizon - horizon * height;
+    ctx.beginPath();
+    ctx.moveTo(x - half, horizon);
+    ctx.quadraticCurveTo(x - half * 0.4, top, x, top);
+    ctx.quadraticCurveTo(x + half * 0.4, top, x + half, horizon);
+    ctx.fill();
   }
-  // grzbiety fal: krótkie łuki, mniejsze i gęstsze ku horyzontowi
-  const rows = Math.round(26 * detail);
-  for (let r = 0; r < rows; r += 1) {
-    const k = (r + 1) / rows;
-    const y = horizon + k ** 1.7 * (h - horizon);
-    const len = 4 + k * 26;
-    const step = 10 + k * 46;
-    const a = 0.08 + k * 0.12;
-    ctx.lineWidth = 0.6 + k * 1.4;
-    for (let x = -step + ((r * 37) % step); x < w + step; x += step) {
-      const n = seeded(r * 131 + Math.floor(x));
-      const phase = time * (0.7 + n) + n * 6.28;
-      const life = (Math.sin(phase) + 1) / 2;
-      if (life < 0.35) continue;
-      const xx = x + n * step * 0.6 + Math.sin(time * 0.3 + r) * 4;
-      const yy = y + (n - 0.5) * step * 0.18;
-      ctx.strokeStyle = `rgba(235,246,252,${a * life})`;
-      ctx.beginPath();
-      ctx.moveTo(xx - len / 2, yy + len * 0.05);
-      ctx.quadraticCurveTo(xx, yy - len * 0.12, xx + len / 2, yy + len * 0.05);
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(0,18,36,${a * 0.6 * life})`;
-      ctx.beginPath();
-      ctx.moveTo(xx - len / 2, yy + len * 0.14);
-      ctx.quadraticCurveTo(xx, yy + len * 0.02, xx + len / 2, yy + len * 0.14);
-      ctx.stroke();
-    }
-  }
-  // ścieżka odblasku słońca: iskry pod słońcem, szersze bliżej
-  const sx = p.sunX * w;
-  const sparks = Math.round(160 * detail);
-  for (let i = 0; i < sparks; i += 1) {
-    const k = seeded(i * 3 + 1) ** 1.3;
-    const y = horizon + 2 + k * (h - horizon);
-    const spread = 18 + k * w * 0.22;
-    const x = sx + (seeded(i * 3 + 2) - 0.5) * 2 * spread;
-    const twinkle = Math.sin(time * (2 + seeded(i) * 4) + i) * 0.5 + 0.5;
-    if (twinkle < 0.55) continue;
-    const near = 1 - Math.abs(x - sx) / spread;
-    ctx.fillStyle = rgba(p.glint, (0.25 + 0.55 * twinkle) * near * (1 - k * 0.5));
-    ctx.fillRect(x, y, 1.5 + k * 7, 0.8 + k * 1.6);
-  }
-  // mgiełka tuż pod horyzontem
-  const haze = ctx.createLinearGradient(0, horizon, 0, horizon + (h - horizon) * 0.12);
-  haze.addColorStop(0, rgba(p.haze, 0.5));
-  haze.addColorStop(1, rgba(p.haze, 0));
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, horizon, w, (h - horizon) * 0.12);
 }
 
 // ------------------------------------------------------------------------------------------------------- pod wodą
@@ -264,45 +176,25 @@ export function drawUnderwater(ctx: CanvasRenderingContext2D, w: number, top: nu
   deep.addColorStop(1, p.deepBottom);
   ctx.fillStyle = deep;
   ctx.fillRect(0, top - 10, w, h - top + 10);
-  // jaśniej pod słońcem
+  // promienie: kilka szerokich snopów, wolno się kołyszą
   const sx = p.sunX * w;
-  const lit = ctx.createRadialGradient(sx, top, 0, sx, top, Math.max(w, h) * 0.7);
-  lit.addColorStop(0, rgba(p.ray, 0.22));
-  lit.addColorStop(1, rgba(p.ray, 0));
-  ctx.fillStyle = lit;
-  ctx.fillRect(0, top - 10, w, h - top + 10);
-  // promienie: wąskie snopy rozchodzące się w dół, wolno się kołyszą
   const depth = h - top;
-  for (let i = 0; i < 11; i += 1) {
-    const base = sx + (seeded(i + 40) - 0.5) * w * 1.1;
+  const light = ctx.createLinearGradient(0, top, 0, top + depth * 0.75);
+  light.addColorStop(0, rgba(p.ray, 0.09));
+  light.addColorStop(1, rgba(p.ray, 0));
+  ctx.fillStyle = light;
+  for (let i = 0; i < 5; i += 1) {
+    const base = sx + (seeded(i + 40) - 0.5) * w;
     const sway = Math.sin(time * (0.12 + seeded(i) * 0.1) + i * 1.7) * 40;
-    const width = 20 + seeded(i + 20) * 70;
+    const width = 30 + seeded(i + 20) * 60;
     const lean = (base - sx) * 0.35 + sway;
-    const a = (0.06 + seeded(i + 60) * 0.09) * (0.65 + 0.35 * Math.sin(time * 0.5 + i * 2.1));
-    const g = ctx.createLinearGradient(0, top, 0, top + depth * 0.85);
-    g.addColorStop(0, rgba(p.ray, a));
-    g.addColorStop(1, rgba(p.ray, 0));
-    ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(base - width / 2, top);
     ctx.lineTo(base + width / 2, top);
-    ctx.lineTo(base + lean + width * 1.6, top + depth * 0.85);
-    ctx.lineTo(base + lean - width * 1.6, top + depth * 0.85);
+    ctx.lineTo(base + lean + width * 1.4, top + depth * 0.75);
+    ctx.lineTo(base + lean - width * 1.4, top + depth * 0.75);
     ctx.closePath();
     ctx.fill();
-  }
-  // kaustyki: siateczka jasnych, falujących linii tuż pod powierzchnią
-  ctx.lineWidth = 1.2;
-  for (let r = 0; r < 5; r += 1) {
-    const y = top + 6 + r * 9;
-    ctx.strokeStyle = rgba(p.ray, 0.16 - r * 0.028);
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += 12) {
-      const yy = y + Math.sin(x * 0.045 + time * (1.3 + r * 0.2) + r) * 2.6 + Math.sin(x * 0.013 - time * 0.7) * 2;
-      if (x === 0) ctx.moveTo(x, yy);
-      else ctx.lineTo(x, yy);
-    }
-    ctx.stroke();
   }
   // dno: dwa plany skał i wodorostów, prawie w ciemności
   seabed(ctx, w, h - rise, time, mixHex(p.deepBottom, p.deepMid, 0.35), 0.9, 0, h);
@@ -366,28 +258,19 @@ export function drawMarineSnow(ctx: CanvasRenderingContext2D, w: number, top: nu
   }
 }
 
-/** Lustro wody od spodu: jasna krawędź i srebrzysty pas odbicia. */
+/** Lustro wody: jedna jasna, falująca linia z cienkim pasem pod spodem. */
 export function drawWaterline(ctx: CanvasRenderingContext2D, w: number, y: number, time: number, p: OceanPalette): void {
-  const band = ctx.createLinearGradient(0, y - 4, 0, y + 22);
-  band.addColorStop(0, rgba(p.glint, 0.0));
-  band.addColorStop(0.15, rgba(p.glint, 0.3));
-  band.addColorStop(1, rgba(p.deepTop, 0));
-  ctx.fillStyle = band;
-  ctx.beginPath();
-  ctx.moveTo(0, waterlineY(0, y, time));
-  for (let x = 0; x <= w + 8; x += 8) ctx.lineTo(x, waterlineY(x, y, time));
-  for (let x = w + 8; x >= 0; x -= 8) ctx.lineTo(x, waterlineY(x, y, time) + 22);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.75)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  for (let x = 0; x <= w + 8; x += 8) {
-    const yy = waterlineY(x, y, time);
-    if (x === 0) ctx.moveTo(x, yy);
-    else ctx.lineTo(x, yy);
+  for (const [shift, width, alpha] of [[0, 2, 0.7], [9, 1.2, 0.22]] as const) {
+    ctx.strokeStyle = rgba(p.glint, alpha);
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let x = 0; x <= w + 8; x += 8) {
+      const yy = waterlineY(x, y, time) + shift;
+      if (x === 0) ctx.moveTo(x, yy);
+      else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
 }
 
 // ------------------------------------------------------------------------------------------------------------ statki
@@ -406,357 +289,118 @@ export interface ShipStyle {
   /** palące się światło na maszcie (agent myśli) */
   lamp?: boolean;
   time?: number;
-  /** obrys żagli (szkuner): w kresce ołówkiem jasne płótno inaczej zlewa się z niebem */
-  outline?: boolean;
 }
 
-const CONTAINER_COLORS = ["#9e4a33", "#2f5d7c", "#c49a45", "#6e7e86", "#3b6b4e", "#b8bcbf", "#7a3f5a", "#d0d4d6"];
+/** Jasna obwódka jak u pingwinów, żeby płaskie kształty odcinały się od nocnej wody. */
+const EDGE = "rgba(223,232,242,0.65)";
+const HULL = "#6f6259";
+const SAIL = "#cbd6e2";
 
-function hullPath(ctx: CanvasRenderingContext2D, L: number, free: number, draft: number, bow: number, stern: number): void {
-  // początek w środku linii wody, dziób w prawo
+function shape(ctx: CanvasRenderingContext2D, fill: string, points: readonly (readonly [number, number])[]): void {
+  ctx.fillStyle = fill;
   ctx.beginPath();
-  ctx.moveTo(-L / 2 + stern, draft);
-  ctx.lineTo(L / 2 - bow * 1.2, draft);
-  ctx.quadraticCurveTo(L / 2 - bow * 0.2, draft * 0.6, L / 2, -free);
-  ctx.lineTo(-L / 2, -free);
-  ctx.lineTo(-L / 2 + stern * 0.3, draft * 0.4);
+  points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
   ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 }
 
-/** Statek z boku, środek kadłuba na linii wody w (x, y), długość ``L`` px. */
+/** Statek z boku, środek kadłuba na linii wody w (x, y), długość ``L`` px, dziób w prawo. */
 export function drawShip(ctx: CanvasRenderingContext2D, kind: ShipKind, x: number, y: number, L: number, style: ShipStyle = {}): void {
+  const accent = style.accent ?? "#a8655f";
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(style.roll ?? 0);
   ctx.scale(style.dir ?? 1, 1);
   // daleko = bledziej (mgiełka nad wodą)
   if (style.haze) ctx.globalAlpha *= 1 - Math.min(0.8, style.haze) * 0.6;
-  if (kind === "container") container(ctx, L);
-  else if (kind === "yacht") yacht(ctx, L);
-  else if (kind === "trawler") trawler(ctx, L);
-  else schooner(ctx, L, style.accent ?? "#c0392b", style.lamp ?? false, style.time ?? 0, style.outline ?? false);
-  ctx.restore();
-}
-
-function container(ctx: CanvasRenderingContext2D, L: number): void {
-  const free = L * 0.07;
-  const draft = L * 0.06;
-  // część podwodna (farba przeciwporostowa) i kadłub
-  hullPath(ctx, L, free, draft, L * 0.06, L * 0.02);
-  ctx.fillStyle = "#7d2a22";
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  const hull = ctx.createLinearGradient(0, -free, 0, 0);
-  hull.addColorStop(0, "#25313b");
-  hull.addColorStop(1, "#151d24");
-  ctx.fillStyle = hull;
-  ctx.fillRect(-L, -free, L * 2, free + L * 0.004);
-  ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.fillRect(-L, -L * 0.004, L * 2, L * 0.006);
-  ctx.restore();
-  // kontenery
-  const cw = L * 0.052;
-  const ch = L * 0.026;
-  for (let c = 0; c < 11; c += 1) {
-    const cx = -L * 0.34 + c * cw * 1.04;
-    const tiers = 3 + Math.round(seeded(c + 2) * 2) - (c === 0 ? 1 : 0);
-    for (let t = 0; t < tiers; t += 1) {
-      const color = CONTAINER_COLORS[Math.floor(seeded(c * 7 + t) * CONTAINER_COLORS.length)] ?? "#6e7e86";
-      ctx.fillStyle = color;
-      ctx.fillRect(cx, -free - (t + 1) * ch, cw, ch * 0.96);
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      for (let k = 1; k < 4; k += 1) ctx.fillRect(cx + (cw * k) / 4, -free - (t + 1) * ch, cw * 0.012, ch * 0.96);
-    }
-  }
-  // nadbudówka z oknami i komin na rufie
-  const sx = -L * 0.47;
-  const sw = L * 0.085;
-  const sh = L * 0.15;
-  const deck = ctx.createLinearGradient(sx, 0, sx + sw, 0);
-  deck.addColorStop(0, "#d9dde0");
-  deck.addColorStop(1, "#f4f5f6");
-  ctx.fillStyle = deck;
-  ctx.fillRect(sx, -free - sh, sw, sh);
-  ctx.fillRect(sx - L * 0.01, -free - sh, sw + L * 0.03, L * 0.012);
-  ctx.fillStyle = "#1d2a33";
-  for (let r = 0; r < 5; r += 1) ctx.fillRect(sx + sw * 0.08, -free - sh + L * 0.018 + r * sh * 0.17, sw * 0.84, L * 0.007);
-  ctx.fillStyle = "#3c4850";
-  ctx.fillRect(sx + sw * 0.1, -free - sh - L * 0.045, sw * 0.42, L * 0.045);
-  ctx.fillStyle = "#b23a2c";
-  ctx.fillRect(sx + sw * 0.1, -free - sh - L * 0.045, sw * 0.42, L * 0.01);
-  // maszt dziobowy
-  ctx.strokeStyle = "#cfd4d7";
-  ctx.lineWidth = Math.max(1, L * 0.004);
-  ctx.beginPath();
-  ctx.moveTo(L * 0.42, -free);
-  ctx.lineTo(L * 0.42, -free - L * 0.07);
-  ctx.stroke();
-}
-
-function sail(ctx: CanvasRenderingContext2D, pts: [number, number][], belly: number, tone = "#f7f5ee", edge = 0): void {
-  const [a, b, c] = pts;
-  if (!a || !b || !c) return;
-  const g = ctx.createLinearGradient(a[0], 0, c[0], 0);
-  g.addColorStop(0, tone);
-  g.addColorStop(0.6, mixHex(tone, "#b9bcc0", 0.25));
-  g.addColorStop(1, mixHex(tone, "#8f949a", 0.35));
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(a[0], a[1]);
-  ctx.quadraticCurveTo((a[0] + b[0]) / 2 + belly, (a[1] + b[1]) / 2, b[0], b[1]);
-  ctx.lineTo(c[0], c[1]);
-  ctx.closePath();
-  ctx.fill();
-  if (!edge) return;
-  ctx.save();
-  ctx.strokeStyle = "#2b1d12";
-  ctx.lineWidth = edge;
+  ctx.strokeStyle = EDGE;
+  ctx.lineWidth = Math.max(1, L * 0.012);
   ctx.lineJoin = "round";
-  ctx.stroke();
-  ctx.restore();
-}
-
-function yacht(ctx: CanvasRenderingContext2D, L: number): void {
-  const free = L * 0.06;
-  const draft = L * 0.035;
-  // kil z bulbem i płetwa sterowa (widoczne pod wodą)
-  ctx.fillStyle = "#26323b";
-  ctx.beginPath();
-  ctx.moveTo(-L * 0.02, draft * 0.6);
-  ctx.lineTo(L * 0.1, draft * 0.6);
-  ctx.lineTo(L * 0.06, L * 0.2);
-  ctx.lineTo(-L * 0.02, L * 0.2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(L * 0.02, L * 0.2, L * 0.09, L * 0.022, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(-L * 0.36, draft * 0.4, L * 0.025, L * 0.09);
-  hullPath(ctx, L, free, draft, L * 0.14, L * 0.03);
-  const hull = ctx.createLinearGradient(0, -free, 0, draft);
-  hull.addColorStop(0, "#ffffff");
-  hull.addColorStop(0.7, "#dfe5ea");
-  hull.addColorStop(1, "#1f2b33");
-  ctx.fillStyle = hull;
-  ctx.fill();
-  ctx.fillStyle = "#1f4e79";
-  ctx.fillRect(-L * 0.48, -free * 0.45, L * 0.86, free * 0.1);
-  // nadbudówka
-  ctx.fillStyle = "#eef1f3";
-  ctx.beginPath();
-  ctx.moveTo(-L * 0.2, -free);
-  ctx.lineTo(-L * 0.16, -free - L * 0.04);
-  ctx.lineTo(L * 0.08, -free - L * 0.04);
-  ctx.lineTo(L * 0.14, -free);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#2a3a46";
-  ctx.fillRect(-L * 0.12, -free - L * 0.03, L * 0.18, L * 0.012);
-  // maszt, bom i żagle
-  const mast = -L * 0.02;
-  const top = -free - L * 1.15;
-  ctx.strokeStyle = "#b9c0c6";
-  ctx.lineWidth = Math.max(1, L * 0.008);
-  ctx.beginPath();
-  ctx.moveTo(mast, -free);
-  ctx.lineTo(mast, top);
-  ctx.stroke();
-  sail(ctx, [[mast + L * 0.01, top + L * 0.03], [-L * 0.4, -free - L * 0.1], [mast + L * 0.01, -free - L * 0.1]], -L * 0.06);
-  ctx.strokeStyle = "#8e979e";
-  ctx.beginPath();
-  ctx.moveTo(mast, -free - L * 0.1);
-  ctx.lineTo(-L * 0.42, -free - L * 0.1);
-  ctx.stroke();
-  sail(ctx, [[mast + L * 0.02, top + L * 0.12], [L * 0.44, -free - L * 0.02], [mast + L * 0.03, -free - L * 0.06]], L * 0.06, "#fbfaf6");
-  ctx.strokeStyle = "rgba(60,70,80,0.6)";
-  ctx.lineWidth = Math.max(0.5, L * 0.003);
-  ctx.beginPath();
-  ctx.moveTo(mast, top);
-  ctx.lineTo(L * 0.47, -free);
-  ctx.moveTo(mast, top);
-  ctx.lineTo(-L * 0.47, -free);
-  ctx.stroke();
-}
-
-function trawler(ctx: CanvasRenderingContext2D, L: number): void {
-  const free = L * 0.1;
-  const draft = L * 0.07;
-  hullPath(ctx, L, free, draft, L * 0.12, L * 0.05);
-  ctx.fillStyle = "#6a2b24";
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  const hull = ctx.createLinearGradient(0, -free, 0, 0);
-  hull.addColorStop(0, "#2c5f86");
-  hull.addColorStop(1, "#1b3f5c");
-  ctx.fillStyle = hull;
-  ctx.fillRect(-L, -free, L * 2, free);
-  ctx.fillStyle = "#eef0ee";
-  ctx.fillRect(-L, -free, L * 2, L * 0.014);
-  ctx.restore();
-  // sterówka
-  ctx.fillStyle = "#f1f2ef";
-  ctx.fillRect(L * 0.05, -free - L * 0.13, L * 0.2, L * 0.13);
-  ctx.fillStyle = "#24333d";
-  for (let i = 0; i < 4; i += 1) ctx.fillRect(L * 0.07 + i * L * 0.045, -free - L * 0.11, L * 0.032, L * 0.035);
-  // maszt z antenami, bramownica rufowa i wysięgniki
-  ctx.strokeStyle = "#d8dbd6";
-  ctx.lineWidth = Math.max(1, L * 0.012);
-  ctx.beginPath();
-  ctx.moveTo(L * 0.16, -free - L * 0.13);
-  ctx.lineTo(L * 0.16, -free - L * 0.34);
-  ctx.moveTo(L * 0.1, -free - L * 0.28);
-  ctx.lineTo(L * 0.22, -free - L * 0.28);
-  ctx.stroke();
-  ctx.strokeStyle = "#e0b33c";
-  ctx.lineWidth = Math.max(1, L * 0.016);
-  ctx.beginPath();
-  ctx.moveTo(-L * 0.42, -free);
-  ctx.lineTo(-L * 0.38, -free - L * 0.24);
-  ctx.lineTo(-L * 0.3, -free - L * 0.24);
-  ctx.lineTo(-L * 0.28, -free);
-  ctx.stroke();
-  ctx.strokeStyle = "#9aa1a5";
-  ctx.lineWidth = Math.max(0.6, L * 0.006);
-  ctx.beginPath();
-  ctx.moveTo(L * 0.16, -free - L * 0.2);
-  ctx.lineTo(-L * 0.05, -free - L * 0.42);
-  ctx.moveTo(L * 0.16, -free - L * 0.2);
-  ctx.lineTo(L * 0.38, -free - L * 0.4);
-  ctx.stroke();
-}
-
-function schooner(ctx: CanvasRenderingContext2D, L: number, accent: string, lamp: boolean, time: number, outline: boolean): void {
-  const free = L * 0.08;
-  const draft = L * 0.06;
-  hullPath(ctx, L, free, draft, L * 0.16, L * 0.04);
-  const hull = ctx.createLinearGradient(0, -free, 0, draft);
-  hull.addColorStop(0, "#5b3b22");
-  hull.addColorStop(0.55, "#3a2414");
-  hull.addColorStop(1, "#1c120a");
-  ctx.fillStyle = hull;
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = "rgba(255,230,190,0.12)";
-  for (let i = 1; i < 4; i += 1) ctx.fillRect(-L, -free + (i * free) / 4, L * 2, Math.max(0.5, L * 0.003));
-  ctx.fillStyle = accent;
-  ctx.fillRect(-L, -free + free * 0.12, L * 2, free * 0.18);
-  ctx.restore();
-  // bukszpryt, dwa maszty, żagle gaflowe i fok
-  const masts = [-L * 0.12, L * 0.14];
-  ctx.strokeStyle = "#2b1d12";
-  ctx.lineWidth = Math.max(1, L * 0.012);
-  ctx.beginPath();
-  ctx.moveTo(L * 0.42, -free);
-  ctx.lineTo(L * 0.62, -free - L * 0.08);
-  for (const m of masts) {
-    ctx.moveTo(m, -free);
-    ctx.lineTo(m, -free - L * (m < 0 ? 0.86 : 0.78));
+  if (kind === "container") {
+    const colors = ["#8a6258", "#4f6d86", "#a48e66", "#6e7e86", "#56776a"];
+    for (let i = 0; i < 9; i += 1) {
+      const tall = L * (i % 3 === 1 ? 0.075 : 0.05);
+      ctx.fillStyle = colors[(i * 3) % colors.length]!;
+      ctx.fillRect(-L * 0.34 + i * L * 0.072, -L * 0.07 - tall, L * 0.064, tall);
+    }
+    shape(ctx, SAIL, [[-L * 0.46, -L * 0.07], [-L * 0.46, -L * 0.17], [-L * 0.38, -L * 0.17], [-L * 0.38, -L * 0.07]]);
+    shape(ctx, "#4a5468", [[-L * 0.5, -L * 0.07], [L * 0.5, -L * 0.07], [L * 0.44, L * 0.035], [-L * 0.47, L * 0.035]]);
+  } else if (kind === "trawler") {
+    shape(ctx, SAIL, [[-L * 0.22, -L * 0.13], [-L * 0.22, -L * 0.3], [L * 0.04, -L * 0.3], [L * 0.1, -L * 0.13]]);
+    ctx.beginPath();
+    ctx.moveTo(L * 0.2, -L * 0.13);
+    ctx.lineTo(L * 0.2, -L * 0.48);
+    ctx.lineTo(L * 0.44, -L * 0.13);
+    ctx.stroke();
+    shape(ctx, "#56776a", [[-L * 0.48, -L * 0.13], [L * 0.5, -L * 0.15], [L * 0.38, L * 0.07], [-L * 0.42, L * 0.07]]);
+  } else {
+    const tall = kind === "yacht" ? 0.78 : 0.68;
+    ctx.beginPath();
+    ctx.moveTo(0, -L * 0.1);
+    ctx.lineTo(0, -L * tall);
+    ctx.stroke();
+    // grot i fok
+    shape(ctx, kind === "yacht" ? SAIL : "#d8cfbd", [[-L * 0.03, -L * (tall - 0.02)], [-L * 0.34, -L * 0.18], [-L * 0.03, -L * 0.18]]);
+    shape(ctx, SAIL, [[L * 0.04, -L * (tall - 0.14)], [L * 0.3, -L * 0.18], [L * 0.04, -L * 0.18]]);
+    shape(ctx, accent, [[0, -L * tall], [-L * 0.14, -L * (tall - 0.04)], [0, -L * (tall - 0.08)]]);
+    shape(ctx, kind === "yacht" ? "#4a5468" : HULL, [[-L * 0.46, -L * 0.12], [L * 0.5, -L * 0.13], [L * 0.3, L * 0.055], [-L * 0.34, L * 0.055]]);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-L * 0.4, -L * 0.07, L * 0.76, L * 0.022);
   }
-  ctx.stroke();
-  const tone = "#efe6d0";
-  const edge = outline ? Math.max(1.5, L * 0.016) : 0;
-  sail(ctx, [[masts[0]! + L * 0.01, -free - L * 0.8], [-L * 0.46, -free - L * 0.1], [masts[0]! + L * 0.01, -free - L * 0.08]], -L * 0.05, tone, edge);
-  sail(ctx, [[masts[1]! + L * 0.01, -free - L * 0.72], [-L * 0.08, -free - L * 0.1], [masts[1]! + L * 0.01, -free - L * 0.08]], -L * 0.04, tone, edge);
-  sail(ctx, [[masts[1]! + L * 0.02, -free - L * 0.7], [L * 0.6, -free - L * 0.08], [masts[1]! + L * 0.03, -free - L * 0.1]], L * 0.05, tone, edge);
-  // proporczyk w kolorze wyróżnienia
-  const wave = Math.sin(time * 6) * L * 0.012;
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.moveTo(masts[0]!, -free - L * 0.86);
-  ctx.quadraticCurveTo(masts[0]! - L * 0.1, -free - L * 0.86 + wave, masts[0]! - L * 0.2, -free - L * 0.84);
-  ctx.lineTo(masts[0]!, -free - L * 0.82);
-  ctx.closePath();
-  ctx.fill();
-  if (lamp) {
-    // latarnia na maszcie: agent myśli
-    const pulse = 0.6 + 0.4 * Math.sin(time * 5);
-    const lx = masts[1]!;
-    const ly = -free - L * 0.5;
-    const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, L * 0.16);
-    g.addColorStop(0, `rgba(255,214,120,${0.85 * pulse})`);
-    g.addColorStop(1, "rgba(255,214,120,0)");
-    ctx.fillStyle = g;
+  if (style.lamp) {
+    ctx.fillStyle = "#f2cf7a";
     ctx.beginPath();
-    ctx.arc(lx, ly, L * 0.16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff2c4";
-    ctx.beginPath();
-    ctx.arc(lx, ly, Math.max(1.5, L * 0.018), 0, Math.PI * 2);
+    ctx.arc(L * 0.4, -L * 0.2, L * 0.04, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------------------------------------------------------- ryby
 
+/** Przygaszone odcienie ryb, ta sama ryba ma zawsze ten sam. */
+const FISH_HUES = [200, 170, 35, 350, 260] as const;
+
 /**
- * Ryba z boku: wrzecionowate ciało, ciemny grzbiet i srebrny brzuch, linia boczna, płetwy i ruchomy ogon.
- * ``len`` w px, ``dir`` 1 = w prawo. ``alpha`` przygasza ryby głębiej w toni.
+ * Płaska ryba z boku z dużym okiem, jak w stylu „Pingwiny”. ``len`` w px, ``dir`` 1 = w prawo, ``alpha`` przygasza
+ * ryby głębiej w toni.
  */
-export function drawFish(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, dir: number, time: number, p: OceanPalette, alpha = 1, phase = 0): void {
+export function drawFish(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, dir: number, time: number, alpha = 1, phase = 0): void {
   const tail = Math.sin(time * 9 + phase) * 0.22;
-  const hgt = len * 0.24;
+  const hgt = len * 0.42;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(dir, 1);
   ctx.rotate(Math.sin(time * 1.3 + phase) * 0.05);
   ctx.globalAlpha *= alpha;
-  const body = ctx.createLinearGradient(0, -hgt / 2, 0, hgt / 2);
-  body.addColorStop(0, p.fishBack);
-  body.addColorStop(0.45, mixHex(p.fishBack, p.fishBelly, 0.55));
-  body.addColorStop(0.7, p.fishBelly);
-  body.addColorStop(1, mixHex(p.fishBelly, "#ffffff", 0.3));
-  // ogon (płetwa wcięta), obraca się u nasady
+  ctx.fillStyle = `hsl(${FISH_HUES[Math.floor(seeded(Math.floor(phase)) * FISH_HUES.length)]}, 30%, 58%)`;
+  ctx.strokeStyle = EDGE;
+  ctx.lineWidth = Math.max(0.8, len * 0.025);
+  ctx.lineJoin = "round";
   ctx.save();
-  ctx.translate(-len * 0.36, 0);
+  ctx.translate(-len * 0.28, 0);
   ctx.rotate(tail);
-  ctx.fillStyle = p.fishBack;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-len * 0.1, -hgt * 0.2, -len * 0.2, -hgt * 0.62);
-  ctx.quadraticCurveTo(-len * 0.12, 0, -len * 0.2, hgt * 0.62);
-  ctx.quadraticCurveTo(-len * 0.1, hgt * 0.2, 0, 0);
-  ctx.fill();
-  ctx.restore();
-  // ciało
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.moveTo(len * 0.5, 0);
-  ctx.bezierCurveTo(len * 0.42, -hgt * 0.55, len * 0.02, -hgt * 0.62, -len * 0.38, -hgt * 0.08);
-  ctx.lineTo(-len * 0.38, hgt * 0.08);
-  ctx.bezierCurveTo(len * 0.02, hgt * 0.6, len * 0.42, hgt * 0.5, len * 0.5, 0);
-  ctx.fill();
-  // płetwa grzbietowa i piersiowa
-  ctx.fillStyle = rgba(p.fishBack, 0.85);
-  ctx.beginPath();
-  ctx.moveTo(len * 0.12, -hgt * 0.5);
-  ctx.quadraticCurveTo(-len * 0.02, -hgt * 0.95, -len * 0.1, -hgt * 0.42);
+  ctx.lineTo(-len * 0.22, -hgt * 0.5);
+  ctx.lineTo(-len * 0.16, 0);
+  ctx.lineTo(-len * 0.22, hgt * 0.5);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = rgba(p.fishBelly, 0.6);
-  ctx.beginPath();
-  ctx.moveTo(len * 0.22, hgt * 0.12);
-  ctx.quadraticCurveTo(len * 0.1, hgt * 0.42 + tail * hgt, len * 0.04, hgt * 0.2);
-  ctx.closePath();
-  ctx.fill();
-  // linia boczna, skrzela i oko
-  ctx.strokeStyle = rgba(p.fishBack, 0.35);
-  ctx.lineWidth = Math.max(0.5, len * 0.012);
-  ctx.beginPath();
-  ctx.moveTo(len * 0.3, -hgt * 0.08);
-  ctx.quadraticCurveTo(0, -hgt * 0.02, -len * 0.34, 0);
-  ctx.moveTo(len * 0.3, -hgt * 0.32);
-  ctx.quadraticCurveTo(len * 0.26, 0, len * 0.31, hgt * 0.3);
   ctx.stroke();
-  ctx.fillStyle = "#0b1216";
+  ctx.restore();
   ctx.beginPath();
-  ctx.arc(len * 0.39, -hgt * 0.1, Math.max(0.8, len * 0.03), 0, Math.PI * 2);
+  ctx.ellipse(len * 0.08, 0, len * 0.4, hgt * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
   ctx.beginPath();
-  ctx.arc(len * 0.395, -hgt * 0.12, Math.max(0.3, len * 0.01), 0, Math.PI * 2);
+  ctx.arc(len * 0.3, -hgt * 0.08, Math.max(1.2, len * 0.075), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#10131c";
+  ctx.beginPath();
+  ctx.arc(len * 0.32, -hgt * 0.08, Math.max(0.7, len * 0.04), 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -807,7 +451,7 @@ export const FLEE_SECONDS = 5;
  * Ryba z wpisu w ``scared`` obraca się i ucieka z przyspieszeniem w nowym kierunku z szybkim ogonem, po
  * ``FLEE_SECONDS`` wraca do ławicy. Zwraca położenia ryb, żeby można je było trafić kliknięciem.
  */
-export function drawSchools(ctx: CanvasRenderingContext2D, w: number, top: number, bottom: number, time: number, p: OceanPalette, scared?: Map<string, Scare>, schools: FishSchool[] = SCHOOLS): FishSpot[] {
+export function drawSchools(ctx: CanvasRenderingContext2D, w: number, top: number, bottom: number, time: number, scared?: Map<string, Scare>, schools: FishSchool[] = SCHOOLS): FishSpot[] {
   const scale = Math.max(0.6, Math.min(1.3, w / 1400));
   const spots: FishSpot[] = [];
   const ordered = [...schools].sort((a, b) => b.depth - a.depth);
@@ -838,30 +482,9 @@ export function drawSchools(ctx: CanvasRenderingContext2D, w: number, top: numbe
         }
       }
       if (xx < -len * 2 || xx > w + len * 2) continue;
-      drawFish(ctx, xx, yy, len, dir, time + beat, p, alpha, i * 1.7 + s.seed);
+      drawFish(ctx, xx, yy, len, dir, time + beat, alpha, i * 1.7 + s.seed);
       spots.push({ id, x: xx, y: yy, len });
     }
   }
   return spots;
-}
-
-/** Cień ryby widziany z góry pod powierzchnią (Zatoka): wydłużona ciemna plama z ruchomym ogonem. */
-export function drawFishShadow(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, angle: number, time: number, alpha: number): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.fillStyle = `rgba(4,22,36,${alpha})`;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, len * 0.5, len * 0.13, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.translate(-len * 0.48, 0);
-  ctx.rotate(Math.sin(time * 7 + x) * 0.35);
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(-len * 0.2, -len * 0.12);
-  ctx.lineTo(-len * 0.16, 0);
-  ctx.lineTo(-len * 0.2, len * 0.12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
 }

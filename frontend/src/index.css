@@ -193,13 +193,13 @@
 .octo-pop { transform-box: fill-box; transform-origin: center bottom; animation: octo-pop 260ms ease-out; }
 
 /* Ekran logowania (LoginPage.tsx, LoginOctopus.tsx): podwodna scena, jasna laguna albo głębina w motywie ciemnym. */
-.login-water { background: linear-gradient(180deg, #8fb9db 0%, #dde8ee 20%, #2b7d99 21%, #03192a 100%); }
+.login-water { background: linear-gradient(180deg, #141f36 0%, #46607f 20%, #2f5a70 21%, #0a182a 100%); }
 /* Barwy statku: drewno (konto lokalne) i morska farba ze srebrnymi okuciami (konto domenowe). */
-.login-page { --ship-wood: #8a5a34; --ship-wood-deep: #4a2c17; --ship-rail: #a06a3c; --ship-post: #6b4223; --ship-dark: #5a3519; --ship-seam: #3a2212; --ship-plank: #d7a465; --ship-grain: #b07a40; --ship-carve: #4a2a12; --ship-brass: #c9a14a; --ship-brass-deep: #8a6a1f; }
-.login-domain { --ship-wood: #2b6c7c; --ship-wood-deep: #102f3d; --ship-rail: #3f8d9c; --ship-post: #1f5261; --ship-dark: #174352; --ship-seam: #0a2430; --ship-plank: #cfe3ea; --ship-grain: #8fb3c0; --ship-carve: #10323f; --ship-brass: #cbd5df; --ship-brass-deep: #6f8294; }
-.login-water.login-domain { background: linear-gradient(180deg, #27365f 0%, #f1bf8a 20%, #285c72 21%, #020f1b 100%); }
-.login-domain .login-flag::before { background: #0f766e; }
-.login-domain .login-flag-2::before { background: #6d28d9; }
+.login-page { --ship-wood: #6f6259; --ship-wood-deep: #453d3b; --ship-rail: #8b7d72; --ship-post: #5a504b; --ship-dark: #3f3836; --ship-seam: #2e2928; --ship-plank: #b9ad9c; --ship-grain: #958979; --ship-carve: #2e2928; --ship-brass: #b7a678; --ship-brass-deep: #7d7051; }
+.login-domain { --ship-wood: #46687a; --ship-wood-deep: #1f3446; --ship-rail: #5d8091; --ship-post: #375466; --ship-dark: #294253; --ship-seam: #0a2430; --ship-plank: #cfe3ea; --ship-grain: #8fb3c0; --ship-carve: #10323f; --ship-brass: #cbd5df; --ship-brass-deep: #6f8294; }
+.login-water.login-domain { background: linear-gradient(180deg, #232844 0%, #a98a86 20%, #355268 21%, #0a1626 100%); }
+.login-domain .login-flag::before { background: #56776a; }
+.login-domain .login-flag-2::before { background: #6f6390; }
 /* Przewijanie między stronami: niewidoczna strona znika dla klawiatury i czytników dopiero po zjechaniu. */
 .login-slider { transition: transform 1400ms cubic-bezier(0.45, 0.05, 0.25, 1); will-change: transform; }
 .login-slider-domain { transform: translateX(-100%); }
@@ -216,7 +216,7 @@
 .login-block { position: absolute; width: 46px; height: 32px; margin: -16px 0 0 -23px; border-radius: 10px; background: rgb(var(--c) / 0.2); border: 2px solid rgb(var(--c) / 0.55); box-shadow: 0 0 24px rgb(var(--c) / 0.35); backdrop-filter: blur(4px); animation: login-drift 7s ease-in-out infinite; }
 .login-block::before { content: ""; position: absolute; left: 7px; top: 7px; width: 8px; height: 8px; border-radius: 9999px; background: rgb(var(--c) / 0.8); }
 .login-block::after { content: ""; position: absolute; left: 19px; right: 7px; top: 8px; height: 5px; border-radius: 3px; background: rgb(var(--c) / 0.45); box-shadow: 0 9px 0 -1px rgb(var(--c) / 0.3); }
-.login-halo { background: radial-gradient(circle, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 65%); animation: octo-pulse 5s ease-in-out infinite; }
+.login-halo { background: radial-gradient(circle, rgb(190 214 236 / 0.16), rgb(190 214 236 / 0) 65%); animation: octo-pulse 5s ease-in-out infinite; }
 :root.dark .login-halo { background: radial-gradient(circle, rgb(64 140 255 / 0.22), rgb(64 140 255 / 0) 65%); }
 @keyframes login-drift { 0%, 100% { transform: translate(0, 0) rotate(-4deg); } 50% { transform: translate(6px, -14px) rotate(4deg); } }
 .login-flow { stroke: rgb(255 255 255 / 0.55); stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; animation: login-flow 1.6s linear infinite; }
@@ -233,25 +233,26 @@
 :root.dark .login-wrecks path { fill: #0d2a4a; opacity: 0.9; }
 :root.dark .login-wrecks .login-wreck-oar { stroke: #0d2a4a; }
 /* Wrak: maszt z reją, flagi z polami (zawsze jasne jak płótno, także w motywie ciemnym), kadłub z nazwą i ster. */
-.login-paper { --surface: 255 252 243; --raised: 246 238 220; --border: 200 180 150; --field: 140 112 80; --text: 52 34 18; --muted: 104 78 52; --danger: 176 30 28; color-scheme: light; }
+.login-paper { --surface: 244 247 251; --raised: 228 235 243; --border: 172 187 205; --field: 108 126 150; --text: 24 34 54; --muted: 80 96 120; --danger: 176 30 28; color-scheme: light; }
 .login-mast { position: absolute; left: 90px; top: 64px; bottom: 118px; width: 12px; border-radius: 4px; background: linear-gradient(90deg, var(--ship-dark), var(--ship-rail) 45%, var(--ship-post)); box-shadow: 4px 0 10px rgb(0 0 0 / 0.25); }
 .login-yard { position: absolute; left: 34px; top: 76px; width: 124px; height: 9px; border-radius: 4px; background: linear-gradient(180deg, var(--ship-rail), var(--ship-dark)); }
-.login-flag { position: relative; padding: 12px 40px 14px 18px; background: linear-gradient(90deg, rgb(0 0 0 / 0.08), transparent 12%), repeating-linear-gradient(90deg, rgb(255 255 255 / 0) 0 38px, rgb(120 80 40 / 0.07) 40px 44px), #f6ecd4; clip-path: polygon(0 0, 100% 4%, 90% 50%, 100% 96%, 0 100%); transform-origin: left center; animation: login-flag 3.6s ease-in-out infinite; }
-.login-flag::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #c5221f; }
-.login-flag-2 { background-color: #efe0bd; animation-delay: -1.8s; }
-.login-flag-2::before { background: #1967d2; }
+.login-flag { position: relative; padding: 12px 40px 14px 18px; background: #dce5ef; clip-path: polygon(0 0, 100% 4%, 90% 50%, 100% 96%, 0 100%); transform-origin: left center; animation: login-flag 3.6s ease-in-out infinite; }
+.login-flag::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: #a8655f; }
+.login-flag-2 { background-color: #cfdae7; animation-delay: -1.8s; }
+.login-flag-2::before { background: #5b7ba3; }
 @keyframes login-flag { 0%, 100% { transform: skewY(0deg) scaleX(1); } 50% { transform: skewY(-1.2deg) scaleX(0.985); } }
-.login-note { border-radius: 10px; padding: 8px; background: #f6ecd4; box-shadow: 0 6px 16px rgb(0 0 0 / 0.25); }
+.login-note { border-radius: 10px; padding: 8px; background: #dce5ef; box-shadow: 0 6px 16px rgb(0 0 0 / 0.25); }
 .login-helm { z-index: 5; }
+.login-wheel circle, .login-hull { stroke: rgb(223 232 242 / 0.6); }
 .login-wheel { transition: transform 600ms cubic-bezier(0.3, 1.3, 0.5, 1); }
 .login-helm:hover .login-wheel, .login-helm:focus-visible .login-wheel { transform: rotate(90deg); }
 .login-wheel-spin { animation: login-spin 900ms linear infinite; }
 @keyframes login-spin { to { transform: rotate(360deg); } }
 .login-helm-post { width: 10px; height: 14px; margin-top: -4px; background: linear-gradient(90deg, var(--ship-dark), var(--ship-wood), var(--ship-dark)); }
-.login-helm-label { margin-top: -2px; border-radius: 6px; padding: 3px 12px; background: linear-gradient(180deg, var(--ship-wood), var(--ship-dark)); color: #fdf3dc; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; box-shadow: 0 3px 8px rgb(0 0 0 / 0.4); transition: transform 150ms; }
+.login-helm-label { margin-top: -2px; border-radius: 6px; padding: 3px 12px; background: linear-gradient(180deg, var(--ship-wood), var(--ship-dark)); color: #eef3f9; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; box-shadow: 0 3px 8px rgb(0 0 0 / 0.4); transition: transform 150ms; }
 .login-helm:hover .login-helm-label { transform: translateY(-1px); background: linear-gradient(180deg, var(--ship-rail), var(--ship-post)); }
 .login-helm[aria-busy] { cursor: progress; }
-.login-weed { fill: none; stroke: #2f8f4e; stroke-width: 6; stroke-linecap: round; transform-box: fill-box; transform-origin: bottom center; animation: login-weed 4s ease-in-out infinite; }
+.login-weed { fill: none; stroke: #4f7a68; stroke-width: 6; stroke-linecap: round; transform-box: fill-box; transform-origin: bottom center; animation: login-weed 4s ease-in-out infinite; }
 @keyframes login-weed { 0%, 100% { transform: skewX(0deg); } 50% { transform: skewX(8deg); } }
 .login-porthole { animation: login-glow 3s ease-in-out infinite; }
 @keyframes login-glow { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.55; } }
@@ -361,25 +362,9 @@ main { transition: padding-right 0.3s ease-out; }
 @keyframes lc-shine { 40%, 100% { translate: 120% 0; } }
 @media (prefers-reduced-motion: reduce) { .lc-glow::before, .lc-go::after { animation: none !important; } }
 
-/* Look sea: drobiazgi (przyssawki, plamki) znikają z małych ośmiornic. Styl „ołówek” (czarny rysik, same kontury,
-   filtr z shared/look.ts) zostaje tylko na ekranie logowania i przerwie technicznej. */
+/* Look sea: drobiazgi (przyssawki, plamki) znikają z małych ośmiornic. */
 html[data-look="sea"] svg.login-octo.octo-small .octo-detail,
 html[data-look="sea"] svg.clip .octo-detail { display: none; }
-/* Morze na logowaniu i przerwie technicznej rysuje ołówkiem samo (shared/pencil.ts): filtr na całym ekranie przycinał komputer. */
-html[data-look="sea"] :has(> canvas.login-ocean) { background-color: #f7f4ec; }
-/* Statek na logowaniu w tym samym stylu: kadłub, maszt, reja, koło i sterówka konturem, chorągwie i tabliczki jako obrys na papierze. */
-html[data-look="sea"] .login-ship svg[viewBox="0 0 352 200"],
-html[data-look="sea"] .login-ship .login-wheel,
-html[data-look="sea"] .login-helm-post { filter: url(#abpm-pencil); }
-html[data-look="sea"] .login-mast,
-html[data-look="sea"] .login-yard,
-html[data-look="sea"] .login-helm-post { background: none; box-shadow: none; border: 1.5px solid rgb(40 40 48 / 0.7); }
-html[data-look="sea"] .login-flag { clip-path: none; background: #fbf8f0; border: 1.5px solid rgb(40 40 48 / 0.75); border-radius: 3px 8px 3px 8px; }
-html[data-look="sea"] .login-flag::before { background: rgb(40 40 48 / 0.75); width: 2px; }
-html[data-look="sea"] .login-note { background: #fbf8f0; border: 1.5px solid rgb(40 40 48 / 0.75); box-shadow: none; }
-html[data-look="sea"] .login-helm-label { background: #fbf8f0; color: #26262c; border: 1.5px solid rgb(40 40 48 / 0.75); box-shadow: none; }
-html[data-look="sea"] .login-helm:hover .login-helm-label { background: #f0ebde; }
-
 /* Styl „pingwiny”: ruch postaci (shared/Penguin.tsx) i scena Antarktydy (shared/Antarctic.tsx); noc w motywie ciemnym. */
 /* Zatoka: pingwin skacze na rybę, wraca na krę i połyka (czasy jak `EAT_S` w scene/model.ts) */
 .peng-lunge { transform-origin: 50% 80%; animation: peng-lunge 1000ms ease-in-out both; }

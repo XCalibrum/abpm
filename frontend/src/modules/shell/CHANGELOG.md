@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.31.0 (2026-12-30)
+- Styl „morze” na logowaniu i przerwie technicznej płaski jak „Pingwiny”: nocne morze, przygaszony wrak i flagi, kreskówkowa ośmiornica. Styl ołówka usunięty.
+
 ## 0.30.0 (2026-12-30)
 - Styl „morze”: małe ośmiornice w przygaszonych kolorach, bez filtra ołówka. Ekran logowania bez zmian.
 

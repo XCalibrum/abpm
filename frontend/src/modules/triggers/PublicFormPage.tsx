@@ -378,7 +378,7 @@ function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "o
       <main className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-6 pt-[8vh] sm:px-8 [&>section]:shadow-2xl [&>section]:shadow-black/40">{children}</main>
       <footer className={`relative z-10 pb-6 text-center text-xs ${look === "neuro" ? "text-muted" : look === "penguins" ? "mx-auto w-fit rounded-full bg-white/80 px-3 py-1 !pb-1 text-slate-800" : "text-white/75"}`}>{t("pubform.powered", { name })}</footer>
       <div aria-hidden className="fixed bottom-2 right-4 z-0 hidden w-36 md:block lg:w-44">
-        <LoginOctopus realistic={look === "sea"} mood={mood} className={look === "sea" ? "w-full" : "h-32 w-full"} />
+        <LoginOctopus mood={mood} className={look === "sea" ? "w-full" : "h-32 w-full"} />
       </div>
     </div>
   );

@@ -110,7 +110,7 @@ export function drawSinkingShip(ctx: CanvasRenderingContext2D, ship: SunkShip, k
   const L = ship.length;
   const x = (ship.x / 100) * w + ship.dir * L * 0.25 * ramp(k, 0.2, 1);
   const y = waterlineY(x, line, time) + pose.depth * L;
-  const style = { dir: ship.dir, roll: ship.dir * pose.roll, time, accent: "#c0392b", outline: true };
+  const style = { dir: ship.dir, roll: ship.dir * pose.roll, time, accent: "#a8655f" };
   for (const [clip, alpha] of [[above, pose.alpha], [below, pose.alpha * 0.6]] as const) {
     ctx.save();
     ctx.clip(clip);

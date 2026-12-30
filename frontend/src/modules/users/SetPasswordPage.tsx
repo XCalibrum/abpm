@@ -62,7 +62,7 @@ export function SetPasswordPage() {
       <div className="login-rise relative z-10 w-full max-w-sm">
         {/* Ośmiornica siedzi na górnej krawędzi karty, jak na logowaniu trzyma krawędź karty. */}
         {look === "penguins" && <LoginOctopus mood={mood} hue={205} className="absolute left-1/2 top-0 h-28 w-28 -translate-x-1/2 -translate-y-full" />}
-        {sea && <LoginOctopus mood={mood} realistic className="absolute left-0 top-0 w-48 -translate-y-full" />}
+        {sea && <LoginOctopus mood={mood} className="absolute left-0 top-0 w-48 -translate-y-full" />}
         <Card title={t(token ? "password.title" : "password.forgot_title")} icon={KeyRound} className={sea ? "login-paper text-text shadow-[0_6px_16px_rgb(0_0_0/0.25)]" : "lc-card shadow-lg"}>
           {token ? <NewPassword token={token} onEvent={onEvent} /> : <RequestLink onEvent={onEvent} />}
           <LinkButton to="/" replace variant="secondary" className="w-full justify-center">

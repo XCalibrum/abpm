@@ -8,8 +8,8 @@
 Widok „Zatoka” w Dzienniku na żywo (`/log?view=sea`, dawne adresy `/live` i `/queue` przekierowują, `LiveBoard` bez ramy ekranu),
 który można zostawić otwarty: ośmiornica to agent, statek to uruchomienie,
 strzały to wypowiedzi agenta, kule to wywołania narzędzi, macka zatapia statek po sukcesie (a po ostatnim zadaniu agenta
-tonie ośmiornica). Ośmiornica to `LoginOctopus` z ekranu logowania (`SeaOctopus.tsx`). Morze, niebo, statki (szkunery)
-i cienie ryb rysuje `shared/ocean.ts`, wspólny z ekranem logowania.
+tonie ośmiornica). Ośmiornica to `LoginOctopus` z ekranu logowania (`SeaOctopus.tsx`). Morze i łódki
+rysuje `scene/calm.ts`, w przygaszonych kolorach z `shared/calm.ts`.
 Scena pokazuje prawdziwe zdarzenia ze strumienia (nie symulację). Nadmiar ponad limity pierwszego planu
 (12 ośmiornic, 80 statków) widać jako odległe bitwy na horyzoncie z liczbami.
 

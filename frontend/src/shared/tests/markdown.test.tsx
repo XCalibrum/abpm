@@ -29,6 +29,19 @@ describe("Markdown: linki z odpowiedzi agenta", () => {
     expect(container.textContent).toContain("brak");
   });
 
+  it("rysuje tabelę z wyrównaniem, kreską w komórce i brakującymi komórkami", () => {
+    const { container } = render(<Markdown text={"Wynik:\n| Nazwa | Kwota |\n|:---|---:|\n| **A** \\| B | `x|y` |\n| [C](/agents/c) |\n\nkoniec"} />);
+    expect([...container.querySelectorAll("th")].map((c) => c.textContent)).toEqual(["Nazwa", "Kwota"]);
+    expect([...container.querySelectorAll("td")].map((c) => c.textContent)).toEqual(["A | B", "x|y", "C", ""]);
+    expect(container.querySelector("th:last-child")?.className).toContain("text-right");
+    expect([...container.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["Wynik:", "koniec"]);
+  });
+
+  it("zostawia jako tekst kreski bez linii nagłówka", () => {
+    const { container } = render(<Markdown text={"a | b\nc | d\n\n---"} />);
+    expect(container.querySelector("table")).toBeNull();
+  });
+
   it("nie robi linku z adresu, który przeglądarka zamieni na inny serwer", () => {
     expect(links("[a](//zla.example) [b](/\\zla.example) [c](javascript:alert(1))")).toEqual([]);
   });

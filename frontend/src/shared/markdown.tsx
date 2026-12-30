@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 
 /**
  * Bezpieczny, mały renderer Markdown dla odpowiedzi agentów (bez `innerHTML`):
- * nagłówki, akapity, listy, bloki kodu, **pogrubienie**, `kod`, [link](adres), gołe adresy
+ * nagłówki, akapity, listy, tabele `| a | b |`, bloki kodu, **pogrubienie**, `kod`, [link](adres), gołe adresy
  * i obrazy `![opis](/api/artifacts/id/preview)` (obraz spoza XBPM staje się zwykłym linkiem).
  * Linki http(s) otwierają się w nowej karcie bez dostępu do okna XBPM, a odnośniki do ekranów XBPM
  * (`[nazwa](/agents/id)`, adres od jednego ukośnika) prowadzą wewnątrz aplikacji.
@@ -91,6 +91,77 @@ export function inline(text: string, files: ResultFile[] = []): ReactNode[] {
   return out;
 }
 
+/** Komórki wiersza tabeli: `|` rozdziela, `\|` i `|` wewnątrz `kodu` to zwykły znak. */
+function cells(line: string): string[] {
+  const parts = line.trim().match(/(?:\\\||`[^`]*`|[^|])+|\|/g) ?? [];
+  const out = [""];
+  for (const part of parts) {
+    if (part === "|") out.push("");
+    else out[out.length - 1] += part.replace(/\\\|/g, "|");
+  }
+  // skrajne kreski wiersza nie tworzą pustych kolumn
+  if (parts[0] === "|") out.shift();
+  if (parts.length > 1 && parts[parts.length - 1] === "|") out.pop();
+  return out.map((c) => c.trim());
+}
+
+const ALIGN = { left: "text-left", center: "text-center", right: "text-right" };
+
+/** Wyrównanie kolumn, jeśli od wiersza `i` zaczyna się tabela (nagłówek i linia `|---|:--:|`), inaczej null. */
+function tableStart(lines: string[], i: number): (keyof typeof ALIGN)[] | null {
+  const head = lines[i] ?? "";
+  const rule = (lines[i + 1] ?? "").trim();
+  if (!head.includes("|") || !rule.includes("|")) return null;
+  const marks = cells(rule);
+  if (!marks.every((m) => /^:?-+:?$/.test(m)) || marks.length !== cells(head).length) return null;
+  return marks.map((m) => (!m.endsWith(":") ? "left" : m.startsWith(":") ? "center" : "right"));
+}
+
+/** Tabela z odpowiedzi agenta. Gdy na kolumnę brakuje miejsca, wiersze zamieniają się w karty (bez przewijania w poziomie). */
+function MdTable({ head, rows, align, files }: { head: string[]; rows: string[][]; align: (keyof typeof ALIGN)[]; files: ResultFile[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [cards, setCards] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => setCards(el.clientWidth > 0 && el.clientWidth < head.length * 100));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [head.length]);
+  // długi ciąg bez spacji (adres, identyfikator) może się łamać w dowolnym miejscu, zwykłe słowa zostają całe
+  const wrap = (c: string) => (cards || /\S{25}/.test(c) ? "[overflow-wrap:anywhere]" : "break-words");
+  return (
+    <div ref={box}>
+      <table className={cards ? "block w-full" : "w-full border-collapse"}>
+        <thead className={cards ? "hidden" : "bg-raised"}>
+          <tr>
+            {head.map((c, j) => (
+              <th key={j} className={`border border-border px-2 py-1 align-top font-semibold ${ALIGN[align[j] ?? "left"]} ${wrap(c)}`}>
+                {inline(c, files)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className={cards ? "block space-y-2" : undefined}>
+          {rows.map((row, r) => (
+            <tr key={r} className={cards ? "block rounded-md border border-border py-1" : undefined}>
+              {head.map((label, j) => (
+                <td
+                  key={j}
+                  data-label={label.replace(/\*\*|`/g, "")}
+                  className={`${cards ? "block px-2 py-0.5 before:block before:text-xs before:text-muted before:content-[attr(data-label)]" : `border border-border px-2 py-1 align-top ${ALIGN[align[j] ?? "left"]}`} ${wrap(row[j] ?? "")}`}
+                >
+                  {inline(row[j] ?? "", files)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function Markdown({ text, files = [] }: { text: string; files?: ResultFile[] }) {
   const blocks: ReactNode[] = [];
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -140,8 +211,17 @@ export function Markdown({ text, files = [] }: { text: string; files?: ResultFil
       i += 1;
       continue;
     }
+    const align = tableStart(lines, i);
+    if (align) {
+      const head = cells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && (lines[i] ?? "").includes("|")) rows.push(cells(lines[i++] ?? ""));
+      blocks.push(<MdTable key={key++} head={head} rows={rows} align={align} files={files} />);
+      continue;
+    }
     const para: string[] = [];
-    while (i < lines.length && (lines[i] ?? "").trim() && !/^(#{1,4}\s|```|\s*[-*]\s|\s*\d+[.)]\s)/.test(lines[i] ?? "")) para.push(lines[i++] ?? "");
+    while (i < lines.length && (lines[i] ?? "").trim() && !/^(#{1,4}\s|```|\s*[-*]\s|\s*\d+[.)]\s)/.test(lines[i] ?? "") && !tableStart(lines, i)) para.push(lines[i++] ?? "");
     blocks.push(
       <p key={key++} className="break-words">
         {para.map((p, j) => (

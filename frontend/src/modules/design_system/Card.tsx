@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
 import { useCardCollapsed } from "@/shared/cardState";
 import { useT } from "@/shared/i18n";
 import { InfoTip } from "./InfoTip";
+
+/** karta w karcie to podsekcja: delikatniejsza ramka i lekkie tło */
+const InCard = createContext(false);
 
 /**
  * Sekcja ekranu jako karta: nagłówek (ikona, tytuł, akcje sekcji po prawej) i treść.
@@ -42,6 +45,7 @@ export function Card({
   invalid?: string[];
 }) {
   const t = useT();
+  const nested = useContext(InCard);
   const [remembered, toggleRemembered] = useCardCollapsed(collapseKey);
   const [local, setLocal] = useState(initialCollapsed ?? false);
   const own = initialCollapsed !== undefined;
@@ -52,10 +56,10 @@ export function Card({
   /** kliknięcie w ikonę, tytuł albo podgląd działa jak przycisk ze strzałką (z klawiatury służy przycisk) */
   const onTitle = collapsible ? toggle : undefined;
   return (
-    <section aria-label={title} className={cn("flex min-w-0 flex-col rounded-lg border bg-surface", invalid?.length ? "border-danger" : "border-border", className)}>
+    <section aria-label={title} className={cn("flex min-w-0 flex-col border", nested ? "rounded-md bg-raised/30" : "rounded-lg bg-surface", invalid?.length ? "border-danger" : nested ? "border-border/50" : "border-border", className)}>
       {title && (
-        <header className={cn("flex min-h-11 items-center justify-between gap-2 px-4 py-1.5", !collapsed && "border-b border-border")}>
-          <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+        <header className={cn("flex items-center justify-between gap-2 py-1.5", nested ? "min-h-9 px-3" : "min-h-11 px-4", !collapsed && !nested && "border-b border-border")}>
+          <h2 className={cn("flex min-w-0 items-center gap-2 text-sm", nested ? "font-medium" : "font-semibold")}>
             {collapsible && (
               <button type="button" aria-expanded={!collapsed} aria-label={`${t(collapsed ? "card.expand" : "card.collapse")}: ${title}`} onClick={toggle} className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted hover:bg-raised hover:text-text">
                 {collapsed ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
@@ -77,13 +81,13 @@ export function Card({
           {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
         </header>
       )}
-      <div hidden={collapsed} className={cn("flex-1", !flush && "space-y-4 p-4")}>
+      <div hidden={collapsed} className={cn("flex-1", !flush && (nested ? "space-y-4 px-3 pb-3 pt-1" : "space-y-4 p-4"))}>
         {invalid?.map((m, i) => (
           <p key={i} className="text-sm text-danger">
             {m}
           </p>
         ))}
-        {children}
+        <InCard.Provider value>{children}</InCard.Provider>
       </div>
     </section>
   );

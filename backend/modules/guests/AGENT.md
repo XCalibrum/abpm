@@ -2,8 +2,13 @@
 
 > Wspólne ustalenia: [AGENT-COMMON.md](../../../docs/AGENT-COMMON.md)
 
-**Cel:** osoba bez konta XBPM wchodzi do formularza albo strony, podając e-mail i kod. Moduł nie zna formularzy ani
-stron: dostaje parę `(kind, subject_id)`. Dla formularza i strony to `trigger` i id usługi wyzwalającej.
+**Cel:** osoba bez konta XBPM wchodzi do formularza albo strony, podając e-mail i kod. Goście i grupy gości to wspólny
+katalog (Konfiguracja, Goście). Element tylko ich wskazuje. Moduł nie zna formularzy ani stron: dostaje parę
+`(kind, subject_id)`. Dla formularza i strony to `trigger` i id usługi wyzwalającej.
+
+**Kto wchodzi** (`entitled.resolve`, na żywo przy każdym żądaniu): osoba wskazana wprost, członek wskazanej grupy albo
+jedyny rekord o tym adresie z grupy opartej o obiekt. Wyłączony wpis w katalogu zamyka wszystko. `Guest` to stan tej
+osoby przy jednym elemencie (kod, blokada, sesje, wysyłka). Ważność kodu i sesji jest wspólna.
 
 **requires:** identity, audit, mail (tylko `normalize_address` i `maybe_sent`), core. Usługi i pocztę dokłada portami
 `app/guest_ports.py`.

@@ -276,6 +276,13 @@ export const ROUTES: readonly RouteEntry[] = [
   ...objectPart("record-triggers", "triggerId", "record_trigger", "wyzwalacz-rekordu", "wyzwalacz-rekordu", "record-trigger"),
   ...folderRoutes("config/objects", "obiektow", "object"),
 
+  // goście
+  r("config/guests", "przegladam/gosci", "browsing/guests"),
+  r("config/guests/people/new", "dodaje/gosci", "adding/guests"),
+  r("config/guests/people/:personId", "edytuje/goscia/:personId", "editing/guest/:personId"),
+  r("config/guests/groups/new", "dodaje/grupe-gosci", "adding/guest-group"),
+  r("config/guests/groups/:groupId", "edytuje/grupe-gosci/:groupId", "editing/guest-group/:groupId"),
+
   // usługi wyzwalające
   r("config/triggers", "przegladam/wyzwalacze", "browsing/triggers"),
   r("config/triggers/new", "dodaje/wyzwalacz", "adding/trigger"),

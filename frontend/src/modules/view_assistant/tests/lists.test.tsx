@@ -30,7 +30,8 @@ import { SharingPage } from "@/modules/sharing/SharingPage";
 import { RelationsSearchPage } from "@/modules/sources";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
 import { TriggersPage } from "@/modules/triggers/TriggersPage";
-import { GuestsPage } from "@/modules/triggers/GuestsPage";
+import { GuestsConfigPage } from "@/modules/guests/GuestsConfigPage";
+import { GuestsPage } from "@/modules/guests/GuestsPanel";
 import { UsersPage } from "@/modules/users/UsersPage";
 import { currentView, snapshot } from "@/shared/assistantView";
 
@@ -84,6 +85,10 @@ const LISTS: Record<string, ListRoute[]> = {
   PageDevicesPage: [{ route: "config/triggers/:serviceId/devices", element: <PageDevicesPage />, url: "/config/triggers/s1/devices" }],
   RelationsSearchPage: [{ route: "config/knowledge/relations", element: <RelationsSearchPage /> }],
   GuestsPage: [{ route: "config/triggers/:serviceId/guests", element: <GuestsPage />, url: "/config/triggers/s1/guests" }],
+  GuestsConfigPage: [
+    { route: "config/guests", element: <GuestsConfigPage /> },
+    { route: "config/guests", element: <GuestsConfigPage />, url: "/config/guests?tab=groups" },
+  ],
   // lista rekordów zgłasza się własnym rodzajem (etap 1)
   ObjectDataPage: [{ route: "config/objects/:objectId/data", element: <ObjectDataPage />, url: "/config/objects/o1/data" }],
 };
@@ -92,7 +97,7 @@ const LISTS: Record<string, ListRoute[]> = {
 const OTHERS = new Set(
   (
     "AddonPage AgentChildCreatePage AgentCreatePage AgentPage AppShell AutonomyPage BrokerServicePage ChatPage CheckpointFormPage " +
-    "CompilerPage ConsentPage CredentialFormPage DoctorPage FolderFormPage GroupPage GuidePage Home KioskPage KnowledgeFilePage " +
+    "CompilerPage ConsentPage CredentialFormPage DoctorPage FolderFormPage GroupPage GuestGroupPage GuidePage PeopleNewPage PersonPage Home KioskPage KnowledgeFilePage " +
     "KnowledgeFormPage LibraryFilePage LiveDetailPage LogRedirect McpImportPage McpPackagePage McpServerFormPage MissingLinkPage " +
     "MySettingsPage Navigate ObjectFormPage OperationTryPage PackageBuilderPage PackageEditPage PackagePage PageDevicePage " +
     "PageEditorPage PageRecordPage PageRunPage PageSharePage PageViewPage PasswordPage PendingLinkPage PoolFormPage PortalPackPage " +
@@ -173,6 +178,7 @@ describe("każdy plik z listą zgłasza ją czatowi", () => {
     "runs/RunRewind",
     "runs/TaskGroups",
     "settings/",
+    "guests/GroupPage",
     "sources/FilesCard",
     "sharing/PackageBuilderPage",
   ];

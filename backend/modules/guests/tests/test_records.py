@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from modules import builder, identity
-from modules.guests.tests.test_guests import FakeMailer
+from modules.guests.tests.test_guests import CATALOG, FakeMailer, _access, _sync
 from modules.triggers.tests.test_form_trigger import _form, _token
 from modules.triggers.tests.test_triggers import INPUTS, _setup
 
@@ -64,8 +64,19 @@ def _source(obj: str, **more: Any) -> dict[str, Any]:
     }
 
 
-async def _settings(client, service_id: str, body: dict[str, Any]) -> Any:
-    return await client.put(f"/api/guests/trigger/{service_id}/settings", json=body)
+async def _settings(client, service_id: str, source: dict[str, Any]) -> Any:
+    """Grupa z rekordów (jedna na usługę) wskazana przy usłudze. Zwraca odmowę albo ostatnią odpowiedź."""
+    source = dict(source)
+    prefill = source.pop("prefill", {})
+    body = {"name": f"Rekordy {service_id}", "kind": "records", "source": source}
+    found = await client.get(f"{CATALOG}/groups", params={"q": body["name"]})
+    if found.json()["items"]:
+        r = await client.put(f"{CATALOG}/groups/{found.json()['items'][0]['id']}", json=body)
+    else:
+        r = await client.post(f"{CATALOG}/groups", json=body)
+    if r.status_code >= 400:
+        return r
+    return await _access(client, service_id, groups=[r.json()["id"]], prefill=prefill)
 
 
 async def _list(client, service_id: str) -> dict[str, Any]:
@@ -123,8 +134,7 @@ async def test_two_records_with_one_address_let_nobody_in(
     await _settings(client, service["id"], _source(patients))
     for name in ("Anna", "Ewa"):
         await _record(client, patients, nazwisko=name, poczta="dom@firma.test", aktywny="tak")
-    r = await client.post(f"/api/guests/trigger/{service['id']}/sync")
-    assert r.json() == {"added": 1, "next": None}
+    assert await _sync(client, service["id"]) == 1
     items = (await _list(client, service["id"]))["items"]
     assert [g["problem"] for g in items] == ["duplicate"]
     assert await _code_by_mail(container, mailer, client, token, "dom@firma.test") is None
@@ -137,14 +147,14 @@ async def test_disabled_record_guest_stays_disabled_after_address_change(
 ):
     await _settings(client, service["id"], _source(patients))
     record = await _record(client, patients, nazwisko="Anna", poczta="a@firma.test", aktywny="tak")
-    await client.post(f"/api/guests/trigger/{service['id']}/sync")
+    await _sync(client, service["id"])
     guest = (await _list(client, service["id"]))["items"][0]
     url = f"/api/guests/trigger/{service['id']}/{guest['id']}"
     assert (await client.patch(url, json={"active": False})).status_code == 200
     moved = {"nazwisko": "Anna", "poczta": "b@firma.test", "aktywny": "tak"}
     r = await client.put(f"/api/objects/{patients}/records/{record}", json={"data": moved})
     assert r.status_code == 200, r.text
-    await client.post(f"/api/guests/trigger/{service['id']}/sync")
+    await _sync(client, service["id"])
     items = (await _list(client, service["id"]))["items"]
     assert [(g["email"], g["active"]) for g in items] == [("b@firma.test", False)]
     assert items[0]["code"] != guest["code"]
@@ -155,8 +165,8 @@ async def test_invitations_go_to_everyone_active(client, container, mailer, pati
     for i in range(3):
         await _record(client, patients, nazwisko=f"P{i}", poczta=f"p{i}@firma.test", aktywny="tak")
     await _record(client, patients, nazwisko="bez adresu", aktywny="tak")
-    await client.post(f"/api/guests/trigger/{service['id']}/sync")
-    r = await client.post(f"/api/guests/trigger/{service['id']}/invite", json={})
+    await _sync(client, service["id"])
+    r = await client.post(f"/api/guests/trigger/{service['id']}/invite", json={"all": True})
     assert r.status_code == 202 and r.json() == {"queued": 3}
     await container.guests.drain()
     assert sorted(letter.email for letter in mailer.letters) == [
@@ -164,7 +174,7 @@ async def test_invitations_go_to_everyone_active(client, container, mailer, pati
     ]
     assert (await _list(client, service["id"]))["sends"] == {"queued": 0, "sent": 3, "error": 0}
     # do tych samych osób nie częściej niż raz na minutę
-    again = await client.post(f"/api/guests/trigger/{service['id']}/invite", json={})
+    again = await client.post(f"/api/guests/trigger/{service['id']}/invite", json={"all": True})
     assert again.json() == {"queued": 0}
 
 
@@ -176,23 +186,24 @@ async def test_source_rules(client, patients, service):
     assert (await _settings(client, service["id"], _source(patients))).status_code == 200
 
 
-async def test_builder_source_keeps_other_settings_and_returns_no_guests(
+async def test_builder_source_keeps_people_and_returns_no_guests(
     client, container, patients, service
 ):
-    body = {"code_hours": 48}
-    assert (await _settings(client, service["id"], body)).status_code == 200
+    person = (await client.post(f"{CATALOG}/people", json={"email": "a@firma.test"})).json()["id"]
+    assert (await _access(client, service["id"], people=[person])).status_code == 200
     me = (await client.get("/api/me")).json()
     async with container.db.sessionmaker() as s:
         actor = await identity.principal_for(s, await s.get(identity.User, me["id"]))
-        changes = {"object_id": patients, "email_field": "poczta", "code_hours": 1}
+        changes = {"object_id": patients, "email_field": "poczta"}
         saved = await builder.GUEST_SOURCE[0](s, actor, service["id"], changes)
+        again = await builder.GUEST_SOURCE[0](s, actor, service["id"], {"name_field": "nazwisko"})
+        groups = await builder.GUEST_GROUPS[0](s, "")
         await s.commit()
-    assert saved["object_id"] == patients and set(saved) == {
-        "object_id",
-        "email_field",
-        "name_field",
-        "language_field",
-        "filters",
-        "prefill",
-    }
-    assert (await _list(client, service["id"]))["config"]["code_hours"] == 48
+    assert set(saved) == {"groups", "prefill"} and saved["groups"] == again["groups"]
+    assert [g["kind"] for g in groups["items"]] == ["records"]
+    access = (await _list(client, service["id"]))["access"]
+    assert access["people"] == [person] and access["objects"] == [patients]
+    async with container.db.sessionmaker() as s:
+        off = await builder.GUEST_SOURCE[0](s, actor, service["id"], {"object_id": ""})
+        await s.commit()
+    assert off["groups"] == []

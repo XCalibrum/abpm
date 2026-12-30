@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from modules.guests.tests.test_guests import _access, _sync
+
 HEADER = "X-XBPM-Guest"
 
 
@@ -74,12 +76,18 @@ async def site(client) -> dict[str, Any]:
         json={"enabled": True, "guest_required": True, "pages": {page: grants}},
     )
     assert saved.status_code == 200, saved.text
-    r = await client.put(
-        f"/api/guests/trigger/{service}/settings",
-        json={"object_id": patient, "email_field": "poczta", "name_field": "nazwisko"},
+    group = await client.post(
+        "/api/guest-catalog/groups",
+        json={
+            "name": "Pacjenci",
+            "kind": "records",
+            "source": {"object_id": patient, "email_field": "poczta", "name_field": "nazwisko"},
+        },
     )
+    assert group.status_code == 201, group.text
+    r = await _access(client, service, groups=[group.json()["id"]])
     assert r.status_code == 200, r.text
-    assert (await client.post(f"/api/guests/trigger/{service}/sync")).json()["added"] == 2
+    assert await _sync(client, service) == 2
     codes = {
         g["email"]: g["code"]
         for g in (await client.get(f"/api/guests/trigger/{service}")).json()["items"]

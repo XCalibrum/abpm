@@ -50,6 +50,8 @@ class Permission(StrEnum):
     FORM_USE = "form.use"
     SKILL_MANAGE = "skill.manage"
     USER_MANAGE = "user.manage"
+    #: katalog gości i grup oraz ustawienia kodów
+    GUEST_MANAGE = "guest.manage"
     OBJECT_MANAGE = "object.manage"
     GUIDE_MANAGE = "guide.manage"
     GUIDE_USE = "guide.use"
@@ -125,6 +127,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.PROCESS_PUBLISH,
             Permission.AGENT_MANAGE,
             Permission.OBJECT_MANAGE,
+            Permission.GUEST_MANAGE,
             Permission.RECORD_MANAGE,
             Permission.GUIDE_MANAGE,
             Permission.SHARING_MANAGE,
@@ -144,6 +147,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.MCP_MANAGE,
             Permission.CREDENTIAL_MANAGE,
             Permission.TRIGGER_MANAGE,
+            Permission.GUEST_MANAGE,
             Permission.SHARING_MANAGE,
             Permission.USAGE_VIEW,
             Permission.REMOTE_MANAGE,
@@ -194,6 +198,7 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.MCP_MANAGE,
         Permission.TRIGGER_VIEW,
         Permission.TRIGGER_MANAGE,
+        Permission.GUEST_MANAGE,
         Permission.OBJECT_VIEW,
         Permission.OBJECT_MANAGE,
         Permission.RECORD_VIEW,

@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from modules.guests.tests.test_guests import _add
 from modules.triggers.tests.test_form_trigger import FORM, _form, _token
 from modules.triggers.tests.test_triggers import INPUTS, _setup
 
@@ -14,11 +15,7 @@ HEADER = "X-XBPM-Guest"
 
 async def _guest(client, service_id: str, email: str) -> str:
     """Dodaje gościa i zwraca jego kod."""
-    r = await client.post(
-        f"/api/guests/trigger/{service_id}", json={"email": email, "name": "Anna"}
-    )
-    assert r.status_code == 201, r.text
-    return r.json()["code"]
+    return (await _add(client, service_id, email))["code"]
 
 
 async def _login(client, token: str, email: str, code: str) -> dict[str, str]:

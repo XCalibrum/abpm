@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Goście jednego elementu (``kind`` i ``subject_id``, np. usługa wyzwalająca). Moduł nie zna tego elementu."""
+"""Katalog gości i grup oraz ich dostęp do elementów (``kind`` i ``subject_id``, np. usługa wyzwalająca).
+
+``GuestPerson`` i ``GuestGroup`` to katalog wspólny dla całej instalacji. ``GuestGrant`` mówi, kto ma dostęp do
+elementu. ``Guest`` to stan jednej osoby przy jednym elemencie: kod, blokada, sesje i wysyłka."""
 
 from __future__ import annotations
 
@@ -13,8 +16,64 @@ from app.core.db import Base, UTCDateTime, utcnow
 from modules.identity import new_id
 
 
+class GuestPerson(Base):
+    """Gość w katalogu."""
+
+    __tablename__ = "guest_people"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    #: małymi literami
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    language: Mapped[str] = mapped_column(String(12), default="")
+    #: wyłączony gość nie wchodzi nigdzie
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
+
+
+class GuestGroup(Base):
+    """Grupa gości: wskazane osoby (``list``) albo rekordy obiektu czytane na żywo (``records``)."""
+
+    __tablename__ = "guest_groups"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    description: Mapped[str] = mapped_column(String(500), default="")
+    kind: Mapped[str] = mapped_column(String(8), default="list")
+    source: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
+
+
+class GuestMember(Base):
+    __tablename__ = "guest_group_members"
+
+    group_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("guest_groups.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("guest_people.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
+class GuestGrant(Base):
+    """Dostęp do elementu: jedna osoba albo jedna grupa (drugie pole puste)."""
+
+    __tablename__ = "guest_grants"
+    __table_args__ = (
+        UniqueConstraint("kind", "subject_id", "person_id", "group_id", name="uq_guest_grants"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    kind: Mapped[str] = mapped_column(String(16))
+    subject_id: Mapped[str] = mapped_column(String(36))
+    person_id: Mapped[str] = mapped_column(String(36), default="", index=True)
+    group_id: Mapped[str] = mapped_column(String(36), default="", index=True)
+
+
 class GuestAccess(Base):
-    """Ustawienia dostępu gości. Brak wiersza = wartości domyślne."""
+    """Ustawienia elementu (wypełnianie pól z rekordu). Wiersz ``system`` trzyma ustawienia wspólne."""
 
     __tablename__ = "guest_access"
 
@@ -24,6 +83,8 @@ class GuestAccess(Base):
 
 
 class Guest(Base):
+    """Stan jednej osoby przy jednym elemencie."""
+
     __tablename__ = "guests"
     __table_args__ = (
         UniqueConstraint("kind", "subject_id", "email", name="uq_guests_email"),
@@ -37,7 +98,9 @@ class Guest(Base):
     email: Mapped[str] = mapped_column(String(254))
     name: Mapped[str] = mapped_column(String(200), default="")
     language: Mapped[str] = mapped_column(String(12), default="")
-    #: rekord obiektu, z którego pochodzi gość (``None`` = wpisany ręcznie)
+    #: wpis w katalogu gości (``None`` = gość tylko z rekordu)
+    person_id: Mapped[str | None] = mapped_column(String(36), default=None, index=True)
+    #: rekord obiektu, z którego pochodzi gość (``None`` = gość tylko z katalogu)
     record_id: Mapped[str | None] = mapped_column(String(36), default=None)
     active: Mapped[bool] = mapped_column(default=True)
 

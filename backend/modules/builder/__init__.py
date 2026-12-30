@@ -9,9 +9,10 @@ from modules.builder.page_helper import tools_for_run as page_helper_tools
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
 from modules.builder.service import builtins, is_guide, tools_for
 from modules.builder.session import conversation_for_run, items_of
-from modules.builder.triggers import GUEST_SOURCE
+from modules.builder.triggers import GUEST_GROUPS, GUEST_SOURCE
 
 __all__ = [
+    "GUEST_GROUPS",
     "GUEST_SOURCE",
     "GUIDE_PROMPT",
     "ICON_PERMS",

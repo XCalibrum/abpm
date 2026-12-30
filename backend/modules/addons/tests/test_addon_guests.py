@@ -72,10 +72,15 @@ def data_dir(settings, tmp_path: Path):
 async def test_guests_of_an_addon_item(data_dir, client):
     assert (await client.post("/api/addons/upload", content=package())).status_code == 200
     base, page = f"/api/guests/x.demo/{ITEM}", f"/api/public-x/demo/{TOKEN}"
-    added = await client.post(base, json={"email": "anna@firma.test", "name": "Anna"})
-    assert added.status_code == 201, added.text
-    code, guest_id = added.json()["code"], added.json()["id"]
-    assert (await client.get(base)).json()["total"] == 1
+    guest = await client.post(
+        "/api/guest-catalog/people", json={"email": "anna@firma.test", "name": "Anna"}
+    )
+    assert guest.status_code == 201, guest.text
+    picked = await client.put(f"{base}/access", json={"people": [guest.json()["id"]]})
+    assert picked.status_code == 200, picked.text
+    assert (await client.post(f"{base}/sync")).json()["added"] == 1
+    [row] = (await client.get(base)).json()["items"]
+    code, guest_id = row["code"], row["id"]
     # nieistniejący element i zły rodzaj
     assert (await client.get(f"/api/guests/x.demo/{'b' * 32}")).status_code == 404
     assert (await client.get(f"/api/guests/x.nie-ma/{ITEM}")).status_code == 404

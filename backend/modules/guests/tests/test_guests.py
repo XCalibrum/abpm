@@ -64,10 +64,43 @@ def _url(service_id: str, tail: str = "") -> str:
     return f"/api/guests/trigger/{service_id}{tail}"
 
 
-async def _add(client, service_id: str, email: str = "anna@firma.test", **extra: Any) -> dict:
-    r = await client.post(_url(service_id), json={"email": email, "name": "Anna", **extra})
+CATALOG = "/api/guest-catalog"
+
+
+async def _person(client, email: str, **extra: Any) -> str:
+    """Gość w katalogu (istniejący albo nowy)."""
+    r = await client.post(f"{CATALOG}/people", json={"email": email, **extra})
+    if r.status_code == 409:
+        found = await client.get(f"{CATALOG}/people", params={"q": email})
+        return found.json()["items"][0]["id"]
     assert r.status_code == 201, r.text
-    return r.json()
+    return r.json()["id"]
+
+
+async def _sync(client, service_id: str) -> int:
+    added, cursor = 0, {"source": 0, "offset": 0}
+    while cursor is not None:
+        r = await client.post(_url(service_id, "/sync"), params=cursor)
+        assert r.status_code == 200, r.text
+        added, cursor = added + r.json()["added"], r.json()["next"]
+    return added
+
+
+async def _access(client, service_id: str, **change: Any) -> Any:
+    now = (await client.get(_url(service_id))).json()["access"]
+    body = {k: now[k] for k in ("people", "groups", "prefill")} | change
+    return await client.put(_url(service_id, "/access"), json=body)
+
+
+async def _add(client, service_id: str, email: str = "anna@firma.test", **extra: Any) -> dict:
+    """Gość z katalogu wskazany przy usłudze: wiersz z kodem."""
+    person = await _person(client, email, **({"name": "Anna"} | extra))
+    now = (await client.get(_url(service_id))).json()["access"]["people"]
+    r = await _access(client, service_id, people=[*now, person])
+    assert r.status_code == 200, r.text
+    await _sync(client, service_id)
+    found = (await client.get(_url(service_id), params={"q": email.lower()})).json()
+    return found["items"][0]
 
 
 async def _login(container, service_id: str, code: str, email: str = "anna@firma.test") -> str:
@@ -103,41 +136,102 @@ async def _refused(container, service_id: str, code: str, email: str = "anna@fir
 # --- właściciel ---------------------------------------------------------------------------------------------
 
 
-async def test_owner_adds_guest_with_code_and_searches_pages(client, service_id):
-    guest = await _add(client, service_id, "Anna@Firma.test")
-    assert guest["email"] == "anna@firma.test"
-    assert len(guest["code"]) == 9 and guest["code"][4] == "-"
-    again = await client.post(_url(service_id), json={"email": "anna@firma.test"})
-    assert again.status_code == 409
-    bad = await client.post(_url(service_id), json={"email": "nie-adres"})
+async def test_catalog_guest_has_no_access_until_picked(client, container, service_id):
+    person = await _person(client, "Anna@Firma.test", name="Anna")
+    assert (
+        await client.post(f"{CATALOG}/people", json={"email": "anna@firma.test"})
+    ).status_code == 409
+    bad = await client.post(f"{CATALOG}/people", json={"email": "nie-adres"})
     assert bad.status_code == 422
-    await _add(client, service_id, "olek@firma.test", name="Olek")
-    page = (await client.get(_url(service_id), params={"limit": 1, "offset": 1})).json()
-    assert page["total"] == 2 and [g["name"] for g in page["items"]] == ["Olek"]
-    assert page["config"] == {
-        "code_hours": 24,
-        "session_hours": 12,
-        "send_after_login": False,
-        "code_request": True,
-        "object_id": "",
-        "email_field": "",
-        "name_field": "",
-        "language_field": "",
-        "filters": {"op": "and", "items": []},
-        "prefill": {},
-    }
-    assert page["mail_ready"] is False
-    found = (await client.get(_url(service_id), params={"q": "ole"})).json()
-    assert [g["email"] for g in found["items"]] == ["olek@firma.test"]
+    empty = (await client.get(_url(service_id))).json()
+    assert empty["total"] == 0 and empty["access"]["people"] == []
+    assert (await _access(client, service_id, people=[person])).status_code == 200
+    assert await _sync(client, service_id) == 1
+    [guest] = (await client.get(_url(service_id))).json()["items"]
+    assert guest["email"] == "anna@firma.test" and guest["person_id"] == person
+    assert len(guest["code"]) == 9 and guest["code"][4] == "-"
+    used = (await client.get(f"{CATALOG}/people/{person}")).json()["used_by"]
+    assert [u["subject_id"] for u in used] == [service_id]
+    assert (await _access(client, service_id, people=["brak"])).status_code == 422
 
 
-async def test_pasted_addresses_are_added_once(client, service_id):
-    await _add(client, service_id)
-    text = "Jan Kowalski <jan@firma.test>\nanna@firma.test\nola@firma.test, ola@firma.test\nzle"
-    out = (await client.post(_url(service_id, "/import"), json={"text": text})).json()
-    assert out == {"added": 2, "existing": 1, "invalid": ["zle"], "bad": 1}
-    items = (await client.get(_url(service_id), params={"q": "jan@"})).json()["items"]
-    assert items[0]["name"] == "Jan Kowalski" and items[0]["code"]
+async def test_group_members_get_in_and_leave_with_the_group(client, container, service_id):
+    group = (await client.post(f"{CATALOG}/groups", json={"name": "Dostawcy"})).json()
+    out = await client.post(
+        f"{CATALOG}/people/import",
+        json={
+            "text": "Jan Kowalski <jan@firma.test>\nola@firma.test, ola@firma.test\nzle",
+            "group_id": group["id"],
+        },
+    )
+    assert out.json() == {"added": 2, "existing": 0, "invalid": ["zle"], "bad": 1}
+    listed = (await client.get(f"{CATALOG}/groups")).json()["items"]
+    assert [(g["name"], g["count"]) for g in listed] == [("Dostawcy", 2)]
+    assert (await _access(client, service_id, groups=[group["id"]])).status_code == 200
+    assert await _sync(client, service_id) == 2
+    items = (await client.get(_url(service_id), params={"limit": 1, "offset": 1})).json()
+    assert items["total"] == 2 and [g["name"] for g in items["items"]] == ["Jan Kowalski"]
+    jan = items["items"][0]
+    token = await _login(container, service_id, jan["code"], "jan@firma.test")
+    url = f"{CATALOG}/groups/{group['id']}/members/{jan['person_id']}"
+    assert (await client.delete(url)).status_code == 204
+    # dostęp znika od razu, a z listy przy następnym wejściu na ekran
+    assert await _who(container, service_id, token) is None
+    await _sync(client, service_id)
+    left = (await client.get(_url(service_id))).json()["items"]
+    assert [g["email"] for g in left] == ["ola@firma.test"]
+    assert (await client.delete(f"{CATALOG}/groups/{group['id']}")).status_code == 204
+    await _sync(client, service_id)
+    assert (await client.get(_url(service_id))).json()["total"] == 0
+
+
+async def test_disabled_in_catalog_loses_every_service(client, container, pid, service_id):
+    other = (await _form(client, pid, name="Druga"))["id"]
+    first = await _add(client, service_id)
+    second = await _add(client, other)
+    assert first["code"] != second["code"]
+    token = await _login(container, service_id, first["code"])
+    url = f"{CATALOG}/people/{first['person_id']}"
+    assert (await client.patch(url, json={"active": False})).status_code == 200
+    assert await _who(container, service_id, token) is None
+    await _refused(container, other, second["code"])
+    [row] = (await client.get(_url(other))).json()["items"]
+    assert row["problem"] == "disabled"
+    assert (await client.delete(url)).status_code == 204
+    assert (await client.get(_url(service_id))).json()["total"] == 0
+
+
+async def test_changed_address_keeps_one_row_and_a_new_code(client, container, service_id):
+    guest = await _add(client, service_id)
+    token = await _login(container, service_id, guest["code"])
+    url = f"{CATALOG}/people/{guest['person_id']}"
+    assert (await client.patch(url, json={"email": "nowa@firma.test"})).status_code == 200
+    assert await _who(container, service_id, token) is None
+    await _sync(client, service_id)
+    [row] = (await client.get(_url(service_id))).json()["items"]
+    assert (row["id"], row["email"]) == (guest["id"], "nowa@firma.test")
+    await _login(container, service_id, row["code"], "nowa@firma.test")
+
+
+async def test_catalog_is_read_by_pickers_and_changed_by_managers(client, container):
+    from modules.identity.deps import current_user
+
+    def as_user(*permissions: str) -> None:
+        who = identity.Principal(
+            user_id="u1", username="u1", display_name="U", permissions=frozenset(permissions)
+        )
+        client._transport.app.dependency_overrides[current_user] = lambda: who
+
+    app = client._transport.app
+    try:
+        as_user("trigger.manage")
+        assert (await client.get(f"{CATALOG}/people")).status_code == 200
+        assert (await client.post(f"{CATALOG}/groups", json={"name": "X"})).status_code == 403
+        assert (await client.get(f"{CATALOG}/settings")).status_code == 403
+        as_user("task.work")
+        assert (await client.get(f"{CATALOG}/people")).status_code == 403
+    finally:
+        app.dependency_overrides.pop(current_user, None)
 
 
 async def test_only_form_and_page_services_have_guests(client, container):
@@ -166,12 +260,12 @@ async def test_foreign_user_cannot_manage_guests(client, container, service_id):
 
 
 async def test_settings_change_code_validity(client, container, service_id):
-    r = await client.put(_url(service_id, "/settings"), json={"code_hours": 1})
+    r = await client.put(f"{CATALOG}/settings", json={"code_hours": 1})
     assert r.status_code == 200
     guest = await _add(client, service_id)
     left = (await _row(container, guest["id"])).code_expires_at - utcnow()
     assert timedelta(minutes=59) < left <= timedelta(hours=1)
-    bad = await client.put(_url(service_id, "/settings"), json={"session_hours": 0})
+    bad = await client.put(f"{CATALOG}/settings", json={"session_hours": 0})
     assert bad.status_code == 422
 
 
@@ -378,12 +472,27 @@ async def test_send_after_login_is_a_switch(client, container, service_id, maile
     await _login(container, service_id, guest["code"])
     await container.guests.drain()
     assert mailer.letters == []
-    await client.put(_url(service_id, "/settings"), json={"send_after_login": True})
+    await client.put(f"{CATALOG}/settings", json={"send_after_login": True})
     code = (await client.get(_url(service_id))).json()["items"][0]["code"]
     await _login(container, service_id, code)
     await container.guests.drain()
     [letter] = mailer.letters
     assert letter.code != code
+
+
+async def test_invitations_go_to_picked_guests(client, container, service_id, mailer):
+    ids = {}
+    for email in ("a@firma.test", "b@firma.test", "c@firma.test"):
+        ids[email] = (await _add(client, service_id, email))["id"]
+    invite = _url(service_id, "/invite")
+    assert (await client.post(invite, json={})).status_code == 422
+    r = await client.post(invite, json={"ids": [ids["a@firma.test"], ids["c@firma.test"]]})
+    assert r.status_code == 202 and r.json() == {"queued": 2}
+    await container.guests.drain()
+    assert sorted(x.email for x in mailer.letters) == ["a@firma.test", "c@firma.test"]
+    # do tych samych osób nie częściej niż raz na minutę
+    assert (await client.post(invite, json={"all": True})).json() == {"queued": 1}
+    await container.guests.drain()
 
 
 async def test_without_mail_nothing_is_queued(client, container, service_id, mailer):

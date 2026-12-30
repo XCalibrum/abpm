@@ -38,6 +38,7 @@ import { COOPERATION_EN, COOPERATION_PL } from "./i18n.cooperation";
 import { ADDONS_EN, ADDONS_PL } from "./i18n.addons";
 import { DELEGATION_EN, DELEGATION_PL } from "./i18n.delegation";
 import { MAILDESIGN_EN, MAILDESIGN_PL } from "./i18n.maildesign";
+import { GUESTS_EN, GUESTS_PL } from "./i18n.guests";
 
 const PL: Record<string, string> = {
   "app.name": "XBPM",
@@ -3254,6 +3255,8 @@ Object.assign(PL, IMMUNITY_PL);
 Object.assign(EN, IMMUNITY_EN);
 Object.assign(PL, MAILDESIGN_PL);
 Object.assign(EN, MAILDESIGN_EN);
+Object.assign(PL, GUESTS_PL);
+Object.assign(EN, GUESTS_EN);
 Object.assign(PL, CHECKPOINTS_PL);
 Object.assign(EN, CHECKPOINTS_EN);
 Object.assign(PL, AUTONOMY_PL);

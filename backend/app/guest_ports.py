@@ -113,7 +113,7 @@ _SAME_EMAIL = 20
 class GuestRecords:
     """Rekordy obiektu jako goście (port ``guests.Records``)."""
 
-    async def _object(self, s: AsyncSession, config: guests.AccessConfig) -> Any:
+    async def _object(self, s: AsyncSession, config: guests.RecordSource) -> Any:
         """Opublikowany obiekt z jawnym polem e-mail albo ``None`` (wtedy nikt nie wchodzi z rekordu)."""
         if not config.object_id:
             return None
@@ -124,7 +124,11 @@ class GuestRecords:
         return obj if config.email_field in _readable(obj) else None
 
     async def check(
-        self, s: AsyncSession, p: identity.Principal, config: guests.AccessConfig
+        self,
+        s: AsyncSession,
+        p: identity.Principal,
+        config: guests.RecordSource,
+        prefill: set[str],
     ) -> None:
         # adresy i dane z rekordów trafiają na listę gości, więc potrzebne jest prawo do ich czytania
         p.require(identity.Permission.RECORD_VIEW)
@@ -134,7 +138,7 @@ class GuestRecords:
             "email_field": [config.email_field],
             "name_field": [config.name_field] if config.name_field else [],
             "language_field": [config.language_field] if config.language_field else [],
-            "prefill": list(config.prefill.values()),
+            "prefill": list(prefill),
         }
         issues = [
             Issue("guests.field", "Wybierz jawne pole tekstowe, liczbę, datę albo wybór.", where)
@@ -146,7 +150,7 @@ class GuestRecords:
         await objects.records.query_records(s, obj, filters=config.filters, limit=1)
 
     @staticmethod
-    def _person(config: guests.AccessConfig, record: Any) -> guests.Person | None:
+    def _person(config: guests.RecordSource, record: Any) -> guests.Person | None:
         try:
             email = mail.normalize_address(str(record.data.get(config.email_field) or "")).lower()
         except DomainError:
@@ -158,14 +162,14 @@ class GuestRecords:
             else ""
         )
         return guests.Person(
-            record.id,
             email,
             " ".join(name.split())[:200],
             language if len(language) == 2 and language.isalpha() else "",
+            record.id,
         )
 
     async def by_email(
-        self, s: AsyncSession, config: guests.AccessConfig, email: str
+        self, s: AsyncSession, config: guests.RecordSource, email: str
     ) -> list[guests.Person]:
         obj = await self._object(s, config)
         if obj is None or not email:
@@ -181,7 +185,7 @@ class GuestRecords:
         return [p for p in found if p is not None and p.email == email]
 
     async def page(
-        self, s: AsyncSession, config: guests.AccessConfig, limit: int, offset: int
+        self, s: AsyncSession, config: guests.RecordSource, limit: int, offset: int
     ) -> tuple[list[guests.Person], int]:
         obj = await self._object(s, config)
         if obj is None:
@@ -193,7 +197,7 @@ class GuestRecords:
         return [p for p in found if p is not None], total
 
     async def values(
-        self, s: AsyncSession, config: guests.AccessConfig, record_id: str, keys: set[str]
+        self, s: AsyncSession, config: guests.RecordSource, record_id: str, keys: set[str]
     ) -> dict[str, Any]:
         obj = await self._object(s, config)
         if obj is None:

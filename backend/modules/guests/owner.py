@@ -1,102 +1,64 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""To, co robi właściciel elementu: lista gości, dodawanie, kody, wysyłka, wyłączanie i ustawienia.
+"""To, co robi właściciel elementu: kto ma dostęp, lista gości z kodami, zaproszenia i blokady.
 
 Kody widzi tylko człowiek w tych odpowiedziach. Nie trafiają do logów, audytu, eksportu ani do narzędzi agentów.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import codes
 from app.core.db import utcnow
-from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
-from modules import audit, mail
-from modules.guests import store
-from modules.guests.models import Guest, GuestAccess, GuestSession
+from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
+from modules import audit
+from modules.guests import catalog, entitled, store
+from modules.guests.models import Guest, GuestGrant, GuestGroup, GuestPerson, GuestSession
 from modules.guests.ports import Records, Subject
-from modules.identity import Principal
+from modules.identity import Permission, Principal
 
 #: do jednej osoby nie częściej
 SEND_EVERY = timedelta(minutes=1)
-MAX_IMPORT = 1000
-#: rekordów wczytywanych na listę jednym żądaniem
+#: gości dokładanych na listę jednym żądaniem
 SYNC_BATCH = 500
-MAX_IMPORT_TEXT = 100_000
-_LANGUAGE = re.compile(r"([a-z]{2,3}([-_][A-Za-z]{2,4})?)?")
-_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]+")
-_EMAIL_IN_LINE = re.compile(r"[^\s<>,;\"']+@[^\s<>,;\"']+")
+MAX_GRANTS = 1000
 
 
-class GuestIn(BaseModel):
+class AccessIn(BaseModel):
+    """Kto ma dostęp do elementu i które pola formularza wypełnia rekord gościa."""
+
     model_config = ConfigDict(extra="forbid")
 
-    email: str = Field(max_length=320)
-    name: str = Field(default="", max_length=200)
-    language: str = Field(default="", max_length=12)
+    people: list[str] = Field(default_factory=list, max_length=MAX_GRANTS)
+    groups: list[str] = Field(default_factory=list, max_length=100)
+    prefill: dict[str, str] = Field(default_factory=dict, max_length=50)
 
 
-class GuestChange(BaseModel):
+class BlockIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str | None = Field(default=None, max_length=200)
-    language: str | None = Field(default=None, max_length=12)
-    active: bool | None = None
-
-
-class ImportIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    #: adresy wklejone w dowolnej postaci, po jednym w linii albo po przecinku, opcjonalnie z nazwą
-    text: str = Field(min_length=1, max_length=MAX_IMPORT_TEXT)
-    language: str = Field(default="", max_length=12)
-
-
-def _name(raw: str) -> str:
-    return _CONTROL.sub(" ", raw).strip()[:200]
-
-
-def _language(raw: str) -> str:
-    value = raw.strip()
-    if not _LANGUAGE.fullmatch(value):
-        raise ValidationFailed(
-            "Popraw dane.", [Issue("guests.language", "Wybierz język z listy.", "language")]
-        )
-    return value
+    #: ``False`` blokuje gościa tylko przy tym elemencie
+    active: bool
 
 
 class InviteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: puste = wszyscy włączeni goście
-    ids: list[str] = Field(default_factory=list, max_length=100)
+    ids: list[str] = Field(default_factory=list, max_length=MAX_GRANTS)
+    #: wszyscy włączeni goście elementu
+    all: bool = False
 
 
-def parse(text: str) -> tuple[list[tuple[str, str]], list[str]]:
-    """``([(email, nazwa)], [niepoprawne fragmenty])`` z wklejonego tekstu, bez powtórzeń."""
-    found: dict[str, str] = {}
-    bad: list[str] = []
-    for line in text.splitlines():
-        parts = re.split(r"[,;]", line) if line.count("@") > 1 else [line]
-        for part in parts:
-            if not part.strip():
-                continue
-            match = _EMAIL_IN_LINE.search(part)
-            try:
-                email = mail.normalize_address(match.group(0) if match else part)
-            except DomainError:
-                bad.append(part.strip()[:200])
-                continue
-            rest = part[: match.start()] + part[match.end() :] if match else ""
-            found.setdefault(email, _name(rest.strip(" \t<>,;\"'()")))
-    return list(found.items()), bad
+class Cursor(BaseModel):
+    #: 0 = katalog, dalej kolejne grupy z rekordów
+    source: int = 0
+    offset: int = 0
 
 
 def to_dict(guest: Guest, sessions: int = 0, problem: str = "") -> dict[str, Any]:
@@ -107,8 +69,9 @@ def to_dict(guest: Guest, sessions: int = 0, problem: str = "") -> dict[str, Any
         "email": guest.email,
         "name": guest.name,
         "language": guest.language,
+        "person_id": guest.person_id,
         "record_id": guest.record_id,
-        #: "" (działa), "gone" (rekord nie istnieje albo nie pasuje), "duplicate" (adres w kilku rekordach)
+        #: "" (działa), "gone" (bez dostępu), "disabled" (wyłączony w Gościach), "duplicate" (adres w kilku rekordach)
         "problem": problem,
         "active": guest.active,
         "code": codes.pretty(code) if code else None,
@@ -166,15 +129,47 @@ def _audit(
     )
 
 
-async def _problem(
-    s: AsyncSession, records: Records, config: store.AccessConfig, guest: Guest
-) -> str:
-    if guest.record_id is None:
+async def _problem(s: AsyncSession, records: Records, guest: Guest) -> str:
+    person = await entitled.resolve(s, records, guest.kind, guest.subject_id, guest.email)
+    if person is not None and (person.person_id, person.record_id) == (
+        guest.person_id,
+        guest.record_id,
+    ):
         return ""
-    people = await records.by_email(s, config, guest.email) if config.object_id else []
-    if len(people) > 1:
+    off = await s.scalar(
+        select(GuestPerson.id).where(
+            GuestPerson.email == guest.email, GuestPerson.active.is_(False)
+        )
+    )
+    if off:
+        return "disabled"
+    found: set[str] = set()
+    for group in await entitled.record_groups(s, guest.kind, guest.subject_id):
+        for match in await records.by_email(s, entitled.source_of(group), guest.email):
+            found.add(str(match.record_id))
+    if len(found) > 1:
         return "duplicate"
-    return "" if [p.record_id for p in people] == [guest.record_id] else "gone"
+    # dostęp jest, tylko wiersz jeszcze go nie odzwierciedla (np. doszedł rekord): naprawi go wejście
+    return "" if person is not None else "gone"
+
+
+async def access_view(s: AsyncSession, subject: Subject) -> dict[str, Any]:
+    rows = list(
+        await s.scalars(
+            select(GuestGrant).where(
+                GuestGrant.kind == subject.kind, GuestGrant.subject_id == subject.id
+            )
+        )
+    )
+    config = await store.config_of(s, subject.kind, subject.id)
+    record_groups = await entitled.record_groups(s, subject.kind, subject.id)
+    return {
+        "people": [r.person_id for r in rows if r.person_id],
+        "groups": [r.group_id for r in rows if r.group_id],
+        "prefill": config.prefill,
+        #: obiekty grup z rekordów, z których można wypełniać formularz
+        "objects": list(dict.fromkeys(entitled.source_of(g).object_id for g in record_groups)),
+    }
 
 
 async def overview(
@@ -197,64 +192,180 @@ async def overview(
         )
     )
     sessions = await _sessions(s, [g.id for g in rows])
-    config = await store.access_of(s, subject.kind, subject.id)
     sends = await s.execute(
         select(Guest.send_state, func.count())
         .where(Guest.kind == subject.kind, Guest.subject_id == subject.id, Guest.send_state != "")
         .group_by(Guest.send_state)
     )
     return {
-        "items": [
-            to_dict(g, sessions.get(g.id, 0), await _problem(s, records, config, g)) for g in rows
-        ],
+        "items": [to_dict(g, sessions.get(g.id, 0), await _problem(s, records, g)) for g in rows],
         "total": total,
-        "config": config.model_dump(),
+        "access": await access_view(s, subject),
         "sends": {"queued": 0, "sent": 0, "error": 0} | {str(k): int(v) for k, v in sends.all()},
     }
 
 
-async def sync(
-    s: AsyncSession, actor: Principal, subject: Subject, records: Records, offset: int
+async def _prune(s: AsyncSession, subject: Subject) -> None:
+    """Zdejmuje z listy osoby, którym zabrano dostęp. Zablokowane zostają, żeby blokada nie przepadła."""
+    covered = entitled.covered_ids(subject.kind, subject.id)
+    where = [
+        Guest.kind == subject.kind,
+        Guest.subject_id == subject.id,
+        Guest.active.is_(True),
+        (Guest.person_id.is_(None)) | (Guest.person_id.not_in(covered)),
+    ]
+    if await entitled.record_groups(s, subject.kind, subject.id):
+        # czy rekord nadal pasuje, pokazuje lista, a o wejściu i tak rozstrzyga odczyt na żywo
+        where.append(Guest.record_id.is_(None))
+    await store.drop_rows(s, *where)
+
+
+async def set_access(
+    s: AsyncSession, actor: Principal, subject: Subject, records: Records, body: AccessIn
 ) -> dict[str, Any]:
-    """Dokłada na listę rekordy z obiektu (porcjami). Wejście i tak sprawdza rekord na żywo."""
-    config = await store.access_of(s, subject.kind, subject.id)
-    if not config.object_id:
-        return {"added": 0, "next": None}
-    await records.check(s, actor, config)
-    people, total = await records.page(s, config, SYNC_BATCH, offset)
-    rows = await s.scalars(
-        select(Guest).where(
-            Guest.kind == subject.kind,
-            Guest.subject_id == subject.id,
-            Guest.email.in_([p.email for p in people]),
+    before = await access_view(s, subject)
+    people = list(dict.fromkeys(body.people))
+    groups = list(dict.fromkeys(body.groups))
+    known = set(await s.scalars(select(GuestPerson.id).where(GuestPerson.id.in_(people))))
+    rows = list(await s.scalars(select(GuestGroup).where(GuestGroup.id.in_(groups))))
+    if len(known) != len(people) or len(rows) != len(groups):
+        raise ValidationFailed(
+            "Popraw dostęp.",
+            [Issue("guests.unknown", "Wybranego gościa albo grupy już nie ma.", "access")],
+        )
+    sources = [entitled.source_of(g) for g in rows if g.kind == "records"]
+    # grupa z rekordów wpuszcza ich właścicieli i pokazuje adresy: dodaje ją ktoś, kto te rekordy może czytać
+    for group in rows:
+        if group.kind == "records" and group.id not in before["groups"]:
+            await records.check(s, actor, entitled.source_of(group), set())
+    if body.prefill and body.prefill != before["prefill"]:
+        await _check_prefill(s, actor, records, sources, set(body.prefill.values()))
+    await s.execute(
+        delete(GuestGrant).where(
+            GuestGrant.kind == subject.kind, GuestGrant.subject_id == subject.id
         )
     )
-    known = {g.email: (g.record_id, g.name, g.language) for g in rows}
+    s.add_all(GuestGrant(kind=subject.kind, subject_id=subject.id, person_id=i) for i in people)
+    s.add_all(GuestGrant(kind=subject.kind, subject_id=subject.id, group_id=i) for i in groups)
+    await s.flush()
+    prefill = body.prefill if sources else {}
+    await store.save_config(s, (subject.kind, subject.id), store.SubjectConfig(prefill=prefill))
+    await _prune(s, subject)
+    _audit(
+        s,
+        actor,
+        "guest.access",
+        subject,
+        subject.id,
+        people=len(people),
+        groups=groups,
+        prefill=prefill,
+    )
+    return await access_view(s, subject)
+
+
+async def _check_prefill(
+    s: AsyncSession,
+    actor: Principal,
+    records: Records,
+    sources: list[store.RecordSource],
+    keys: set[str],
+) -> None:
+    """Każde wypełniane pole musi być jawnym polem obiektu którejś z wybranych grup."""
+    missing = set(keys)
+    for source in sources:
+        for key in list(missing):
+            try:
+                await records.check(s, actor, source, {key})
+            except ValidationFailed:
+                continue
+            missing.discard(key)
+    if missing:
+        raise ValidationFailed(
+            "Popraw dostęp.",
+            [Issue("guests.field", "Wybierz jawne pole z obiektu wybranej grupy.", "prefill")],
+        )
+
+
+async def sync(
+    s: AsyncSession, actor: Principal, subject: Subject, records: Records, cursor: Cursor
+) -> dict[str, Any]:
+    """Dokłada na listę wszystkich z dostępem (porcjami). O wejściu i tak rozstrzyga odczyt na żywo."""
+    if cursor.source == 0 and cursor.offset == 0:
+        await _prune(s, subject)
+    groups = await entitled.record_groups(s, subject.kind, subject.id)
+    hours = (await store.settings_of(s)).code_hours
+    people: list[store.Person] = []
+    total = 0
+    if cursor.source == 0:
+        covered = entitled.covered_ids(subject.kind, subject.id)
+        where = [GuestPerson.id.in_(covered), GuestPerson.active.is_(True)]
+        total = await s.scalar(select(func.count()).select_from(GuestPerson).where(*where)) or 0
+        rows = await s.scalars(
+            select(GuestPerson)
+            .where(*where)
+            .order_by(GuestPerson.id)
+            .limit(SYNC_BATCH)
+            .offset(cursor.offset)
+        )
+        people = [store.Person(r.email, r.name, r.language, None, r.id) for r in rows]
+    elif cursor.source <= len(groups):
+        source = entitled.source_of(groups[cursor.source - 1])
+        people, total = await records.page(s, source, SYNC_BATCH, cursor.offset)
+    known = {
+        g.email: g
+        for g in await s.scalars(
+            select(Guest).where(
+                Guest.kind == subject.kind,
+                Guest.subject_id == subject.id,
+                Guest.email.in_([p.email for p in people]),
+            )
+        )
+    }
     added = 0
     for person in people:
         have = known.get(person.email)
+        if not groups:
+            # sam katalog: wiadomo, kto to, bez dodatkowych odczytów
+            resolved: store.Person | None = person
+        else:
+            resolved = await entitled.resolve(s, records, subject.kind, subject.id, person.email)
+        if resolved is None:
+            # przy powtórzonym adresie jeden wiersz na liście pokazuje, co poprawić
+            if have is not None or person.record_id is None:
+                continue
+            resolved = person
         if have is not None and (
-            have[0] is None or have == (person.record_id, person.name, person.language)
-        ):
+            have.person_id,
+            have.record_id,
+            have.name,
+            have.language,
+        ) == (resolved.person_id, resolved.record_id, resolved.name, resolved.language):
             continue
-        same = await records.by_email(s, config, person.email)
-        # przy powtórzonym adresie jeden wiersz na liście pokazuje, co poprawić
-        if len(same) != 1 and have is not None:
-            continue
-        _, created = await store.adopt(s, subject.kind, subject.id, person, config.code_hours)
-        known[person.email] = (person.record_id, person.name, person.language)
+        known[person.email], created = await store.adopt(
+            s, subject.kind, subject.id, resolved, hours
+        )
         added += int(created)
     if added:
         _audit(s, actor, "guest.sync", subject, subject.id, added=added)
-    following = offset + SYNC_BATCH
-    return {"added": added, "next": following if following < total else None}
+    following: dict[str, int] | None = None
+    if cursor.offset + SYNC_BATCH < total:
+        following = {"source": cursor.source, "offset": cursor.offset + SYNC_BATCH}
+    elif cursor.source < len(groups):
+        following = {"source": cursor.source + 1, "offset": 0}
+    return {"added": added, "next": following}
 
 
 async def invite(
     s: AsyncSession, actor: Principal, subject: Subject, body: InviteIn, mail_ready: bool
 ) -> int:
-    """Ustawia wysyłkę kodu wielu gościom naraz. Pomija wyłączonych i tych, którym wysłano przed chwilą."""
+    """Ustawia wysyłkę kodu wybranym albo wszystkim. Pomija zablokowanych i tych, którym wysłano przed chwilą."""
     _need_mail(mail_ready)
+    if not body.ids and not body.all:
+        raise ValidationFailed(
+            "Wybierz odbiorców.",
+            [Issue("guests.nobody", "Zaznacz, komu wysłać zaproszenia.", "ids")],
+        )
     now = utcnow()
     where = [
         Guest.kind == subject.kind,
@@ -262,7 +373,7 @@ async def invite(
         Guest.active.is_(True),
         (Guest.send_requested_at.is_(None)) | (Guest.send_requested_at <= now - SEND_EVERY),
     ]
-    if body.ids:
+    if not body.all:
         where.append(Guest.id.in_(body.ids))
     done = await s.execute(
         update(Guest)
@@ -280,28 +391,8 @@ async def invite(
     return count
 
 
-async def set_config(
-    s: AsyncSession,
-    actor: Principal,
-    subject: Subject,
-    records: Records,
-    body: store.AccessConfig,
-) -> dict[str, Any]:
-    if body.object_id:
-        await records.check(s, actor, body)
-    row = await s.get(GuestAccess, (subject.kind, subject.id))
-    if row is None:
-        row = GuestAccess(kind=subject.kind, subject_id=subject.id, config={})
-        s.add(row)
-    row.config = body.model_dump()
-    logged = {k: v for k, v in row.config.items() if k != "filters"}
-    _audit(s, actor, "guest.settings", subject, subject.id, **logged)
-    await s.flush()
-    return body.model_dump()
-
-
-#: ustawienia mówiące, skąd są goście (resztę, np. ważność kodu, zmienia tylko człowiek na ekranie)
-SOURCE_KEYS = ("object_id", "email_field", "name_field", "language_field", "filters", "prefill")
+#: ustawienia mówiące, skąd są goście z rekordów
+SOURCE_KEYS = ("object_id", "email_field", "name_field", "language_field", "filters")
 
 
 async def set_source(
@@ -311,122 +402,82 @@ async def set_source(
     records: Records,
     changes: dict[str, Any],
 ) -> dict[str, Any]:
-    """Zmienia samo źródło gości z rekordów, reszta ustawień zostaje. Zwraca źródło, bez listy gości i kodów."""
-    now = (await store.access_of(s, subject.kind, subject.id)).model_dump()
+    """Dostęp dla narzędzi agentów: grupa z rekordów tej usługi, wskazane grupy i pola z rekordu.
+
+    Osób z katalogu narzędzie nie dodaje ani nie usuwa. Zwraca dostęp bez listy gości i kodów."""
+    access = await access_view(s, subject)
+    groups: list[str] = list(access["groups"])
+    if "group_ids" in changes:
+        groups = [str(i) for i in changes["group_ids"] or []]
     wanted = {k: v for k, v in changes.items() if k in SOURCE_KEYS}
-    try:
-        body = store.AccessConfig.model_validate({**now, **wanted})
-    except ValueError:
-        raise ValidationFailed(
-            "Popraw źródło gości.",
-            [Issue("guests.source", "Niepoprawne pole, filtr albo mapowanie.", "config")],
-        ) from None
-    saved = await set_config(s, actor, subject, records, body)
-    return {k: saved[k] for k in SOURCE_KEYS}
-
-
-async def _exists(s: AsyncSession, subject: Subject, emails: Sequence[str]) -> set[str]:
-    rows = await s.scalars(
-        select(Guest.email).where(
-            Guest.kind == subject.kind, Guest.subject_id == subject.id, Guest.email.in_(emails)
-        )
+    own_name = f"{subject.name[:180]} (rekordy)"
+    own = await s.scalar(
+        select(GuestGroup).where(GuestGroup.name == own_name, GuestGroup.kind == "records")
     )
-    return set(rows)
-
-
-async def _create(
-    s: AsyncSession,
-    actor: Principal,
-    subject: Subject,
-    email: str,
-    name: str,
-    language: str,
-    hours: int,
-) -> Guest:
-    guest = Guest(
-        kind=subject.kind,
-        subject_id=subject.id,
-        email=email,
-        name=name,
-        language=language,
-        created_by=actor.user_id,
+    if wanted:
+        p_records = {g.id for g in await entitled.record_groups(s, subject.kind, subject.id)}
+        if wanted.get("object_id") == "":
+            groups = [g for g in groups if g not in p_records]
+        else:
+            actor.require(Permission.GUEST_MANAGE)
+            try:
+                source = store.RecordSource.model_validate(
+                    {**(own.source if own else {}), **wanted}
+                )
+            except ValueError:
+                raise ValidationFailed(
+                    "Popraw źródło gości.",
+                    [Issue("guests.source", "Niepoprawne pole albo filtr.", "config")],
+                ) from None
+            body = catalog.GroupIn(name=own_name, kind="records", source=source)
+            if own is None:
+                group_id = await catalog.add_group(s, actor, records, body)
+            else:
+                group_id = own.id
+                await catalog.change_group(s, actor, records, group_id, body)
+            if group_id not in groups:
+                groups.append(group_id)
+    saved = await set_access(
+        s,
+        actor,
+        subject,
+        records,
+        AccessIn(
+            people=access["people"],
+            groups=groups,
+            prefill=changes.get("prefill", access["prefill"]) or {},
+        ),
     )
-    s.add(guest)
-    await s.flush()  # id gościa wiąże skrót i szyfrogram kodu
-    await store.issue_code(s, guest, hours)
-    return guest
+    return {"groups": saved["groups"], "prefill": saved["prefill"]}
 
 
-async def add(s: AsyncSession, actor: Principal, subject: Subject, body: GuestIn) -> str:
-    """Nowy gość od razu ma kod. Zwraca jego id."""
-    email = mail.normalize_address(body.email)
-    if await _exists(s, subject, [email]):
-        raise Conflict("guests.exists", "Ten adres jest już na liście gości.")
-    hours = (await store.access_of(s, subject.kind, subject.id)).code_hours
-    guest = await _create(
-        s, actor, subject, email, _name(body.name), _language(body.language), hours
-    )
-    _audit(s, actor, "guest.add", subject, guest.id, email=email)
-    return guest.id
-
-
-async def add_many(
-    s: AsyncSession, actor: Principal, subject: Subject, body: ImportIn
-) -> dict[str, Any]:
-    language = _language(body.language)
-    entries, bad = parse(body.text)
-    if len(entries) > MAX_IMPORT:
-        raise ValidationFailed(
-            "Za dużo adresów naraz.",
-            [Issue("guests.too_many", f"Wklej najwyżej {MAX_IMPORT} adresów.", "text")],
-        )
-    existing = await _exists(s, subject, [e for e, _ in entries]) if entries else set()
-    hours = (await store.access_of(s, subject.kind, subject.id)).code_hours
-    added = 0
-    for email, name in entries:
-        if email not in existing:
-            await _create(s, actor, subject, email, name, language, hours)
-            added += 1
-    if added:
-        _audit(s, actor, "guest.import", subject, subject.id, added=added)
-    return {"added": added, "existing": len(existing), "invalid": bad[:100], "bad": len(bad)}
-
-
-async def change(
-    s: AsyncSession, actor: Principal, subject: Subject, guest_id: str, body: GuestChange
+async def block(
+    s: AsyncSession, actor: Principal, subject: Subject, guest_id: str, body: BlockIn
 ) -> None:
     guest = await _get(s, subject, guest_id)
-    fields = []
-    if body.name is not None:
-        guest.name = _name(body.name)
-        fields.append("name")
-    if body.language is not None:
-        guest.language = _language(body.language)
-        fields.append("language")
-    if body.active is not None and body.active != guest.active:
+    if body.active != guest.active:
         guest.active = body.active
-        fields.append("active")
         if not body.active:
             await store.end_sessions(s, guest.id)
             if guest.send_state == "queued":
                 guest.send_state, guest.send_due_at = "", None
-    await s.flush()
-    _audit(s, actor, "guest.update", subject, guest.id, email=guest.email, fields=fields)
+        await s.flush()
+        _audit(s, actor, "guest.block", subject, guest.id, email=guest.email, active=body.active)
 
 
 async def remove(s: AsyncSession, actor: Principal, subject: Subject, guest_id: str) -> None:
+    """Sprząta wiersz kogoś, kto nie ma już dostępu."""
     guest = await _get(s, subject, guest_id)
     email = guest.email
     await store.end_sessions(s, guest.id)
     await s.delete(guest)
     await s.flush()
-    _audit(s, actor, "guest.delete", subject, guest_id, email=email)
+    _audit(s, actor, "guest.remove", subject, guest_id, email=email)
 
 
 async def new_code(s: AsyncSession, actor: Principal, subject: Subject, guest_id: str) -> None:
     guest = await _get(s, subject, guest_id)
-    hours = (await store.access_of(s, subject.kind, subject.id)).code_hours
-    await store.issue_code(s, guest, hours)
+    await store.issue_code(s, guest, (await store.settings_of(s)).code_hours)
     guest.failures, guest.locked_until = 0, None
     _audit(s, actor, "guest.code", subject, guest.id, email=guest.email)
 
@@ -439,7 +490,7 @@ async def send(
     _need_mail(mail_ready)
     if not guest.active:
         raise DomainError(
-            "guests.inactive", "Ten gość jest wyłączony. Najpierw go włącz.", status_code=422
+            "guests.inactive", "Ten gość jest zablokowany. Najpierw go odblokuj.", status_code=422
         )
     if not await store.queue_send(s, guest.id, throttle=SEND_EVERY):
         raise DomainError(

@@ -251,6 +251,7 @@ def build_container(settings: Settings) -> Container:
         GuestRecords(),
     )
     builder.GUEST_SOURCE[:] = [GuestSourcePort(guests)]
+    builder.GUEST_GROUPS[:] = [lambda s, q: guests_module.list_groups(s, q, 100, 0)]
     triggers_module.DELETE_HOOKS[:] = [
         lambda s, service_id: guests_module.forget(s, GUEST_TRIGGER, service_id)
     ]

@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.19.0 (2026-12-30)
+- Uprawnienie `guest.manage` (katalog gości, grupy, ważność kodów): konfigurator i autor procesów.
+
 ## 0.18.0 (2026-12-30)
 - Link wysyłany przy zakładaniu konta idzie szablonem `welcome`. „Wyślij link” i „Nie pamiętam hasła” zostają przy `password`.
 

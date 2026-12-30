@@ -18,6 +18,7 @@ TRIGGER_TOOLS = (
     "builder_set_trigger_sample",
     "builder_set_trigger_running",
     "builder_set_trigger_external",
+    "builder_list_guest_groups",
     "builder_set_guest_source",
     "builder_list_trigger_events",
     "builder_replay_trigger_events",
@@ -28,6 +29,8 @@ GuestSource = Callable[
     [AsyncSession, identity.Principal, str, dict[str, Any]], Awaitable[dict[str, Any]]
 ]
 GUEST_SOURCE: list[GuestSource] = []
+#: ``(sesja, szukana nazwa)`` -> strona grup gości, bez danych osób
+GUEST_GROUPS: list[Callable[[AsyncSession, str], Awaitable[dict[str, Any]]]] = []
 #: najwyżej tyle usług w jednej odpowiedzi listy (reszta przez ``offset``)
 LIST_LIMIT = 50
 
@@ -204,6 +207,11 @@ def trigger_tools(
             await s.commit()
             return {"queued": count}
 
+    async def list_guest_groups(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        async with sessionmaker() as s:
+            await actor_for(s, grant, PERMISSION)
+            return await GUEST_GROUPS[0](s, str(args.get("q") or "")[:200])
+
     async def set_guest_source(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         service_id = args.get("id")
         if not isinstance(service_id, str) or not service_id:
@@ -223,15 +231,25 @@ def trigger_tools(
             return {**saved, "link": link_for("trigger", service_id)}
 
     return {
+        "builder_list_guest_groups": mcp_gateway.BuiltinTool(
+            name="builder_list_guest_groups",
+            description=(
+                "Grupy gości z Konfiguracji (id, name, description, kind: list to wskazane osoby, records to rekordy "
+                "obiektu, count). Bez adresów i nazwisk. q zawęża po nazwie."
+            ),
+            input_schema={"type": "object", "properties": {"q": {"type": "string"}}},
+            handler=list_guest_groups,
+        ),
         "builder_set_guest_source": mcp_gateway.BuiltinTool(
             name="builder_set_guest_source",
             description=(
-                "Goście z rekordów obiektu dla usługi z dostępem „Gość z kodem” (formularz albo strona): kto ma "
-                "rekord w obiekcie, może wejść z kodem jednorazowym. Ustawiaj tylko na wyraźną prośbę człowieka, bo "
-                "daje to dostęp wielu osobom. object_id (pusty odłącza obiekt), email_field (klucz jawnego pola z "
-                "adresem), name_field, language_field, filters (drzewo filtra rekordów, np. tylko aktywni), prefill "
-                "{klucz pola formularza: klucz pola obiektu} wypełnia formularz z rekordu gościa. Podane pola "
-                "zastępują dotychczasowe. Listy gości, kodów i wysyłki zaproszeń narzędzia nie mają."
+                "Dostęp gości z kodem do usługi (formularz albo strona). Goście i grupy gości są wspólne dla XBPM "
+                "(Konfiguracja, Goście). Ustawiaj tylko na wyraźną prośbę człowieka, bo daje to dostęp wielu osobom. "
+                "Grupa z rekordów tej usługi: object_id (pusty odłącza grupy z rekordów), email_field (klucz jawnego "
+                "pola z adresem), name_field, language_field, filters (drzewo filtra rekordów, np. tylko aktywni). "
+                "group_ids zastępuje grupy wskazane przy usłudze istniejącymi grupami z builder_list_guest_groups. "
+                "prefill {klucz pola formularza: klucz pola obiektu} wypełnia formularz z rekordu gościa. Podane "
+                "pola zastępują dotychczasowe. Osób, kodów i wysyłki zaproszeń narzędzia nie mają."
             ),
             input_schema={
                 "type": "object",
@@ -243,6 +261,7 @@ def trigger_tools(
                     "language_field": {"type": "string"},
                     "filters": {"type": "object"},
                     "prefill": {"type": "object"},
+                    "group_ids": {"type": "array", "items": {"type": "string"}},
                 },
                 "required": ["id"],
             },
@@ -355,7 +374,7 @@ def trigger_tools(
                 "klucz_pola} (bez mapowania pole o tym samym kluczu co parametr trafia do niego samo), "
                 "access open (bez logowania, domyślnie), login (tylko użytkownicy XBPM) albo guest (gość z kodem jednorazowym: "
                 "adres e-mail i kod, bez konta. Listę gości i wysyłkę kodów prowadzi właściciel na ekranie usługi, agent "
-                "nie dodaje gości ani nie zna kodów. Gośćmi mogą też być rekordy obiektu (źródło, filtr i pola formularza z rekordu ustawia właściciel na ekranie gości). Procesowi można podać w mapping _guest.email, _guest.name i _guest.record_id), intro, done_message, theme ocean (domyślny: tło logowania w stylu graficznym z ui.look, nagłówek z logo XBPM i "
+                "nie dodaje gości ani nie zna kodów. Goście i grupy gości są wspólne dla XBPM (Konfiguracja, Goście), usługa je tylko wskazuje. Grupa może być rekordami obiektu (builder_set_guest_source: źródło, filtr, group_ids i pola formularza z rekordu). Procesowi można podać w mapping _guest.email, _guest.name i _guest.record_id), intro, done_message, theme ocean (domyślny: tło logowania w stylu graficznym z ui.look, nagłówek z logo XBPM i "
                 "maskotka w rogu) albo plain (zwykła strona), channels form (tylko strona), api (tylko REST) albo both (oba, "
                 "zwykle najlepszy wybór dla nowej usługi), auth jak w webhooku dla API (token albo OAuth, przy logowaniu na "
                 "stronie i channels both wymagany OAuth), origins: lista stron (https://portal.firma.pl, bez ścieżki), "

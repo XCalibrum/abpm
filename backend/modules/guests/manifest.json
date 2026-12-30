@@ -1,14 +1,15 @@
 {
   "id": "A52",
   "name": "guests",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "status": "IN PROGRESS",
-  "source": "nowy (plan: todo/pseudouser-PLAN.md)",
+  "source": "nowy",
   "provides": [
     "`Guests` (`container.guests`): `request_code`, `login`, `authenticate`, `logout`, `send_due`, `kick`, `loop`, `drain`; `Visitor`",
-    "porty `Subjects`, `Mailer` i `Records` (rekordy obiektu jako goście) (`Subject`, `Letter`), implementacje w `app/guest_ports.py`",
-    "`forget` (element z gośćmi znika), `reseal` (rotacja klucza), `AccessConfig`, encje `Guest`, `GuestAccess`, `GuestSession`",
-    "API właściciela: GET/POST /api/guests/{kind}/{subject_id}, PUT …/settings, POST …/import, POST …/sync, POST …/invite, PATCH/DELETE …/{guest_id}, POST …/{guest_id}/code|send|logout"
+    "porty `Subjects`, `Mailer` i `Records` (`Subject`, `Letter`), implementacje w `app/guest_ports.py`",
+    "`forget` (element z gośćmi znika), `reseal` (rotacja klucza), `set_source` i `list_groups` (narzędzia agentów), `GuestSettings`, `RecordSource`, encje `GuestPerson`, `GuestGroup`, `GuestMember`, `GuestGrant`, `Guest`, `GuestAccess`, `GuestSession`",
+    "API elementu: GET /api/guests/{kind}/{subject_id}, PUT …/access, POST …/sync, POST …/invite, PATCH/DELETE …/{guest_id}, POST …/{guest_id}/code|send|logout",
+    "API katalogu: /api/guest-catalog/people (GET, POST, import, {id}), /groups (GET, POST, {id}, members), /settings"
   ],
   "requires": [
     "A03",

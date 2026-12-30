@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Operacje na wierszach gości wspólne dla właściciela, logowania i wysyłki."""
+"""Ustawienia, kody i wiersze gości przy elementach: wspólne dla właściciela, logowania i wysyłki."""
 
 from __future__ import annotations
 
@@ -13,10 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import codes, crypto
 from app.core.db import utcnow
 from app.core.filter_expr import FilterGroup
-from modules.guests.models import Guest, GuestAccess, GuestSession
+from modules.guests.models import Guest, GuestAccess, GuestGrant, GuestSession
+
+#: klucz wiersza z ustawieniami wspólnymi dla wszystkich elementów
+SYSTEM = ("system", "")
 
 
-class AccessConfig(BaseModel):
+class GuestSettings(BaseModel):
+    """Ustawienia wspólne, zmieniane w Konfiguracji, w Gościach."""
+
     model_config = ConfigDict(extra="forbid")
 
     #: ważność każdego kodu (na prośbę i tworzonego ręcznie)
@@ -26,30 +31,56 @@ class AccessConfig(BaseModel):
     send_after_login: bool = False
     #: „Wyślij mi kod” na ekranie logowania
     code_request: bool = True
-    #: obiekt, którego rekordy są gośćmi (puste = tylko lista wpisana ręcznie)
+
+
+class RecordSource(BaseModel):
+    """Rekordy obiektu jako grupa gości."""
+
+    model_config = ConfigDict(extra="forbid")
+
     object_id: str = Field(default="", max_length=36)
     email_field: str = Field(default="", max_length=40)
     name_field: str = Field(default="", max_length=40)
     language_field: str = Field(default="", max_length=40)
     #: tylko rekordy spełniające filtr
     filters: FilterGroup = Field(default_factory=FilterGroup)
+
+
+class SubjectConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     #: ``{klucz pola formularza: klucz pola obiektu}``, jedyne dane rekordu, które widzi gość
     prefill: dict[str, str] = Field(default_factory=dict, max_length=50)
 
 
 @dataclass(frozen=True)
 class Person:
-    """Rekord obiektu widziany jako gość."""
+    """Kto wchodzi pod danym adresem: z katalogu gości, z rekordu obiektu albo z obu."""
 
-    record_id: str
     email: str
     name: str
     language: str
+    record_id: str | None = None
+    person_id: str | None = None
 
 
-async def access_of(s: AsyncSession, kind: str, subject_id: str) -> AccessConfig:
+async def settings_of(s: AsyncSession) -> GuestSettings:
+    row = await s.get(GuestAccess, SYSTEM)
+    return GuestSettings.model_validate(row.config) if row else GuestSettings()
+
+
+async def config_of(s: AsyncSession, kind: str, subject_id: str) -> SubjectConfig:
     row = await s.get(GuestAccess, (kind, subject_id))
-    return AccessConfig.model_validate(row.config) if row else AccessConfig()
+    return SubjectConfig.model_validate(row.config) if row else SubjectConfig()
+
+
+async def save_config(s: AsyncSession, key: tuple[str, str], config: BaseModel) -> None:
+    row = await s.get(GuestAccess, key)
+    if row is None:
+        row = GuestAccess(kind=key[0], subject_id=key[1], config={})
+        s.add(row)
+    row.config = config.model_dump()
+    await s.flush()
 
 
 def code_digest(guest_id: str, code: str) -> str:
@@ -125,22 +156,30 @@ async def find_email(s: AsyncSession, kind: str, subject_id: str, email: str) ->
 async def adopt(
     s: AsyncSession, kind: str, subject_id: str, person: Person, hours: int
 ) -> tuple[Guest, bool]:
-    """Wiersz gościa dla jedynego rekordu z tym adresem: ``(gość, czy nowy)``. Wpis ręczny ma pierwszeństwo.
+    """Wiersz gościa dla osoby, która ma dostęp do elementu: ``(gość, czy nowy)``.
 
-    Wyłączenie idzie za rekordem, także po zmianie adresu, a stare sesje i kod przestają wtedy działać."""
+    Blokada przy elemencie idzie za osobą i rekordem także po zmianie adresu. Zmiana adresu albo tego, kim jest
+    osoba pod adresem, kończy stare sesje i unieważnia kod."""
     mine = await find_email(s, kind, subject_id, person.email)
-    if mine is not None and mine.record_id is None:
-        return mine, False
-    before: Guest | None = await s.scalar(
-        select(Guest)
-        .where(
-            Guest.kind == kind,
-            Guest.subject_id == subject_id,
-            Guest.record_id == person.record_id,
-            Guest.email != person.email,
+    same = []
+    if person.person_id:
+        same.append(Guest.person_id == person.person_id)
+    if person.record_id:
+        same.append(Guest.record_id == person.record_id)
+    before: Guest | None = None
+    for condition in same:
+        before = await s.scalar(
+            select(Guest)
+            .where(
+                Guest.kind == kind,
+                Guest.subject_id == subject_id,
+                Guest.email != person.email,
+                condition,
+            )
+            .limit(1)
         )
-        .limit(1)
-    )
+        if before is not None:
+            break
     created = False
     if mine is None and before is not None:
         mine, before = before, None
@@ -149,20 +188,24 @@ async def adopt(
         await issue_code(s, mine, hours)
     elif mine is None:
         mine = Guest(
-            kind=kind, subject_id=subject_id, email=person.email, record_id=person.record_id
+            kind=kind,
+            subject_id=subject_id,
+            email=person.email,
+            person_id=person.person_id,
+            record_id=person.record_id,
         )
         s.add(mine)
         await s.flush()
         await issue_code(s, mine, hours)
         created = True
-    elif mine.record_id != person.record_id:
+    elif (mine.person_id, mine.record_id) != (person.person_id, person.record_id):
         await end_sessions(s, mine.id)
         await issue_code(s, mine, hours)
     if before is not None:
         mine.active = mine.active and before.active
         await end_sessions(s, before.id)
         await s.delete(before)
-    mine.record_id = person.record_id
+    mine.person_id, mine.record_id = person.person_id, person.record_id
     mine.name, mine.language = person.name, person.language
     await s.flush()
     return mine, created
@@ -173,11 +216,20 @@ async def end_sessions(s: AsyncSession, guest_id: str) -> int:
     return int(done.rowcount)  # type: ignore[attr-defined]
 
 
-async def forget(s: AsyncSession, kind: str, subject_id: str) -> None:
-    """Element z gośćmi znika: razem z nim goście, ich sesje i ustawienia. Bez ``commit``."""
-    mine = select(Guest.id).where(Guest.kind == kind, Guest.subject_id == subject_id)
+async def drop_rows(s: AsyncSession, *where: object) -> int:
+    """Kasuje wiersze gości przy elementach razem z sesjami."""
+    mine = select(Guest.id).where(*where)  # type: ignore[arg-type]
     await s.execute(delete(GuestSession).where(GuestSession.guest_id.in_(mine)))
-    await s.execute(delete(Guest).where(Guest.kind == kind, Guest.subject_id == subject_id))
+    done = await s.execute(delete(Guest).where(*where))  # type: ignore[arg-type]
+    return int(done.rowcount)  # type: ignore[attr-defined]
+
+
+async def forget(s: AsyncSession, kind: str, subject_id: str) -> None:
+    """Element z gośćmi znika: razem z nim dostęp, kody, sesje i ustawienia. Katalog zostaje. Bez ``commit``."""
+    await drop_rows(s, Guest.kind == kind, Guest.subject_id == subject_id)
+    await s.execute(
+        delete(GuestGrant).where(GuestGrant.kind == kind, GuestGrant.subject_id == subject_id)
+    )
     await s.execute(
         delete(GuestAccess).where(GuestAccess.kind == kind, GuestAccess.subject_id == subject_id)
     )

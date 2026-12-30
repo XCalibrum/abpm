@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 
+const NO_ACCESS = { people: [] as string[], groups: [] as string[], prefill: {}, objects: [] as string[] };
 const GATE = { name: "Rezerwacja", needs_login: false, needs_guest: true, theme: "plain", can_send: true };
 const FORM = { name: "Rezerwacja", needs_login: false, theme: "plain", guest: { email: "anna@firma.test", name: "Anna" }, form: { sections: [{ title: "", columns: 1, fields: [{ key: "opis", label: "Opis", type: "text", required: false, help: "", options: [] }] }] } };
 const NOBODY = () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } });
@@ -32,26 +33,6 @@ describe("Gość z kodem", () => {
     expect(calls.find((c) => c.path === "/public-forms/tok/guest/login")?.body).toEqual({ email: "anna@firma.test", code: "ABCD-EFGH" });
   });
 
-  it("lista gości pokazuje kod i dodaje wklejone adresy", async () => {
-    const user = userEvent.setup();
-    const guest = { id: "g1", email: "anna@firma.test", name: "Anna", active: true, code: "ABCD-EFGH", code_expires_at: "2027-01-01T10:00:00Z", locked_until: null, last_login_at: null, logged_in: false, send_state: "", send_error: "" };
-    const config = { code_hours: 24, session_hours: 12, send_after_login: false, code_request: true };
-    const calls = mockApi({
-      "GET /me": () => ({ json: ADMIN }),
-      "GET /guests/trigger/s1": () => ({ json: { items: [guest], total: 1, config, mail_ready: false } }),
-      "POST /guests/trigger/s1/import": () => ({ json: { added: 1, existing: 0, invalid: [] } }),
-      "PUT /guests/trigger/s1/settings": () => ({ json: config }),
-    });
-    renderApp(<App />, { route: "/config/triggers/s1/guests" });
-    expect(await screen.findByText("ABCD-EFGH")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Wyślij kod: anna@firma.test" })).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText(/Adresy e-mail/), "ewa@firma.test");
-    await user.click(screen.getByRole("button", { name: "Dodaj" }));
-    expect(await screen.findByText(/Dodano: 1/)).toBeInTheDocument();
-    await user.click(screen.getByRole("switch", { name: /Wyślij mi kod/ }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ...config, code_request: false }));
-  });
 });
 
 describe("Dostęp „Gość z kodem” w usłudze Formularz", () => {
@@ -67,7 +48,7 @@ describe("Dostęp „Gość z kodem” w usłudze Formularz", () => {
     });
     renderApp(<App />, { route: "/config/triggers/f1" });
     await user.click(await screen.findByRole("radio", { name: "Gość z kodem" }));
-    expect(screen.getByRole("link", { name: "Goście" })).toHaveAttribute("href", "/config/triggers/f1/guests");
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Goście" })).toHaveAttribute("href", "/config/triggers/f1/guests");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ config: { access: "guest", login_required: false } }));
   });
@@ -81,47 +62,111 @@ describe("Przejście do gości przed zapisem", () => {
       "GET /me": () => ({ json: ADMIN }),
       "GET /trigger-services/f1": () => ({ json: service }),
       "GET /trigger-services/f1/token": () => ({ json: { hook_path: "/public/form/tok" } }),
-      "GET /guests/trigger/f1": () => ({ json: { items: [], total: 0, config: { code_hours: 24, session_hours: 12, send_after_login: false, code_request: true }, mail_ready: false } }),
+      "GET /guests/trigger/f1": () => ({ json: { items: [], total: 0, access: NO_ACCESS, mail_ready: false } }),
+      "POST /guests/trigger/f1/sync": () => ({ json: { added: 0, next: null } }),
+      "GET /guest-catalog/people": () => ({ json: { items: [], total: 0 } }),
+      "GET /guest-catalog/groups": () => ({ json: { items: [], total: 0 } }),
     });
     renderApp(<App />, { route: "/config/triggers/f1" });
     await user.click(await screen.findByRole("radio", { name: "Tylko formularz" }));
     await user.click(screen.getByRole("radio", { name: "Gość z kodem" }));
-    await user.click(screen.getByRole("link", { name: "Goście" }));
+    await user.click(within(screen.getByRole("main")).getByRole("link", { name: "Goście" }));
     await user.click(await screen.findByRole("link", { name: "Usługa" }));
     await waitFor(() => expect(screen.getByRole("radio", { name: "Gość z kodem" })).toBeChecked());
     expect(screen.getByRole("radio", { name: "Tylko formularz" })).toBeChecked();
   });
 });
 
-describe("Goście z rekordów", () => {
-  it("wskazuje pola obiektu, zapisuje źródło, wczytuje rekordy i zaprasza wszystkich", async () => {
+const ROW = { id: "g1", email: "anna@firma.test", name: "Anna", active: true, code: "ABCD-EFGH", code_expires_at: null, locked_until: null, last_login_at: null, logged_in: false, send_state: "", send_error: "", problem: "" };
+const EWA = { ...ROW, id: "g2", email: "ewa@firma.test", name: "Ewa", code: "JKLM-NPQR" };
+const GROUP = { id: "gr1", name: "Dostawcy", description: "", kind: "list", count: 2 };
+
+describe("Goście przy usłudze", () => {
+  it("wskazuje grupę i wysyła zaproszenia tylko zaznaczonym", async () => {
     const user = userEvent.setup();
-    const config = { code_hours: 24, session_hours: 12, send_after_login: false, code_request: true, object_id: "o1", email_field: "", name_field: "", language_field: "", filters: { op: "and", items: [] }, prefill: {} };
-    const guest = { id: "g1", email: "anna@firma.test", name: "Anna", active: true, code: "ABCD-EFGH", code_expires_at: null, locked_until: null, last_login_at: null, logged_in: false, send_state: "", send_error: "", record_id: "r1", problem: "" };
+    let access = NO_ACCESS;
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
-      "GET /guests/trigger/s1": () => ({ json: { items: [guest], total: 1, config, mail_ready: true, sends: { queued: 0, sent: 0, error: 0 } } }),
-      "GET /trigger-services/s1": () => ({ json: { config: { form: FORM.form } } }),
-      "GET /objects/o1": () => ({ json: { name: "Pacjent", fields: [{ key: "poczta", label: "Poczta", type: "text" }, { key: "nazwisko", label: "Nazwisko", type: "text" }, { key: "pesel", label: "PESEL", type: "text", confidential: true }] } }),
+      "GET /guests/trigger/s1": () => ({ json: { items: [ROW, EWA], total: 2, access, mail_ready: true, sends: { queued: 0, sent: 0, error: 0 } } }),
       "POST /guests/trigger/s1/sync": () => ({ json: { added: 0, next: null } }),
-      "PUT /guests/trigger/s1/settings": () => ({ json: config }),
+      "GET /guest-catalog/people": () => ({ json: { items: [], total: 0 } }),
+      "GET /guest-catalog/groups": () => ({ json: { items: [GROUP], total: 1 } }),
+      "PUT /guests/trigger/s1/access": (body) => {
+        access = { ...NO_ACCESS, ...(body as object) };
+        return { json: access };
+      },
       "POST /guests/trigger/s1/invite": () => ({ status: 202, json: { queued: 1 } }),
     });
     renderApp(<App />, { route: "/config/triggers/s1/guests" });
-    expect(await screen.findByText("z rekordu")).toBeInTheDocument();
-    // działającego rekordu nie da się usunąć, tylko wyłączyć
-    expect(screen.queryByRole("button", { name: "Usuń: anna@firma.test" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zapisz źródło gości" })).toBeDisabled();
-    await user.click(await screen.findByRole("button", { name: "Wybierz: Pole z adresem e-mail" }));
-    expect(screen.queryByText("PESEL")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Poczta" }));
-    await user.click(screen.getByRole("button", { name: "Wybierz: Pole rekordu dla: Opis" }));
-    await user.click(screen.getByRole("radio", { name: "Nazwisko" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz źródło gości" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ object_id: "o1", email_field: "poczta", prefill: { opis: "nazwisko" } }));
-    await user.click(screen.getByRole("button", { name: "Wyślij zaproszenia" }));
+    expect(await screen.findByText("ABCD-EFGH")).toBeInTheDocument();
+    // działającego gościa nie da się usunąć z listy, tylko zablokować
+    expect(screen.queryByRole("button", { name: "Usuń z listy: anna@firma.test" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wybierz grupy" }));
+    await user.click(await screen.findByRole("switch", { name: /Dostawcy/ }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ people: [], groups: ["gr1"], prefill: {} }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Wyślij zaproszenia (0)" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Zaznacz: ewa@firma.test" }));
+    await user.click(screen.getByRole("button", { name: "Wyślij zaproszenia (1)" }));
     await user.click(screen.getByRole("button", { name: "Wyślij" }));
-    await waitFor(() => expect(calls.some((c) => c.path === "/guests/trigger/s1/invite")).toBe(true));
+    await waitFor(() => expect(calls.find((c) => c.path === "/guests/trigger/s1/invite")?.body).toEqual({ ids: ["g2"] }));
+  });
+
+  it("pola formularza wypełnia z rekordu grupy, bez pól poufnych", async () => {
+    const user = userEvent.setup();
+    const access = { people: [], groups: ["gr2"], prefill: {}, objects: ["o1"] };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /guests/trigger/s1": () => ({ json: { items: [{ ...ROW, record_id: "r1" }], total: 1, access, mail_ready: false } }),
+      "POST /guests/trigger/s1/sync": () => ({ json: { added: 0, next: null } }),
+      "GET /guest-catalog/people": () => ({ json: { items: [], total: 0 } }),
+      "GET /guest-catalog/groups": () => ({ json: { items: [{ ...GROUP, id: "gr2", name: "Pacjenci", kind: "records", count: null }], total: 1 } }),
+      "GET /trigger-services/s1": () => ({ json: { config: { form: FORM.form } } }),
+      "GET /objects/o1": () => ({ json: { fields: [{ key: "nazwisko", label: "Nazwisko", type: "text" }, { key: "pesel", label: "PESEL", type: "text", confidential: true }] } }),
+      "PUT /guests/trigger/s1/access": () => ({ json: access }),
+    });
+    renderApp(<App />, { route: "/config/triggers/s1/guests" });
+    expect(await screen.findByText("z rekordu")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Pole rekordu dla: Opis" }));
+    expect(screen.queryByText("PESEL")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Nazwisko" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ people: [], groups: ["gr2"], prefill: { opis: "nazwisko" } }));
+  });
+});
+
+describe("Konfiguracja, Goście", () => {
+  it("jest w menu i pozwala zmienić ważność kodu", async () => {
+    const user = userEvent.setup();
+    const settings = { code_hours: 24, session_hours: 12, send_after_login: false, code_request: true, mail_ready: false };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /guest-catalog/people": () => ({ json: { items: [{ id: "p1", email: "anna@firma.test", name: "Anna", language: "", active: true }], total: 1 } }),
+      "GET /guest-catalog/settings": () => ({ json: settings }),
+      "PUT /guest-catalog/settings": () => ({ json: settings }),
+    });
+    renderApp(<App />, { route: "/config/guests" });
+    expect(await screen.findByRole("link", { name: /anna@firma.test/ })).toHaveAttribute("href", "/config/guests/people/p1");
+    await user.click(screen.getByRole("tab", { name: "Ustawienia" }));
+    const hours = await screen.findByLabelText("Kod ważny (godziny)");
+    await user.clear(hours);
+    await user.type(hours, "48");
+    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ code_hours: 48, session_hours: 12, send_after_login: false, code_request: true }));
+  });
+
+  it("grupa z listą dodaje wklejone adresy", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /guest-catalog/groups/gr1": () => ({ json: { ...GROUP, source: {}, used_by: [] } }),
+      "GET /guest-catalog/groups/gr1/members": () => ({ json: { items: [], total: 0 } }),
+      "POST /guest-catalog/people/import": () => ({ json: { added: 1, existing: 0, invalid: [] } }),
+    });
+    renderApp(<App />, { route: "/config/guests/groups/gr1" });
+    await user.type(await screen.findByLabelText(/Adresy e-mail/), "ewa@firma.test");
+    await user.click(screen.getByRole("button", { name: "Dodaj" }));
+    expect(await screen.findByText(/Dodano: 1/)).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ text: "ewa@firma.test", language: "pl", group_id: "gr1" });
   });
 });
 

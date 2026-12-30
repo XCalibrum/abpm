@@ -60,7 +60,10 @@ import { QuickActionFormPage } from "@/modules/objects/QuickActionFormPage";
 import { RecordTriggerFormPage } from "@/modules/objects/RecordTriggerFormPage";
 import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
-import { GuestsPage } from "@/modules/triggers/GuestsPage";
+import { GuestGroupPage } from "@/modules/guests/GroupPage";
+import { GuestsConfigPage } from "@/modules/guests/GuestsConfigPage";
+import { GuestsPage } from "@/modules/guests/GuestsPanel";
+import { PeopleNewPage, PersonPage } from "@/modules/guests/PersonPages";
 import { PublicFormPage } from "@/modules/triggers/PublicFormPage";
 import { TriggerFormPage, TriggerHookPage, TriggerTestPage, TriggersPage } from "@/modules/triggers/TriggersPage";
 import { GuidePage } from "@/modules/guides/GuidePage";
@@ -190,6 +193,11 @@ export function App() {
           <Route path="config/sharing/new" element={<PackageBuilderPage />} />
           <Route path="config/sharing/:packageId/edit" element={<PackageEditPage />} />
           <Route path="config/sharing/:packageId" element={<PackagePage />} />
+          <Route path="config/guests" element={<GuestsConfigPage />} />
+          <Route path="config/guests/people/new" element={<PeopleNewPage />} />
+          <Route path="config/guests/people/:personId" element={<PersonPage />} />
+          <Route path="config/guests/groups/new" element={<GuestGroupPage />} />
+          <Route path="config/guests/groups/:groupId" element={<GuestGroupPage />} />
           <Route path="config/users" element={<UsersPage />} />
           <Route path="config/users/new" element={<UserCreatePage />} />
           <Route path="config/users/:userId" element={<UserPage />} />

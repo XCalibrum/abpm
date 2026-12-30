@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.32.0 (2026-12-30)
+- Menu Konfiguracja: „Goście” (`guest.manage`).
+
 ## 0.31.0 (2026-12-30)
 - Styl „morze” na logowaniu i przerwie technicznej płaski jak „Pingwiny”: nocne morze, przygaszony wrak i flagi, kreskówkowa ośmiornica. Styl ołówka usunięty.
 

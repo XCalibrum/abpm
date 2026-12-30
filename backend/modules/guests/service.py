@@ -25,7 +25,7 @@ from app.core.db import utcnow
 from app.core.errors import DomainError
 from app.core.ratelimit import RateLimiter
 from modules import audit, mail
-from modules.guests import store
+from modules.guests import entitled, store
 from modules.guests.models import Guest, GuestSession
 from modules.guests.ports import Letter, Mailer, Records, Subjects
 
@@ -109,37 +109,35 @@ class Guests:
     async def _resolve(
         self, s: AsyncSession, kind: str, subject_id: str, email: str
     ) -> Guest | None:
-        """Gość o tym adresie. Rekord dodany po ustawieniu źródła dostaje wiersz przy pierwszej prośbie."""
-        guest = await store.find_email(s, kind, subject_id, email)
-        if guest is not None and guest.record_id is None:
-            return guest
-        config = await store.access_of(s, kind, subject_id)
-        people = await self.records.by_email(s, config, email) if config.object_id else []
-        # dwa rekordy z tym samym adresem: nie wiadomo, kto wchodzi
-        if len(people) != 1:
+        """Gość o tym adresie. Kto dostał dostęp niedawno, ma wiersz od pierwszej prośby o kod."""
+        person = await entitled.resolve(s, self.records, kind, subject_id, email)
+        if person is None:
             return None
-        return (await store.adopt(s, kind, subject_id, people[0], config.code_hours))[0]
+        hours = (await store.settings_of(s)).code_hours
+        return (await store.adopt(s, kind, subject_id, person, hours))[0]
 
     async def valid(self, s: AsyncSession, guest: Guest) -> bool:
-        """Gość z rekordu działa, dopóki rekord istnieje, pasuje do filtra i jako jedyny ma ten adres."""
-        if guest.record_id is None:
-            return True
-        config = await store.access_of(s, guest.kind, guest.subject_id)
-        if not config.object_id:
-            return False
-        people = await self.records.by_email(s, config, guest.email)
-        return [p.record_id for p in people] == [guest.record_id]
+        """Gość działa, dopóki ma dostęp: przez wpis, grupę albo rekord, który jako jedyny ma ten adres."""
+        person = await entitled.resolve(s, self.records, guest.kind, guest.subject_id, guest.email)
+        return person is not None and (person.person_id, person.record_id) == (
+            guest.person_id,
+            guest.record_id,
+        )
 
     async def prefill(
         self, s: AsyncSession, kind: str, subject_id: str, visitor: Visitor
     ) -> dict[str, Any]:
         """``{klucz pola formularza: wartość z rekordu gościa}``, tylko pola wskazane przez właściciela."""
-        config = await store.access_of(s, kind, subject_id)
-        if visitor.record_id is None or not config.object_id or not config.prefill:
+        config = await store.config_of(s, kind, subject_id)
+        if visitor.record_id is None or not config.prefill:
             return {}
-        values = await self.records.values(
-            s, config, visitor.record_id, set(config.prefill.values())
-        )
+        values: dict[str, Any] = {}
+        for group in await entitled.record_groups(s, kind, subject_id):
+            values = await self.records.values(
+                s, entitled.source_of(group), visitor.record_id, set(config.prefill.values())
+            )
+            if values:
+                break
         return {
             field: values[source]
             for field, source in config.prefill.items()
@@ -147,8 +145,8 @@ class Guests:
         }
 
     async def can_request(self, s: AsyncSession, kind: str, subject_id: str) -> bool:
-        """Czy ekran logowania pokazuje „Wyślij mi kod” (poczta działa i właściciel tego nie wyłączył)."""
-        config = await store.access_of(s, kind, subject_id)
+        """Czy ekran logowania pokazuje „Wyślij mi kod” (poczta działa i nie wyłączono tego w Gościach)."""
+        config = await store.settings_of(s)
         return config.code_request and await self.mailer.ready(s)
 
     # --- logowanie i sesje --------------------------------------------------------------------------------------
@@ -197,7 +195,7 @@ class Guests:
             and guest.code_expires_at is not None
             and guest.code_expires_at > now
         )
-        config = await store.access_of(s, kind, subject_id)
+        config = await store.settings_of(s)
         right = right and await self.valid(s, guest)
         if right:
             _, fresh = store.code_values(guest.id, config.code_hours, now)
@@ -368,7 +366,7 @@ class Guests:
                     return 0
                 code = store.current_code(guest)
                 if code is None:
-                    config = await store.access_of(s, guest.kind, guest.subject_id)
+                    config = await store.settings_of(s)
                     code = await store.issue_code(s, guest, config.code_hours)
                 assert guest.code_expires_at is not None
                 letter = Letter(

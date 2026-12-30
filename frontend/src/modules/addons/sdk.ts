@@ -9,7 +9,7 @@ import * as jsx from "react/jsx-runtime";
 import * as router from "react-router-dom";
 import * as ui from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
-import { GuestsPanel } from "@/modules/triggers/GuestsPage";
+import { GuestsPanel } from "@/modules/guests/GuestsPanel";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { t, useLocale } from "@/shared/i18n";

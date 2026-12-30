@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.85.0 (2026-12-30)
+- `builder_list_guest_groups`, `builder_set_guest_source` przyjmuje `group_ids` i zakłada grupę z rekordów usługi.
+
 ## 0.84.0 (2026-12-30)
 - `process_schema` opisuje pracę na plikach: X-Reader i X-Office w kroku agenta i nowy plik w dalszych krokach.
 

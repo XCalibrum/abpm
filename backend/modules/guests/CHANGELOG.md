@@ -1,5 +1,11 @@
 # CHANGELOG A52 guests
 
+## 0.8.0 (2026-12-30)
+- Wspólny katalog gości i grup (lista osób albo rekordy obiektu), API `/api/guest-catalog`.
+- Usługa tylko wskazuje gości i grupy (`PUT …/access`), kod i blokada zostają osobne dla każdej usługi.
+- Ważność kodu i sesji oraz wysyłka są wspólne dla XBPM. Zaproszenia do zaznaczonych albo wszystkich.
+- Migracja 0144 przenosi dotychczasowych gości i źródła z rekordów.
+
 ## 0.7.0 (2026-12-30)
 - `Letter.first`: pierwsza wiadomość do osoby, która nie była jeszcze zalogowana, idzie szablonem `guest_welcome`.
 

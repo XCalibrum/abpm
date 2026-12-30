@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from modules.human import HumanTask
 from modules.mcp_gateway import Grant
 from modules.runtime import RunOutcome, RunSpec, RuntimeEvent
 
@@ -181,3 +182,21 @@ async def test_task_without_step_agent_gets_the_chosen_one_with_context(client, 
     assert "mcp__abpm__task_get" in runtime.specs[-1].allowed_tools
     state = await _call(container, run, "task_get", {})
     assert "Wniosek 7" in state["process_context"]
+
+
+@pytest.mark.parametrize("kind", ["review", "ack"])
+async def test_review_and_ack_tasks_only_read(client, container, runtime, kind):
+    agent, found = await _manual_task(client, container)
+    async with container.db.sessionmaker() as s:
+        task = await s.get(HumanTask, found["id"])
+        task.kind = kind
+        await s.commit()
+
+    opened = await client.post(f"/api/tasks/{found['id']}/conversation", json={"agent_id": agent})
+    assert opened.status_code == 200, opened.text
+    run = await _say(client, container, opened.json()["id"], "O co tu chodzi?")
+
+    refused = await _call(container, run, "task_propose", {"values": {"kwota": 5}})
+    assert "tylko wyjaśniasz" in refused
+    state = await _call(container, run, "task_get", {})
+    assert state["fields"]

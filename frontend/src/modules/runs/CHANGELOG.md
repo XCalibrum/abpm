@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.44.0 (2026-12-30)
+- Zadania oceny i zapoznania się mają czat z agentem.
+
 ## 0.43.1 (2026-12-30)
 - Dziennik: rodzaj wpisu dodatku bez własnego tekstu pokazuje nazwę dodatku.
 

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Asystent zadania manualnego: rozmowa przy zadaniu i narzędzia MCP do czytania i wypełniania formularza.
+"""Asystent zadania: rozmowa przy zadaniu i narzędzia MCP do czytania i wypełniania formularza.
 
 Narzędzia dostaje tylko uruchomienie z rozmowy, która ma ``task_id`` otwartego zadania. Agent niczego w zadaniu
-nie zmienia: składa propozycję, którą człowiek przyjmuje albo odrzuca (``modules/human/draft.py``). Zadanie
-też wysyła człowiek.
+nie zmienia: przy zadaniu manualnym składa propozycję, którą człowiek przyjmuje albo odrzuca
+(``modules/human/draft.py``), a przy ocenie i zapoznaniu się tylko czyta i wyjaśnia. Zadanie wysyła człowiek.
 """
 
 from __future__ import annotations
@@ -23,11 +23,13 @@ from modules.identity import Principal
 from modules.runtime import AgentRun
 
 GET, PROPOSE, READ = "task_get", "task_propose", "task_read"
+#: rodzaje zadań z czatem. Propozycje zmian ma tylko zadanie manualne, decyzję oceny podejmuje sam człowiek
+KINDS = ("manual", "review", "ack")
 
 
-async def _manual_task(s: AsyncSession, actor: Principal, task_id: str) -> human.HumanTask:
+async def _chat_task(s: AsyncSession, actor: Principal, task_id: str) -> human.HumanTask:
     task = await human.get(s, task_id, actor)
-    if task.kind != "manual":
+    if task.kind not in KINDS:
         raise DomainError("chat.no_assistant", "To zadanie nie ma asystenta.", status_code=422)
     return task
 
@@ -60,7 +62,7 @@ async def _chosen(s: AsyncSession, actor: Principal, task: human.HumanTask) -> a
 
 async def overview(s: AsyncSession, actor: Principal, task_id: str) -> dict[str, Any]:
     """Wybrany agent zadania i liczba agentów do wyboru."""
-    task = await _manual_task(s, actor, task_id)
+    task = await _chat_task(s, actor, task_id)
     agent = await _chosen(s, actor, task)
     total = len(await agents.list_agents(s, actor))
     return {"agent": _agent_out(agent) if agent else None, "total": total}
@@ -77,7 +79,7 @@ async def agent_page(
     offset: int = 0,
 ) -> dict[str, Any]:
     """Strona agentów do okna wyboru."""
-    await _manual_task(s, actor, task_id)
+    await _chat_task(s, actor, task_id)
     found = await agents.list_agents(s, actor)
     if ids:
         wanted = set(ids.split(","))
@@ -91,7 +93,7 @@ async def open_conversation(
     s: AsyncSession, actor: Principal, task_id: str, agent_id: str | None = None
 ) -> Conversation:
     """Rozmowa tej osoby z wybranym agentem przy zadaniu (jedna na parę zadanie i agent)."""
-    task = await _manual_task(s, actor, task_id)
+    task = await _chat_task(s, actor, task_id)
     if task.status != "open":
         raise Conflict("human.closed", "To zadanie zostało już zamknięte.")
     if agent_id is None:
@@ -138,14 +140,22 @@ async def tools_for_run(s: AsyncSession, run: AgentRun) -> list[str]:
     task = await _task_of_run(s, run.id)
     if task is None:
         return []
+    tools = [GET, PROPOSE] if task.kind == "manual" else [GET]
     # doczytywanie tylko, gdy kontekst zadania jest skrócony
-    return [GET, PROPOSE, READ] if (task.assistant or {}).get("excerpts") else [GET, PROPOSE]
+    return [*tools, READ] if (task.assistant or {}).get("excerpts") else tools
 
 
 async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, run_id: str) -> str:
     task = await _task_of_run(s, run_id)
     if task is None:
         return ""
+    if task.kind != "manual":
+        return (
+            f"\n\n# Asystent zadania\nPomagasz człowiekowi przy zadaniu „{task.title}”. Treść, pola i wyniki "
+            f"wcześniejszych kroków daje narzędzie `{GET}`. Wywołaj je, zanim odpowiesz o zadaniu. Wyjaśniasz i "
+            "czytasz, niczego w zadaniu nie zmieniasz. Decyzję podejmuje i wysyła wyłącznie człowiek. "
+            "Nie zmyślaj wartości."
+        )
     return (
         f"\n\n# Asystent zadania manualnego\nPomagasz człowiekowi wykonać zadanie „{task.title}”. "
         f"Formularz, obecne wartości, polecenie i wyniki wcześniejszych kroków daje narzędzie `{GET}`. "
@@ -275,6 +285,8 @@ def builtins(sessionmaker: async_sessionmaker[AsyncSession]) -> dict[str, mcp_ga
             task = await _task_of_run(s, grant.run_id)
             if task is None:
                 return "Zadanie nie czeka już na odpowiedź."
+            if task.kind != "manual":
+                return "Przy tym zadaniu tylko wyjaśniasz, zmian nie można proponować."
             by_key = {f.key: f for f in _fields(task)}
             clean: dict[str, Any] = {}
             errors: list[str] = []

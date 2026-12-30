@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.13.0 (2026-12-30)
+- Czat przy zadaniu także przy ocenie i zapoznaniu się: agent czyta i wyjaśnia, propozycje zmian ma tylko zadanie manualne.
+
 ## 0.12.0 (2026-12-29)
 - `send` przyjmuje `context_ref` i `extra_taint` wywołującego (czat na ekranie, A51).
 

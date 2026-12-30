@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useState, type ReactNode, useMemo } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileText, Sparkles, Trash2 } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, EntityFilter, InfoTip, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, InfoTip, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
 import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
 import { useAccess } from "@/modules/shell";
-import { agentSource } from "@/modules/agents/agentsApi";
 import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { ObjectElementPreview, ObjectElementSettings } from "./ObjectElement";
 import { AssigneesField } from "./AssigneesField";
-import { NO_ASSIGNEES, removeStep, setAssistant, updateStep, type Assignees, type ProcessDetail, type Step } from "./processApi";
+import { NO_ASSIGNEES, removeStep, updateStep, type Assignees, type ProcessDetail, type Step } from "./processApi";
 import { PublishFields, applyPublishDraft, publishDraftOf } from "./PublishFields";
 import { SourceScopeProvider, useFormSourcePicker } from "./SourcePicker";
 import { StepKindHeader } from "./StepFormPage";
@@ -51,9 +50,6 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
   const [notify, setNotify] = useState(!!step.notify);
   const [publishDraft, setPublishDraft] = useState(() => publishDraftOf(step));
   const [deleting, setDeleting] = useState(false);
-  const pool = process.spec.pools.find((p) => p.id === step.pool);
-  const [assistant, setAssistantId] = useState(pool && !pool.system ? (pool.agent_id ?? "") : "");
-  const agents = useMemo(() => agentSource(), []);
   const manual = step.kind === "manual";
   const [busy, setBusy] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
@@ -109,13 +105,11 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
       ...(manual || step.kind === "review" ? { assignees: assignees.user_ids.length || assignees.group_ids.length || assignees.sources?.length ? assignees : NO_ASSIGNEES } : {}),
     };
     const next = step.kind === "publish" ? applyPublishDraft(base, publishDraft) : base;
-    const moved = manual && assistant !== (pool && !pool.system ? (pool.agent_id ?? "") : "");
     const saved = await save((fresh) => {
       if (!fresh.steps.some((s) => s.id === step.id)) return null;
       // bez możliwości odrzucenia nie ma drogi „gdy odrzucone”
       const spec = step.kind === "review" && !canReject ? { ...fresh, edges: fresh.edges.filter((e) => !(e.source === step.id && e.kind === "rework")) } : fresh;
-      const updated = updateStep(spec, next);
-      return moved ? setAssistant(updated, step.id, assistant || null) : updated;
+      return updateStep(spec, next);
     });
     setBusy(false);
     if (saved) navigate(back, { replace: true });
@@ -173,13 +167,6 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
           <div className="flex items-center gap-1">
             <Switch checked={notify} onChange={setNotify} label={t("task.notify")} />
             <InfoTip text={t("task.notify_hint")} />
-          </div>
-        )}
-        {manual && !ack && (
-          <div className="space-y-1">
-            <p className="text-sm text-muted">{t("process.assistant")}</p>
-            <EntityFilter label={t("process.assistant")} source={agents} value={assistant} onChange={setAssistantId} noneLabel={t("process.assistant.none")} />
-            <p className="text-xs text-muted">{t("process.assistant.hint")}</p>
           </div>
         )}
         {(step.kind === "review" || step.kind === "publish") && (

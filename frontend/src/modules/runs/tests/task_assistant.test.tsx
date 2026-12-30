@@ -52,6 +52,17 @@ describe("Asystent zadania manualnego", () => {
     expect(within(panel).queryByRole("region", { name: "Asystent chce zmienić formularz" })).toBeNull();
   });
 
+  it("przy ocenie też jest czat, ale tylko do czytania", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "POST /tasks/t1/conversation": () => ({ json: CONVERSATION }) });
+    renderApp(<TaskForm task={{ ...TASK, kind: "review", proposals: [] }} onDone={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: /Asystent: Doradca/ }));
+
+    const panel = await screen.findByRole("complementary", { name: "Asystent: Doradca" });
+    expect(await within(panel).findByText(/decyzję podejmujesz Ty/)).toBeInTheDocument();
+  });
+
   it("zapisuje w szkicu to, co wpisuje człowiek", async () => {
     const user = userEvent.setup();
     const calls = mockApi({ "GET /me": () => ({ json: ADMIN }), "PATCH /tasks/t1/draft": () => ({ json: TASK }) });

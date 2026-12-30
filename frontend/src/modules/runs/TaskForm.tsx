@@ -109,6 +109,7 @@ function PlainTaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: 
     return (
       <div className="space-y-4">
         {task.body && <Markdown text={task.body} />}
+        <TaskAssistant key={task.id} draft={draft} slot={slot} />
         <FormFill form={form} translateScope={scope} values={values} onChange={setValues} errors={errors} label={t("task.form")} readOnly={!!form.read_only} lockedKeys={locked} undecided={task.undecided ?? []} decisionLabel={t("form.needs_decision")} />
         {canReject && <TextArea label={t("task.reject_notes")} value={text} onChange={setText} rows={2} error={errors.text} />}
         <FormErrorSummary messages={messages} />
@@ -189,6 +190,7 @@ function PlainTaskForm({ task, onDone, kept, slot }: { task: HumanTask; onDone: 
     return (
       <div className="space-y-3">
         <Markdown text={task.body} />
+        <TaskAssistant key={task.id} draft={draft} slot={slot} />
         <FormErrorSummary messages={messages} />
         <Button variant="primary" busy={busy} onClick={() => void send({ decision: "approve" })}>
           <Check size={14} aria-hidden />

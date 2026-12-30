@@ -563,15 +563,6 @@ export function removePool(spec: ProcessSpec, poolId: string): ProcessSpec {
   return { ...cleared, pools: cleared.pools.filter((p) => p.id !== poolId) };
 }
 
-/** Asystent zadania manualnego: krok staje w torze agenta (nowym, gdy go brak) albo wraca do poola systemowego. */
-export function setAssistant(spec: ProcessSpec, stepId: string, agentId: string | null): ProcessSpec {
-  const own = spec.pools.find((p) => !p.system && !p.error && p.agent_id === agentId) ?? spec.pools.find((p) => !p.system && p.agent_id === agentId);
-  const added: Pool | null = agentId && !own ? { id: newId("p", spec.pools.map((p) => p.id)), agent_id: agentId, name: "" } : null;
-  const pool = agentId ? (own ?? added)!.id : SYSTEM_POOL;
-  const pools = added ? [...spec.pools.filter((p) => !p.system), added, ...spec.pools.filter((p) => p.system)] : spec.pools;
-  return tidySystemPool({ ...spec, pools, steps: spec.steps.map((s) => (s.id === stepId ? { ...s, pool } : s)) });
-}
-
 /** Czy z kroku `from` da się dojść do `to` przejściami „dalej”. */
 export function reaches(spec: ProcessSpec, from: string, to: string): boolean {
   const seen = new Set([from]);

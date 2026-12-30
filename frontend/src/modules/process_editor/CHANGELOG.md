@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.62.0 (2026-12-30)
+- Pole „Asystent zadania” zniknęło z kroku: agenta wybiera się w czacie, a agent toru jest wybrany domyślnie.
+
 ## 0.61.1 (2026-12-29)
 - Edytor procesu z własnym asystentem chowa ośmiornicę ekranu.
 

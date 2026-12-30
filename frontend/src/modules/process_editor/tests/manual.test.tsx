@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
-import { insertStep, moveStep, setAssistant, type ProcessDetail, type ProcessSpec } from "../processApi";
+import { insertStep, moveStep, type ProcessDetail, type ProcessSpec } from "../processApi";
 import { installFlowPolyfills } from "./flow-polyfills";
 
 beforeAll(() => installFlowPolyfills());
@@ -37,11 +37,6 @@ describe("Zadanie manualne w edytorze procesu", () => {
     expect(added.spec.steps.find((s) => s.id === added.id)?.pool).toBe("p1");
     const moved = moveStep(added.spec, added.id, { before: "s1", pool: "p1" });
     expect(moved?.steps.find((s) => s.id === added.id)?.pool).toBe("p1");
-    const back = setAssistant(added.spec, added.id, null);
-    expect(back.steps.find((s) => s.id === added.id)?.pool).toBe("system");
-    const other = setAssistant(back, added.id, "a2");
-    expect(other.pools.find((p) => p.id === other.steps.find((s) => s.id === added.id)?.pool)?.agent_id).toBe("a2");
-    expect(other.pools.at(-1)?.system).not.toBe(true);
   });
 
   it("kreator formularza zapisuje pola w kroku — tylko etykiety, bez zmiennych", async () => {

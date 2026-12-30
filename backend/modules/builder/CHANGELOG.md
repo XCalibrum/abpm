@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.86.1 (2026-12-30)
+- `process_schema`: opis asystenta zadania zgodny z wyborem agenta w czacie.
+
 ## 0.86.0 (2026-12-30)
 - Narzędzia usuwające (`builder_delete_*`, `builder_uninstall_mcp_package`, narzędzia dodatków z `effect=delete`) są oznaczone `destructive`: w rozmowie z obcą treścią zapisują prośbę do decyzji człowieka.
 - Budowniczy nie włącza `foreign_shell` procesu, a zapis całej definicji bez tego pola go nie wyłącza.

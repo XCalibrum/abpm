@@ -6,6 +6,8 @@ import { InSlot } from "@/modules/chat/AgentControl";
 import { AgentWorking } from "@/modules/chat/AgentWorking";
 import { AssistantPanel, type Assistant } from "@/modules/chat/AssistantPanel";
 import type { ConversationDetail } from "@/modules/chat/chatApi";
+import { CornerOctopus } from "@/modules/chat/CornerOctopus";
+import { useOwnAssistant } from "@/modules/view_assistant/screen";
 import { Button } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -87,6 +89,8 @@ export function PageHelper({ slot, pageId, name, needsSave, canUndo, save, befor
   };
 
   const agent = info?.agent;
+  // na jednym ekranie jedna ośmiornica: pomocnik strony zastępuje tę z ekranu, także przy nowej stronie
+  useOwnAssistant(!!agent);
   if (!agent) return null;
 
   return (
@@ -102,7 +106,8 @@ export function PageHelper({ slot, pageId, name, needsSave, canUndo, save, befor
           </p>
         )}
       </InSlot>
-      {!open && working && <AgentWorking name={agent.name} />}
+      {open && working && <AgentWorking name={agent.name} />}
+      {!open && <CornerOctopus working={working} hint={t("pages.helper.button")} busyText={t("pages.helper.working")} onOpen={() => void toggle()} />}
       {started && pageId && (
         <AssistantPanel
           id={`page-${pageId}-${round}`}

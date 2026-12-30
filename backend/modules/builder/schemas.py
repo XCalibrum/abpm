@@ -523,10 +523,10 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "rekord_na_wejsciu": "Proces uruchamiany dla rekordu: w inputs pole {label, type: record, object_id}. "
         "Wartość przy starcie to id rekordu, agenci dostają jego treść (poufne jako [POUFNE]), a przy rekordzie "
         "obiektu pojawia się wtedy ten proces pod przyciskiem „Uruchom proces”.",
-        "asystent_zadania": "Krok manual stoi w poolu systemowym albo w torze agenta (pool: id toru z agent_id). "
-        "W torze agenta nadal wykonuje go człowiek, a ten agent jest jego asystentem: człowiek może z nim rozmawiać "
-        "w panelu obok zadania. Asystent czyta formularz i proponuje wartości, człowiek je przyjmuje albo odrzuca. "
-        "Nie trzeba do tego dodawać agentowi narzędzi.",
+        "asystent_zadania": "Przy zadaniu (manual, review, zapoznanie) człowiek sam wybiera w czacie agenta do pomocy, w kroku nic się "
+        "nie ustawia. Krok manual w torze agenta (pool: id toru z agent_id) wykonuje nadal człowiek, a ten agent jest "
+        "domyślnie wybrany w czacie. Przy manual agent czyta formularz i proponuje wartości, które człowiek przyjmuje "
+        "albo odrzuca. Przy review i zapoznaniu tylko wyjaśnia. Nie trzeba do tego dodawać agentowi narzędzi.",
         "przydzial_zadania": "Zadanie z kroku manual albo review widzą osoby z dostępem do procesu. Krok może mieć "
         "assignees {user_ids, group_ids, only, sources, split}: wskazane osoby i grupy użytkowników widzą zadanie dodatkowo, a przy "
         "only=true tylko one (i administrator). Grupy i ich członków zakłada administrator w Konfiguracji (Grupy), "

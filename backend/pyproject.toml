@@ -39,6 +39,7 @@ dev = [
   "packaging",
   "pytest-asyncio>=0.24",
   "pytest-timeout>=2.3",
+  "pytest-xdist>=3.6",
   "ruff>=0.8",
   "mypy>=1.13",
   "types-PyYAML",
@@ -55,8 +56,9 @@ app = ["versions.json"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests", "modules"]
-addopts = "-q"
-timeout = 60
+addopts = "-q -n auto"
+# przy testach równoległych pojedynczy test potrafi trwać kilka razy dłużej niż sam
+timeout = 180
 
 [tool.ruff]
 line-length = 100

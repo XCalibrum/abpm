@@ -16,10 +16,10 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import taint
-from app.core.errors import DomainError
+from app.core.errors import DomainError, NotFound
 from app.core.redaction import redact_text
 from modules import agents, audit, engine, forms, identity, mcp_gateway, objects, runtime
-from modules.identity import Permission, Principal
+from modules.identity import Permission, Principal, access
 from modules.view_assistant import data, elements, forms_state, lists, service, system
 from modules.view_assistant.external import NOTE, external
 from modules.view_assistant.models import ViewAction, ViewMessage
@@ -108,6 +108,13 @@ def _need(actor: Principal, permission: Permission) -> None:
         )
 
 
+async def _need_object(s: AsyncSession, viewer: Principal | None, object_id: str) -> None:
+    """Ekran cudzego prywatnego obiektu wygląda dla agenta jak nieistniejący."""
+    if viewer is None:
+        raise NotFound("obiekt", object_id)
+    await objects.access.load(s, viewer, object_id)
+
+
 async def _records_screen(
     s: AsyncSession, msg: ViewMessage, *kinds: str
 ) -> tuple[objects.ObjectDef, dict[str, Any]]:
@@ -120,6 +127,8 @@ async def _records_screen(
             "view_assistant.wrong_screen",
             f"To działa na {where}. Otwórz go przez view_open albo powiedz człowiekowi, gdzie przejść.",
         )
+    viewer = await objects.access.principal(s, msg.user_id)
+    await _need_object(s, viewer, screen["object_id"])
     return await objects.get_live(s, screen["object_id"]), screen
 
 
@@ -210,6 +219,7 @@ async def _describe(
         #: co `view_save` i `view_delete` zrobią z pozycją tej listy (prawa sprawdza się przy każdej osobno)
         out["elements"] = {"delete": True, "move": True, "duplicate": found.copies}
     if screen["kind"] in RECORD_KINDS and actor.can(Permission.RECORD_VIEW):
+        await objects.access.load(s, actor, screen["object_id"])
         obj = await objects.get_live(s, screen["object_id"])
         out["object"] = {
             "name": obj.name,
@@ -231,6 +241,8 @@ async def _describe(
         stmt = select(objects.ObjectDef.id, objects.ObjectDef.name).where(
             objects.ObjectDef.published_version.is_not(None)
         )
+        if (seen := access.visible_clause(objects.ObjectDef, actor)) is not None:
+            stmt = stmt.where(seen)
         if find:
             stmt = stmt.where(objects.ObjectDef.name.ilike(f"%{find.replace('%', '')}%"))
         rows = await s.execute(
@@ -508,7 +520,9 @@ def builtins(
                 if args.get("all"):
                     state = {}
                 rows, total = await data.query(s, obj, state, limit=limit, offset=offset)
-            refs = await objects.records.labels_for(s, obj, rows)
+            refs = await objects.records.labels_for(
+                s, obj, rows, lambda target: objects.access.can_view(actor, target)
+            )
             seen = [r.id for r in rows]
             if seen:
                 await runtime.provenance.worsen(
@@ -621,6 +635,7 @@ def builtins(
             assert row is not None
             screen = {**row.screen, "state": {**row.screen["state"], **patch}, "selected": []}
             row.screen = screen
+            await objects.access.load(s, actor, screen["object_id"])
             obj = await objects.get_live(s, screen["object_id"])
             _, total = await data.query(s, obj, screen["state"], limit=1, offset=0)
             await s.commit()
@@ -780,7 +795,7 @@ def builtins(
                 return await fill_form(s, msg, grant, values)
             _need(actor, Permission.RECORD_VIEW)
             obj, _screen = await _records_screen(s, msg, "record")
-            cleaned = await data.clean_values(s, obj, values)
+            cleaned = await data.clean_values(s, obj, actor, values)
             form = objects.records.to_form(obj)
             by_key = {f.key: f for f in form.input_fields()}
             by_type = {f["key"]: f["type"] for f in data.fields_of(obj)}

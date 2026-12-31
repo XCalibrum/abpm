@@ -38,8 +38,8 @@ async def _knowledge(s: AsyncSession, p: Principal, element_id: str, edit: bool)
 async def _object(s: AsyncSession, p: Principal, element_id: str, edit: bool) -> bool:
     if not (p.can(Permission.OBJECT_VIEW) or p.can(Permission.RECORD_VIEW)):
         return False
-    await objects.get(s, element_id)
-    return not edit or p.can(Permission.OBJECT_MANAGE)
+    obj = await objects.access.load(s, p, element_id)
+    return not edit or (p.can(Permission.OBJECT_MANAGE) and objects.access.can_edit(p, obj))
 
 
 async def _page(s: AsyncSession, p: Principal, element_id: str, edit: bool) -> bool:

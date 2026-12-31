@@ -109,10 +109,13 @@ async def query(
     )
 
 
-async def _resolve_reference(s: AsyncSession, field: dict[str, Any], value: Any) -> Any:
+async def _resolve_reference(
+    s: AsyncSession, actor: Principal, field: dict[str, Any], value: Any
+) -> Any:
     """Odwołanie można podać jako id albo jako nazwę rekordu, gdy wskazuje ją dokładnie jeden."""
     if not isinstance(value, str) or not value:
         return value
+    await objects.access.load(s, actor, str(field.get("ref_object")))
     target = await objects.get_live(s, str(field.get("ref_object")))
     found = await s.get(objects.ObjectRecord, value) if len(value) <= 36 else None
     if found is not None and found.object_id == target.id and found.deleted_at is None:
@@ -135,7 +138,7 @@ async def _resolve_reference(s: AsyncSession, field: dict[str, Any], value: Any)
 
 
 async def clean_values(
-    s: AsyncSession, obj: objects.ObjectDef, values: dict[str, Any]
+    s: AsyncSession, obj: objects.ObjectDef, actor: Principal, values: dict[str, Any]
 ) -> dict[str, Any]:
     by_key = {f["key"]: f for f in fields_of(obj)}
     out: dict[str, Any] = {}
@@ -144,7 +147,7 @@ async def clean_values(
         if by_key[key]["type"] == "file":
             raise DomainError("view_assistant.file", "Plik dodaje człowiek w formularzu.")
         if by_key[key]["type"] == "reference":
-            value = await _resolve_reference(s, by_key[key], value)
+            value = await _resolve_reference(s, actor, by_key[key], value)
         out[key] = value
     return out
 
@@ -205,7 +208,7 @@ async def save_record(
     values: dict[str, Any],
 ) -> tuple[str, objects.ObjectRecord, dict[str, Any]]:
     """Nowy rekord (bez ``record_id``) albo zmiana. Zwraca działanie, rekord i dane do cofnięcia."""
-    values = await clean_values(s, obj, values)
+    values = await clean_values(s, obj, actor, values)
     try:
         if not record_id:
             data = {k: v for k, v in values.items() if v not in (None, "")}
@@ -311,6 +314,7 @@ async def _undo_record(s: AsyncSession, actor: Principal, row: ViewAction) -> st
     """Cofa zmianę rekordu i zwraca nową wersję. Rekord zmieniony później = konflikt."""
     p = row.payload
     actor.require(Permission.RECORD_MANAGE)
+    await objects.access.load(s, actor, p["object_id"])
     obj = await objects.get_live(s, p["object_id"])
     record_id = p["record_id"]
     rec = await s.get(objects.ObjectRecord, record_id, populate_existing=True)
@@ -331,6 +335,7 @@ async def _undo_record(s: AsyncSession, actor: Principal, row: ViewAction) -> st
 async def _undo_view(s: AsyncSession, actor: Principal, row: ViewAction) -> None:
     actor.require(Permission.OBJECT_MANAGE)
     p = row.payload
+    await objects.access.load(s, actor, p["object_id"])
     obj = await objects.get_live(s, p["object_id"])
     after = p["after"]
     current = await objects.views.get_view(s, obj.id, after["id"])

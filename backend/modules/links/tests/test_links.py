@@ -51,6 +51,11 @@ async def world(client, container):
         },
     )
     assert secret.status_code == 201, secret.text
+    for made in (obj, secret):  # wspólne dane firmy, widoczne też dla Kasi
+        r = await client.put(
+            f"/api/sharing/object/{made.json()['id']}/visibility", json={"visibility": "public"}
+        )
+        assert r.status_code == 200, r.text
     records = {}
     for key, object_id, data in (
         ("record", obj.json()["id"], {"nazwa": "Zofia Żółć"}),

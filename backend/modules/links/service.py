@@ -262,25 +262,27 @@ def _record_title(obj: Any, rec: Any) -> str:
 
 async def _record(s: AsyncSession, p: Principal, row: Any) -> Found:
     p.require(Permission.RECORD_VIEW)
-    obj = await objects.get(s, row.object_id)
+    obj = await objects.access.load(s, p, row.object_id)
     rec = await objects.records.get_record(s, objects.live(obj), row.id)
     return _found(rec, _record_title(obj, rec), p.can(Permission.RECORD_MANAGE), objectId=obj.id)
 
 
 async def _view(s: AsyncSession, p: Principal, row: Any) -> Found:
     _require_any(p, Permission.OBJECT_VIEW, Permission.RECORD_VIEW)
-    await objects.get(s, row.object_id)
+    await objects.access.load(s, p, row.object_id)
     return _found(row, row.name, p.can(Permission.OBJECT_MANAGE), objectId=row.object_id)
 
 
 async def _quick_action(s: AsyncSession, p: Principal, row: Any) -> Found:
     p.require(Permission.OBJECT_MANAGE)
+    await objects.access.load(s, p, row.object_id)
     item = await quick_actions.get_action(s, row.object_id, row.id)
     return _found(item, item.label, True, objectId=item.object_id)
 
 
 async def _record_trigger(s: AsyncSession, p: Principal, row: Any) -> Found:
     p.require(Permission.OBJECT_MANAGE)
+    await objects.access.load(s, p, row.object_id)
     item = await quick_actions.record_triggers.get_trigger(s, row.object_id, row.id)
     return _found(item, item.label, True, objectId=item.object_id)
 

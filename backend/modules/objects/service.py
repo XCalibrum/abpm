@@ -15,7 +15,8 @@ from app.core.filter_expr import FilterGroup
 from app.core.revision import revision
 from app.core.text import contains
 from modules import audit, forms
-from modules.identity import Principal
+from modules.identity import Principal, access
+from modules.objects import access as object_access
 from modules.objects import indexing, records
 from modules.objects.models import ObjectDef, ObjectDefVersion
 from modules.objects.spec import (
@@ -169,6 +170,8 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "version": obj.version,
         "published_version": obj.published_version,
         "has_unpublished_changes": has_unpublished_changes(obj),
+        "owner_id": obj.owner_id,
+        "visibility": obj.visibility,
         "created_at": obj.created_at.isoformat(),
         "updated_at": obj.updated_at.isoformat(),
         "revision": revision(content(obj)),
@@ -211,6 +214,7 @@ async def search(
     *,
     api_only: bool = False,
     ids: list[str] | None = None,
+    viewer: Principal | None = None,
 ) -> tuple[list[ObjectDef], int]:
     """Obiekty po nazwie, opcjonalnie z jednego folderu (``root`` to poziom główny)."""
     stmt = select(ObjectDef).order_by(func.lower(ObjectDef.name))
@@ -224,6 +228,8 @@ async def search(
         stmt = stmt.where(ObjectDef.api_enabled.is_(True))
     if ids is not None:
         stmt = stmt.where(ObjectDef.id.in_(ids))
+    if viewer is not None and (clause := access.visible_clause(ObjectDef, viewer)) is not None:
+        stmt = stmt.where(clause)
     rows = list(await s.scalars(stmt))
     return rows[offset : offset + limit], len(rows)
 
@@ -290,7 +296,9 @@ def _check_hidden_keys(before: list[dict[str, Any]], spec: ObjectSpec) -> None:
         raise ValidationFailed("Popraw pola obiektu.", issues)
 
 
-async def _check_references(s: AsyncSession, spec: ObjectSpec, own_id: str | None) -> None:
+async def _check_references(
+    s: AsyncSession, actor: Principal, spec: ObjectSpec, own_id: str | None, before: Any = None
+) -> None:
     """Pole „Odwołanie” musi wskazywać istniejący obiekt (może wskazywać własny)."""
     issues = [
         Issue(
@@ -305,6 +313,8 @@ async def _check_references(s: AsyncSession, spec: ObjectSpec, own_id: str | Non
     ]
     if issues:
         raise ValidationFailed("Popraw pola obiektu.", issues)
+    refs = [f.ref_object for f in spec.fields if f.type == "reference" and f.ref_object != own_id]
+    await object_access.ensure_usable_refs(s, actor, refs, "fields", before)
 
 
 def has_unpublished_changes(obj: ObjectDef) -> bool:
@@ -332,6 +342,7 @@ def live(obj: ObjectDef) -> ObjectDef:
         booking=obj.booking,
         version=obj.published_version or obj.version,
         owner_id=obj.owner_id,
+        visibility=obj.visibility,
         created_at=obj.created_at,
         updated_at=obj.updated_at,
     )
@@ -343,7 +354,7 @@ async def get_live(s: AsyncSession, object_id: str) -> ObjectDef:
 
 async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectDef:
     """Nowy obiekt to szkic bez wersji. Rekordy przyjmuje dopiero po publikacji."""
-    await _check_references(s, spec, None)
+    await _check_references(s, actor, spec, None)
     if (await s.scalar(select(func.count()).select_from(ObjectDef)) or 0) >= MAX_OBJECTS:
         raise Conflict("objects.limit", f"Najwyżej {MAX_OBJECTS} obiektów.")
     await _check_name(s, spec, None)
@@ -371,6 +382,7 @@ async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectD
 async def update(s: AsyncSession, actor: Principal, object_id: str, spec: ObjectSpec) -> ObjectDef:
     """Zapis zmienia tylko szkic. Rekordy i strony działają dalej na wersji opublikowanej."""
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     old_key = obj.key
     if spec.key and spec.key != obj.key:
         if await s.scalar(select(ObjectDef.id).where(ObjectDef.key == spec.key)):
@@ -381,7 +393,8 @@ async def update(s: AsyncSession, actor: Principal, object_id: str, spec: Object
         obj.key_history = [*history, obj.key]
         obj.key = spec.key
     await _check_name(s, spec, obj.id)
-    await _check_references(s, spec, obj.id)
+    before = [f.get("ref_object") for f in obj.fields]
+    await _check_references(s, actor, spec, obj.id, before)
     visible = [f for f in obj.fields if not f.get("hidden")]
     new_fields = [f.model_dump() for f in spec.fields]
     changed = new_fields != visible
@@ -411,6 +424,7 @@ async def set_layouts(
 ) -> ObjectDef:
     """Zapis samych układów rekordu: to wygląd, więc działa od razu i nie tworzy wersji ani zmian szkicu."""
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     current = to_spec(obj).model_dump()
     try:
         spec = ObjectSpec.model_validate({**current, "layouts": [x.model_dump() for x in layouts]})
@@ -430,6 +444,7 @@ async def set_booking(
 ) -> ObjectDef:
     """Włącza, zmienia albo wyłącza regułę rezerwacji. Działa od razu, więc pola muszą być opublikowane."""
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     if rule.start_field:
         problem = booking_problem(rule, upgrade_fields(live(obj).fields))
         if problem:
@@ -445,6 +460,7 @@ async def set_booking(
 async def set_api(s: AsyncSession, actor: Principal, object_id: str, enabled: bool) -> ObjectDef:
     """Włącza albo wyłącza pobieranie rekordów obiektu przez API zewnętrzne."""
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     if obj.api_enabled != enabled:
         obj.api_enabled = enabled
         _audit(s, actor, "object.api_on" if enabled else "object.api_off", obj)
@@ -464,6 +480,7 @@ async def publish(s: AsyncSession, actor: Principal, object_id: str, note: str =
     """Szkic pól staje się nową wersją, według której działają rekordy. Zmiana typu pola musi być zgodna z
     opublikowaną wersją (dane już zapisane). Zmiana pól filtrowalnych przebudowuje indeks."""
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     if not has_unpublished_changes(obj):
         raise Conflict("objects.nothing_to_publish", "Szkic nie różni się od opublikowanej wersji.")
     before_index: dict[str, str] = {}
@@ -497,6 +514,7 @@ async def publish(s: AsyncSession, actor: Principal, object_id: str, note: str =
 async def restore(s: AsyncSession, actor: Principal, object_id: str, version: int) -> ObjectDef:
     """Pola wybranej wersji trafiają do szkicu. Niczego nie publikuje."""
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     row = await s.scalar(
         select(ObjectDefVersion).where(
             ObjectDefVersion.object_id == object_id, ObjectDefVersion.version == version
@@ -511,6 +529,7 @@ async def restore(s: AsyncSession, actor: Principal, object_id: str, version: in
 
 async def discard_draft(s: AsyncSession, actor: Principal, object_id: str) -> ObjectDef:
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     if obj.published_fields is None:
         raise Conflict("objects.not_published", "Obiekt nie ma opublikowanej wersji.")
     obj.fields = [dict(f) for f in obj.published_fields]
@@ -520,6 +539,7 @@ async def discard_draft(s: AsyncSession, actor: Principal, object_id: str) -> Ob
 
 async def delete(s: AsyncSession, actor: Principal, object_id: str) -> None:
     obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
     _audit(s, actor, "object.delete", obj)
     await s.delete(obj)
 

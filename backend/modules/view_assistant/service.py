@@ -541,6 +541,7 @@ async def confirm(
         return confirm_view(row)
     try:
         async with s.begin_nested():
+            await objects.access.load(s, actor, p["object_id"])
             obj = await objects.get_live(s, p["object_id"])
             for item in p["items"]:
                 rec, undo = await data.delete_record(

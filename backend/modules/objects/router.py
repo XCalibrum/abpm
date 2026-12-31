@@ -18,7 +18,7 @@ from app.deps import db_session, get_container, page_params
 from modules import audit
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
-from modules.objects import portable, records, related, service, views
+from modules.objects import access, portable, records, related, service, views
 from modules.objects.models import ObjectDef
 from modules.objects.spec import MAX_LAYOUTS, Booking, ObjectSpec, RecordLayout
 
@@ -36,6 +36,19 @@ async def definition_view(p: Principal = Depends(current_user)) -> Principal:
     return p
 
 
+def _out(p: Principal, obj: ObjectDef, data: dict[str, Any]) -> dict[str, Any]:
+    """``editable``: czy ten użytkownik może zmieniać definicję i udostępnienie."""
+    return {**data, "editable": access.can_edit(p, obj)}
+
+
+async def _live(s: AsyncSession, p: Principal, object_id: str) -> ObjectDef:
+    return service.live(await access.load(s, p, object_id))
+
+
+def _visible(p: Principal):
+    return lambda target: access.can_view(p, target)
+
+
 @router.get("")
 async def list_objects(
     q: str = "",
@@ -44,7 +57,7 @@ async def list_objects(
     folder_id: str | None = None,
     api: bool = False,
     ids: str | None = Query(default=None, max_length=4000),
-    _: Principal = Depends(definition_view),
+    p: Principal = Depends(definition_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """``api=true``: tylko obiekty z włączonym API. ``ids``: wskazane obiekty (po przecinku), bez względu na ``api``."""
@@ -57,8 +70,9 @@ async def list_objects(
         folder_id,
         api_only=api and ids is None,
         ids=None if ids is None else [x for x in ids.split(",") if x],
+        viewer=p,
     )
-    return {"items": [service.summary(r) for r in rows], "total": total}
+    return {"items": [_out(p, r, service.summary(r)) for r in rows], "total": total}
 
 
 @router.post("/import", status_code=201)
@@ -68,7 +82,7 @@ async def import_object(
     """Nowy obiekt z pliku ``abpm.object/1`` (bez rekordów)."""
     obj = await portable.import_object(s, p, body)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.post("", status_code=201)
@@ -77,14 +91,14 @@ async def create_object(
 ) -> dict[str, Any]:
     obj = await service.create(s, p, body)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.get("/{object_id}/export")
 async def export_object(
-    object_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
+    object_id: str, p: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    return portable.export_object(await service.get(s, object_id))
+    return portable.export_object(await access.load(s, p, object_id))
 
 
 settings_perm = require(Permission.SETTINGS_MANAGE)
@@ -114,14 +128,16 @@ async def vector_index_rebuild(
 async def get_object(
     object_id: str,
     live: bool = False,
-    _: Principal = Depends(definition_view),
+    p: Principal = Depends(definition_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Szkic pól (edytor) albo, z ``live=true``, opublikowane pola (wprowadzanie i przeglądanie rekordów)."""
-    obj = await service.get(s, object_id)
+    obj = await access.load(s, p, object_id)
     if not live:
-        return service.to_dict(obj)
-    return {**service.to_dict(obj), "fields": service.to_dict(service.live(obj))["fields"]}
+        return _out(p, obj, service.to_dict(obj))
+    return _out(
+        p, obj, {**service.to_dict(obj), "fields": service.to_dict(service.live(obj))["fields"]}
+    )
 
 
 @router.patch("/{object_id}/meta")
@@ -135,7 +151,7 @@ async def object_meta(
     item = await service.get(s, object_id)
     await move_to_folder(s, p, item, body)
     await s.commit()
-    return service.to_dict(item)
+    return _out(p, item, service.to_dict(item))
 
 
 class ApiIn(BaseModel):
@@ -152,7 +168,7 @@ async def object_api(
     """Czy rekordy obiektu można pobierać przez API zewnętrzne (działa od razu, bez publikacji)."""
     obj = await service.set_api(s, p, object_id, body.enabled)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.put("/{object_id}/booking")
@@ -165,7 +181,7 @@ async def update_booking(
     """Rezerwacje bez nakładania (działa od razu, bez publikacji). Pusty ``start_field`` wyłącza."""
     obj = await service.set_booking(s, p, object_id, body)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.put("/{object_id}")
@@ -176,6 +192,7 @@ async def update_object(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
+    access.ensure_edit(p, await service.get(s, object_id))
     async with guarded(
         s,
         ObjectDef,
@@ -188,7 +205,7 @@ async def update_object(
     ):
         obj = await service.update(s, p, object_id, body)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 class LayoutsIn(BaseModel):
@@ -204,6 +221,7 @@ async def update_layouts(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """``base`` to ``layouts_revision``: układy mają wersję osobną od pól."""
+    access.ensure_edit(p, await service.get(s, object_id))
     async with guarded(
         s,
         ObjectDef,
@@ -216,7 +234,7 @@ async def update_layouts(
     ):
         obj = await service.set_layouts(s, p, object_id, body.layouts)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.delete("/{object_id}", status_code=204)
@@ -243,7 +261,7 @@ async def publish_object(
 ) -> dict[str, Any]:
     obj = await service.publish(s, p, object_id, body.note)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.post("/{object_id}/versions/{version}/restore")
@@ -255,7 +273,7 @@ async def restore_object_version(
 ) -> dict[str, Any]:
     obj = await service.restore(s, p, object_id, version)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.post("/{object_id}/discard-draft")
@@ -264,14 +282,14 @@ async def discard_object_draft(
 ) -> dict[str, Any]:
     obj = await service.discard_draft(s, p, object_id)
     await s.commit()
-    return service.to_dict(obj)
+    return _out(p, obj, service.to_dict(obj))
 
 
 @router.get("/{object_id}/versions")
 async def list_versions(
-    object_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
+    object_id: str, p: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    obj = await service.get(s, object_id)
+    obj = await access.load(s, p, object_id)
     rows = await service.versions(s, object_id)
     return {
         "published_version": obj.published_version,
@@ -307,9 +325,9 @@ def _filters(raw: str) -> FilterGroup | None:
 
 @router.get("/{object_id}/views")
 async def list_list_views(
-    object_id: str, _: Principal = Depends(definition_view), s: AsyncSession = Depends(db_session)
+    object_id: str, p: Principal = Depends(definition_view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    await service.get(s, object_id)
+    await access.load(s, p, object_id)
     return {"items": [views.to_dict(v) for v in await views.list_views(s, object_id)]}
 
 
@@ -320,7 +338,7 @@ async def create_list_view(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    view = await views.save_view(s, p, await service.get_live(s, object_id), body)
+    view = await views.save_view(s, p, await _live(s, p, object_id), body)
     await s.commit()
     return views.to_dict(view)
 
@@ -333,7 +351,7 @@ async def update_list_view(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    view = await views.save_view(s, p, await service.get_live(s, object_id), body, view_id)
+    view = await views.save_view(s, p, await _live(s, p, object_id), body, view_id)
     await s.commit()
     return views.to_dict(view)
 
@@ -351,19 +369,24 @@ async def delete_list_view(
 
 @router.get("/{object_id}/related-lists")
 async def list_related_lists(
-    object_id: str, _: Principal = Depends(definition_view), s: AsyncSession = Depends(db_session)
+    object_id: str, p: Principal = Depends(definition_view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    await service.get(s, object_id)
+    await access.load(s, p, object_id)
     rows = await related.list_lists(s, object_id)
-    return {"items": [await related.describe(s, v) for v in rows]}
+    hidden = await access.hidden_from(s, p)
+    return {
+        "items": [await related.describe(s, v) for v in rows if v.child_object_id not in hidden]
+    }
 
 
 @router.get("/{object_id}/related-candidates")
 async def related_candidates(
-    object_id: str, _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
+    object_id: str, p: Principal = Depends(view), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    await service.get(s, object_id)
-    return {"items": await related.candidates(s, object_id)}
+    await access.load(s, p, object_id)
+    hidden = await access.hidden_from(s, p)
+    found = await related.candidates(s, object_id)
+    return {"items": [c for c in found if c["object_id"] not in hidden]}
 
 
 @router.post("/{object_id}/related-lists", status_code=201)
@@ -411,10 +434,10 @@ async def list_records(
     desc: bool = False,
     limit: int = 50,
     offset: int = 0,
-    _: Principal = Depends(record_view),
+    p: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await service.get_live(s, object_id)
+    obj = await _live(s, p, object_id)
     limit, offset = page_params(limit, offset, 200)
     tree = _filters(filters)
     if view:
@@ -425,7 +448,7 @@ async def list_records(
     return {
         "items": [records.record_dict(r) for r in rows],
         "total": total,
-        "refs": await records.labels_for(s, obj, rows),
+        "refs": await records.labels_for(s, obj, rows, _visible(p)),
     }
 
 
@@ -435,11 +458,11 @@ async def record_access(
     record_id: str,
     limit: int = 50,
     offset: int = 0,
-    _: Principal = Depends(record_view),
+    p: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Historia dostępu do rekordu: odczyty przez agentów i kroki procesów (z ``run_id`` przebiegu) oraz zmiany."""
-    obj = await service.get_live(s, object_id)
+    obj = await _live(s, p, object_id)
     await records.get_record(s, obj, record_id)
     limit, offset = page_params(limit, offset, 200)
     rows, total = await audit.query(
@@ -456,11 +479,11 @@ async def export_records(
     object_id: str,
     view: str = "",
     filters: str = "",
-    _: Principal = Depends(record_view),
+    p: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> Response:
     """Z ``view``: filtr widoku i tylko jego kolumny w jego kolejności."""
-    obj = await service.get_live(s, object_id)
+    obj = await _live(s, p, object_id)
     tree, columns = _filters(filters), None
     if view:
         found = await views.get_view(s, object_id, view)
@@ -479,7 +502,7 @@ async def create_record(
     p: Principal = Depends(record_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await service.get_live(s, object_id)
+    obj = await _live(s, p, object_id)
     rec = await records.create_record(s, obj, body.data, created_by=p.user_id)
     await s.commit()
     return records.record_dict(rec)
@@ -489,12 +512,15 @@ async def create_record(
 async def get_record(
     object_id: str,
     record_id: str,
-    _: Principal = Depends(record_view),
+    p: Principal = Depends(record_view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await service.get_live(s, object_id)
+    obj = await _live(s, p, object_id)
     rec = await records.get_record(s, obj, record_id)
-    return {**records.record_dict(rec), "refs": await records.labels_for(s, obj, [rec])}
+    return {
+        **records.record_dict(rec),
+        "refs": await records.labels_for(s, obj, [rec], _visible(p)),
+    }
 
 
 @router.put("/{object_id}/records/{record_id}")
@@ -505,7 +531,7 @@ async def update_record(
     p: Principal = Depends(record_manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await service.get_live(s, object_id)
+    obj = await _live(s, p, object_id)
     rec = await records.update_record(s, obj, record_id, body.data, actor_id=p.user_id)
     await s.commit()
     return records.record_dict(rec)
@@ -518,6 +544,6 @@ async def delete_record(
     p: Principal = Depends(record_manage),
     s: AsyncSession = Depends(db_session),
 ) -> None:
-    obj = await service.get_live(s, object_id)
+    obj = await _live(s, p, object_id)
     await records.delete_record(s, obj, record_id, actor_id=p.user_id)
     await s.commit()

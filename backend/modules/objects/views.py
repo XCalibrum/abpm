@@ -14,6 +14,7 @@ from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from app.core.filter_expr import FilterGroup
 from modules import audit
 from modules.identity import Principal
+from modules.objects import access
 from modules.objects.models import ObjectDef, ObjectListView
 from modules.objects.records import as_tree
 from modules.objects.spec import MAX_FIELDS
@@ -126,6 +127,7 @@ async def save_view(
     view_id: str | None = None,
 ) -> ObjectListView:
     """Nowy widok albo zmiana istniejącego. ``obj`` to opublikowana definicja (``service.get_live``)."""
+    access.ensure_edit(actor, obj)
     view = await get_view(s, obj.id, view_id) if view_id else None
     filters = await _check(s, obj, spec, view_id)
     action = "object.view_update" if view else "object.view_create"
@@ -139,7 +141,15 @@ async def save_view(
     return view
 
 
+async def _object(s: AsyncSession, object_id: str) -> ObjectDef:
+    obj = await s.get(ObjectDef, object_id)
+    if obj is None:
+        raise NotFound("obiekt", object_id)
+    return obj
+
+
 async def delete_view(s: AsyncSession, actor: Principal, object_id: str, view_id: str) -> None:
+    access.ensure_edit(actor, await _object(s, object_id))
     view = await get_view(s, object_id, view_id)
     _audit(s, actor, "object.view_delete", view)
     await s.delete(view)

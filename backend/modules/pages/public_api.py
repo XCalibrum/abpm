@@ -134,9 +134,11 @@ class Door:
     visit: public.Visit
     shown: public.Shown
     actor: str
+    hidden: frozenset[str] = frozenset()
 
     async def component(self, component_id: str, *kinds: str) -> tuple[Component, PageSpec]:
         c = self.shown.find(component_id, *kinds)
+        service.ensure_shown(c.model_dump(), self.hidden)
         spec = PageSpec.model_construct(name=self.page.name, components=list(self.shown.components))
         return c, spec
 
@@ -203,7 +205,9 @@ async def _enter(
     mine = {}
     if guest is not None:
         mine = {GUEST_PARAM: guest.record_id or "", GUEST_EMAIL_PARAM: guest.email}
-    return Door(pub, page, public.Visit(s, pages, mine), pages[page_id], actor)
+    hidden = await service.hidden_objects(s, page, None)
+    objects.records.HIDDEN_OBJECTS.set(hidden)
+    return Door(pub, page, public.Visit(s, pages, mine), pages[page_id], actor, hidden)
 
 
 # ------------------------------------------------------------------------------------------------ strona

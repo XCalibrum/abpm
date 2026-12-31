@@ -123,6 +123,9 @@ async def _check_refs(
     issues: list[Issue] = []
     cache: dict[str, set[str] | None] = {}
     old = [*(before.components or []), *(before.published_components or [])] if before else []
+    await objects.access.ensure_usable_refs(
+        s, actor, [c.model_dump() for c in spec.components], "components", old
+    )
     kept = {
         (c.get("addon_id", ""), c.get("block", ""), c.get("item_id", ""))
         for c in old
@@ -570,6 +573,40 @@ def linked_processes(page: Page) -> set[str]:
     """Procesy przycisków szkicu i wersji opublikowanej (do sprawdzania zależności przy usuwaniu)."""
     used = [*(page.components or []), *(page.published_components or [])]
     return {str(c["process_id"]) for c in used if c.get("process_id")}
+
+
+async def hidden_objects(s: AsyncSession, page: Page, actor: Principal | None) -> frozenset[str]:
+    """Obiekty, których danych ta strona nie pokaże. Strona deleguje odczyt prawami autora, więc autor musi je
+    widzieć. Kto ogląda ją tylko dzięki ``object.manage`` (nie jest autorem ani odbiorcą), sam też musi."""
+    owner = await objects.access.principal(s, page.owner_id)
+    hidden = await objects.access.hidden_from(s, owner)
+    if actor is not None and page.owner_id != actor.user_id:
+        shared = await shares_of(s, page.id)
+        audience = actor.user_id in shared["users"] or bool(set(actor.roles) & set(shared["roles"]))
+        if not audience:
+            hidden |= await objects.access.hidden_from(s, actor)
+    return hidden
+
+
+def ensure_shown(component: Any, hidden: frozenset[str]) -> None:
+    if hidden and objects.access.referenced(component) & hidden:
+        raise DomainError(
+            "pages.object_private",
+            "Ten element korzysta z obiektu prywatnego dla innej osoby. Poproś właściciela obiektu o udostępnienie.",
+            status_code=403,
+        )
+
+
+async def guard_component(
+    s: AsyncSession, actor: Principal, page_id: str, component_id: str
+) -> None:
+    """Przed pracą elementu strony: dostęp do strony i do obiektów, z których element korzysta."""
+    page = await view_for(s, actor, page_id)
+    hidden = await hidden_objects(s, page, actor)
+    objects.records.HIDDEN_OBJECTS.set(hidden)
+    for c in [*(page.components or []), *(page.published_components or [])]:
+        if c.get("id") == component_id:
+            ensure_shown(c, hidden)
 
 
 async def view_for(s: AsyncSession, actor: Principal, page_id: str) -> Page:

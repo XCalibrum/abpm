@@ -152,7 +152,9 @@ def _clean(steps: list[StepSpec]) -> list[dict[str, Any]]:
     return out
 
 
-async def view_steps(s: AsyncSession, guide: Guide) -> list[dict[str, Any]]:
+async def view_steps(
+    s: AsyncSession, guide: Guide, viewer: Principal | None = None
+) -> list[dict[str, Any]]:
     """Kroki z bieżącymi nazwami elementów i wskazaniem, czy cel jeszcze istnieje."""
     out: list[dict[str, Any]] = []
     for st in guide.steps:
@@ -170,7 +172,11 @@ async def view_steps(s: AsyncSession, guide: Guide) -> list[dict[str, Any]]:
                 label = await targets.record_label(
                     s, st.get("item_id") or "", st.get("record_id") or ""
                 )
-                row["record_name"] = label or st.get("record_name", "")
+                # nazwa rekordu z cudzego prywatnego obiektu nie jest pokazywana
+                hidden = viewer is not None and bool(
+                    await objects.access.private_refs(s, viewer, [st.get("item_id") or ""])
+                )
+                row["record_name"] = "" if hidden else label or st.get("record_name", "")
                 row["missing"] = row["missing"] or label is None
                 row["route"] = f"/config/objects/{st.get('item_id')}/data/{st.get('record_id')}"
         elif st["kind"] == "verify":
@@ -204,7 +210,7 @@ async def to_dict(s: AsyncSession, item: Guide, me: Principal) -> dict[str, Any]
         "shared_progress": item.shared_progress,
         "folder_id": item.folder_id,
         "owner_id": item.owner_id,
-        "steps": await view_steps(s, item),
+        "steps": await view_steps(s, item, me),
         "can_edit": access.can_edit(me, item.owner_id),
         "created_at": item.created_at.isoformat(),
         "updated_at": item.updated_at.isoformat(),
@@ -481,7 +487,7 @@ async def export(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any
     """Przenośna postać: elementy wskazane po nazwach (identyfikatory są własne dla instalacji)."""
     item = await get(s, me, guide_id)
     steps: list[dict[str, Any]] = []
-    for st in await view_steps(s, item):
+    for st in await view_steps(s, item, me):
         out: dict[str, Any] = {"kind": st["kind"], "title": st["title"], "text": st["text"]}
         if st["kind"] in ("create", "verify"):
             out["menu"] = st["menu"]

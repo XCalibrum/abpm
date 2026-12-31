@@ -31,7 +31,7 @@ class OrderIn(BaseModel):
 async def list_actions(
     object_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    obj = await objects.get(s, object_id)
+    obj = await objects.access.load(s, p, object_id)
     rows = await service.list_actions(s, object_id)
     return {"items": [await service.describe(s, p, obj, a) for a in rows]}
 
@@ -44,7 +44,7 @@ async def process_inputs(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Proces do wyboru w akcji: czy opublikowany i jakie ma parametry wejściowe."""
-    await objects.get(s, object_id)
+    await objects.access.load(s, p, object_id)
     info = await service.process_info(s, p, process_id)
     if info is None:
         raise NotFound("proces", process_id)
@@ -62,7 +62,7 @@ async def create_action(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await objects.get(s, object_id)
+    obj = await objects.access.load(s, p, object_id)
     item = await service.save(s, p, obj, body)
     await s.commit()
     return await service.describe(s, p, obj, item)
@@ -75,7 +75,7 @@ async def order_actions(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> None:
-    await objects.get(s, object_id)
+    await objects.access.load(s, p, object_id)
     await service.reorder(s, p, object_id, body.ids)
     await s.commit()
 
@@ -88,7 +88,7 @@ async def update_action(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await objects.get(s, object_id)
+    obj = await objects.access.load(s, p, object_id)
     item = await service.save(s, p, obj, body, action_id)
     await s.commit()
     return await service.describe(s, p, obj, item)
@@ -106,9 +106,9 @@ async def delete_action(
 
 
 async def _record(
-    s: AsyncSession, object_id: str, record_id: str
+    s: AsyncSession, p: Principal, object_id: str, record_id: str
 ) -> tuple[objects.ObjectDef, dict[str, Any]]:
-    obj = await objects.get(s, object_id)
+    obj = await objects.access.load(s, p, object_id)
     rec = await objects.records.get_record(s, objects.live(obj), record_id)
     return obj, dict(rec.data or {})
 
@@ -123,7 +123,7 @@ async def record_actions(
     """Menu szybkich akcji rekordu: tylko akcje, których reguła widoczności pasuje do rekordu."""
     if not p.can(Permission.PROCESS_RUN):
         return {"items": []}
-    obj, data = await _record(s, object_id, record_id)
+    obj, data = await _record(s, p, object_id, record_id)
     return {"items": await service.for_record(s, p, obj, data)}
 
 
@@ -138,7 +138,7 @@ async def run_action(
 ) -> dict[str, Any]:
     """Uruchamia proces akcji z danymi wejściowymi z rekordu. Akcja niewidoczna dla rekordu: 409."""
     p.require(Permission.PROCESS_RUN)
-    obj, data = await _record(s, object_id, record_id)
+    obj, data = await _record(s, p, object_id, record_id)
     item = await service.get_action(s, object_id, action_id)
     spec = service.to_spec(item)
     info = await service.process_info(s, p, item.process_id)
@@ -171,7 +171,7 @@ async def run_action(
 async def list_triggers(
     object_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    obj = await objects.get(s, object_id)
+    obj = await objects.access.load(s, p, object_id)
     rows = await record_triggers.list_triggers(s, object_id)
     return {"items": [await record_triggers.describe(s, p, obj, t) for t in rows]}
 
@@ -183,7 +183,7 @@ async def create_trigger(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await objects.get(s, object_id)
+    obj = await objects.access.load(s, p, object_id)
     item = await record_triggers.save(s, p, obj, body)
     await s.commit()
     return await record_triggers.describe(s, p, obj, item)
@@ -197,7 +197,7 @@ async def update_trigger(
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    obj = await objects.get(s, object_id)
+    obj = await objects.access.load(s, p, object_id)
     item = await record_triggers.save(s, p, obj, body, trigger_id)
     await s.commit()
     return await record_triggers.describe(s, p, obj, item)

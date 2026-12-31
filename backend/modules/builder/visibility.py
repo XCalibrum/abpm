@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
-from modules import agents, identity, mcp_gateway, services, sharing, triggers
+from modules import agents, identity, mcp_gateway, objects, services, sharing, triggers
 from modules.builder import session
 from modules.builder.helpers import actor_for, audit_write, ensure_quota, explain, link_for
 
@@ -26,6 +26,7 @@ KINDS: dict[str, tuple[Any, identity.Permission]] = {
     "trigger": (triggers.TriggerService, _P.TRIGGER_MANAGE),
     "knowledge": (agents.LibraryKnowledge, _P.SKILL_MANAGE),
     "skill": (agents.LibrarySkill, _P.SKILL_MANAGE),
+    "object": (objects.ObjectDef, _P.OBJECT_MANAGE),
 }
 #: rodzaj folderu → uprawnienie do zmiany jego dostępu
 FOLDER_PERMISSIONS: dict[str, identity.Permission] = {
@@ -37,6 +38,7 @@ FOLDER_PERMISSIONS: dict[str, identity.Permission] = {
     "mcp": _P.MCP_MANAGE,
     "triggers": _P.TRIGGER_MANAGE,
     "library": _P.LIBRARY_MANAGE,
+    "objects": _P.OBJECT_MANAGE,
 }
 ALL_KINDS = (*KINDS, "folder")
 FOLDER_ARGS = {
@@ -108,7 +110,9 @@ def visibility_tool(sessionmaker: async_sessionmaker[AsyncSession]) -> mcp_gatew
         description=(
             "Ustawia widoczność: private (widzi i używa tylko właściciel i wskazane osoby) albo public (widzą i używają "
             "wszyscy, zmienia właściciel). Nowe elementy są prywatne. Publikuj tylko, gdy użytkownik o to prosi. "
-            "Zasób można upublicznić dopiero po upublicznieniu elementów, z których korzysta (skille, wiedza, usługi). "
+            "Zasób można upublicznić dopiero po upublicznieniu elementów, z których korzysta (skille, wiedza, usługi, obiekty). "
+            "Obiekt (kind=object): kto go widzi, czyta i zmienia rekordy według swoich uprawnień, definicję zmienia "
+            "tylko właściciel. "
             "Widoczność poświadczeń zmienia człowiek w UI. Foldery (kind=folder, scope i path) są domyślnie publiczne, "
             "prywatny folder ukrywa przed innymi także to, co w nim leży."
         ),

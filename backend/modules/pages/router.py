@@ -34,7 +34,25 @@ from modules.pages.models import Page
 from modules.pages.public_api import bridge_router, kiosk_router, public_router
 from modules.pages.spec import PageSpec
 
-router = APIRouter(prefix="/pages", tags=["pages"], route_class=audited_route(Page))
+
+async def _guard_objects(
+    request: Request,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> None:
+    """Wszystkie trasy elementów strony: dane obiektu tylko wtedy, gdy strona ma prawo je pokazać."""
+    page_id = request.path_params.get("page_id")
+    component_id = request.path_params.get("component_id")
+    if page_id and component_id:
+        await service.guard_component(s, me, page_id, component_id)
+
+
+router = APIRouter(
+    prefix="/pages",
+    tags=["pages"],
+    route_class=audited_route(Page),
+    dependencies=[Depends(_guard_objects)],
+)
 manage = require(Permission.OBJECT_MANAGE)
 __all__ = ["bridge_router", "kiosk_router", "public_router", "router"]
 

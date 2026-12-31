@@ -6,6 +6,7 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -341,8 +342,15 @@ def _title_key(obj: ObjectDef) -> str | None:
 title_key = _title_key
 
 
+#: obiekty, których tytułów rekordów nie pokazywać w tym żądaniu (strony: to, czego nie widzi autor)
+HIDDEN_OBJECTS: ContextVar[frozenset[str]] = ContextVar("hidden_objects", default=frozenset())
+
+
 async def labels_for(
-    s: AsyncSession, obj: ObjectDef, recs: list[ObjectRecord]
+    s: AsyncSession,
+    obj: ObjectDef,
+    recs: list[ObjectRecord],
+    visible: Callable[[ObjectDef], bool] | None = None,
 ) -> dict[str, dict[str, str]]:
     """Dla pól „Odwołanie”: ``{klucz pola: {id rekordu: nazwa rekordu}}`` do pokazania zamiast identyfikatora."""
     out: dict[str, dict[str, str]] = {}
@@ -352,6 +360,10 @@ async def labels_for(
         ids = {str(r.data[f["key"]]) for r in recs if r.data.get(f["key"])}
         target = await s.get(ObjectDef, f.get("ref_object", "")) if ids else None
         names: dict[str, str] = {}
+        if target is not None and (
+            target.id in HIDDEN_OBJECTS.get() or (visible is not None and not visible(target))
+        ):
+            target = None  # tytuły rekordów cudzego prywatnego obiektu zostają ukryte
         if target is not None:
             key = _title_key(target)
             rows = await s.scalars(
@@ -468,7 +480,12 @@ async def origin(s: AsyncSession, record_ids: list[str]) -> taint.Mark:
     return taint.join(taint.OWN_DATA, *(taint.foreign("record", n) for n in sorted(names)))
 
 
-async def context_text(s: AsyncSession, object_id: str, record_id: str) -> str:
+async def context_text(
+    s: AsyncSession,
+    object_id: str,
+    record_id: str,
+    visible: Callable[[ObjectDef], bool] | None = None,
+) -> str:
     """Rekord jako tekst dla agenta (czat, wejście procesu): nagłówek i pola z etykietami, poufne zamaskowane."""
     from modules.objects.service import get_live  # lokalnie: service importuje records
 
@@ -477,7 +494,7 @@ async def context_text(s: AsyncSession, object_id: str, record_id: str) -> str:
     data = masked(obj, rec.data)
     key = _title_key(obj)
     title = " ".join(str((key and data.get(key)) or rec.id).split())[:120]
-    refs = await labels_for(s, obj, [rec])
+    refs = await labels_for(s, obj, [rec], visible)
     lines = [f"Rekord obiektu „{obj.name}”: {title} (id: {rec.id})"]
     for f in _visible(obj):
         value = data.get(f["key"])

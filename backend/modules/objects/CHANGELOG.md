@@ -1,5 +1,10 @@
 # Changelog: objects (A22)
 
+## 0.31.0 (2026-12-31)
+- Udostępnianie obiektów jak innych zasobów: prywatny (domyślnie dla nowych), publiczny, wskazani użytkownicy i grupy. Migracja 0148, obiekty sprzed niej zostają publiczne.
+- Definicję zmienia tylko właściciel albo administrator (dotąd każdy z `object.manage`).
+- `access.py`: zasady i dostępy pośrednie (agent, proces, strona, klient API, szybkie akcje, przewodniki, czat na ekranie).
+
 ## 0.30.0 (2026-12-29)
 - `records.restore_record`: przywraca usunięty rekord (audyt `object_record.restore`), używa go „Cofnij” w czacie na ekranie.
 

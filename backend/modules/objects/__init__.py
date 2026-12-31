@@ -2,7 +2,7 @@
 """A22 — baza obiektów użytkownika: definicje (faza A). Publiczne API modułu."""
 
 from app.core.filter_expr import FilterGroup
-from modules.objects import abpm_data, locks, overlay, records, related, vectors, views
+from modules.objects import abpm_data, access, locks, overlay, records, related, vectors, views
 from modules.objects.models import (
     ObjectDef,
     ObjectDefVersion,
@@ -51,6 +51,7 @@ __all__ = [
     "RelatedListSpec",
     "VectorIndex",
     "abpm_data",
+    "access",
     "create",
     "delete",
     "export_object",

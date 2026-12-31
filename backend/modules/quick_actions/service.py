@@ -270,6 +270,7 @@ async def save(
     action_id: str | None = None,
 ) -> QuickAction:
     """Nowa akcja albo zmiana istniejącej. Zapisuje się tylko akcja gotowa do uruchomienia."""
+    objects.access.ensure_edit(actor, obj)
     item = await get_action(s, obj.id, action_id) if action_id else None
     others = [a for a in await list_actions(s, obj.id) if a.id != action_id]
     if any(a.label.lower() == spec.label.lower() for a in others):
@@ -302,6 +303,7 @@ async def save(
 
 async def reorder(s: AsyncSession, actor: Principal, object_id: str, ids: list[str]) -> None:
     """Kolejność w menu rekordu. Akcje spoza listy idą na koniec w dotychczasowej kolejności."""
+    objects.access.ensure_edit(actor, await objects.get(s, object_id))
     rows = await list_actions(s, object_id)
     rank = {i: n for n, i in enumerate(ids)}
     ordered = sorted(rows, key=lambda a: (rank.get(a.id, len(ids)), a.position))
@@ -311,6 +313,7 @@ async def reorder(s: AsyncSession, actor: Principal, object_id: str, ids: list[s
 
 
 async def delete(s: AsyncSession, actor: Principal, object_id: str, action_id: str) -> None:
+    objects.access.ensure_edit(actor, await objects.get(s, object_id))
     item = await get_action(s, object_id, action_id)
     _audit(s, actor, "object.quick_action_delete", item)
     await s.delete(item)

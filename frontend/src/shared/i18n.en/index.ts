@@ -901,6 +901,8 @@ export const EN: Record<string, string> = {
   "user.display_name": "Display name",
   "user.account": "Account",
   "obj.basics": "Basics",
+  "obj.fields": "Fields",
+  "obj.read_only": "The object owner changes the definition.",
   "user.active": "Active",
   "user.disabled": "Disabled",
   "user.locked": "Locked",

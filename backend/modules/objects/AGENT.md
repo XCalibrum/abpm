@@ -35,6 +35,20 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
 - Pochodzenie rekordu (`object_records.taint`): `foreign`, gdy zapisano w nim wartość spoza firmy. Zapisuje je silnik
   (`records.mark_origin`), odczytuje `records.origin`. Dotyczy całego rekordu i nie znika po poprawce.
 
+## Dostęp
+
+Dwie warstwy: uprawnienie roli (`object.*`, `record.*`) i widoczność obiektu (`access.py`). Widoczny obiekt pozwala
+czytać i zmieniać rekordy według uprawnień, definicję zmienia właściciel albo administrator. **Każde nowe miejsce,
+które czyta albo zapisuje rekordy, musi sprawdzić widoczność** i wiedzieć, kto jest patrzącym:
+
+- API i Narzędzia ABPM: zalogowany człowiek (`access.load`),
+- agent („Dane z XBPM”): człowiek uruchamiający przebieg, bez niego tylko publiczne,
+- proces: właściciel procesu, a kto podaje rekord przy starcie, też musi widzieć obiekt,
+- strona: autor (odbiorcy strony czytają jej dane), widz tylko z `object.manage` musi sam widzieć obiekt,
+- klient API: osoba, która go dodała.
+
+Tytuły rekordów z niewidocznego obiektu w polach „Odwołanie” zostają identyfikatorami (`labels_for`).
+
 ## (d) Granice
 - W przebiegu próbnym (bliźniak, A43) zapis idzie do warstwy próby (`overlay.py`), a odczyt łączy bazę z warstwą. Nowe zapytanie
   o rekordy używane przez kroki procesu musi uwzględnić `overlay.active()`.

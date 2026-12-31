@@ -940,6 +940,8 @@ const PL: Record<string, string> = {
   "user.display_name": "Nazwa wyświetlana",
   "user.account": "Konto",
   "obj.basics": "Podstawowe",
+  "obj.fields": "Pola",
+  "obj.read_only": "Definicję zmienia właściciel obiektu.",
   "user.active": "Aktywne",
   "user.disabled": "Wyłączone",
   "user.locked": "Zablokowane",

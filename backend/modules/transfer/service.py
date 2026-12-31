@@ -206,6 +206,7 @@ _GUARDED: dict[str, Any] = {
     "service": services.Service,
     "mcp": mcp_gateway.McpServer,
     "credential": credentials.Credential,
+    "object": objects.ObjectDef,
 }
 
 

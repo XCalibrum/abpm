@@ -200,6 +200,7 @@ def delete_tools(
         object_id, record_id = _str(args, "id"), _str(args, "record_id")
 
         async def work(s: AsyncSession, actor: identity.Principal) -> None:
+            await objects.access.load(s, actor, object_id)
             obj = await objects.get_live(s, object_id)
             await objects.records.delete_record(s, obj, record_id, actor_id=actor.user_id)
 

@@ -694,17 +694,36 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
         records: list[tuple[str, str]] | None = None,
         files: list[dict[str, Any]] | None = None,
         stop_at: str | None = None,
+        delegated: bool = False,
     ) -> ProcessRun:
-        """``stop_at``: krok, przed którym przebieg się zatrzyma (status ``paused``).
+        """``delegated``: rekordy wejściowe pokazał i sprawdził wywołujący (element strony), więc startujący nie
+        potrzebuje własnego dostępu do ich obiektów.
+        ``stop_at``: krok, przed którym przebieg się zatrzyma (status ``paused``).
         ``records``: rekordy ``(object_id, record_id)`` dołączone do danych wejściowych.
         ``files``: opisy plików z magazynu (A25), które agent dostanie w ``attachments/`` swojego katalogu roboczego.
         ``source`` — skąd start: ``{"kind": manual|chat|event|schedule|web_form, "label": …}`` (audyt i widok przebiegu),
         opcjonalnie ``origin`` z etykietą pochodzenia danych (``app.core.taint.Mark.to_dict``)."""
         if records:
-            attached = [await objects.records.context_text(s, o, r) for o, r in records]
+            viewer = await objects.access.principal(s, actor.user_id)
+            for object_id, _ in records:
+                await objects.access.ensure_user_view(s, actor.user_id, object_id)
+            attached = [
+                await objects.records.context_text(
+                    s, o, r, lambda target: objects.access.visible_to(viewer, target)
+                )
+                for o, r in records
+            ]
             input_text = "\n\n".join([input_text.strip(), *attached]).strip()
         run = await self._create(
-            s, actor, process_id, input_text, summary, values=values, source=source, waive=waive
+            s,
+            actor,
+            process_id,
+            input_text,
+            summary,
+            values=values,
+            source=source,
+            waive=waive,
+            delegated=delegated,
         )
         if stop := check_stop_at(ProcessSpec.model_validate(run.spec), stop_at):
             run.state = {**run.state, "stop_at": stop}
@@ -739,6 +758,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
         values: dict[str, Any] | None = None,
         source: dict[str, Any] | None = None,
         waive: frozenset[str] = frozenset(),
+        delegated: bool = False,
     ) -> ProcessRun:
         """Zapisuje przebieg (bez commitu i bez startu pracy). ``parent`` — przebieg nadrzędny podprocesu."""
         if (size := len(input_text)) > MAX_STORED_INPUT:
@@ -765,6 +785,9 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 issues=found,
                 status_code=409,
             )
+        await self._check_objects(
+            s, process.owner_id, None if delegated else actor.user_id, spec, values
+        )
         params: dict[str, Any] = {}
         given_mark = provenance.of_source(source)
         attached_files: list[dict[str, Any]] = []
@@ -838,6 +861,32 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             data={"run": run.id, "version": process.published_version, "source": start_source},
         )
         return run
+
+    @staticmethod
+    async def _check_objects(
+        s: AsyncSession,
+        owner_id: str,
+        starter_id: str | None,
+        spec: ProcessSpec,
+        values: dict[str, Any] | None,
+    ) -> None:
+        """Proces działa na obiektach prawami właściciela. Kto podaje rekord przy starcie, też musi widzieć jego
+        obiekt, inaczej wyciągnąłby treść rekordu przez dane wejściowe."""
+        owner = await objects.access.principal(s, owner_id)
+        if await objects.access.private_refs(s, owner, spec.model_dump()):
+            raise DomainError(
+                "engine.private",
+                "Proces korzysta z obiektu prywatnego dla innej osoby. Poproś o udostępnienie obiektu "
+                "właścicielowi procesu.",
+                status_code=409,
+            )
+        given = [
+            f.object_id
+            for f in spec.inputs.input_fields()
+            if f.type == "record" and starter_id and (values or {}).get(f.key)
+        ]
+        for object_id in given:
+            await objects.access.ensure_user_view(s, starter_id, object_id)
 
     @staticmethod
     async def _create_input_record(
@@ -2047,6 +2096,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 if step.object_id is None:
                     raise DomainError("engine.object", "Krok nie ma wybranego obiektu.")
                 obj = await objects.get_live(s, step.object_id)
+                await self.check_usable(s, run, obj, "Obiekt")
                 if step.kind == "object_save":
                     with objects.locks.writing(self._writer(run, st)):
                         output = await self._save_records(s, run, st, step, obj)
@@ -3280,6 +3330,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
         """Poprawki człowieka: zapis w rekordach (gdy ``save``), audyt kto i co zmienił. Zwraca tabelę, opis
         i pochodzenie danych z tych rekordów."""
         obj = await objects.get_live(s, f.object_id)
+        await self.check_usable(s, run, obj, "Obiekt")
         # element tylko do odczytu nie przyjmuje zmian od klienta
         edits: dict[str, Any] = (resp.get("objects") or {}).get(f.key) or {} if f.editable else {}
         actor = str(resp.get("by") or run.owner_id)

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.deps import db_session, page_params
+from modules import objects
 from modules.guides import service, targets
 from modules.guides.models import Guide
 from modules.identity import (
@@ -61,6 +62,7 @@ async def browse_object_records(
 ) -> dict[str, Any]:
     """Rekordy obiektu do wyboru w kroku „Zweryfikuj”."""
     limit, offset = page_params(limit, offset, 100)
+    await objects.access.load(s, me, object_id)
     out = await targets.browse_records(s, object_id, q=q[:100], limit=limit, offset=offset)
     if out is None:
         raise NotFound("obiekt", object_id)

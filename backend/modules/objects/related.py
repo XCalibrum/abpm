@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from modules import audit
 from modules.identity import Principal
+from modules.objects import access
 from modules.objects.models import ObjectDef, ObjectRelatedList
 from modules.objects.spec import MAX_FIELDS
 
@@ -173,6 +174,10 @@ async def save_list(
     list_id: str | None = None,
 ) -> ObjectRelatedList:
     """Nowa lista albo zmiana istniejącej. ``obj`` to obiekt nadrzędny."""
+    access.ensure_edit(actor, obj)
+    child = await s.get(ObjectDef, spec.child_object_id)
+    if child is not None:
+        access.ensure_view(actor, child)
     item = await get_list(s, obj.id, list_id) if list_id else None
     await _check(s, obj, spec, list_id)
     action = "object.related_update" if item else "object.related_create"
@@ -188,6 +193,10 @@ async def save_list(
 
 
 async def delete_list(s: AsyncSession, actor: Principal, object_id: str, list_id: str) -> None:
+    parent = await s.get(ObjectDef, object_id)
+    if parent is None:
+        raise NotFound("obiekt", object_id)
+    access.ensure_edit(actor, parent)
     item = await get_list(s, object_id, list_id)
     _audit(s, actor, "object.related_delete", item)
     await s.delete(item)

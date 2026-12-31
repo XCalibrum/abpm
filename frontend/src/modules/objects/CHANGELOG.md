@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 2026-12-31
+- Kłódka udostępniania na kafelku obiektu, filtr „Moje / Publiczne”. Cudzy obiekt otwiera się jako podgląd pól.
+
 ## 0.24.0 (2026-12-29)
 - Lista rekordów i formularz zgłaszają stan czatowi na ekranie (`useAssistantView`): filtry, szukanie, widok, sortowanie, kolumny, strona i pola formularza.
 

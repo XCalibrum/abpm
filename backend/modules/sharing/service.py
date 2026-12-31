@@ -25,6 +25,7 @@ from modules import (
     guides,
     library,
     mcp_gateway,
+    objects,
     processes,
     services,
     transfer,
@@ -54,6 +55,7 @@ _MODELS: dict[str, tuple[Any, str, str]] = {
     "form_template": (form_library.FormTemplate, "name", "szablon formularza"),
     "guide": (guides.Guide, "name", "przewodnik"),
     "library_file": (library.LibraryFile, "name", "plik biblioteki"),
+    "object": (objects.ObjectDef, "name", "obiekt"),
     "folder": (Folder, "name", "folder"),
 }
 KINDS = tuple(_MODELS)
@@ -128,13 +130,15 @@ def _name(kind: str, row: Any) -> str:
 
 async def _direct(s: AsyncSession, kind: str, item_id: str) -> list[tuple[str, Any]]:
     """Elementy, na które wskazuje zasób (z widocznością): ``[(rodzaj, wiersz)]``."""
-    if kind not in _WITH_REFS:
+    # relacje obiektów nie są zależnościami (A wskazuje B i B wskazuje A zablokowałyby się nawzajem),
+    # tytuły rekordów z niewidocznego obiektu są po prostu ukrywane
+    if kind not in _WITH_REFS or kind == "object":
         return []
     out: list[tuple[str, Any]] = []
     for ref in await transfer.references(s, kind, item_id):
         rk = str(ref["kind"])
         if rk not in _MODELS:
-            continue  # obiekty i strony nie mają widoczności
+            continue  # strony mają własne udostępnianie
         row = await s.get(_MODELS[rk][0], str(ref["id"]))
         if row is not None:
             out.append((rk, row))

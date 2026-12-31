@@ -74,6 +74,7 @@ async def runs_by_record(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Strona procesów uruchomionych z kontekstem rekordu (stan przebiegu, bez migawki), opcjonalnie jednego procesu."""
+    await objects.access.load(s, p, object_id)
     return await links.page_for_record(
         s, object_id, record_id, limit=limit, offset=offset, process_id=process_id, viewer=p
     )
@@ -87,6 +88,7 @@ async def runs_by_record_summary(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Procesy rekordu zebrane per proces: liczba przebiegów, rozkład stanów, ostatni przebieg."""
+    await objects.access.load(s, p, object_id)
     return {"items": await links.summary_for_record(s, object_id, record_id, viewer=p)}
 
 
@@ -99,6 +101,7 @@ async def run_record_snapshot(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Stan rekordu z chwili powiązania z przebiegiem, ładowany dopiero na żądanie."""
+    await objects.access.load(s, p, object_id)
     return {"snapshot": await links.snapshot_of(s, link_id, object_id, record_id, viewer=p)}
 
 
@@ -279,6 +282,7 @@ async def start_bulk(
     for record_id in dict.fromkeys(body.record_ids):
         try:
             # po cofnięciu poprzedniego startu obiekt trzeba wczytać na nowo
+            await objects.access.load(s, p, body.object_id)
             obj = await objects.get_live(s, body.object_id)
             await objects.records.get_record(s, obj, record_id)
             run = await c.engine.start(

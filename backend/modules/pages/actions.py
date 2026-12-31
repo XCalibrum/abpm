@@ -178,6 +178,7 @@ async def start(
         process_id,
         values={**values, **mapped},
         source={"kind": "manual", "label": page_name},
+        delegated=True,
     )
     run_id = run.id
     audit.record(

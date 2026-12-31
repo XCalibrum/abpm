@@ -1,5 +1,8 @@
 # CHANGELOG: sharing
 
+## 2026-12-31
+- Rodzaj `object`. Obiekty nie mają zależności do upublicznienia, a w zależnościach procesów, skilli i agentów są liczone.
+
 ## Niewydane
 - Rodzaje z dodatków (`x.<dodatek>.<nazwa>`, `External`): elementy trzyma dodatek, dostępy osób i grup platforma.
 - Rodzaj `library_file` (plik biblioteki): widoczność i dostęp wskazanych osób.

@@ -32,6 +32,8 @@ interface ObjectDetail extends AuditInfo, VersionState {
   fields: ObjectField[];
   sections?: ObjectSection[] | null;
   api_enabled?: boolean;
+  visibility?: "private" | "public";
+  editable?: boolean;
 }
 
 /**
@@ -236,6 +238,36 @@ export function ObjectFormPage() {
       </AdvancedOnly>
     </>
   );
+
+  // cudzy obiekt (udostępniony albo publiczny): podgląd pól i przejście do danych, bez zmian definicji
+  if (audit?.editable === false) {
+    return (
+      <FormPage
+        title={audit.name}
+        audit={audit}
+        cardTitle={t("obj.basics")}
+        collapseKey="object.basics"
+        crumbs={[{ label: t("nav.objects"), to: BASE }]}
+        cancelTo={back}
+        autoSave={null}
+        onSubmit={() => true}
+        below={
+          <Card title={t("obj.fields")} collapseKey="object.fields">
+            <RecordFields fields={audit.fields} sections={audit.sections} values={{}} onChange={() => undefined} readOnly label={audit.name} />
+          </Card>
+        }
+        extraActions={
+          <LinkButton to={`${BASE}/${objectId}/data`} variant="ghost">
+            <Table2 size={14} aria-hidden />
+            {t("obj.data")}
+          </LinkButton>
+        }
+      >
+        <p className="text-sm text-muted">{t("obj.read_only")}</p>
+        {audit.description && <p className="text-sm">{audit.description}</p>}
+      </FormPage>
+    );
+  }
 
   return (
     <>

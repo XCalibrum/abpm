@@ -76,7 +76,12 @@ async def get(s: AsyncSession, row_id: str) -> ExtApiClient:
 
 
 async def _check(
-    s: AsyncSession, name: str, object_ids: list[str], except_id: str | None
+    s: AsyncSession,
+    actor: Principal,
+    name: str,
+    object_ids: list[str],
+    except_id: str | None,
+    before: list[str] | None = None,
 ) -> tuple[str, list[str]]:
     name = name.strip()
     if not name:
@@ -96,6 +101,7 @@ async def _check(
             "Popraw listę obiektów.",
             [Issue("external_api.client_object", "Któregoś z obiektów już nie ma.", "object_ids")],
         )
+    await objects.access.ensure_usable_refs(s, actor, ids, "object_ids", before)
     return name, ids
 
 
@@ -115,7 +121,7 @@ async def create(
     s: AsyncSession, actor: Principal, name: str, object_ids: list[str]
 ) -> tuple[ExtApiClient, str]:
     """Nowy klient. Sekret widać tylko w tej odpowiedzi."""
-    name, ids = await _check(s, name, object_ids, None)
+    name, ids = await _check(s, actor, name, object_ids, None)
     if len(await list_clients(s)) >= MAX_CLIENTS:
         raise Conflict("external_api.client_limit", "Osiągnięto limit klientów API.")
     secret = secrets.token_urlsafe(32)
@@ -136,7 +142,9 @@ async def update(
     s: AsyncSession, actor: Principal, row_id: str, name: str, object_ids: list[str]
 ) -> ExtApiClient:
     client = await get(s, row_id)
-    client.name, client.object_ids = await _check(s, name, object_ids, row_id)
+    client.name, client.object_ids = await _check(
+        s, actor, name, object_ids, row_id, list(client.object_ids)
+    )
     _audit(s, actor, "ext.api_client_update", client)
     return client
 
@@ -190,6 +198,13 @@ async def issue_token(s: AsyncSession, client_id: str, secret: str) -> dict[str,
     client.last_used_at = utcnow()
     await s.commit()
     return {"access_token": token, "token_type": "Bearer", "expires_in": TOKEN_TTL, "scope": SCOPE}
+
+
+async def allowed_objects(s: AsyncSession, client: ExtApiClient) -> frozenset[str]:
+    """Obiekty klienta, które nadal widzi osoba, która go dodała (utrata dostępu odcina też klienta)."""
+    viewer = await objects.access.principal(s, client.created_by)
+    hidden = await objects.access.hidden_from(s, viewer)
+    return frozenset(client.object_ids) - hidden
 
 
 async def verify(s: AsyncSession, token: str) -> ExtApiClient:

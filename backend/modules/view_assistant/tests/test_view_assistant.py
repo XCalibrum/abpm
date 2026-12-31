@@ -396,6 +396,10 @@ async def test_same_agent_has_the_rights_of_each_person(world: World) -> None:
         "/api/users", json={"username": "ola", "roles": [role.json()["role"]]}
     )
     assert user.status_code == 201, user.text
+    r = await world.client.put(
+        f"/api/sharing/object/{world.oid}/visibility", json={"visibility": "public"}
+    )
+    assert r.status_code == 200, r.text
     async with world.container.db.sessionmaker() as s:
         agent = await s.get(service.agents.Agent, world.agent)
         agent.visibility = "public"

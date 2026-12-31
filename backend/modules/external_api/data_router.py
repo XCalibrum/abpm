@@ -46,7 +46,9 @@ async def reader(request: Request, s: AsyncSession = Depends(db_session)) -> dat
         except triggers.AuthRejected as exc:
             log.info("Token klienta API odrzucony: %s", exc.reason)
             raise unauthorized() from None
-        found = data_api.Reader(actor_id=client.id, allowed=frozenset(client.object_ids))
+        found = data_api.Reader(
+            actor_id=client.id, allowed=await data_clients.allowed_objects(s, client)
+        )
     else:
         caller = await _user_scope(request, s)
         found = data_api.Reader(actor_id=caller.principal.user_id, principal=caller.principal)
@@ -209,5 +211,5 @@ async def client_openapi(
 ) -> dict[str, Any]:
     """Ten sam opis OpenAPI, który widzi klient, do pobrania w przeglądarce."""
     client = await data_clients.get(s, row_id)
-    who = data_api.Reader(actor_id=client.id, allowed=frozenset(client.object_ids))
+    who = data_api.Reader(actor_id=client.id, allowed=await data_clients.allowed_objects(s, client))
     return await _document(request, s, who)

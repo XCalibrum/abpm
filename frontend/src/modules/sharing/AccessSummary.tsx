@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { BookOpen, Bot, FileText, KeyRound, Network, Plug, Sparkles, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, Database, FileText, KeyRound, Network, Plug, Sparkles, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Switch, Tabs, type TabItem } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
@@ -7,12 +7,13 @@ import { KindPicker } from "./PackageBuilderPage";
 import type { PickItem } from "./sharingApi";
 
 /** Rodzaje elementów z widocznością (to, co obsługuje `/sharing/access/{rodzaj}`), w kolejności zakładek. */
-const ACCESS_KINDS = ["agent", "process", "skill", "knowledge", "service", "mcp", "trigger", "credential", "form_template", "guide"] as const;
+const ACCESS_KINDS = ["agent", "process", "object", "skill", "knowledge", "service", "mcp", "trigger", "credential", "form_template", "guide"] as const;
 type AccessKind = (typeof ACCESS_KINDS)[number];
 
 const ICONS: Record<AccessKind, LucideIcon> = {
   agent: Bot,
   process: Workflow,
+  object: Database,
   skill: Sparkles,
   knowledge: BookOpen,
   service: Plug,

@@ -601,7 +601,14 @@ async def send(
             "Ten agent nie ma umiejętności odczytu plików. Usuń załączniki albo dodaj mu skill z grupą „Odczyt plików”.",
             status_code=409,
         )
-    attached = [await objects.records.context_text(s, o, r) for o, r in record_refs or []]
+    attached = []
+    for object_id, record_id in record_refs or []:
+        await objects.access.load(s, actor, object_id)
+        attached.append(
+            await objects.records.context_text(
+                s, object_id, record_id, lambda target: objects.access.can_view(actor, target)
+            )
+        )
     resume = await _session_started(s, conv.id)
     origin = await _origin(s, conv, pending, [r for _, r in record_refs or []])
     if extra_taint is not None:

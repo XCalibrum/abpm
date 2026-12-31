@@ -135,6 +135,7 @@ class GuestRecords:
     ) -> None:
         # adresy i dane z rekordów trafiają na listę gości, więc potrzebne jest prawo do ich czytania
         p.require(identity.Permission.RECORD_VIEW)
+        await objects.access.load(s, p, config.object_id)
         obj = await objects.get_live(s, config.object_id)
         readable = _readable(obj)
         wanted = {

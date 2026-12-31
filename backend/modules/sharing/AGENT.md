@@ -18,7 +18,7 @@ Kłódka na kafelku otwiera okno: zasób prywatny można przełączyć na public
 5. `access_of` (`GET /sharing/access/{rodzaj}?user_id=`): elementy rodzaju dostępne dla użytkownika z powodem (`owner`, `direct`, `group` z nazwami grup, `public` tylko na życzenie), szukanie i strony po stronie serwera.
 
 ## (d) Granice
-Obiekty i strony mają własny model udostępniania (strony: osoby i role). Poświadczeń agent (Budowniczy) nie udostępnia.
+Strony mają własny model udostępniania (osoby i role). Obiekt nie ma zależności do upublicznienia (dwa obiekty w relacji blokowałyby się nawzajem). Poświadczeń agent (Budowniczy) nie udostępnia.
 
 ## (e) Testy
 - `cd backend && .venv/Scripts/python -m pytest modules/sharing`

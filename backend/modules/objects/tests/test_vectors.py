@@ -133,6 +133,9 @@ async def test_agent_switch_gives_tools_prompt_and_respects_chosen_objects(clien
         bare_spec = await agents.resolve(s, agents.AgentSpec(name="Bez"))
     assert objects.abpm_data.tools_for(parsed) == ["objects_search", "objects_get"]
     assert objects.abpm_data.tools_for(bare_spec) == []
+    # uruchomienie bez człowieka widzi tylko obiekty publiczne
+    r = await client.put(f"/api/sharing/object/{oid}/visibility", json={"visibility": "public"})
+    assert r.status_code == 200, r.text
     async with container.db.sessionmaker() as s:
         prompt = await objects.abpm_data.prompt_for(s, parsed, "run-1")
     assert "Klient: Nazwa, Miasto, Opis, PESEL (poufne)" in prompt and "Tajne" not in prompt

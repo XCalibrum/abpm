@@ -44,7 +44,9 @@ async def readable(s: AsyncSession, reader: Reader) -> list[objects.ObjectDef]:
     """Obiekty (opublikowana definicja), które ten czytelnik może pobierać."""
     reader.require()
     ids = None if reader.allowed is None else list(reader.allowed)
-    rows, _ = await objects.search(s, limit=MAX_LISTED, api_only=True, ids=ids)
+    rows, _ = await objects.search(
+        s, limit=MAX_LISTED, api_only=True, ids=ids, viewer=reader.principal
+    )
     return [objects.live(o) for o in rows if o.published_fields is not None]
 
 
@@ -56,7 +58,12 @@ async def find(s: AsyncSession, reader: Reader, ref: str) -> objects.ObjectDef:
         obj = await objects.get(s, object_id)
     except NotFound:
         raise NotFound("obiekt", ref) from None
-    if not obj.api_enabled or (reader.allowed is not None and obj.id not in reader.allowed):
+    hidden = reader.principal is not None and not objects.access.can_view(reader.principal, obj)
+    if (
+        hidden
+        or not obj.api_enabled
+        or (reader.allowed is not None and obj.id not in reader.allowed)
+    ):
         raise NotFound("obiekt", ref)
     return objects.live(obj)
 

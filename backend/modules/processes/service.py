@@ -402,6 +402,9 @@ async def _check_access(
         s, actor, services.Service, _service_ids(spec), "steps", _service_ids(old)
     )
     await access.ensure_usable(s, actor, Process, _process_ids(spec), "steps", _process_ids(old))
+    await objects.access.ensure_usable_refs(
+        s, actor, spec.model_dump(), "steps", before.model_dump() if before else None
+    )
 
 
 def _service_ids(spec: ProcessSpec) -> list[str]:

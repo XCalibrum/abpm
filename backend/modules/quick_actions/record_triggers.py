@@ -141,6 +141,7 @@ async def save(
 ) -> RecordTrigger:
     """Nowy wyzwalacz albo zmiana istniejącego. Włączony zapisuje się tylko gotowy do uruchomienia, wyłączony
     także z uwagami. Proces startuje w imieniu osoby, która ostatnio zapisała wyzwalacz."""
+    objects.access.ensure_edit(actor, obj)
     item = await get_trigger(s, obj.id, trigger_id) if trigger_id else None
     others = [a for a in await list_triggers(s, obj.id) if a.id != trigger_id]
     if any(a.label.lower() == spec.label.lower() for a in others):
@@ -174,6 +175,7 @@ async def save(
 async def delete_trigger(
     s: AsyncSession, actor: Principal, object_id: str, trigger_id: str
 ) -> None:
+    objects.access.ensure_edit(actor, await objects.get(s, object_id))
     item = await get_trigger(s, object_id, trigger_id)
     _audit(s, actor, "object.record_trigger_delete", item)
     await s.delete(item)

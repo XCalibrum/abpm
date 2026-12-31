@@ -102,6 +102,7 @@ class KnowledgeElements:
                 by_object.setdefault(object_id, set()).add(record_id)
         for object_id, record_ids in by_object.items():
             try:
+                await objects.access.load(s, p, object_id)
                 obj = await objects.get_live(s, object_id)
             except DomainError:  # usunięty albo nieopublikowany obiekt
                 continue
@@ -153,10 +154,11 @@ class KnowledgeElements:
         if not p.can(Permission.RECORD_VIEW):
             return [], 0
         if kind == "object":
-            found, total = await objects.search(s, q, limit, offset)
+            found, total = await objects.search(s, q, limit, offset, viewer=p)
             return [{"id": o.id, "title": o.name, "detail": o.key} for o in found], total
         if not object_id:
             return [], 0
+        await objects.access.load(s, p, object_id)
         obj = await objects.get_live(s, object_id)
         key = objects.records.title_key(obj)
         filters = (

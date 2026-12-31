@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from modules import agents, mcp_gateway, runtime
-from modules.objects import records
+from modules.objects import access, records
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.vectors import VectorIndex, public_data
 
@@ -23,18 +23,23 @@ def tools_for(spec: agents.ResolvedAgentSpec) -> list[str]:
     return list(TOOLS) if spec.abpm_data.enabled else []
 
 
-async def _allowed(s: AsyncSession, spec: agents.ResolvedAgentSpec) -> list[ObjectDef]:
+async def _allowed(
+    s: AsyncSession, spec: agents.ResolvedAgentSpec, user_id: str | None
+) -> list[ObjectDef]:
+    """Obiekty ze skilla, które widzi człowiek uruchamiający agenta: agent nie ma więcej niż on."""
     stmt = select(ObjectDef).where(ObjectDef.published_fields.is_not(None)).order_by(ObjectDef.name)
     if spec.abpm_data.objects:
         stmt = stmt.where(ObjectDef.id.in_(spec.abpm_data.objects))
-    return list(await s.scalars(stmt))
+    viewer = await access.principal(s, user_id)
+    return [o for o in await s.scalars(stmt) if access.visible_to(viewer, o)]
 
 
-async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, _run_id: str) -> str:
+async def prompt_for(s: AsyncSession, spec: agents.ResolvedAgentSpec, run_id: str) -> str:
     """Opis dostępnych obiektów (nazwa i etykiety pól) do promptu systemowego."""
     if not spec.abpm_data.enabled:
         return ""
-    objs = await _allowed(s, spec)
+    run = await s.get(runtime.AgentRun, run_id)
+    objs = await _allowed(s, spec, run.owner_id if run else None)
     if not objs:
         return ""
     lines = [
@@ -68,7 +73,7 @@ async def accessible_record(
     spec = await _spec(s, grant)
     if spec is None:
         return "Ten agent nie ma włączonych danych z XBPM."
-    allowed = {o.id: o for o in await _allowed(s, spec)}
+    allowed = {o.id: o for o in await _allowed(s, spec, grant.user_id)}
     rec = await s.get(ObjectRecord, record_id.strip()) if record_id.strip() else None
     if rec is None or rec.deleted_at is not None or rec.object_id not in allowed:
         return "Nie ma takiego rekordu albo agent nie ma do niego dostępu."
@@ -112,7 +117,7 @@ def builtins(
             spec = await _spec(s, grant)
             if spec is None:
                 return "Ten agent nie ma włączonych danych z XBPM."
-            objs = await _allowed(s, spec)
+            objs = await _allowed(s, spec, grant.user_id)
             if args.get("object"):
                 objs = _pick(objs, str(args["object"]))
                 if not objs:

@@ -57,8 +57,10 @@ def object_tools(
         except (TypeError, ValueError):
             raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
-            rows, total = await objects.search(s, str(args.get("q", "")), limit, offset)
+            actor = await actor_for(s, grant, PERMISSION)
+            rows, total = await objects.search(
+                s, str(args.get("q", "")), limit, offset, viewer=actor
+            )
             items = [objects.summary(r) for r in rows]
         return {
             "items": items,
@@ -70,8 +72,8 @@ def object_tools(
     async def get_object(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         object_id = _id(args)
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
-            return objects.to_dict(await objects.get(s, object_id))
+            actor = await actor_for(s, grant, PERMISSION)
+            return objects.to_dict(await objects.access.load(s, actor, object_id))
 
     async def save(grant: mcp_gateway.Grant, args: dict[str, Any], object_id: str | None) -> Any:
         spec = parse(objects.ObjectSpec, args.get("spec"), "obiekt")
@@ -159,7 +161,8 @@ def object_tools(
         except (TypeError, ValueError):
             raise DomainError("builder.bad_args", "limit i offset muszą być liczbami.") from None
         async with sessionmaker() as s:
-            await actor_for(s, grant, identity.Permission.RECORD_VIEW)
+            actor = await actor_for(s, grant, identity.Permission.RECORD_VIEW)
+            await objects.access.load(s, actor, object_id)
             obj = await objects.get_live(s, object_id)
             await objects.records.get_record(s, obj, record_id)
             rows, total = await audit.query(
@@ -186,7 +189,8 @@ def object_tools(
             ) from None
         sort = args.get("sort")
         async with sessionmaker() as s:
-            await actor_for(s, grant, identity.Permission.RECORD_VIEW)
+            actor = await actor_for(s, grant, identity.Permission.RECORD_VIEW)
+            await objects.access.load(s, actor, object_id)
             obj = await objects.get_live(s, object_id)
             try:
                 rows, total = await objects.records.query_records(
@@ -217,6 +221,7 @@ def object_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, identity.Permission.RECORD_MANAGE)
             await ensure_quota(s, grant)
+            await objects.access.load(s, actor, object_id)
             obj = await objects.get_live(s, object_id)
             try:
                 if record_id:
@@ -237,8 +242,8 @@ def object_tools(
     async def list_views(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         object_id = _id(args)
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
-            await objects.get(s, object_id)
+            actor = await actor_for(s, grant, PERMISSION)
+            await objects.access.load(s, actor, object_id)
             rows = await objects.views.list_views(s, object_id)
             return {"items": [objects.views.to_dict(v) for v in rows]}
 
@@ -249,6 +254,7 @@ def object_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
+            await objects.access.load(s, actor, object_id)
             obj = await objects.get_live(s, object_id)
             try:
                 view = await objects.views.save_view(
@@ -267,10 +273,16 @@ def object_tools(
     async def list_related_lists(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         object_id = _id(args)
         async with sessionmaker() as s:
-            await actor_for(s, grant, PERMISSION)
-            await objects.get(s, object_id)
+            actor = await actor_for(s, grant, PERMISSION)
+            await objects.access.load(s, actor, object_id)
             rows = await objects.related.list_lists(s, object_id)
-            found = await objects.related.candidates(s, object_id)
+            hidden = await objects.access.hidden_from(s, actor)
+            rows = [v for v in rows if v.child_object_id not in hidden]
+            found = [
+                c
+                for c in await objects.related.candidates(s, object_id)
+                if c["object_id"] not in hidden
+            ]
             return {
                 "items": [await objects.related.describe(s, v) for v in rows],
                 "candidates": [
@@ -286,7 +298,7 @@ def object_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
-            obj = await objects.get(s, object_id)
+            obj = await objects.access.load(s, actor, object_id)
             try:
                 item = await objects.related.save_list(
                     s, actor, obj, spec, str(list_id) if list_id else None
@@ -304,7 +316,7 @@ def object_tools(
         object_id = _id(args)
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
-            obj = await objects.get(s, object_id)
+            obj = await objects.access.load(s, actor, object_id)
             rows = await quick_actions.list_actions(s, object_id)
             return {"items": [await quick_actions.describe(s, actor, obj, a) for a in rows]}
 
@@ -315,7 +327,7 @@ def object_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
-            obj = await objects.get(s, object_id)
+            obj = await objects.access.load(s, actor, object_id)
             try:
                 item = await quick_actions.save(
                     s, actor, obj, spec, str(action_id) if action_id else None
@@ -332,7 +344,7 @@ def object_tools(
         object_id = _id(args)
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
-            obj = await objects.get(s, object_id)
+            obj = await objects.access.load(s, actor, object_id)
             rows = await quick_actions.record_triggers.list_triggers(s, object_id)
             return {
                 "items": [
@@ -347,7 +359,7 @@ def object_tools(
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, PERMISSION)
             await ensure_quota(s, grant)
-            obj = await objects.get(s, object_id)
+            obj = await objects.access.load(s, actor, object_id)
             try:
                 item = await quick_actions.record_triggers.save(
                     s, actor, obj, spec, str(trigger_id) if trigger_id else None

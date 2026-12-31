@@ -20,10 +20,10 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
-from modules.identity import Audited, Foldered, Owned, new_id
+from modules.identity import Audited, Foldered, Owned, Shared, new_id
 
 
-class ObjectDef(Audited, Owned, Foldered, Base):
+class ObjectDef(Audited, Owned, Shared, Foldered, Base):
     """Typ obiektu: nazwa, stały klucz i lista pól (``ObjectField``). Każda zmiana pól = nowa wersja."""
 
     __tablename__ = "object_defs"

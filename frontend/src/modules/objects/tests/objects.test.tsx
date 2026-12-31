@@ -61,6 +61,22 @@ describe("Obiekty", () => {
     localStorage.removeItem("abpm.advanced");
   });
 
+  it("cudzy obiekt: kafelek bez edycji i udostępniania, a w środku sam podgląd pól", async () => {
+    const user = userEvent.setup();
+    const foreign = { editable: false, visibility: "public" };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /objects": () => ({ json: { items: [{ ...KLIENT, ...foreign }], total: 1 } }),
+      "GET /objects/o1": () => ({ json: { ...DETAIL, ...foreign } }),
+    });
+    renderApp(<App />, { route: "/config/objects" });
+    await user.click(await screen.findByRole("link", { name: /^Klient/ }));
+    expect(await screen.findByText("Definicję zmienia właściciel obiektu.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Usuń obiekt" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Usuń: Klient/ })).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== "GET")).toHaveLength(0);
+  });
+
   it("kafelek obiektu ze zmianami pokazuje znacznik szkicu, a nieopublikowany osobny znacznik", async () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),

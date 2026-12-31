@@ -65,6 +65,10 @@ export interface ObjectSummary extends AuditInfo, VersionState {
   folder_id?: string | null;
   version: number;
   field_count: number;
+  owner_id?: string;
+  visibility?: "private" | "public";
+  /** definicję i udostępnienie zmienia właściciel albo administrator */
+  editable?: boolean;
 }
 interface ObjectDetail extends ObjectSummary {
   fields: ObjectField[];
@@ -79,7 +83,6 @@ export function ObjectsPage() {
     <FolderView<ObjectSummary>
       base={BASE}
       scope="objects"
-      visibility={false}
       title={t("nav.objects")}
       emptyIcon={Database}
       emptyText={t("empty.objects")}
@@ -122,6 +125,8 @@ export function ObjectsPage() {
               deleteMessage={t("obj.delete_confirm", { name: o.name })}
               onDeleted={reload}
               onError={fail}
+              readOnly={o.editable === false}
+              sharing={o.editable === false ? undefined : { visibility: o.visibility, path: `/objects/${o.id}`, onChanged: reload }}
             />
           }
           meta={[

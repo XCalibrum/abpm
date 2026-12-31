@@ -2,7 +2,7 @@
 import { Download, FileImage, FileText, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, InputField, Pagination, usePageSize } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, InputField, Pagination, usePageSize, useReadOnly } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -30,7 +30,9 @@ export function fileMeta(t: ReturnType<typeof useT>, f: KnowledgeFile): string {
  * Pliki źródła wiedzy: przeciągnij i upuść (wiele plików), lista z szukaniem i stronami, pobranie i usunięcie.
  * Podgląd, opis, wersje i podmiana są w podwidoku pliku.
  */
-export function FilesCard({ knowledgeId, canEdit = true, onChanged }: { knowledgeId: string; canEdit?: boolean; onChanged: () => void }) {
+export function FilesCard({ knowledgeId, canEdit: allowed = true, onChanged }: { knowledgeId: string; canEdit?: boolean; onChanged: () => void }) {
+  const readOnly = useReadOnly();
+  const canEdit = allowed && !readOnly;
   const t = useT();
   const base = `/knowledge/${knowledgeId}/files`;
   const input = useRef<HTMLInputElement>(null);

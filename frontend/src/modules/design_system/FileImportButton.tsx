@@ -2,10 +2,13 @@
 import { Upload } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
+import { useReadOnly } from "./readOnly";
 
 /** Przycisk wyboru pliku JSON: wczytuje go w przeglądarce i oddaje sparsowaną zawartość (błędny plik → `onError`). */
 export function FileImportButton({ children, onLoad, onError, className }: { children: ReactNode; onLoad: (data: Record<string, unknown>) => void; onError: (message: string) => void; className?: string }) {
   const input = useRef<HTMLInputElement>(null);
+  const readOnly = useReadOnly();
+  if (readOnly) return null;
   return (
     <>
       <button type="button" onClick={() => input.current?.click()} className={cn("inline-flex items-center justify-center gap-2 rounded-md border border-border bg-raised px-3 py-1.5 text-sm font-medium hover:border-accent/60", className)}>

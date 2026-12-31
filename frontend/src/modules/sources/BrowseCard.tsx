@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronDown, ChevronRight, FileText, Folder, Library, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, Card, ProgressIndicator, Switch, TextArea, useReadOnly } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { BrowseNode, IndexOverview, SourceItem } from "./sourcesApi";
@@ -18,8 +18,11 @@ const wholeDirectory = (kind: string, items: SourceItem[]) => kind === "dir" && 
 /** Drzewo źródła: rozwijanie poziomów i wybór elementów do listy pozycji. */
 export function BrowseCard(props: { base: string; kind: string; hierarchical: boolean; mcp: boolean; items: SourceItem[]; onChanged: (next?: IndexOverview) => void; reload: () => Promise<void> }) {
   const t = useT();
+  const readOnly = useReadOnly();
   const picked = props.items.filter((i) => !i.implicit).length;
   const summary = picked ? t("src.browse.selected", { count: picked }) : wholeDirectory(props.kind, props.items) ? t("src.browse.whole") : undefined;
+  // drzewo służy tylko do dodawania pozycji, przy samym podglądzie go nie ma
+  if (readOnly) return null;
   return (
     <Card title={t("src.browse")} initialCollapsed summary={summary}>
       <Tree {...props} />

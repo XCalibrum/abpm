@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { LocalizedText } from "@/shared/LocalizedText";
-import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, LinkButton, Page as PageLayout, Segmented, Switch, TextField, IconField, TileIcon } from "@/modules/design_system";
+import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, LinkButton, Page as PageLayout, Segmented, Switch, TextField, IconField, TileIcon, Editing } from "@/modules/design_system";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -160,13 +160,13 @@ export function ServiceDetailPage() {
       actions={
         <>
           <ExportLink kind="service" id={svc.id} name={svc.name} />
-          <Button variant="ghost" aria-label={t("svc.delete")} onClick={() => setDeleting(true)}>
+          <Editing><Button variant="ghost" aria-label={t("svc.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />
-          </Button>
-          <Button variant="primary" onClick={() => void runTest()} busy={testing}>
+          </Button></Editing>
+          <Editing><Button variant="primary" onClick={() => void runTest()} busy={testing}>
             <RefreshCw size={14} aria-hidden />
             {t("svc.test_environment", { environment: t(`svc.environment.${mode}`) })}
-          </Button>
+          </Button></Editing>
         </>
       }
     >
@@ -235,10 +235,10 @@ export function ServiceDetailPage() {
                   />
                   {config.base_url && (
                     <div className="flex flex-wrap items-center gap-3">
-                      <Button onClick={() => void check(environmentName)} busy={checks[environmentName] === "busy"}>
+                      <Editing><Button onClick={() => void check(environmentName)} busy={checks[environmentName] === "busy"}>
                         <RefreshCw size={14} aria-hidden />
                         {t("svc.environment.check", { environment: label })}
-                      </Button>
+                      </Button></Editing>
                       <CheckResult result={checks[environmentName]} testId={`test-result-${environmentName}`} />
                     </div>
                   )}
@@ -260,10 +260,10 @@ export function ServiceDetailPage() {
           collapseKey="service.operations"
           flush
           actions={
-            <LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/new`}>
+            <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/new`}>
               <Plus size={14} aria-hidden />
               {t(isBroker(svc) ? "svc.broker.operation_add" : "svc.operation.add")}
-            </LinkButton>
+            </LinkButton></Editing>
           }
         >
           <ul className="divide-y divide-border">
@@ -286,15 +286,15 @@ export function ServiceDetailPage() {
                   </span>
                 )}
                 {op.read_only && <span className="rounded bg-success/10 px-1.5 py-0.5 text-[10px] text-success">{t("svc.read_only")}</span>}
-                <LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}/edit`} aria-label={t("svc.operation.edit", { name: op.title })}>
+                <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}/edit`} aria-label={t("svc.operation.edit", { name: op.title })}>
                   <Pencil size={14} aria-hidden />
-                </LinkButton>
+                </LinkButton></Editing>
                 <AdvancedOnly inline>
-                  <LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}`} aria-label={t("svc.try", { name: op.title })}>
+                  <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}`} aria-label={t("svc.try", { name: op.title })}>
                     <Play size={14} aria-hidden />
-                  </LinkButton>
+                  </LinkButton></Editing>
                 </AdvancedOnly>
-                <Switch checked={op.enabled} onChange={(on) => void patch({ operations: { [op.name]: { enabled: on } } })} label={t("svc.op_toggle", { name: op.title })} className="[&>label]:sr-only" />
+                <Editing><Switch checked={op.enabled} onChange={(on) => void patch({ operations: { [op.name]: { enabled: on } } })} label={t("svc.op_toggle", { name: op.title })} className="[&>label]:sr-only" /></Editing>
               </li>
             ))}
           </ul>

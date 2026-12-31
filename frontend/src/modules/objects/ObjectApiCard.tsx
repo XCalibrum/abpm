@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Plug, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Card, LinkButton, ProgressIndicator, RelatedList, Switch } from "@/modules/design_system";
+import { Alert, Card, LinkButton, ProgressIndicator, RelatedList, Switch, Editing } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -79,10 +79,10 @@ export function ObjectApiCard({ objectId, objectKey, enabled, published }: { obj
           collapseKey="object.api.clients"
           empty={t("obj.api.no_clients")}
           actions={
-            <LinkButton to="/settings?tab=system&api_client=new" variant="ghost">
+            <Editing><LinkButton to="/settings?tab=system&api_client=new" variant="ghost">
               <Plus size={14} aria-hidden />
               {t("obj.api.manage")}
-            </LinkButton>
+            </LinkButton></Editing>
           }
           items={clients.map((c) => ({ id: c.id, name: c.name, to: `/settings?tab=system&api_client=${c.id}`, onRemove: () => void detach(c.id), removeLabel: t("obj.api.detach", { name: c.name }) }))}
         />

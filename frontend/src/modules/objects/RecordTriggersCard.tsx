@@ -3,7 +3,7 @@
 import { AlertTriangle, Pencil, Plus, Trash2, Workflow } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card, ConfirmDialog, LinkButton, Switch } from "@/modules/design_system";
+import { Alert, Card, ConfirmDialog, LinkButton, Switch, Editing, useReadOnly } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { triggerBody, type RecordTrigger } from "./recordTriggers";
@@ -13,6 +13,7 @@ const ICON_BTN = "grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted
 /** Wyzwalacze zapisują się od razu (poza szkicem pól), dlatego karta jest tylko przy zapisanym obiekcie. */
 export function RecordTriggersCard({ objectId }: { objectId: string }) {
   const t = useT();
+  const readOnly = useReadOnly();
   const [items, setItems] = useState<RecordTrigger[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<RecordTrigger | null>(null);
@@ -52,10 +53,10 @@ export function RecordTriggersCard({ objectId }: { objectId: string }) {
       info={t("rtrigger.hint")}
       collapseKey="object.record_triggers"
       actions={
-        <LinkButton to={`${base}/new`} variant="ghost">
+        <Editing><LinkButton to={`${base}/new`} variant="ghost">
           <Plus size={14} aria-hidden />
           {t("rtrigger.add")}
-        </LinkButton>
+        </LinkButton></Editing>
       }
     >
       {error && <Alert>{error}</Alert>}
@@ -65,7 +66,7 @@ export function RecordTriggersCard({ objectId }: { objectId: string }) {
         <ul className="space-y-1.5">
           {items.map((r) => (
             <li key={r.id} className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm">
-              <Switch checked={r.enabled} ariaLabel={`${t("rtrigger.enabled")}: ${r.label}`} onChange={(on) => void toggle(r, on)} />
+              <Switch disabled={readOnly} checked={r.enabled} ariaLabel={`${t("rtrigger.enabled")}: ${r.label}`} onChange={(on) => void toggle(r, on)} />
               <Link to={`${base}/${r.id}`} className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{r.label}</span>
                 {r.problems.length ? (
@@ -79,12 +80,12 @@ export function RecordTriggersCard({ objectId }: { objectId: string }) {
                   </span>
                 )}
               </Link>
-              <Link to={`${base}/${r.id}`} aria-label={`${t("rtrigger.edit")}: ${r.label}`} title={t("rtrigger.edit")} className={ICON_BTN}>
+              <Editing><Link to={`${base}/${r.id}`} aria-label={`${t("rtrigger.edit")}: ${r.label}`} title={t("rtrigger.edit")} className={ICON_BTN}>
                 <Pencil size={14} aria-hidden />
-              </Link>
-              <button type="button" aria-label={`${t("rtrigger.delete")}: ${r.label}`} title={t("rtrigger.delete")} onClick={() => setDeleting(r)} className={`${ICON_BTN} hover:text-danger`}>
+              </Link></Editing>
+              <Editing><button type="button" aria-label={`${t("rtrigger.delete")}: ${r.label}`} title={t("rtrigger.delete")} onClick={() => setDeleting(r)} className={`${ICON_BTN} hover:text-danger`}>
                 <Trash2 size={14} aria-hidden />
-              </button>
+              </button></Editing>
             </li>
           ))}
         </ul>

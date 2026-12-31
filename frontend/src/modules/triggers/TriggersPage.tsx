@@ -4,7 +4,7 @@ import type { AuditInfo } from "@/modules/design_system";
 import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Users, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems, MultiSegmented } from "@/modules/design_system";
+import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems, MultiSegmented, Editing } from "@/modules/design_system";
 import { splitValues } from "@/shared/filterValues";
 import { AddonSlot, useAddons, type TriggerDraft } from "@/modules/addons";
 import { addonIcon } from "@/modules/shell";
@@ -119,10 +119,10 @@ function ListenerPanel({ serviceId, onChange }: { serviceId: string; onChange: (
           <StateBadge state={status.state} />
         </span>
         {status.since && <span className="text-xs text-muted">{t("trigger.state.since", { time: formatTime(status.since) })}</span>}
-        <Button className="ml-auto" variant={running ? "ghost" : "primary"} onClick={() => void toggle()} disabled={busy}>
+        <Editing><Button className="ml-auto" variant={running ? "ghost" : "primary"} onClick={() => void toggle()} disabled={busy}>
           {running ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />}
           {t(running ? "trigger.stop" : "trigger.start")}
-        </Button>
+        </Button></Editing>
       </div>
       {status.error && <p className={`break-words text-xs ${STATE_TEXT[status.state]}`}>{status.error}</p>}
       {error && <Alert>{error}</Alert>}
@@ -580,9 +580,9 @@ export function TriggerFormPage() {
                 <ListOrdered size={14} aria-hidden />
                 {t(scheduled(kind) ? "trigger.schedule.log" : "trigger.events")}
               </LinkButton>
-              <Button variant="ghost" aria-label={t("trigger.delete")} onClick={() => setDeleting(true)}>
+              <Editing><Button variant="ghost" aria-label={t("trigger.delete")} onClick={() => setDeleting(true)}>
                 <Trash2 size={14} aria-hidden />
-              </Button>
+              </Button></Editing>
             </>
           ) : undefined
         }
@@ -793,9 +793,9 @@ function OAuthClients({ serviceId, base }: { serviceId: string; base: string }) 
                 <span className="block truncate font-mono text-xs text-muted">{c.client_id}</span>
               </span>
               <span className="shrink-0 text-xs text-muted">{c.last_used_at ? formatTime(c.last_used_at) : t("trigger.clients.unused")}</span>
-              <Button variant="ghost" aria-label={t("trigger.clients.delete", { name: c.name })} onClick={() => setRemoving(c)}>
+              <Editing><Button variant="ghost" aria-label={t("trigger.clients.delete", { name: c.name })} onClick={() => setRemoving(c)}>
                 <Trash2 size={14} aria-hidden />
-              </Button>
+              </Button></Editing>
             </li>
           ))}
         </ul>
@@ -804,9 +804,9 @@ function OAuthClients({ serviceId, base }: { serviceId: string; base: string }) 
         <div className="min-w-0 flex-1">
           <InputField label={t("trigger.clients.name")} value={name} onChange={setName} />
         </div>
-        <Button onClick={() => void add()} disabled={!name.trim()}>
+        <Editing><Button onClick={() => void add()} disabled={!name.trim()}>
           {t("trigger.clients.add")}
-        </Button>
+        </Button></Editing>
       </div>
       <p className="text-xs text-muted">{t("trigger.clients.usage", { url: tokenUrl })}</p>
       <ConfirmDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)} title={t("trigger.clients.delete_title")} message={t("trigger.clients.delete_confirm", { name: removing?.name ?? "" })} confirmLabel={t("common.delete")} onConfirm={remove} />
@@ -897,9 +897,9 @@ function WebhookToken({ serviceId, oauth, soap, wsdl, form = false, channels, ex
   // nowy adres unieważnia stary u nadawców, więc ikona pyta przed wykonaniem
   const renew = (
     <span className="flex shrink-0 items-center gap-1">
-      <Button variant="ghost" aria-label={t("trigger.rotate")} title={t("trigger.rotate")} onClick={() => setConfirming(true)}>
+      <Editing><Button variant="ghost" aria-label={t("trigger.rotate")} title={t("trigger.rotate")} onClick={() => setConfirming(true)}>
         <RefreshCw size={14} aria-hidden />
-      </Button>
+      </Button></Editing>
       <InfoTip text={t("trigger.rotate_hint")} label={`${t("info.more")}: ${t("trigger.rotate")}`} />
     </span>
   );

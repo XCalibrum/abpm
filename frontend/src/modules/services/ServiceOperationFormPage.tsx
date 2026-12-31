@@ -3,7 +3,7 @@ import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ChoiceField, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceField, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea, Editing } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
@@ -288,9 +288,9 @@ export function ServiceOperationFormPage() {
       errors={errors}
       extraActions={
         editing && (
-          <Button variant="ghost" aria-label={t("svc.operation.delete")} onClick={() => setDeleting(true)}>
+          <Editing><Button variant="ghost" aria-label={t("svc.operation.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />
-          </Button>
+          </Button></Editing>
         )
       }
     >

@@ -11,6 +11,7 @@ import { EmptyState } from "./EmptyState";
 import { FormPage } from "./FormPage";
 import { Alert, Page } from "./Page";
 import { TextArea } from "./TextArea";
+import { useReadOnly } from "./readOnly";
 
 /** Stan szkicu elementu z wersjami (obiekt, strona): dane z API `published_version` i `has_unpublished_changes`. */
 export interface VersionState {
@@ -38,6 +39,7 @@ export function VersionStatus({ state }: { state: VersionState }) {
 export function VersionActions({ apiBase, uiBase, state, onChanged }: { apiBase: string; uiBase: string; state: VersionState; onChanged: (next: unknown) => void }) {
   const t = useT();
   const [discarding, setDiscarding] = useState(false);
+  const readOnly = useReadOnly();
   const [error, setError] = useState<string | null>(null);
   const published = state.published_version !== null;
   const discard = async () => {
@@ -54,12 +56,12 @@ export function VersionActions({ apiBase, uiBase, state, onChanged }: { apiBase:
       <LinkButton to={`${uiBase}/history`} variant="ghost" aria-label={t("version.history")} title={t("version.history")}>
         <History size={14} aria-hidden />
       </LinkButton>
-      {published && state.has_unpublished_changes && (
+      {!readOnly && published && state.has_unpublished_changes && (
         <Button variant="ghost" aria-label={t("version.discard")} title={t("version.discard")} onClick={() => setDiscarding(true)}>
           <Undo2 size={14} aria-hidden />
         </Button>
       )}
-      {(!published || state.has_unpublished_changes) && (
+      {!readOnly && (!published || state.has_unpublished_changes) && (
         <LinkButton to={`${uiBase}/publish`}>
           <Rocket size={14} aria-hidden />
           {t("version.publish")}

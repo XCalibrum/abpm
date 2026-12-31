@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, LayoutTemplate, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card, ConfirmDialog, describeFilter, LinkButton } from "@/modules/design_system";
+import { Alert, Card, ConfirmDialog, describeFilter, LinkButton, Editing, useReadOnly } from "@/modules/design_system";
 import { humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { useFilterValues } from "./filterValues";
@@ -17,6 +17,7 @@ const NONE: ObjectField[] = [];
 /** Zapisuje się od razu (poza szkicem pól), dlatego karta jest tylko przy zapisanym obiekcie. */
 export function RecordLayoutsCard({ objectId }: { objectId: string }) {
   const t = useT();
+  const readOnly = useReadOnly();
   const { object, error, setError, load } = useLayoutOwner(objectId);
   const [deleting, setDeleting] = useState<RecordLayout | null>(null);
   useLiveLayouts(objectId, load);
@@ -49,10 +50,10 @@ export function RecordLayoutsCard({ objectId }: { objectId: string }) {
       info={t("obj.layouts.hint")}
       collapseKey="object.layouts"
       actions={
-        <LinkButton to={`${base}/_new`} variant="ghost">
+        <Editing><LinkButton to={`${base}/_new`} variant="ghost">
           <Plus size={14} aria-hidden />
           {t("obj.layout.add")}
-        </LinkButton>
+        </LinkButton></Editing>
       }
     >
       {error && <Alert>{error}</Alert>}
@@ -69,7 +70,7 @@ export function RecordLayoutsCard({ objectId }: { objectId: string }) {
                 </span>
                 <span className="block break-words text-xs text-muted">{summary(l) || t("obj.layout.when_none")}</span>
               </Link>
-              {layouts.length > 1 && (
+              {!readOnly && layouts.length > 1 && (
                 <>
                   <button type="button" aria-label={t("obj.layout.up", { name: l.name })} title={t("obj.layout.up", { name: l.name })} disabled={i === 0} onClick={() => move(i, -1)} className={ICON_BTN}>
                     <ArrowUp size={14} aria-hidden />
@@ -79,12 +80,12 @@ export function RecordLayoutsCard({ objectId }: { objectId: string }) {
                   </button>
                 </>
               )}
-              <Link to={`${base}/${l.key}`} aria-label={t("obj.layout.edit", { name: l.name })} title={t("obj.layout.edit", { name: l.name })} className={ICON_BTN}>
+              <Editing><Link to={`${base}/${l.key}`} aria-label={t("obj.layout.edit", { name: l.name })} title={t("obj.layout.edit", { name: l.name })} className={ICON_BTN}>
                 <Pencil size={14} aria-hidden />
-              </Link>
-              <button type="button" aria-label={t("obj.layout.remove", { name: l.name })} title={t("obj.layout.remove", { name: l.name })} onClick={() => setDeleting(l)} className={`${ICON_BTN} hover:text-danger`}>
+              </Link></Editing>
+              <Editing><button type="button" aria-label={t("obj.layout.remove", { name: l.name })} title={t("obj.layout.remove", { name: l.name })} onClick={() => setDeleting(l)} className={`${ICON_BTN} hover:text-danger`}>
                 <Trash2 size={14} aria-hidden />
-              </button>
+              </button></Editing>
             </li>
           ))}
         </ul>

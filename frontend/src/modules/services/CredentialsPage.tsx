@@ -4,7 +4,7 @@ import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, IconField, InputField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, IconField, InputField, RelatedList, Tile, TileActions, TileIcon, Editing, useReadOnly } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
@@ -69,6 +69,7 @@ export function CredentialsPage() {
 
 /** Dodanie (`/new`) albo zmiana poświadczenia — podwidok z breadcrumbem. */
 export function CredentialFormPage() {
+  const readOnly = useReadOnly();
   const t = useT();
   const { credentialId } = useParams();
   const navigate = useNavigate();
@@ -241,9 +242,9 @@ export function CredentialFormPage() {
         original && (
           <>
             <ExportLink kind="credential" id={original.id} name={original.name} />
-            <Button variant="ghost" aria-label={t("cred.delete", { name: original.name })} onClick={() => setDeleting(true)}>
+            <Editing><Button variant="ghost" aria-label={t("cred.delete", { name: original.name })} onClick={() => setDeleting(true)}>
               <Trash2 size={14} aria-hidden />
-            </Button>
+            </Button></Editing>
           </>
         )
       }
@@ -262,14 +263,14 @@ export function CredentialFormPage() {
           <Card title={t("cred.section.config")} collapseKey="credential.sections.config">
             <div className="space-y-3">
               <CredentialForm showName={false} draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} onManualChange={setManual} needsLogin={needsLogin} />
-              {editing && configChanged() && (
+              {!readOnly && editing && configChanged() && (
                 <div>
                   <Button variant="primary" busy={busy} onClick={() => void submit()}>
                     {browser && needsLogin ? t("cred.oauth.connect") : newClient ? t("cred.oauth.save_reconnect") : t("cred.change")}
                   </Button>
                 </div>
               )}
-              {original?.kind === "oauth2_browser" && original.has_secret && !newClient && (
+              {!readOnly && original?.kind === "oauth2_browser" && original.has_secret && !newClient && (
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
                   {original.connected !== false && (

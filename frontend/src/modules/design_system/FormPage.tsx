@@ -8,6 +8,7 @@ import { Card } from "./Card";
 import type { CommentTarget } from "./Comments";
 import { FormErrorSummary } from "./FormErrorSummary";
 import { Page } from "./Page";
+import { useReadOnly } from "./readOnly";
 import type { Crumb } from "./PageHeader";
 
 export interface FormPageProps {
@@ -52,13 +53,23 @@ export interface FormPageProps {
 export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, autoSave, auto: ownAuto, busy, errors = [], extraActions, aside, below, audit, comments, cardTitle, collapseKey, sections, children }: FormPageProps) {
   const t = useT();
   const formId = useId();
-  const inner = useAutoSave(autoSave ?? null, onSubmit);
+  const readOnly = useReadOnly();
+  const inner = useAutoSave(readOnly ? null : (autoSave ?? null), onSubmit);
   const automatic = autoSave !== undefined || !!ownAuto;
   const auto = ownAuto ?? inner;
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     void (automatic ? auto.flush() : onSubmit());
   };
+  // bez uprawnienia do zmiany pola są zablokowane, żeby nie wpisywać czegoś, co się nie zapisze
+  const fields = readOnly ? (
+    <fieldset disabled className="min-w-0 space-y-4">
+      {children}
+    </fieldset>
+  ) : (
+    children
+  );
   return (
     <Page
       title={title}
@@ -66,9 +77,10 @@ export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, autoS
       comments={comments}
       actions={
         <>
-          {automatic && <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />}
+          {readOnly && <span className="text-xs text-muted">{t("common.view_only")}</span>}
+          {!readOnly && automatic && <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />}
           {extraActions}
-          {!automatic && (
+          {!readOnly && !automatic && (
             <>
               <LinkButton to={cancelTo} replace variant="ghost">
                 {t("common.cancel")}
@@ -85,12 +97,12 @@ export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, autoS
       <div className={aside ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
         {sections ? (
           <form id={formId} onSubmit={submit} noValidate className="min-w-0 space-y-4">
-            {children}
+            {fields}
           </form>
         ) : (
           <Card title={cardTitle} collapseKey={collapseKey}>
             <form id={formId} onSubmit={submit} noValidate className="space-y-4">
-              {children}
+              {fields}
             </form>
           </Card>
         )}

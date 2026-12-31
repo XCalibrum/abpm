@@ -2,7 +2,7 @@
 import { ExternalLink, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, InputField, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, InputField, ProgressIndicator, Switch, TextArea, Editing, useReadOnly } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -92,6 +92,7 @@ function ItemsCard({ base, kind, mcp, overview, onChanged, reload, onError }: {
   onError: (message: string) => void;
 }) {
   const t = useT();
+  const readOnly = useReadOnly();
   const [links, setLinks] = useState("");
   const [children, setChildren] = useState(false);
   /** klucz trwającej operacji: id pozycji, „all” albo „add” */
@@ -163,15 +164,15 @@ function ItemsCard({ base, kind, mcp, overview, onChanged, reload, onError }: {
       ].filter(Boolean).join(" · ")}
       actions={
         <>
-          {chosen.length > 0 && (
+          {!readOnly && chosen.length > 0 && (
             <Button busy={busy === "picked"} disabled={!!busy} onClick={() => void checkPicked()}>
               {t("src.check_selected", { count: chosen.length })}
             </Button>
           )}
-          <Button busy={busy === "all"} disabled={!!busy || overview.items.length === 0} onClick={() => void check("all", overview.items)}>
+          <Editing><Button busy={busy === "all"} disabled={!!busy || overview.items.length === 0} onClick={() => void check("all", overview.items)}>
             <RefreshCw size={14} aria-hidden />
             {t("src.check_all")}
-          </Button>
+          </Button></Editing>
         </>
       }
     >
@@ -236,10 +237,10 @@ function ItemsCard({ base, kind, mcp, overview, onChanged, reload, onError }: {
                     </p>
                     {item.error && <p className="break-words text-xs text-danger">{item.error}</p>}
                   </div>
-                  <Button variant="ghost" aria-label={t("src.check_one", { name })} busy={busy === item.id} disabled={!!busy} onClick={() => void check(item.id, [item])}>
+                  <Editing><Button variant="ghost" aria-label={t("src.check_one", { name })} busy={busy === item.id} disabled={!!busy} onClick={() => void check(item.id, [item])}>
                     <RefreshCw size={14} aria-hidden />
-                  </Button>
-                  {!item.implicit && (
+                  </Button></Editing>
+                  {!readOnly && !item.implicit && (
                     <Button variant="ghost" aria-label={t("src.remove_one", { name })} disabled={!!busy} onClick={() => setRemoving(item)}>
                       <Trash2 size={14} aria-hidden />
                     </Button>
@@ -249,7 +250,7 @@ function ItemsCard({ base, kind, mcp, overview, onChanged, reload, onError }: {
             })}
           </ul>
         )}
-        {pasting && (
+        {!readOnly && pasting && (
           <div className="space-y-2">
             <TextArea label={t("src.links.add_label")} rows={3} mono value={links} onChange={setLinks} />
             <div className="flex flex-wrap items-center justify-between gap-2">

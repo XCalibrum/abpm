@@ -3,7 +3,7 @@ import type { AuditInfo } from "@/modules/design_system";
 import { Download, Globe, KeyRound, Plug, Puzzle, RefreshCw, Terminal, Trash2, Upload, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, Segmented, TextArea, Tile, TileActions, TileIcon, type TileDnd, IconField, Page } from "@/modules/design_system";
+import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, Segmented, TextArea, Tile, TileActions, TileIcon, type TileDnd, IconField, Page, Editing } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as Paged } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -227,9 +227,9 @@ export function McpServerFormPage() {
         crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }]}
         actions={
           <>
-            <Button variant="ghost" aria-label={t("mcp.delete", { name: loaded.name })} onClick={() => setDeleting(true)}>
+            <Editing><Button variant="ghost" aria-label={t("mcp.delete", { name: loaded.name })} onClick={() => setDeleting(true)}>
               <Trash2 size={14} aria-hidden />
-            </Button>
+            </Button></Editing>
             <LinkButton to={`/addons/${loaded.command}/${loaded.args[0] ?? ""}`} variant="primary">
               <Puzzle size={14} aria-hidden />
               {t("mcp.open_in_addon")}
@@ -268,9 +268,9 @@ export function McpServerFormPage() {
         ) : loaded && (
           <>
             <ExportLink kind="mcp" id={loaded.id} name={loaded.name} />
-            <Button variant="ghost" aria-label={t("mcp.delete", { name: loaded.name })} onClick={() => setDeleting(true)}>
+            <Editing><Button variant="ghost" aria-label={t("mcp.delete", { name: loaded.name })} onClick={() => setDeleting(true)}>
               <Trash2 size={14} aria-hidden />
-            </Button>
+            </Button></Editing>
           </>
         )
       }
@@ -355,9 +355,9 @@ function ServerTile({ server, dnd, reload, fail }: { server: McpServerItem; dnd:
           onDeleted={reload}
           onError={fail}
           extra={
-            <Button variant="ghost" busy={busy} aria-label={t("mcp.refresh", { name: server.name })} className="h-7 w-7 p-0" onClick={() => void refresh()}>
+            <Editing><Button variant="ghost" busy={busy} aria-label={t("mcp.refresh", { name: server.name })} className="h-7 w-7 p-0" onClick={() => void refresh()}>
               <RefreshCw size={14} aria-hidden className={busy ? "animate-spin" : undefined} />
-            </Button>
+            </Button></Editing>
           }
         />
       }

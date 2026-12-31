@@ -8,6 +8,7 @@ import { InfoTip } from "./InfoTip";
 import { Modal } from "./Modal";
 import { Alert } from "./Page";
 import { Segmented } from "./Segmented";
+import { useReadOnly } from "./readOnly";
 
 /** Rodzaje zasobów obsługiwane przez `/api/sharing/{rodzaj}/{id}`. */
 export type ShareKind = "agent" | "skill" | "knowledge" | "process" | "service" | "mcp" | "trigger" | "credential" | "form_template" | "guide" | "library_file" | "object" | "folder" | `x.${string}`;
@@ -337,7 +338,9 @@ export function ShareDialog({ kind, id, open, onOpenChange, onChanged }: { kind:
 export function ShareButton({ kind, id, name, visibility, onChanged }: { kind: ShareKind; id: string; name: string; visibility?: "private" | "public"; onChanged: () => void | Promise<void> }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const readOnly = useReadOnly();
   const label = `${t("access.open")}: ${name}`;
+  if (readOnly) return null;
   return (
     <>
       <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label} title={t(visibility === "public" ? "visibility.public" : "visibility.private")} onClick={() => setOpen(true)}>

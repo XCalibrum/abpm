@@ -2,12 +2,13 @@
 import { ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { ReadOnlyProvider } from "@/modules/design_system";
 import { GuideColumn } from "@/modules/guides";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useMediaQuery } from "@/shared/useMediaQuery";
-import { useAccess } from "./access";
+import { useAccess, writeRequiredFor } from "./access";
 import { Logo, LogoMark } from "./Logo";
 import { NAV_GROUPS, withAddons } from "./nav";
 import { NavItems } from "./NavItems";
@@ -180,7 +181,7 @@ export function AppShell() {
           </nav>
         )}
         <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
-          {canOpen(pathname) ? <Outlet /> : <NoAccess />}
+          <ReadOnlyProvider value={!allows(writeRequiredFor(pathname))}>{canOpen(pathname) ? <Outlet /> : <NoAccess />}</ReadOnlyProvider>
         </main>
         <GuideColumn />
       </div>

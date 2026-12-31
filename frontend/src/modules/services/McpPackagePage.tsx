@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Card, ConfirmDialog, FormPage, InputField, Switch } from "@/modules/design_system";
+import { Alert, Card, ConfirmDialog, FormPage, InputField, Switch, Editing } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { CATALOG_BASE, PackageMark, type PackageItem } from "./McpCatalogPage";
@@ -111,9 +111,9 @@ export function McpPackagePage() {
       submitLabel={t("mcpcat.install")}
       extraActions={
         pkg.installed.length > 0 ? (
-          <button type="button" onClick={() => setRemoving(true)} className="rounded-md px-3 py-1.5 text-sm text-danger hover:bg-raised">
+          <Editing><button type="button" onClick={() => setRemoving(true)} className="rounded-md px-3 py-1.5 text-sm text-danger hover:bg-raised">
             {t("mcpcat.uninstall")}
-          </button>
+          </button></Editing>
         ) : undefined
       }
     >

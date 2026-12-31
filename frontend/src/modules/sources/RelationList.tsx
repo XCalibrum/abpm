@@ -2,13 +2,14 @@
 import { ExternalLink, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, InputField, PAGE_SIZES, Pagination, ProgressIndicator, TileActions, usePageSize } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, InputField, PAGE_SIZES, Pagination, ProgressIndicator, TileActions, usePageSize, ReadOnlyProvider } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
 import { isElement, relationPath, relationRoute, type Relation } from "./relationsApi";
 import { safeUrl, when } from "./sourcesApi";
 import { useFilterState } from "@/shared/filterState";
+import { useCurrentUser } from "@/modules/shell/CurrentUser";
 
 /** Rodzaj i nazwa powiązania z odnośnikiem: do elementu XBPM albo na zewnątrz. */
 export function RelationName({ item, name = item.title || item.element?.title || item.value }: { item: Relation; name?: string }) {
@@ -38,7 +39,16 @@ export function RelationName({ item, name = item.title || item.element?.title ||
  * Lista powiązań z szukaniem i stronami. `path` to adres API, który oddaje `{items, total}`;
  * `global` pokazuje przy wpisie, z którego źródła pochodzi.
  */
-export function RelationList({ path, global, onTotal }: { path: string; global?: boolean; onTotal?: (total: number) => void }) {
+export function RelationList(props: Parameters<typeof Relations>[0]) {
+  const { can } = useCurrentUser();
+  return (
+    <ReadOnlyProvider value={!can("agent.run")}>
+      <Relations {...props} />
+    </ReadOnlyProvider>
+  );
+}
+
+function Relations({ path, global, onTotal }: { path: string; global?: boolean; onTotal?: (total: number) => void }) {
   const t = useT();
   const [q, setQ] = useFilterState("relations.query", "");
   const [page, setPage] = useState(1);

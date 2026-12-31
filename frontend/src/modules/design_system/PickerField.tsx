@@ -9,6 +9,7 @@ import { useFolders, folderPath, type FolderItem } from "./folders";
 import { Modal } from "./Modal";
 import { ChoiceList } from "./ChoiceList";
 import { ToggleList } from "./ToggleList";
+import { useReadOnly } from "./readOnly";
 
 /** Jak lista zasobów (`GET path?folder_id&q&ids&limit&offset` → `{items,total}`) wygląda w wyborze. `path` może mieć własne parametry po `?`. */
 export interface PickerSource<T> {
@@ -241,6 +242,7 @@ export function PickerField<T>({
   const missing = value.filter((id) => !names.current.has(id)).join(",");
   usePage(source, { ids: missing, limit: 200 }, !many || !missing, remember);
   const [open, setOpen] = useState(false);
+  const readOnly = useReadOnly();
   const selected = useMemo(() => new Set(value), [value]);
   const toggle = (id: string, on: boolean) => onChange(on ? [...value.filter((x) => x !== id), id] : value.filter((x) => x !== id));
   const render = toggleRows(source, selected, locked, toggle);
@@ -254,10 +256,12 @@ export function PickerField<T>({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted">{t("picker.chosen", { count: chosen.length })}</span>
-        <Button onClick={() => setOpen(true)}>
-          <Plus size={14} aria-hidden />
-          {addLabel}
-        </Button>
+        {!readOnly && (
+          <Button onClick={() => setOpen(true)}>
+            <Plus size={14} aria-hidden />
+            {addLabel}
+          </Button>
+        )}
       </div>
       {chosen.length > 0 && (
         <ul aria-label={label} className="divide-y divide-border">
@@ -274,7 +278,7 @@ export function PickerField<T>({
                 )}
                 {id in locked ? (
                   locked[id]
-                ) : (
+                ) : readOnly ? null : (
                   <button type="button" aria-label={t("picker.remove", { name: names.current.get(id) ?? id })} onClick={() => toggle(id, false)} className="grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-raised hover:text-text">
                     <X size={14} aria-hidden />
                   </button>

@@ -7,6 +7,7 @@ import { Button, LinkButton } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { MainActionContext } from "./mainAction";
 import { ShareButton, shareKindOf } from "./ShareDialog";
+import { useReadOnly } from "./readOnly";
 
 export interface TileActionsProps {
   /** podwidok edycji elementu, tam prowadzi ołówek */
@@ -35,7 +36,8 @@ export interface TileActionsProps {
  * Gdy edycja jest główną akcją kafelka (przycisk „Edytuj” na dole), ołówka u góry nie ma.
  * Jedna kolejność i jeden wygląd na wszystkich listach, żeby element dało się otworzyć albo usunąć bez zgadywania.
  */
-export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessage, onDeleted, onError, sharing, extra, readOnly }: TileActionsProps) {
+export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessage, onDeleted, onError, sharing, extra, readOnly: viewOnly }: TileActionsProps) {
+  const readOnly = useReadOnly() || viewOnly;
   const t = useT();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);

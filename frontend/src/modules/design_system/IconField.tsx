@@ -8,6 +8,7 @@ import { Button } from "./Button";
 import { DEFAULT_CROP, setIconVersion, useElementIcon, type IconCrop, type IconOwner } from "./elementIcons";
 import { loadImage, renderIcon, type LoadedImage } from "./iconCrop";
 import { ImageCropper } from "./ImageCropper";
+import { useReadOnly } from "./readOnly";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 
@@ -40,6 +41,7 @@ export function IconField({ owner, fallback, label = t("icon.label"), className 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const readOnly = useReadOnly();
 
   // zwolnienie adresu podglądu po zamknięciu edytora
   useEffect(() => {
@@ -128,6 +130,8 @@ export function IconField({ owner, fallback, label = t("icon.label"), className 
     e.preventDefault();
     void open(file);
   };
+
+  if (readOnly) return <div className={className}>{url ? <img src={url} alt="" className="h-[4.5rem] w-[4.5rem] rounded-xl bg-accent/10 object-cover" /> : fallback}</div>;
 
   return (
     <div

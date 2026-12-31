@@ -18,6 +18,7 @@ import { FormPage } from "./FormPage";
 import { InputField } from "./InputField";
 import { Alert, Page } from "./Page";
 import { Segmented } from "./Segmented";
+import { useReadOnly } from "./readOnly";
 import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
 import { PAGE_SIZES, letterCounts, matchesLetter, pageCount, pageSlice, shownColumns, useListColumns, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
@@ -100,6 +101,8 @@ export interface FolderViewProps<T> {
   newItem: { to: string; label: string };
   /** tylko oglądanie: bez dodawania, importu, edycji i usuwania folderów */
   readOnly?: boolean;
+  /** akcje do samego oglądania, widoczne także bez uprawnienia do zmiany */
+  viewActions?: ReactNode;
   /** rodzaj elementu z eksportem i importem: na liście pojawia się „Importuj” */
   transfer?: TransferKind;
   /** własne przyciski akcji obok „Nowy folder” (np. import z pliku) */
@@ -139,8 +142,9 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, header, folders: withFolders = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, header, folders: withFolders = true, footer, transfer, extraActions, viewActions, emptyIcon, emptyText, searchLabel, newItem, readOnly: viewOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
   const t = useT();
+  const readOnly = useReadOnly() || viewOnly;
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -452,6 +456,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
           <Trash2 size={14} aria-hidden />
         </Button>
       )}
+      {viewActions}
       {!readOnly && extraActions?.({ fail: setError, reload: load })}
       {!readOnly && transfer && <ImportButton kind={transfer} onImported={() => void load()} onError={setError} />}
       {!readOnly && (
@@ -517,16 +522,16 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
           <AlphaBar top letters={letters} value={letter} onChange={changed(setLetter)} />
         </>
       )}
-      {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}
+      {nothing && <EmptyState icon={emptyIcon} text={readOnly ? t("folder.empty_view") : emptyText} />}
       {items && !nothing && (
         <TileGrid label={here?.name ?? title} sort={headerSort} columns={columns}>
-          {!flat && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={{ onDropItem: (d) => void move(d, here.parent_id) }} />}
+          {!flat && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={readOnly ? {} : { onDropItem: (d) => void move(d, here.parent_id) }} />}
           {pageEntries.map((entry) => {
             if ("item" in entry) {
               const i = entry.item;
               return (
                 <SpotlightContext.Provider key={idOf(i)} value={!!pointed?.framed && pointed.id === idOf(i)}>
-                  {renderTile(i, { dnd: { item: { kind: "item", id: idOf(i) } }, reload: load, fail: setError })}
+                  {renderTile(i, { dnd: readOnly ? {} : { item: { kind: "item", id: idOf(i) } }, reload: load, fail: setError })}
                 </SpotlightContext.Provider>
               );
             }
@@ -540,7 +545,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
                 title={f.name}
                 audit={f}
                 subtitle={t("folder.count", { count: countIn(f.id) })}
-                dnd={mine(f) ? { item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) } : undefined}
+                dnd={mine(f) && !readOnly ? { item: { kind: "folder", id: f.id }, onDropItem: (d) => void move(d, f.id) } : undefined}
                 action={
                   readOnly || !mine(f) ? undefined : (
                   <span className="flex gap-1">

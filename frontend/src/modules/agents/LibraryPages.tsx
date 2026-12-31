@@ -4,7 +4,7 @@ import type { AuditInfo } from "@/modules/design_system";
 import { BookOpen, Bot, Boxes, Files, FileText, Waypoints, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
+import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField, Editing } from "@/modules/design_system";
 import type { CatalogTool } from "@/modules/services/McpPage";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as ApiPage } from "@/shared/api";
@@ -96,9 +96,9 @@ function DeleteAction({ label, title, message, path, back, onError }: { label: s
   };
   return (
     <>
-      <Button variant="ghost" aria-label={label} onClick={() => setOpen(true)}>
+      <Editing><Button variant="ghost" aria-label={label} onClick={() => setOpen(true)}>
         <Trash2 size={14} aria-hidden />
-      </Button>
+      </Button></Editing>
       <ConfirmDialog open={open} onOpenChange={setOpen} title={title} message={message} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>
   );
@@ -380,12 +380,12 @@ export function KnowledgePage() {
       title={t("nav.knowledge")}
       emptyIcon={BookOpen}
       emptyText={t("empty.knowledge")}
-      extraActions={() => (
+      viewActions={
         <LinkButton to={RELATIONS_SEARCH} variant="ghost">
           <Waypoints size={14} aria-hidden />
           {t("rel.title")}
         </LinkButton>
-      )}
+      }
       searchLabel={t("knowledge.search")}
       kinds={{ of: (k) => k.kind, options: KINDS.map((k) => ({ value: k, label: t(`agent.knowledge.${k}`) })) }}
       newItem={{ to: `${KNOWLEDGE}/new`, label: t("knowledge.new") }}

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
 import { useCardCollapsed } from "@/shared/cardState";
 import { useT } from "@/shared/i18n";
 import { InfoTip } from "./InfoTip";
+import { useReadOnly } from "./readOnly";
 
 /** karta w karcie to podsekcja: delikatniejsza ramka i lekkie tło */
 const InCard = createContext(false);
@@ -46,6 +47,7 @@ export function Card({
 }) {
   const t = useT();
   const nested = useContext(InCard);
+  const readOnly = useReadOnly();
   const [remembered, toggleRemembered] = useCardCollapsed(collapseKey);
   const [local, setLocal] = useState(initialCollapsed ?? false);
   const own = initialCollapsed !== undefined;
@@ -53,6 +55,7 @@ export function Card({
   const collapsed = invalid?.length ? false : own ? local : remembered;
   const toggle = own ? () => setLocal((c) => !c) : toggleRemembered;
   const collapsible = own || !!collapseKey;
+  const Toggle = (readOnly ? "span" : "button") as "button";
   /** kliknięcie w ikonę, tytuł albo podgląd działa jak przycisk ze strzałką (z klawiatury służy przycisk) */
   const onTitle = collapsible ? toggle : undefined;
   return (
@@ -61,9 +64,16 @@ export function Card({
         <header className={cn("flex items-center justify-between gap-2 py-1.5", nested ? "min-h-9 px-3" : "min-h-11 px-4", !collapsed && !nested && "border-b border-border")}>
           <h2 className={cn("flex min-w-0 items-center gap-2 text-sm", nested ? "font-medium" : "font-semibold")}>
             {collapsible && (
-              <button type="button" aria-expanded={!collapsed} aria-label={`${t(collapsed ? "card.expand" : "card.collapse")}: ${title}`} onClick={toggle} className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted hover:bg-raised hover:text-text">
+              // przy samym podglądzie formularz jest zablokowany (`fieldset disabled`), a zwijanie ma nadal działać
+              <Toggle
+                {...(readOnly ? { role: "button", tabIndex: 0, onKeyDown: (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggle()) } : { type: "button" as const })}
+                aria-expanded={!collapsed}
+                aria-label={`${t(collapsed ? "card.expand" : "card.collapse")}: ${title}`}
+                onClick={toggle}
+                className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded text-muted hover:bg-raised hover:text-text"
+              >
                 {collapsed ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
-              </button>
+              </Toggle>
             )}
             {Icon && <Icon size={16} onClick={onTitle} className={cn("shrink-0 text-accent", collapsible && "cursor-pointer")} aria-hidden />}
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- klawiaturę obsługuje przycisk ze strzałką */}

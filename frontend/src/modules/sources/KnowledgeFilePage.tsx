@@ -2,7 +2,7 @@
 import { Download, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, Page, TextField } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, Page, TextField, useReadOnly } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { FILE_ACCEPT, fileMeta } from "./FilesCard";
@@ -18,7 +18,9 @@ export function KnowledgeFilePage() {
   const base = `/knowledge/${itemId}/files/${fileId}`;
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<KnowledgeFileDetail | null>(null);
-  const [canEdit, setCanEdit] = useState(false);
+  const [allowed, setCanEdit] = useState(false);
+  const readOnly = useReadOnly();
+  const canEdit = allowed && !readOnly;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [removing, setRemoving] = useState(false);

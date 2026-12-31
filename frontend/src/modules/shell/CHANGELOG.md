@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.35.0 (2026-12-31)
+- Przyciski dodawania, edycji, importu i usuwania widzi tylko ten, kto ma uprawnienie do zmiany na danym ekranie (`writeRequiredFor`). Wcześniej odmowa pojawiała się dopiero po kliknięciu.
+
 ## 0.34.2 (2026-12-31)
 - „Moje ustawienia”: odstępy między sekcjami, zwijane „Podstawowe informacje”, etykiety nad polami. Karta instalacji z ikonami XBPM i XBPM Desktop i krótszymi tekstami.
 

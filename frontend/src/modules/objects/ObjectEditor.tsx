@@ -4,7 +4,7 @@ import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { Database, Download, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, Card, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon } from "@/modules/design_system";
+import { Button, Card, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon, Editing } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -315,9 +315,9 @@ export function ObjectFormPage() {
                 <Table2 size={14} aria-hidden />
                 {t("obj.data")}
               </LinkButton>
-              <Button variant="ghost" aria-label={t("obj.delete")} onClick={() => setDeleting(true)}>
+              <Editing><Button variant="ghost" aria-label={t("obj.delete")} onClick={() => setDeleting(true)}>
                 <Trash2 size={14} aria-hidden />
-              </Button>
+              </Button></Editing>
             </>
           ) : undefined
         }

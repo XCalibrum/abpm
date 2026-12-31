@@ -3,7 +3,8 @@ import { useLocalizedObject } from "./localize";
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, HeaderPager, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup, useAutoSave } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, HeaderPager, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup, useAutoSave, Editing } from "@/modules/design_system";
+import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalizedMany } from "@/shared/fieldTranslations";
@@ -46,6 +47,7 @@ function useObject(objectId: string) {
 /** Wybór widoku listy: kilka widoków obok siebie, więcej w oknie z szukaniem. */
 function ViewPicker({ objectId, views, current, onPick }: { objectId: string; views: ListView[]; current: ListView | undefined; onPick: (id: string) => void }) {
   const t = useT();
+  const viewsManage = useCurrentUser().can("object.manage");
   const names = useLocalizedMany(views.map((v) => `objview:${v.id}:name`));
   const shown = (v: ListView) => names[`objview:${v.id}:name`] ?? v.name;
   const choices = [{ value: "all", label: t("obj.view.all") }, ...views.map((v) => ({ value: v.id, label: shown(v) }))];
@@ -57,15 +59,17 @@ function ViewPicker({ objectId, views, current, onPick }: { objectId: string; vi
         ) : (
           <ChoiceField modal label={t("obj.view.label")} value={current?.id ?? "all"} onChange={onPick} choices={choices} />
         ))}
-      {current && (
+      {viewsManage && current && (
         <LinkButton to={`${BASE}/${objectId}/views/${current.id}`} variant="ghost" aria-label={`${t("obj.view.edit")}: ${shown(current)}`} title={`${t("obj.view.edit")}: ${shown(current)}`}>
           <Pencil size={14} aria-hidden />
         </LinkButton>
       )}
-      <LinkButton to={`${BASE}/${objectId}/views/new`} variant="ghost">
-        <Plus size={14} aria-hidden />
-        {t("obj.view.new")}
-      </LinkButton>
+      {viewsManage && (
+        <LinkButton to={`${BASE}/${objectId}/views/new`} variant="ghost">
+          <Plus size={14} aria-hidden />
+          {t("obj.view.new")}
+        </LinkButton>
+      )}
     </div>
   );
 }
@@ -241,10 +245,10 @@ export function ObjectDataPage() {
             <Download size={14} aria-hidden />
             {t("obj.export")}
           </a>
-          <LinkButton to={`${BASE}/${objectId}/data/new`} variant="primary">
+          <Editing><LinkButton to={`${BASE}/${objectId}/data/new`} variant="primary">
             <Plus size={14} aria-hidden />
             {t("obj.record.new")}
-          </LinkButton>
+          </LinkButton></Editing>
         </>
       }
     >
@@ -472,9 +476,9 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
             <>
               <QuickActionsMenu objectId={objectId} recordId={recordId} />
               <RunForRecord objectId={objectId} recordId={recordId} />
-              <Button variant="ghost" aria-label={t("obj.record.delete")} onClick={() => setDeleting(true)}>
+              <Editing><Button variant="ghost" aria-label={t("obj.record.delete")} onClick={() => setDeleting(true)}>
                 <Trash2 size={14} aria-hidden />
-              </Button>
+              </Button></Editing>
             </>
           ) : undefined
         }

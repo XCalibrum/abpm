@@ -34,6 +34,30 @@ const EXCEPTIONS: [RegExp, Requirement | undefined][] = [
 
 const ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
+/**
+ * Co trzeba mieć, żeby na ekranie cokolwiek zmieniać (tak samo sprawdza serwer). Bez tego ekran jest tylko do
+ * oglądania: przycisków dodawania, edycji, importu i usuwania nie ma. Pierwsza pasująca reguła wygrywa.
+ */
+const WRITE: [RegExp, Requirement][] = [
+  [/^\/config\/objects\/[^/]+\/data(\/|$)/, "record.manage"],
+  [/^\/config\/knowledge\/(relations|[^/]+\/(relations|documents))(\/|$)/, "agent.run"],
+  [/^\/config\/(skills|knowledge)(\/|$)/, "skill.manage"],
+  [/^\/config\/services(\/|$)/, "service.manage"],
+  [/^\/config\/credentials(\/|$)/, "credential.manage"],
+  [/^\/config\/mcp(\/|$)/, "mcp.manage"],
+  // wyzwalacze stron zmienia też autor obiektów
+  [/^\/config\/triggers(\/[^/]+|\/folders\/[^/]+)?\/?$/, ["trigger.manage", "object.manage"]],
+  [/^\/config\/(objects|pages)(\/|$)/, "object.manage"],
+  [/^\/config\/sharing(\/|$)/, "sharing.manage"],
+  [/^\/guides(\/|$)/, "guide.manage"],
+  [/^\/agents\/?$/, "agent.manage"],
+  [/^\/processes\/?$/, "process.manage"],
+];
+
+export function writeRequiredFor(pathname: string): Requirement | undefined {
+  return WRITE.find(([pattern]) => pattern.test(pathname))?.[1];
+}
+
 export function requiredFor(pathname: string): Requirement | undefined {
   const exception = EXCEPTIONS.find(([pattern]) => pattern.test(pathname));
   if (exception) return exception[1];

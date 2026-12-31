@@ -2,7 +2,7 @@
 import { Rabbit, Radio, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, Card, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea, TextField } from "@/modules/design_system";
+import { Button, Card, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea, TextField, Editing } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -262,9 +262,9 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
       errors={errors}
       extraActions={
         existing ? (
-          <Button variant="ghost" aria-label={t("svc.operation.delete")} onClick={() => setDeleting(true)}>
+          <Editing><Button variant="ghost" aria-label={t("svc.operation.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />
-          </Button>
+          </Button></Editing>
         ) : undefined
       }
     >

@@ -3,7 +3,7 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card, ConfirmDialog, LinkButton } from "@/modules/design_system";
+import { Alert, Card, ConfirmDialog, LinkButton, Editing, useReadOnly } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
@@ -14,6 +14,7 @@ const ICON_BTN = "grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted
 /** Akcje zapisują się od razu (poza szkicem pól), dlatego karta jest tylko przy zapisanym obiekcie. */
 export function QuickActionsCard({ objectId }: { objectId: string }) {
   const t = useT();
+  const readOnly = useReadOnly();
   const [items, setItems] = useState<QuickAction[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<QuickAction | null>(null);
@@ -54,10 +55,10 @@ export function QuickActionsCard({ objectId }: { objectId: string }) {
       info={t("quick.hint")}
       collapseKey="object.quick_actions"
       actions={
-        <LinkButton to={`${base}/new`} variant="ghost">
+        <Editing><LinkButton to={`${base}/new`} variant="ghost">
           <Plus size={14} aria-hidden />
           {t("quick.add")}
-        </LinkButton>
+        </LinkButton></Editing>
       }
     >
       {error && <Alert>{error}</Alert>}
@@ -83,7 +84,7 @@ export function QuickActionsCard({ objectId }: { objectId: string }) {
                     <span className="block truncate text-xs text-muted">{a.process_name}</span>
                   )}
                 </Link>
-                {items.length > 1 && (
+                {!readOnly && items.length > 1 && (
                   <>
                     <button type="button" aria-label={`${t("quick.up")}: ${a.label}`} title={t("quick.up")} disabled={i === 0} onClick={() => void move(i, -1)} className={ICON_BTN}>
                       <ArrowUp size={14} aria-hidden />
@@ -93,12 +94,12 @@ export function QuickActionsCard({ objectId }: { objectId: string }) {
                     </button>
                   </>
                 )}
-                <Link to={`${base}/${a.id}`} aria-label={`${t("quick.edit")}: ${a.label}`} title={t("quick.edit")} className={ICON_BTN}>
+                <Editing><Link to={`${base}/${a.id}`} aria-label={`${t("quick.edit")}: ${a.label}`} title={t("quick.edit")} className={ICON_BTN}>
                   <Pencil size={14} aria-hidden />
-                </Link>
-                <button type="button" aria-label={`${t("quick.delete")}: ${a.label}`} title={t("quick.delete")} onClick={() => setDeleting(a)} className={`${ICON_BTN} hover:text-danger`}>
+                </Link></Editing>
+                <Editing><button type="button" aria-label={`${t("quick.delete")}: ${a.label}`} title={t("quick.delete")} onClick={() => setDeleting(a)} className={`${ICON_BTN} hover:text-danger`}>
                   <Trash2 size={14} aria-hidden />
-                </button>
+                </button></Editing>
               </li>
             );
           })}

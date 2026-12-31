@@ -2,7 +2,7 @@
 import { Download, Link2, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, Page, RichTextView } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, Page, RichTextView, Editing } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { BASE, KINDS, KIND_META, downloadUrl, type PackageSummary } from "./sharingApi";
@@ -41,14 +41,14 @@ export function PackagePage() {
       actions={
         pkg && (
           <>
-            <Button variant="ghost" onClick={() => nav(`${BASE}/${pkg.id}/edit`)}>
+            <Editing><Button variant="ghost" onClick={() => nav(`${BASE}/${pkg.id}/edit`)}>
               <Pencil size={14} aria-hidden />
               {t("sharing.edit")}
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirm(true)}>
+            </Button></Editing>
+            <Editing><Button variant="ghost" onClick={() => setConfirm(true)}>
               <Trash2 size={14} aria-hidden />
               {t("common.delete")}
-            </Button>
+            </Button></Editing>
             <a href={downloadUrl(pkg.id)} download className="inline-flex items-center justify-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-bg shadow-glow hover:bg-accent/90">
               <Download size={14} aria-hidden />
               {t("sharing.download")}

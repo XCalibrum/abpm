@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.54.0 (2026-12-31)
+- Ekran tylko do oglądania (`ReadOnlyProvider`, `useReadOnly`, `Editing`): bez uprawnienia do zmiany lista, kafelki, formularz, import, eksport, udostępnianie, ikona, wybór z biblioteki i odpięcia nie pokazują przycisków, a pola formularza są zablokowane. `FolderView.viewActions`: akcje widoczne także przy samym podglądzie.
+
 ## 0.53.0 (2026-12-31)
 - Pasek liter listy głównej jest w nagłówku ekranu, wyrównany do lewej, w jednym wierszu ze stronami i akcjami (`AlphaBar top`). Listy w kartach mają go dalej pod szukaniem.
 

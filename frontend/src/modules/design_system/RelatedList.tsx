@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { useReadOnly } from "./readOnly";
 
 export const RELATED_PAGE = 10;
 
@@ -29,6 +30,7 @@ export interface RelatedItem {
 export function RelatedList({ label, items, collapseKey, detailLabel, actions, empty }: { label: string; items: RelatedItem[]; collapseKey?: string; detailLabel?: string; actions?: ReactNode; empty?: string }) {
   const t = useT();
   const [offset, setOffset] = useState(0);
+  const readOnly = useReadOnly();
   if (items.length === 0 && !actions && !empty) return null;
   if (items.length === 0)
     return (
@@ -41,7 +43,7 @@ export function RelatedList({ label, items, collapseKey, detailLabel, actions, e
   const visible = items.slice(start, start + RELATED_PAGE);
   const hasKind = items.some((i) => i.kind);
   const hasDetail = items.some((i) => i.detail);
-  const hasActions = items.some((i) => i.to || i.onRemove);
+  const hasActions = items.some((i) => i.to || (i.onRemove && !readOnly));
   return (
     <Card title={label} collapseKey={collapseKey ?? `related.${label}`} actions={actions} flush>
       <div className="overflow-hidden">
@@ -85,7 +87,7 @@ export function RelatedList({ label, items, collapseKey, detailLabel, actions, e
                         <ArrowUpRight size={14} aria-hidden />
                       </Link>
                     )}
-                    {item.onRemove && (
+                    {item.onRemove && !readOnly && (
                       <button
                         type="button"
                         onClick={item.onRemove}

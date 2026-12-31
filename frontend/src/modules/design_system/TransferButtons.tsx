@@ -6,6 +6,7 @@ import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
 import { FileImportButton } from "./FileImportButton";
+import { useReadOnly } from "./readOnly";
 import { Segmented } from "./Segmented";
 import { Switch } from "./Switch";
 import { ModalLayer } from "./modalLayer";
@@ -23,7 +24,10 @@ export function ExportLink({ kind, id, name, runtime }: { kind: TransferKind; id
   const [withComments, setWithComments] = useState(false);
   const provider = PROVIDER_LABELS[runtime ?? "claude-cli"] ?? "Claude Code";
   const asProvider = kind === "agent" && format === "provider";
+  const readOnly = useReadOnly();
   const href = asProvider ? `/api/transfer/agent/${id}/export/provider` : `/api/transfer/${kind}/${id}/export${withComments ? "?comments=true" : ""}`;
+  // eksport wymaga na serwerze tego samego uprawnienia co zmiana
+  if (readOnly) return null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">

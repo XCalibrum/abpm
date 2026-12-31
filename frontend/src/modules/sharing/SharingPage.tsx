@@ -2,7 +2,7 @@
 import { Download, Library, Package, PackagePlus, Upload } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
+import { Alert, EmptyState, FilterBar, LinkButton, Page, Tabs, Tile, TileGrid, TileIcon, useClientList, Editing, useReadOnly } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useT } from "@/shared/i18n";
@@ -26,14 +26,14 @@ export function SharingPage() {
       title={t("nav.sharing")}
       actions={
         <>
-          <LinkButton to="/config/sharing/catalog">
+          <Editing><LinkButton to="/config/sharing/catalog">
             <Library size={14} aria-hidden />
             {t("sharing.catalog.title")}
-          </LinkButton>
-          <LinkButton to={`${BASE}/new`} variant="primary">
+          </LinkButton></Editing>
+          <Editing><LinkButton to={`${BASE}/new`} variant="primary">
             <PackagePlus size={14} aria-hidden />
             {t("sharing.new")}
-          </LinkButton>
+          </LinkButton></Editing>
         </>
       }
     >
@@ -53,6 +53,7 @@ export function SharingPage() {
 
 function PackageList({ tab }: { tab: ListParam }) {
   const t = useT();
+  const readOnly = useReadOnly();
   const [items, setItems] = useState<PackageSummary[] | null>(null);
   const [query, setQuery] = useFilterState("sharing.query", "");
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +75,7 @@ function PackageList({ tab }: { tab: ListParam }) {
         <EmptyState
           icon={Package}
           text={t("sharing.empty")}
-          action={
+          action={readOnly ? undefined :
             <LinkButton to={`${BASE}/new`} variant="primary">
               <PackagePlus size={14} aria-hidden />
               {t("sharing.new")}

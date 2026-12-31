@@ -554,9 +554,6 @@ export function KnowledgeFormPage() {
             knowledgeId={itemId}
             kind={saved.kind}
             mcp={!!saved.config?.mcp_server_id}
-            hasRecipe={!!config.recipe}
-            dirtyAccess={config.mcp_server_id !== (saved.config?.mcp_server_id ?? "")}
-            onRecipe={(recipe) => setDraft((d) => ({ ...d, config: { ...(d.config ?? DEFAULT_CONFIG), recipe } }))}
           />
         )}
         {editing && saved && <RelationsCard key={itemId} knowledgeId={itemId} />}
@@ -598,6 +595,7 @@ export function KnowledgeFormPage() {
           )
         ) : (
           <Segmented<KnowledgeKind>
+            showLabel
             label={t("agent.knowledge.kind")}
             value={draft.kind}
             onChange={(kind) => {

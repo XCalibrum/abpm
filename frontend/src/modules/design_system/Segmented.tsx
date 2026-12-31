@@ -28,6 +28,7 @@ export function Segmented<T extends string>({
   iconOnly,
   tone = "accent",
   chips,
+  showLabel,
 }: {
   value: T;
   options: SegmentedOption<T>[];
@@ -39,6 +40,8 @@ export function Segmented<T extends string>({
   tone?: SegmentedTone;
   /** wygląd filtra w panelu: osobne przyciski, jak w filtrach z wieloma wartościami */
   chips?: boolean;
+  /** nazwa widoczna nad opcjami, nie tylko dla czytników */
+  showLabel?: boolean;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent, index: number) => {
@@ -51,7 +54,7 @@ export function Segmented<T extends string>({
     onChange(option.value);
     refs.current[next]?.focus();
   };
-  return (
+  const group = (
     <div role="radiogroup" aria-label={label} className={chips ? CHIPS : "inline-flex flex-wrap rounded-md border border-border bg-raised p-0.5"}>
       {options.map((o, i) => {
         const selected = o.value === value;
@@ -80,6 +83,13 @@ export function Segmented<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+  if (!showLabel) return group;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <span aria-hidden className="text-sm text-muted">{label}</span>
+      {group}
     </div>
   );
 }

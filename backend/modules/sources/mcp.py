@@ -271,6 +271,8 @@ async def _agent(
         f"- {t['name']}: {t.get('description', '')}\n  schemat: {json.dumps(t.get('input_schema') or {}, ensure_ascii=False)[:1200]}"
         for t in tools
     )
+    if hint := str(source.config.get("agent_hint") or "").strip():
+        opening = f"{opening}\n\nWskazówki od człowieka, który dodał źródło:\n{hint}"
     history = [f"{opening}\n\nDostępne narzędzia:\n{described}"]
     for _ in range(MAX_STEPS):
         answer = await complete("\n\n".join(history), system)

@@ -69,6 +69,8 @@ export function RelationFormPage() {
   const [documentName, setDocumentName] = useState("");
   const [sourceTitle, setSourceTitle] = useState("…");
   const [release, setRelease] = useState(false);
+  /** bez dokumentów w źródle nie ma o co pytać: powiązanie dotyczy całego źródła */
+  const [hasDocuments, setHasDocuments] = useState(false);
   const [busy, setBusy] = useState(false);
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
@@ -76,6 +78,7 @@ export function RelationFormPage() {
   useEffect(() => {
     const fail = (e: unknown) => setErrors([humanMessage(e)]);
     api<{ title: string }>(`/knowledge/${itemId}`).then((k) => setSourceTitle(k.title), fail);
+    api<{ total: number }>(`/knowledge/${itemId}/documents?limit=1`).then((d) => setHasDocuments(d.total > 0), fail);
     if (relationId) {
       api<Relation>(relationPath(itemId, relationId)).then((r) => {
         setLoaded(r);
@@ -143,16 +146,19 @@ export function RelationFormPage() {
       <ProgressIndicator active={waiting && errors.length === 0} />
       {!waiting && (
         <>
-          <ChoiceField
-            label={t("rel.kind")}
-            value={draft.kind}
-            onChange={(next) => {
-              const kind = next as RelationKind;
-              // identyfikator elementu nie pasuje do innego rodzaju
-              set(isElement(kind) || isElement(draft.kind) ? { kind, value: "" } : { kind });
-            }}
-            choices={[...RELATION_KINDS, ...ELEMENT_KINDS].map((k) => ({ value: k, label: t(`rel.kind.${k}`) }))}
-          />
+          <div className="space-y-1">
+            <p aria-hidden className="text-sm text-muted">{t("rel.kind")}</p>
+            <ChoiceField
+              label={t("rel.kind")}
+              value={draft.kind}
+              onChange={(next) => {
+                const kind = next as RelationKind;
+                // identyfikator elementu nie pasuje do innego rodzaju
+                set(isElement(kind) || isElement(draft.kind) ? { kind, value: "" } : { kind });
+              }}
+              choices={[...RELATION_KINDS, ...ELEMENT_KINDS].map((k) => ({ value: k, label: t(`rel.kind.${k}`) }))}
+            />
+          </div>
           {isElement(draft.kind) ? (
             <ElementField key={draft.kind} kind={draft.kind} value={draft.value} label={loaded?.value === draft.value ? loaded?.element?.title : undefined} onChange={(value) => set({ value })} />
           ) : (
@@ -160,15 +166,18 @@ export function RelationFormPage() {
           )}
           <InputField label={t("rel.name")} value={draft.title} onChange={(title) => set({ title })} error={issue("title")} />
           <TextArea label={t(draft.kind === "answer" ? "rel.answer" : "rel.note")} value={draft.note} onChange={(note) => set({ note })} mono={draft.kind === "script"} rows={6} error={issue("note")} />
-          <Segmented<"source" | "document">
-            label={t("rel.scope")}
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: "source", label: t("rel.scope.source") },
-              { value: "document", label: t("rel.scope.document") },
-            ]}
-          />
+          {(hasDocuments || scope === "document") && (
+            <Segmented<"source" | "document">
+              showLabel
+              label={t("rel.scope")}
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "source", label: t("rel.scope.source") },
+                { value: "document", label: t("rel.scope.document") },
+              ]}
+            />
+          )}
           {scope === "document" && (
             <>
               {missing && <p className="text-sm text-muted">{t("rel.document_missing")}</p>}

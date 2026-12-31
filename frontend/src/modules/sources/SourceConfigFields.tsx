@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, PickerField, ProgressIndicator, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
+import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, PickerField, ProgressIndicator, Segmented, TextArea, ToggleList, type PickerSource } from "@/modules/design_system";
 import { useRoleLabels, useRoleSource } from "@/modules/users/roles";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -88,6 +88,7 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
   return (
     <>
       <Segmented<Access>
+        showLabel
         label={t("src.access")}
         value={mode}
         onChange={(next) => {
@@ -147,6 +148,12 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
                 onToggle={(name, on) => onChange({ mcp_tools: toggled(config.mcp_tools, name, on), recipe: null })}
               />
             </Card>
+          )}
+          {config.mcp_server_id && (
+            <>
+              <TextArea label={t("src.hint")} rows={4} value={config.agent_hint ?? ""} placeholder={t("src.hint.placeholder")} onChange={(agent_hint) => onChange({ agent_hint, recipe: null })} />
+              <p className="text-xs text-muted">{t("src.hint.info")}</p>
+            </>
           )}
           <p className="text-sm text-muted">{t(mode === "service" ? "src.service.restrictions" : "src.mcp.restrictions")}</p>
         </>
@@ -276,6 +283,7 @@ export function IndexSettingsFields({ config, onChange, checks = true }: { confi
       )}
       <Card
         title={t("src.audience")}
+        info={t("src.audience.info")}
         initialCollapsed
         summary={users.length + roles.length + groups.length ? namesPreview(t, [...roles.map(roleLabel), ...groupNames, ...userNames], 4) : t("src.audience.all")}
       >

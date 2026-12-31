@@ -44,6 +44,8 @@ export interface KnowledgeConfig {
   mcp_server_id: string;
   mcp_tools: string[];
   recipe: Record<string, unknown> | null;
+  /** wskazówki dla agenta układającego przepis */
+  agent_hint?: string;
   categories: CategoryDimension[];
   /** katalog: agent może zmieniać w nim pliki */
   writable?: boolean;
@@ -156,6 +158,7 @@ export interface SourceItem {
   remote_updated_at: string | null;
   remote_author: string;
   checked_at: string | null;
+  next_check_at?: string | null;
 }
 
 export interface IndexOverview {
@@ -214,11 +217,6 @@ export interface SearchHit {
   url: string;
   text: string;
   categories: Categories;
-}
-
-export interface RecipeResult {
-  recipe: Record<string, unknown>;
-  sample: { title: string; text: string };
 }
 
 export const when = (iso: string | null | undefined): string => {

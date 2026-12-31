@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ExternalLink, RefreshCw, Trash2 } from "lucide-react";
+import { ExternalLink, RefreshCw, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, InputField, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, InputField, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { BrowseCard } from "./BrowseCard";
 import { FilesCard } from "./FilesCard";
-import { categoryNames, safeUrl, when, type CategoryFacet, type DocumentRow, type IndexOverview, type RecipeResult, type SearchHit, type SourceItem } from "./sourcesApi";
+import { categoryNames, safeUrl, when, type CategoryFacet, type DocumentRow, type IndexOverview, type SearchHit, type SourceItem } from "./sourcesApi";
 import { useFilterState } from "@/shared/filterState";
 
 const PAGE = 20;
@@ -22,17 +22,14 @@ const submitting = (run: () => void) => (e: FormEvent) => {
 };
 
 /**
- * Indeks zapisanego źródła pod formularzem: przepis MCP, linki ze stanem, dokumenty i próbne wyszukiwanie.
+ * Indeks zapisanego źródła pod formularzem: synchronizacja (z linkami), wybór ze źródła, dokumenty i próbne
+ * wyszukiwanie. Dokumenty i wyszukiwanie pojawiają się dopiero, gdy jest co pokazać.
  */
-export function SourceIndexPanel({ knowledgeId, kind, mcp, hasRecipe, dirtyAccess, onRecipe }: {
+export function SourceIndexPanel({ knowledgeId, kind, mcp }: {
   knowledgeId: string;
   kind: string;
-  /** zapisane źródło korzysta z serwera MCP */
+  /** zapisane źródło korzysta z serwera MCP albo usługi */
   mcp: boolean;
-  hasRecipe: boolean;
-  /** w formularzu jest niezapisana zmiana serwera MCP */
-  dirtyAccess: boolean;
-  onRecipe: (recipe: Record<string, unknown>) => void;
 }) {
   const base = `/knowledge/${knowledgeId}`;
   const [overview, setOverview] = useState<IndexOverview | null>(null);
@@ -51,61 +48,29 @@ export function SourceIndexPanel({ knowledgeId, kind, mcp, hasRecipe, dirtyAcces
     setRevision((r) => r + 1);
   };
 
+  /** coś czeka na pierwsze pobranie w tle: odczytujemy stan, aż się pojawi wynik */
+  const waiting = !!overview?.items.some((i) => i.status === "pending");
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => void load(), 4000);
+    return () => clearInterval(timer);
+  }, [waiting, load]);
+
   if (!overview) return error ? <Alert>{error}</Alert> : null;
   if (!overview.supported) return null;
   return (
     <>
       {error && <Alert>{error}</Alert>}
       {kind === "files" && <FilesCard knowledgeId={knowledgeId} onChanged={() => void load().then(() => changed())} />}
-      {mcp && <RecipeCard base={base} hasRecipe={hasRecipe} blocked={dirtyAccess} onRecipe={onRecipe} />}
-      <ItemsCard base={base} kind={kind} overview={overview} onChanged={changed} reload={load} onError={setError} />
+      <ItemsCard base={base} kind={kind} mcp={mcp} overview={overview} onChanged={changed} reload={load} onError={setError} />
       {overview.browsable && <BrowseCard base={base} kind={kind} hierarchical={!!overview.hierarchical} mcp={mcp} items={overview.items} onChanged={changed} reload={load} />}
-      <DocumentsCard base={base} knowledgeId={knowledgeId} revision={revision} unclassified={overview.unclassified ?? 0} />
-      <SearchCard base={base} knowledgeId={knowledgeId} />
+      {overview.documents > 0 && (
+        <>
+          <DocumentsCard base={base} knowledgeId={knowledgeId} revision={revision + overview.documents} unclassified={overview.unclassified ?? 0} />
+          <SearchCard base={base} knowledgeId={knowledgeId} />
+        </>
+      )}
     </>
-  );
-}
-
-function RecipeCard({ base, hasRecipe, blocked, onRecipe }: { base: string; hasRecipe: boolean; blocked: boolean; onRecipe: (r: Record<string, unknown>) => void }) {
-  const t = useT();
-  const [link, setLink] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [sample, setSample] = useState<RecipeResult["sample"] | null>(null);
-  const prepare = async () => {
-    if (!link.trim() || blocked) return;
-    setBusy(true);
-    setError("");
-    setSample(null);
-    try {
-      const result = await api<RecipeResult>(`${base}/recipe`, { method: "POST", body: { link: link.trim() } });
-      setSample(result.sample);
-      onRecipe(result.recipe);
-    } catch (e) {
-      setError(humanMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Card title={t("src.recipe")} info={t("src.recipe.info")} collapseKey="src.recipe" summary={t(hasRecipe ? "src.recipe.ready" : "src.recipe.missing")}>
-      <div className="space-y-3">
-        <p className="text-sm text-muted">{blocked ? t("src.recipe.save_first") : t(hasRecipe ? "src.recipe.ready" : "src.recipe.missing")}</p>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={submitting(() => void prepare())}>
-          <InputField className="min-w-0 flex-1" label={t("src.recipe.link")} type="url" value={link} onChange={setLink} />
-          <Button type="submit" busy={busy} disabled={blocked || !link.trim()}>
-            {t("src.recipe.prepare")}
-          </Button>
-        </form>
-        {error && <Alert>{error}</Alert>}
-        {sample && (
-          <div className="space-y-1">
-            <p className="text-sm font-medium">{t("src.recipe.sample", { title: sample.title })}</p>
-            <pre className="max-h-60 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-md bg-raised p-2 text-xs">{sample.text}</pre>
-          </div>
-        )}
-      </div>
-    </Card>
   );
 }
 
@@ -117,9 +82,10 @@ const STATUS_TONE: Record<SourceItem["status"], string> = {
   gone: "text-danger",
 };
 
-function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
+function ItemsCard({ base, kind, mcp, overview, onChanged, reload, onError }: {
   base: string;
   kind: string;
+  mcp: boolean;
   overview: IndexOverview;
   onChanged: (next?: IndexOverview) => void;
   reload: () => Promise<void>;
@@ -133,6 +99,8 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
   const [removing, setRemoving] = useState<SourceItem | null>(null);
   /** pozycje zaznaczone do odświeżenia zbiorczego */
   const [picked, setPicked] = useState<string[]>([]);
+  /** opis bieżącego kroku pobierania */
+  const [step, setStep] = useState("");
   const chosen = picked.filter((id) => overview.items.some((i) => i.id === id));
 
   const run = async (key: string, work: () => Promise<void>) => {
@@ -144,11 +112,19 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
       onError(humanMessage(e));
     } finally {
       setBusy("");
+      setStep("");
     }
   };
-  const check = (key: string, path: string, body?: unknown) => run(key, async () => onChanged(await api<IndexOverview>(path, { method: "POST", body })));
+  /** pozycje po kolei, żeby było widać, co się teraz pobiera */
+  const fetchItems = async (items: SourceItem[]) => {
+    for (const [i, item] of items.entries()) {
+      setStep(t("src.sync.step", { n: i + 1, count: items.length, name: item.title || item.ref || t("src.content") }));
+      onChanged(await api<IndexOverview>(`${base}/items/${item.id}/check`, { method: "POST" }));
+    }
+  };
+  const check = (key: string, items: SourceItem[]) => run(key, () => fetchItems(items));
   const checkPicked = async () => {
-    await check("picked", `${base}/check`, { item_ids: chosen });
+    await check("picked", overview.items.filter((i) => chosen.includes(i.id)));
     setPicked([]);
   };
   const add = () =>
@@ -157,7 +133,7 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
       const added = await api<{ items: SourceItem[] }>(`${base}/items`, { method: "POST", body: { refs, include_children: children } });
       setLinks("");
       await reload();
-      for (const item of added.items) onChanged(await api<IndexOverview>(`${base}/items/${item.id}/check`, { method: "POST" }));
+      await fetchItems(added.items);
     });
   const remove = (item: SourceItem) =>
     run(item.id, async () => {
@@ -166,12 +142,25 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
       onChanged();
     });
 
-  const title = t(overview.accepts_links ? "src.links" : "src.content");
+  /** przez serwer MCP i usługę treść wybiera się z drzewa, adresów się nie wkleja */
+  const pasting = overview.accepts_links && !mcp;
+  const title = t(pasting ? "src.sync.links" : "src.sync");
+  const latest = (dates: (string | null | undefined)[]) => dates.filter((d): d is string => !!d).sort();
+  const checked = latest(overview.items.map((i) => i.checked_at)).pop();
+  const next = overview.automatic === false ? undefined : latest(overview.items.map((i) => i.next_check_at))[0];
+  const counts = (["ok", "error", "restricted", "gone", "pending"] as const)
+    .map((status) => ({ status, count: overview.items.filter((i) => i.status === status).length }))
+    .filter((c) => c.count > 0);
+  const failed = overview.items.filter((i) => i.status !== "ok" && i.status !== "pending").length;
   return (
     <Card
       title={title}
       collapseKey="src.items"
-      summary={t("src.item.documents", { count: overview.documents })}
+      summary={[
+        checked ? t("src.sync.last", { date: when(checked) }) : t("src.sync.never"),
+        t("src.item.documents", { count: overview.documents }),
+        failed ? t("src.sync.failed", { count: failed }) : "",
+      ].filter(Boolean).join(" · ")}
       actions={
         <>
           {chosen.length > 0 && (
@@ -179,7 +168,7 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
               {t("src.check_selected", { count: chosen.length })}
             </Button>
           )}
-          <Button busy={busy === "all"} disabled={!!busy} onClick={() => void check("all", `${base}/check`)}>
+          <Button busy={busy === "all"} disabled={!!busy || overview.items.length === 0} onClick={() => void check("all", overview.items)}>
             <RefreshCw size={14} aria-hidden />
             {t("src.check_all")}
           </Button>
@@ -187,13 +176,25 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
       }
     >
       <div className="space-y-3">
+        <ProgressIndicator active={!!step} step={step} />
+        <ProgressIndicator active={!busy && overview.items.some((i) => i.status === "pending")} step={t("src.sync.waiting")} />
+        <p className="text-sm">
+          {[checked ? t("src.sync.last", { date: when(checked) }) : t("src.sync.never"), next ? t("src.sync.next", { date: when(next) }) : ""].filter(Boolean).join(" · ")}
+        </p>
+        {counts.length > 0 && (
+          <p className="flex flex-wrap gap-x-3 text-xs">
+            {counts.map((c) => (
+              <span key={c.status} className={STATUS_TONE[c.status]}>{`${t(`src.status.${c.status}`)}: ${c.count}`}</span>
+            ))}
+          </p>
+        )}
         <p className="text-xs text-muted">
           {t("src.stats", { documents: overview.documents, chunks: overview.chunks, vectors: overview.vectors })}
           {overview.chunks > 0 && overview.vectors === 0 && ` · ${t("src.stats.no_vectors")}`}
         </p>
-        {overview.automatic !== undefined && overview.accepts_links && <p className="text-xs text-muted">{t(overview.automatic ? "src.refresh.auto" : "src.refresh.manual")}</p>}
+        {overview.automatic !== undefined && overview.accepts_links && overview.items.length > 0 && <p className="text-xs text-muted">{t(overview.automatic ? "src.refresh.auto" : "src.refresh.manual")}</p>}
         {overview.embedding_error && <p className="text-xs text-danger">{t("src.embedding_error", { error: overview.embedding_error })}</p>}
-        {overview.accepts_links && overview.items.length === 0 && <p className="text-sm text-muted">{t("src.links.empty")}</p>}
+        {overview.items.length === 0 && <p className="text-sm text-muted">{t(pasting ? "src.links.empty" : "src.sync.pick")}</p>}
         {overview.items.length > 0 && (
           <ul aria-label={title} className="divide-y divide-border">
             {overview.items.map((item) => {
@@ -235,7 +236,7 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
                     </p>
                     {item.error && <p className="break-words text-xs text-danger">{item.error}</p>}
                   </div>
-                  <Button variant="ghost" aria-label={t("src.check_one", { name })} busy={busy === item.id} disabled={!!busy} onClick={() => void check(item.id, `${base}/items/${item.id}/check`)}>
+                  <Button variant="ghost" aria-label={t("src.check_one", { name })} busy={busy === item.id} disabled={!!busy} onClick={() => void check(item.id, [item])}>
                     <RefreshCw size={14} aria-hidden />
                   </Button>
                   {!item.implicit && (
@@ -248,7 +249,7 @@ function ItemsCard({ base, kind, overview, onChanged, reload, onError }: {
             })}
           </ul>
         )}
-        {overview.accepts_links && (
+        {pasting && (
           <div className="space-y-2">
             <TextArea label={t("src.links.add_label")} rows={3} mono value={links} onChange={setLinks} />
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -373,12 +374,13 @@ function SearchCard({ base, knowledgeId }: { base: string; knowledgeId: string }
   return (
     <Card title={t("src.search")} initialCollapsed>
       <div className="space-y-3">
-        <form className="flex flex-wrap items-end gap-2" onSubmit={submitting(() => void search())}>
-          <InputField className="min-w-0 flex-1" label={t("src.search.query")} value={query} onChange={setQuery} />
-          <Button type="submit" busy={busy} disabled={!query.trim()}>
-            {t("src.search.run")}
+        <form className="flex flex-col items-start gap-2" onSubmit={submitting(() => void search())}>
+          <InputField className="w-full" label={t("src.search.query")} value={query} onChange={setQuery} />
+          <Button type="submit" busy={busy} disabled={!query.trim()} aria-label={t("src.search.run")} title={t("src.search.run")}>
+            <Search size={16} aria-hidden />
           </Button>
         </form>
+        <ProgressIndicator active={busy} />
         {error && <Alert>{error}</Alert>}
         <p className="text-xs text-muted">{t("src.search.limit", { count: SEARCH_LIMIT })}</p>
         {hits?.length === 0 && <p className="text-sm text-muted">{t("src.search.empty")}</p>}

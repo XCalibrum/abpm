@@ -650,7 +650,10 @@ async def update_knowledge(
         del data["config"]
     else:
         old = item.config or {}
-        same = all(old.get(key) == data["config"][key] for key in ("mcp_server_id", "mcp_tools"))
+        same = all(
+            old.get(key, data["config"][key]) == data["config"][key]
+            for key in ("mcp_server_id", "mcp_tools")
+        ) and old.get("agent_hint", "") == data["config"]["agent_hint"]
         # przepis układa serwer w tle: formularz bez niego nie ma go kasować
         if data["config"]["recipe"] is None and same:
             data["config"]["recipe"] = old.get("recipe")

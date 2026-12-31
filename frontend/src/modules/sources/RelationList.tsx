@@ -94,14 +94,16 @@ export function RelationList({ path, global, onTotal }: { path: string; global?:
   return (
     <div className="space-y-3">
       {error && <Alert>{error}</Alert>}
-      <InputField
-        label={t("rel.search")}
-        value={q}
-        onChange={(v) => {
-          setQ(v);
-          setPage(1);
-        }}
-      />
+      {(q || (data?.total ?? 0) > 0) && (
+        <InputField
+          label={t("rel.search")}
+          value={q}
+          onChange={(v) => {
+            setQ(v);
+            setPage(1);
+          }}
+        />
+      )}
       <ProgressIndicator active={busy && !data} />
       {data && data.items.length === 0 && <p className="text-sm text-muted">{t(q ? "rel.none_found" : "rel.empty")}</p>}
       {data && data.items.length > 0 && (

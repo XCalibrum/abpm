@@ -142,3 +142,36 @@ async def test_without_read_tools_selection_source_reports_what_to_do(client, co
     )
     assert made.status_code == 502 and "narzędzia serwera MCP" in made.text
     assert fake.calls == []
+
+
+async def test_agent_hint_reaches_the_agent_and_changing_it_drops_the_recipe(client, container):
+    fake = FakeMcp()
+    agent = FakeAgent(fake)
+    container.services.http._transport = httpx.MockTransport(fake)
+    container.sources.complete = agent
+    server = await client.post(
+        "/api/mcp/servers",
+        json={"name": "Atlas", "transport": "http", "url": "https://mcp.example.test/mcp"},
+    )
+    config = {"mcp_server_id": server.json()["id"], "agent_hint": "Use get_page with pageId."}
+    body = {
+        "kind": "url",
+        "title": "Docs",
+        "value": "https://acme.atlassian.net/wiki",
+        "config": config,
+    }
+    kid = (await client.post("/api/knowledge", json=body)).json()["id"]
+    link = "https://acme.atlassian.net/wiki/spaces/PAY/pages/100/Payments"
+    made = await client.post(f"/api/knowledge/{kid}/recipe", json={"link": link})
+    assert made.status_code == 200, made.text
+    assert "Use get_page with pageId." in agent.prompts[0]
+
+    async def saved() -> dict:
+        return (await client.get(f"/api/knowledge/{kid}")).json()["config"]
+
+    # ten sam zapis bez przepisu go nie kasuje, inne wskazówki już tak
+    assert (await client.put(f"/api/knowledge/{kid}", json=body)).status_code == 200
+    assert (await saved())["recipe"]
+    changed = {**body, "config": {**config, "agent_hint": "Something else."}}
+    assert (await client.put(f"/api/knowledge/{kid}", json=changed)).status_code == 200
+    assert (await saved())["recipe"] is None

@@ -306,6 +306,13 @@ class KnowledgeConfig(_Strict):
     )
     #: narzędzia serwera MCP służące do odczytu (puste = oznaczone przez serwer jako tylko do odczytu)
     mcp_tools: list[str] = Field(default_factory=list, max_length=50)
+    #: wskazówki człowieka dla agenta układającego przepis
+    agent_hint: str = Field(
+        default="",
+        max_length=4000,
+        description="Wskazówki dla agenta systemowego: którymi narzędziami serwera MCP albo usługi "
+        "pobierać i listować treść.",
+    )
     #: przepis na pobieranie przez MCP (układa go agent systemowy)
     recipe: dict[str, Any] | None = None
     #: wymiary kategoryzacji dokumentów i sekcji

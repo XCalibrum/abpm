@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronDown, ChevronRight, FileText, Folder, Library } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, Folder, Library, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Card, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { BrowseNode, IndexOverview, SourceItem } from "./sourcesApi";
@@ -38,6 +38,8 @@ function Tree({ base, kind, hierarchical, mcp, items, onChanged, reload }: Param
   const [children, setChildren] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [step, setStep] = useState("");
+  const [manual, setManual] = useState("");
   const openRef = useRef(open);
   openRef.current = open;
 
@@ -85,24 +87,36 @@ function Tree({ base, kind, hierarchical, mcp, items, onChanged, reload }: Param
     return found.size;
   };
 
-  const add = async () => {
+  const refresh = () => {
+    setLevels({});
+    void load(ROOT);
+    open.forEach((ref) => void load(ref));
+  };
+  const titleOf = (ref: string) => Object.values(levels).flatMap((l) => l.nodes ?? []).find((n) => n.ref === ref)?.title ?? ref;
+
+  const add = async (refs: string[]) => {
     setBusy(true);
     setError("");
     try {
-      const added = await api<{ items: SourceItem[] }>(`${base}/items`, { method: "POST", body: { refs: chosen, include_children: hierarchical && children, trails: Object.fromEntries(chosen.map((ref) => [ref, trails[ref] ?? []])) } });
+      const added = await api<{ items: SourceItem[] }>(`${base}/items`, { method: "POST", body: { refs, include_children: hierarchical && children, trails: Object.fromEntries(refs.map((ref) => [ref, trails[ref] ?? []])) } });
       setChosen([]);
+      setManual("");
       await reload();
-      for (const item of added.items) onChanged(await api<IndexOverview>(`${base}/items/${item.id}/check`, { method: "POST" }));
+      for (const [i, item] of added.items.entries()) {
+        setStep(t("src.sync.step", { n: i + 1, count: added.items.length, name: titleOf(item.ref) }));
+        onChanged(await api<IndexOverview>(`${base}/items/${item.id}/check`, { method: "POST" }));
+      }
     } catch (e) {
       setError(humanMessage(e));
     } finally {
       setBusy(false);
+      setStep("");
     }
   };
 
   const render = (ref: string, depth: number, seen: string[]) => {
     const level = levels[ref];
-    if (!level) return <p className="py-1 text-sm text-muted">{t(mcp && depth === 0 ? "src.browse.preparing" : "common.loading")}</p>;
+    if (!level) return <ProgressIndicator active step={t(mcp && depth === 0 ? "src.browse.preparing" : "src.browse.loading")} />;
     if (level.error) return <Alert>{level.error}</Alert>;
     if (!level.nodes?.length) return <p className="py-1 text-sm text-muted">{t("src.browse.empty")}</p>;
     return (
@@ -153,17 +167,40 @@ function Tree({ base, kind, hierarchical, mcp, items, onChanged, reload }: Param
     );
   };
 
+  const root = levels[ROOT];
+  const found = root?.nodes?.length ?? 0;
   return (
     <div className="space-y-3">
       {error && <Alert>{error}</Alert>}
       {kind === "dir" && <p className="text-xs text-muted">{t(wholeDirectory(kind, items) ? "src.browse.whole_now" : "src.browse.dir_hint")}</p>}
+      {root && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-muted">{root.nodes ? t("src.browse.found", { count: found }) : ""}</span>
+          <Button variant="ghost" disabled={busy} onClick={refresh}>
+            <RefreshCw size={14} aria-hidden />
+            {t("src.browse.refresh")}
+          </Button>
+        </div>
+      )}
       {render(ROOT, 0, [])}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {hierarchical ? <Switch label={t("src.links.children")} checked={children} onChange={setChildren} /> : <span />}
-        <Button busy={busy} disabled={!chosen.length} onClick={() => void add()}>
-          {t("src.browse.add", { count: chosen.length })}
-        </Button>
-      </div>
+      <ProgressIndicator active={!!step} step={step} />
+      {found > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {hierarchical ? <Switch label={t("src.links.children")} checked={children} onChange={setChildren} /> : <span />}
+          <Button busy={busy} disabled={!chosen.length} onClick={() => void add(chosen)}>
+            {t("src.browse.add", { count: chosen.length })}
+          </Button>
+        </div>
+      )}
+      {mcp && root && found === 0 && (
+        // serwer, który nie pozwala listować: zostaje wskazanie elementów wprost
+        <div className="space-y-2">
+          <TextArea label={t("src.browse.manual")} rows={3} mono value={manual} onChange={setManual} />
+          <Button busy={busy} disabled={!manual.trim()} onClick={() => void add(manual.split(/\s*\n\s*/).map((x) => x.trim()).filter(Boolean))}>
+            {t("src.links.add")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

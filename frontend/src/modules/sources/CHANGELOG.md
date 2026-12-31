@@ -1,5 +1,11 @@
 # sources (frontend)
 
+## 0.12.0 (2026-12-31)
+- Sekcja „Synchronizacja”: ostatnie i następne pobranie, stany pozycji, postęp pobierania, „Pobierz ponownie”.
+- Przez serwer MCP i usługę nie wkleja się linków (tylko gdy nie da się nic wylistować). Zamiast przepisu z przykładowego linku: pole „Wskazówki dla agenta”.
+- Wybór ze źródła: loader, liczba znalezionych, „Wczytaj ponownie”, postęp dodawania.
+- Dokumenty, próbne wyszukiwanie, szukanie powiązań i wybór „Dotyczy” pojawiają się dopiero, gdy jest z czego wybierać. Brakujące etykiety pól.
+
 ## 0.11.1 (2026-12-29)
 - Globalna lista powiązań zgłasza stan czatowi na ekranie (`useAssistantList`).
 

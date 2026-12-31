@@ -133,7 +133,7 @@ describe("wiedza z linków", () => {
     const calls = api({ "PUT /knowledge/w1": () => ({ json: SOURCE }) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/w1" });
-    await screen.findByRole("region", { name: "Linki" });
+    await screen.findByRole("region", { name: "Linki i synchronizacja" });
     await user.type(screen.getByDisplayValue(SOURCE.title), " 2");
     await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
@@ -148,7 +148,7 @@ describe("wiedza z linków", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/w1" });
-    const links = await screen.findByRole("region", { name: "Linki" });
+    const links = await screen.findByRole("region", { name: "Linki i synchronizacja" });
     const row = within(links).getByRole("listitem", { name: "Płatności" });
     expect(row).toHaveTextContent("Aktualne");
     expect(row).toHaveTextContent("Dokumenty: 2");
@@ -161,6 +161,33 @@ describe("wiedza z linków", () => {
     await user.click(within(links).getByRole("button", { name: "Usuń z listy: Płatności" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/knowledge/w1/items/i1")).toBe(true));
+  });
+
+  it("źródło przez MCP: bez wklejania linków, wskazówki dla agenta, bez pustych sekcji", async () => {
+    const source = { ...SOURCE, config: { ...DEFAULT_CONFIG, mcp_server_id: "m1", recipe: { fetch: {} } } };
+    const calls = api({
+      "GET /knowledge/w1": () => ({ json: source }),
+      "GET /knowledge/w1/index": () => ({ json: { ...OVERVIEW, browsable: true, items: [], documents: 0, chunks: 0 } }),
+      "GET /knowledge/w1/browse?ref=": () => ({ json: { items: [] } }),
+      "GET /mcp/servers": () => ({ json: { items: [{ id: "m1", name: "Atlas", tools: [{ name: "get_page", read_only: true }] }], total: 1 } }),
+      "PUT /knowledge/w1": () => ({ json: source }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/knowledge/w1" });
+    const sync = await screen.findByRole("region", { name: "Synchronizacja" });
+    expect(sync).toHaveTextContent("Jeszcze nie pobierano");
+    expect(screen.queryByRole("textbox", { name: /Nowe linki/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Dokumenty" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Próbne wyszukiwanie" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Rozwiń: Wybór ze źródła" }));
+    // nic do wylistowania: zostaje wskazanie elementów wprost
+    expect(await screen.findByRole("textbox", { name: /Adresy albo identyfikatory/ })).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Wskazówki dla agenta" }), "get_page");
+    await saveForm(user);
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.filter((c) => c.method === "PUT").pop()!.body as { config: typeof DEFAULT_CONFIG };
+    expect(body.config.agent_hint).toBe("get_page");
+    expect(body.config.recipe).toBeNull();
   });
 
   it("wybór ze źródła: rozwinięcie przestrzeni i dodanie zaznaczonej strony", async () => {
@@ -218,15 +245,15 @@ describe("wiedza z linków", () => {
     const two = { ...OVERVIEW, automatic: false, items: [ITEM, { ...ITEM, id: "i2", title: "Zwroty" }] };
     const calls = api({
       "GET /knowledge/w1/index": () => ({ json: two }),
-      "POST /knowledge/w1/check": () => ({ json: two }),
+      "POST /knowledge/w1/items/i2/check": () => ({ json: two }),
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/w1" });
-    const links = await screen.findByRole("region", { name: "Linki" });
+    const links = await screen.findByRole("region", { name: "Linki i synchronizacja" });
     expect(links).toHaveTextContent("odświeżasz je ręcznie");
     await user.click(within(links).getByRole("checkbox", { name: "Zaznacz: Zwroty" }));
     await user.click(within(links).getByRole("button", { name: "Odśwież zaznaczone: 1" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ item_ids: ["i2"] }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/knowledge/w1/items/i2/check"]));
   });
 
   it("zapisane źródło: rodzaju nie da się zmienić, dokumenty mają ścieżkę i filtr kategorii", async () => {

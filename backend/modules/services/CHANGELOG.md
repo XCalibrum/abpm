@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.23.0 (2026-12-31)
+- Sprawdzenie połączenia wskazanego środowiska (`POST /services/{id}/test?environment=`).
+
 ## 0.22.0 (2026-12-31)
 - Środowiska mają `enabled`. Wywołanie przyjmuje `environment` (puste = domyślne), pamięta je poczekalnia, dziennik skutków i ślady odczytu.
 

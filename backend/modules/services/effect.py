@@ -54,6 +54,8 @@ class EffectCall:
     kind: str = "service"
     #: środowisko, o które prosił wywołujący (puste = domyślne usługi)
     environment: str = ""
+    #: środowisko, do którego wywołanie naprawdę idzie
+    used_environment: str = ""
 
 
 @dataclass(frozen=True)

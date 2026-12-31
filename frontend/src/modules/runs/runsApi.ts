@@ -112,6 +112,8 @@ export interface RunEffect {
   service_id: string;
   service_name: string;
   operation: string;
+  /** środowisko usługi, do którego poszło wywołanie (puste przy poczcie i starych wpisach) */
+  environment?: string;
   title: string;
   effect_class: EffectClass;
   /** `uncertain`: próba nieudana albo bez odpowiedzi, zapis mógł dojść do skutku. `waiting`: jeszcze da się zatrzymać */

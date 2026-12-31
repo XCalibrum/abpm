@@ -1,5 +1,8 @@
 # CHANGELOG — A41 effects
 
+## 0.5.0 (2026-12-31)
+- Skutek pokazuje środowisko, do którego poszło wywołanie (migracja 0147).
+
 ## 0.4.0 (2026-12-31)
 - Skutek pamięta środowisko usługi (migracja 0146).
 

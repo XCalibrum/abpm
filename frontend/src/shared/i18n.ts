@@ -2231,6 +2231,7 @@ const PL: Record<string, string> = {
   "svc.environment.production": "Produkcyjne",
   "svc.environment.active_tag": "domyślne",
   "svc.environment.off_tag": "nieaktywne",
+  "svc.environment.check": "Sprawdź ({environment})",
   "svc.call.environment": "Środowisko wywołania",
   "svc.call.environment.default": "Domyślne",
   "svc.call.environment.variable": "Ze zmiennej",

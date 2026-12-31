@@ -2156,6 +2156,7 @@ export const EN: Record<string, string> = {
   "svc.environment.production": "Production",
   "svc.environment.active_tag": "default",
   "svc.environment.off_tag": "inactive",
+  "svc.environment.check": "Check ({environment})",
   "svc.call.environment": "Environment to call",
   "svc.call.environment.default": "Default",
   "svc.call.environment.variable": "From a variable",

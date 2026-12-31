@@ -1003,6 +1003,7 @@ class ServiceGateway:
         run_id: str | None,
         step_run_id: str | None,
         environment: str = "",
+        used: str = "",
     ) -> EffectCall | None:
         """Skutek wywołania. Odczyt i próba spoza przebiegu nie są skutkami przebiegu."""
         if run_id is None or op.read_only:
@@ -1018,6 +1019,7 @@ class ServiceGateway:
             args=args,
             started_at=utcnow(),
             environment=environment,
+            used_environment=used,
         )
 
     @staticmethod
@@ -1077,7 +1079,7 @@ class ServiceGateway:
             cfg, self.credentials, self.http, self.tokens, run_id=run_id
         )
 
-    async def _test_broker(self, svc: Service) -> dict[str, Any]:
+    async def _test_broker(self, svc: Service, address: str, cred_id: str | None) -> dict[str, Any]:
         destinations = [
             op.broker.model_dump() for op in operations_of(svc).values() if op.broker is not None
         ]
@@ -1085,9 +1087,9 @@ class ServiceGateway:
         try:
             cfg = await self._broker_config(
                 svc.format,
-                svc.base_url,
+                address,
                 settings_of(svc).get("broker") or {},
-                svc.credential_id,
+                cred_id,
                 None,
             )
             await self.brokers.check(svc.format, cfg, destinations)
@@ -1127,6 +1129,7 @@ class ServiceGateway:
         step_run_id: str | None,
         release: Release | None = None,
         environment: str = "",
+        used: str = "",
     ) -> dict[str, Any]:
         """Publikacja wiadomości (argument ``body``) w temacie albo exchange operacji. Klucz z ``key`` albo z pola
         ``broker.key_field`` wiadomości. Każda wysyłka (także nieudana i MOCK) zostaje w audycie ``service.call``."""
@@ -1156,7 +1159,7 @@ class ServiceGateway:
             None
             if release
             else self._effect_call(
-                svc_id, name, op_name, op, args, run_id, step_run_id, environment
+                svc_id, name, op_name, op, args, run_id, step_run_id, environment, used
             )
         )
         effect_id: str | None = None
@@ -1222,7 +1225,7 @@ class ServiceGateway:
                 )
                 await s.commit()
 
-    async def test(self, svc: Service) -> dict[str, Any]:
+    async def test(self, svc: Service, environment: str = "") -> dict[str, Any]:
         """GET na adres bazowy z poświadczeniem: czy serwer odpowiada i przyjmuje dane logowania. Usługa brokera:
         połączenie i istnienie tematów albo exchange operacji."""
         world.forbid("services.test")
@@ -1233,14 +1236,25 @@ class ServiceGateway:
                 "status": None,
                 "latency_ms": None,
             }
+        address, cred_id = svc.base_url, svc.credential_id
+        if environment:
+            config = settings_of(svc)["environments"][environment]
+            if not config["base_url"]:
+                return {
+                    "ok": False,
+                    "message": "To środowisko nie ma adresu.",
+                    "status": None,
+                    "latency_ms": None,
+                }
+            address, cred_id = config["base_url"], config["credential_id"]
         if svc.format in brokers.BROKER_FORMATS:
-            return await self._test_broker(svc)
+            return await self._test_broker(svc, address, cred_id)
         op = OperationDef(method="GET", path="")
         started = time.monotonic()
         try:
-            cred = await self.credentials.resolve(svc.credential_id) if svc.credential_id else None
+            cred = await self.credentials.resolve(cred_id) if cred_id else None
             result = await client.call(
-                base_url=svc.base_url,
+                base_url=address,
                 op=op,
                 args={},
                 http=self.http,
@@ -1256,7 +1270,7 @@ class ServiceGateway:
         if status in (401, 403):
             message = (
                 "Serwer odpowiada, ale odrzucił poświadczenie. Sprawdź dane logowania."
-                if svc.credential_id
+                if cred_id
                 else "Serwer odpowiada, ale wymaga logowania. Dodaj poświadczenie."
             )
             return {"ok": False, "message": message, "status": status, "latency_ms": latency}
@@ -1333,6 +1347,7 @@ class ServiceGateway:
             timeout = svc.timeout_seconds
             cfg = settings_of(svc)
             base_url, cred_id = environment_of(svc, cfg, environment)
+            used = environment or cfg["active_environment"]
             name, mock, chosen = svc.name, cfg["mock"], cfg["mock_active"].get(op_name)
             fmt, operations = svc.format, svc.operations
         # także w trybie MOCK: przykład odpowiedzi to nie wiedza bliźniaka o usłudze (model usług to etap 2)
@@ -1350,7 +1365,7 @@ class ServiceGateway:
                 )
         elif run_id and op.holds() and not mock:
             waiting = self._effect_call(
-                svc_id, name, op_name, op, args, run_id, step_run_id, environment
+                svc_id, name, op_name, op, args, run_id, step_run_id, environment, used
             )
             assert waiting is not None
             held = await self._hold(waiting, base_url, op, scope, hold_id)
@@ -1374,6 +1389,7 @@ class ServiceGateway:
                 step_run_id=step_run_id,
                 release=release,
                 environment=environment,
+                used=used,
             )
         outcome: audit.Outcome = "success"
         status: int | None = None
@@ -1385,7 +1401,7 @@ class ServiceGateway:
             None  # wpis już jest i prowadzi go poczekalnia
             if release
             else self._effect_call(
-                svc_id, name, op_name, op, args, run_id, step_run_id, environment
+                svc_id, name, op_name, op, args, run_id, step_run_id, environment, used
             )
         )
         effect_id: str | None = None

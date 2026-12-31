@@ -257,6 +257,18 @@ describe("Usługa — szczegóły", () => {
     await waitFor(() => expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ settings: { environments: { production: { enabled: false } } } }));
   });
 
+  it("sprawdza połączenie wskazanego środowiska i pokazuje wynik przy nim", async () => {
+    const calls = api({
+      "GET /services/s1": () => ({ json: SERVICE }),
+      "POST /services/s1/test": () => ({ json: { ok: true, message: "Połączenie działa.", status: 200, latency_ms: 3 } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/services/s1" });
+    await user.click(await screen.findByRole("button", { name: "Sprawdź (Produkcyjne)" }));
+    expect(await screen.findByTestId("test-result-production")).toHaveTextContent("Połączenie działa.");
+    expect(calls.some((call) => call.method === "POST" && call.path === "/services/s1/test?environment=production")).toBe(true);
+  });
+
   it("błędny adres środowiska podświetla pole adresu z komunikatem", async () => {
     api({
       "GET /services/s1": () => ({ json: SERVICE }),

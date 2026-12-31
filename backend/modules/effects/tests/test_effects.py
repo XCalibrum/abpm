@@ -141,6 +141,8 @@ async def test_agent_write_is_recorded_with_process_and_step(client, container, 
     assert (e.service_name, e.operation, e.title) == ("Sklep", "create_order", "Utwórz zamówienie")
     assert (e.effect_class, e.outcome, e.status, e.error) == ("reversible", "done", 201, None)
     assert e.args == '{"body": {"sku": "A1"}}' and not e.args_truncated
+    # wywołanie bez wskazania poszło do środowiska domyślnego i dziennik to mówi
+    assert (e.environment, e.used_environment) == ("", "test")
 
 
 async def test_reads_calls_outside_runs_and_unsent_calls_are_not_effects(client, container, world):

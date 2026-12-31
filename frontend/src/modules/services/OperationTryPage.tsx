@@ -5,7 +5,7 @@ import { ChoiceField, FormPage, InputField, Segmented, Switch, TextArea } from "
 import { api, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
-import type { ServiceItem } from "./servicesApi";
+import { ENVIRONMENTS, type ServiceItem } from "./servicesApi";
 import { buildArgs, tryFields, valuesFromArgs, type TryField } from "./tryArgs";
 
 type Mode = "form" | "json";
@@ -21,6 +21,7 @@ export function OperationTryPage() {
   const [result, setResult] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [environment, setEnvironment] = useState("");
   useEffect(() => {
     api<ServiceItem>(`/services/${serviceId}`).then(setSvc, (e: unknown) => setErrors([humanMessage(e)]));
   }, [serviceId]);
@@ -82,7 +83,7 @@ export function OperationTryPage() {
     }
     setBusy(true);
     try {
-      const r = await api<{ status: number; body: unknown }>(`/services/${serviceId}/operations/${operation}/call`, { method: "POST", body: { args: parsed } });
+      const r = await api<{ status: number; body: unknown }>(`/services/${serviceId}/operations/${operation}/call`, { method: "POST", body: { args: parsed, ...(environment ? { environment } : {}) } });
       setResult(`${r.status}\n${JSON.stringify(r.body, null, 2)}`);
     } catch (e) {
       setErrors([humanMessage(e)]);
@@ -107,6 +108,7 @@ export function OperationTryPage() {
     );
   };
 
+  const active = ENVIRONMENTS.filter((e) => !!svc?.settings?.environments?.[e]?.base_url && svc.settings.environments[e].enabled !== false);
   const params = fields.filter((f) => !f.inBody);
   const body = fields.filter((f) => f.inBody);
 
@@ -123,6 +125,17 @@ export function OperationTryPage() {
       busy={busy}
       errors={errors}
     >
+      {active.length > 1 && !svc?.settings.mock && (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm text-muted">{t("svc.call.environment")}</span>
+          <Segmented<string>
+            label={t("svc.call.environment")}
+            value={environment}
+            onChange={setEnvironment}
+            options={[{ value: "", label: t("svc.call.environment.default") }, ...active.map((e) => ({ value: e as string, label: t(`svc.environment.${e}`) }))]}
+          />
+        </div>
+      )}
       <Segmented
         label={t("svc.try.mode")}
         value={mode}

@@ -17,6 +17,16 @@ import { ENVIRONMENTS, type Environment, type ServiceItem, type ServiceSettings,
 
 type Mode = "local" | Environment;
 
+function CheckResult({ result, testId }: { result: TestResult | "busy" | undefined; testId: string }) {
+  if (!result || result === "busy") return null;
+  return (
+    <p className={`flex items-center gap-2 text-sm ${result.ok ? "" : "text-warning"}`} data-testid={testId}>
+      {result.ok ? <CheckCircle2 size={16} className="text-success" aria-hidden /> : <TriangleAlert size={16} aria-hidden />}
+      {result.message}
+    </p>
+  );
+}
+
 export function ServiceDetailPage() {
   const t = useT();
   const { serviceId = "" } = useParams();
@@ -30,6 +40,7 @@ export function ServiceDetailPage() {
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [test, setTest] = useState<TestResult | null>(null);
   const [testing, setTesting] = useState(false);
+  const [checks, setChecks] = useState<Partial<Record<Environment, TestResult | "busy">>>({});
   const [deleting, setDeleting] = useState(false);
   // środowisko wybrane w przełączniku, któremu brakuje adresu: widok przełącza się od razu, włączenie po wpisaniu adresu
   const [pendingEnv, setPendingEnv] = useState<Environment | null>(null);
@@ -116,6 +127,17 @@ export function ServiceDetailPage() {
     }
   };
 
+  const check = async (environment: Environment) => {
+    setChecks((all) => ({ ...all, [environment]: "busy" }));
+    try {
+      const result = await api<TestResult>(`/services/${serviceId}/test?environment=${environment}`, { method: "POST" });
+      setChecks((all) => ({ ...all, [environment]: result }));
+    } catch (e) {
+      setChecks((all) => ({ ...all, [environment]: undefined }));
+      setError(humanMessage(e));
+    }
+  };
+
   const remove = async () => {
     try {
       await api(`/services/${serviceId}`, { method: "DELETE" });
@@ -149,12 +171,7 @@ export function ServiceDetailPage() {
       }
     >
       {error && <Alert>{error}</Alert>}
-      {test && (
-        <p className={`flex items-center gap-2 text-sm ${test.ok ? "" : "text-warning"}`} data-testid="test-result">
-          {test.ok ? <CheckCircle2 size={16} className="text-success" aria-hidden /> : <TriangleAlert size={16} aria-hidden />}
-          {test.message}
-        </p>
-      )}
+      <CheckResult result={test ?? undefined} testId="test-result" />
 
       <div className="space-y-4">
         <Card title={t("cred.section.basics")} collapseKey="service.basics">
@@ -215,6 +232,15 @@ export function ServiceDetailPage() {
                   error={issueAt(`settings.environments.${environmentName}.credential_id`)}
                   onChange={(credential_id) => updateEnvironment(environmentName, { credential_id })}
                 />
+                {config.base_url && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button onClick={() => void check(environmentName)} busy={checks[environmentName] === "busy"}>
+                      <RefreshCw size={14} aria-hidden />
+                      {t("svc.environment.check", { environment: label })}
+                    </Button>
+                    <CheckResult result={checks[environmentName]} testId={`test-result-${environmentName}`} />
+                  </div>
+                )}
               </Card>
             );
           })}

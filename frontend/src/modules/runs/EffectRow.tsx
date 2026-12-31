@@ -52,6 +52,7 @@ export function EffectRow({ effect, canDecide, onChange, runLink }: { effect: Ru
         <span className="min-w-0 flex-1 basis-40 break-words">
           <span className="font-medium">{effect.title}</span> <span className="text-muted">({effect.kind === "mail" ? t("effects.mail") : effect.service_name})</span>
         </span>
+        {effect.environment && <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted">{t(`svc.environment.${effect.environment}`)}</span>}
         <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] text-muted">{t(`effects.class.${effect.effect_class}`)}</span>
         <span className={`rounded px-1.5 py-0.5 text-[10px] ${TONE[effect.outcome]}`}>{t(`effects.outcome.${effect.outcome}`)}</span>
       </div>

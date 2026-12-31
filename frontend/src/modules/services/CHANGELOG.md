@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.23.0 (2026-12-31)
+- Sprawdzenie połączenia przy każdym środowisku i wybór środowiska w „Wypróbuj”.
+
 ## 0.22.0 (2026-12-31)
 - Przy kilku aktywnych środowiskach narzędzia usługi są osobno dla domyślnego i dla każdego z nich. Wybór w skillach i w zakresie kroku je rozróżnia.
 

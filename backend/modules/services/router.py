@@ -326,12 +326,13 @@ async def delete_service(
 async def test_service(
     svc_id: str,
     request: Request,
+    environment: Environment | None = None,
     p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     svc = await catalog.get(s, svc_id)
     await s.close()
-    return await get_container(request).services.test(svc)
+    return await get_container(request).services.test(svc, environment or "")
 
 
 @router.post("/{svc_id}/operations/{op_name}/call")

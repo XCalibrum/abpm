@@ -865,6 +865,30 @@ describe("Krok „Wywołaj usługę”", () => {
   });
 });
 
+describe("Środowisko kroku usługi", () => {
+  it("wybrane aktywne środowisko zapisuje się w kroku", async () => {
+    const spec: ProcessSpec = {
+      ...SPEC,
+      pools: [...SPEC.pools, { id: "system", name: "", agent_id: null, system: true } as ProcessSpec["pools"][number]],
+      steps: [...SPEC.steps, { id: "call", pool: "system", kind: "service_call", title: "Limit", instructions: "", max_rounds: 3, service_id: "svc1", service_operation: "get", call_params: {} }],
+    };
+    const environments = { test: { base_url: "https://t.example.com" }, integration: { base_url: null }, preproduction: { base_url: null }, production: { base_url: "https://p.example.com" } };
+    const get = { name: "get", title: "Pobierz", method: "GET", path: "/x", params: [], body_schema: null, body_required: false, enabled: true };
+    const calls = api({
+      "GET /processes/w1": () => ({ json: { ...PROCESS, spec } }),
+      "GET /services/svc1": () => ({ json: { id: "svc1", name: "Bank", operations: [get], settings: { environments } } }),
+      "GET /services": () => ({ json: { items: [{ id: "svc1", name: "Bank" }] } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1/steps/call" });
+    const group = await screen.findByRole("radiogroup", { name: "Środowisko wywołania" });
+    expect(within(group).queryByRole("radio", { name: "Integracyjne" })).toBeNull();
+    await user.click(within(group).getByRole("radio", { name: "Produkcyjne" }));
+    await saveForm(user);
+    await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "call")).toMatchObject({ service_environment: "const:production" }));
+  });
+});
+
 describe("Wyjątek od poczekalni", () => {
   it("krok wywołania operacji z poczekalnią zapisuje skip_hold", async () => {
     const spec: ProcessSpec = {

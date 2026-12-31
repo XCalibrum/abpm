@@ -541,3 +541,25 @@ async def test_call_goes_to_the_chosen_environment_only_when_it_is_active(client
     off["environments"]["test"]["enabled"] = False
     default_off = await client.patch(f"/api/services/{svc['id']}", json={"settings": off})
     assert default_off.status_code == 422
+
+
+async def test_connection_check_uses_the_named_environment(client, remote):
+    svc = await _create(client, name="Sprawdzanie", credential_id=await _credential(client))
+    settings = svc["settings"]
+    settings["environments"]["production"] = {
+        "base_url": "https://prod.example.com/api",
+        "credential_id": None,
+        "enabled": False,
+    }
+    await client.patch(f"/api/services/{svc['id']}", json={"settings": settings})
+    url = f"/api/services/{svc['id']}/test"
+    checked = await client.post(f"{url}?environment=production")
+    assert checked.status_code == 200, checked.text
+    assert remote[-1].url.host == "prod.example.com"
+    empty = await client.post(f"{url}?environment=integration")
+    assert empty.json() == {
+        "ok": False,
+        "message": "To środowisko nie ma adresu.",
+        "status": None,
+        "latency_ms": None,
+    }

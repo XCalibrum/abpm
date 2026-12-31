@@ -99,7 +99,7 @@ describe("Strony", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nie znaleziono");
   });
 
-  it("builder: komponent z palety otwiera okno właściwości, obiekt i miara trafiają do zapisu", async () => {
+  it("builder: komponent z palety otwiera podwidok właściwości, obiekt i miara trafiają do zapisu", async () => {
     const user = userEvent.setup();
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
@@ -111,7 +111,7 @@ describe("Strony", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Raport");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Karta wartości" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     await choose(user, dialog, "Obiekt", "Klient");
     await user.click(within(dialog).getByRole("radio", { name: "Suma" }));
     await choose(user, dialog, "Pole liczbowe", "Obrót");
@@ -126,7 +126,7 @@ describe("Strony", () => {
     });
   });
 
-  it("builder: okno właściwości pokazuje typ komponentu, także gdy ma własną nazwę", async () => {
+  it("builder: podwidok właściwości pokazuje typ komponentu, także gdy ma własną nazwę", async () => {
     const user = userEvent.setup();
     mockApi({
       "GET /me": () => ({ json: ADMIN }),
@@ -135,7 +135,7 @@ describe("Strony", () => {
     });
     renderApp(<App />, { route: "/config/pages/new" });
     await user.dblClick(await screen.findByRole("button", { name: "Dodaj: Karta wartości" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     // nowa karta nie ma nazwy, typ widać po kickerze i tytule
     expect(within(dialog).getAllByText("Karta wartości").length).toBeGreaterThanOrEqual(1);
     // po nadaniu nazwy typ nadal jest widoczny w nagłówku okna
@@ -143,7 +143,7 @@ describe("Strony", () => {
     expect(within(dialog).getByText("Karta wartości")).toBeInTheDocument();
   });
 
-  it("builder: filtr komponentu w oknie, grupa LUB i pole z okna wyboru, zapis jako drzewo", async () => {
+  it("builder: filtr komponentu w podwidoku, grupa LUB i pole z okna wyboru, zapis jako drzewo", async () => {
     const user = userEvent.setup();
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
@@ -155,7 +155,7 @@ describe("Strony", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Raport");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Karta wartości" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     await choose(user, dialog, "Obiekt", "Klient");
     await user.click(await within(dialog).findByRole("button", { name: /^Edytuj filtr/ }));
     const box = await screen.findByRole("dialog", { name: /^Filtry/ });
@@ -190,7 +190,7 @@ describe("Strony", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Raport");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Sekcja" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     await user.clear(within(dialog).getByLabelText(/^Tytuł/));
     await user.type(within(dialog).getByLabelText(/^Tytuł/), "Podsumowanie");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
@@ -199,7 +199,7 @@ describe("Strony", () => {
     for (const k of [1, 2, 3]) expect(screen.getByRole("group", { name: `Podsumowanie: kolumna ${k}` })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Dodaj komponent \(Podsumowanie, kolumna 3\)/ }));
     await user.click(await screen.findByRole("button", { name: /^Karta wartości/ }));
-    const props = await screen.findByRole("dialog");
+    const props = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     await choose(user, props, "Obiekt", "Klient");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
     const right = screen.getByRole("group", { name: "Podsumowanie: kolumna 3" });
@@ -217,11 +217,9 @@ describe("Strony", () => {
     mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /objects": () => ({ json: { items: [{ id: "o1", name: "Klient" }], total: 1 } }), "GET /objects/o1": () => ({ json: { id: "o1", name: "Klient", fields: [] } }) });
     renderApp(<App />, { route: "/config/pages/new" });
     await user.dblClick(await screen.findByRole("button", { name: "Dodaj: Sekcja" }));
-    await screen.findByRole("dialog");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
     await user.click(screen.getByRole("button", { name: "Dodaj kolumnę: Sekcja" }));
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Karta wartości" }));
-    await screen.findByRole("dialog");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
     const group = (k: number) => screen.queryByRole("group", { name: `Sekcja: kolumna ${k}` });
     expect(within(group(1)!).getByRole("list")).toBeInTheDocument();

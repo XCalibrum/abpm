@@ -99,7 +99,7 @@ describe("Builder: zegar i wykres", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Zegary");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Zegar" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     await user.click(within(dialog).getByRole("radio", { name: "Analogowy" }));
     await user.click(within(dialog).getByRole("button", { name: "Wybierz: Strefa czasowa" }));
     const zones = await screen.findByRole("dialog", { name: "Strefa czasowa" });
@@ -126,7 +126,7 @@ describe("Builder: zegar i wykres", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Raport");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Wykres" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     const pick = async (label: string, option: string) => {
       await user.click(await within(dialog).findByRole("button", { name: `Wybierz: ${label}` }));
       await user.click(await within(await screen.findByRole("dialog", { name: label })).findByRole("radio", { name: option }));

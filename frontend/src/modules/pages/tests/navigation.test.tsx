@@ -103,7 +103,7 @@ describe("Strony: nawigacja i przyciski", () => {
       await user.click(await within(await screen.findByRole("dialog", { name: label })).findByRole("radio", { name: /Lekarz/ }));
     };
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Przycisk" }));
-    await choose(await screen.findByRole("dialog"), "Strona");
+    await choose((await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body, "Strona");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
     await choose(document.body, "Strona nadrzędna");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));
@@ -126,7 +126,7 @@ describe("Strony: nawigacja i przyciski", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Nowa");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Przycisk" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     await user.click(within(dialog).getByRole("radio", { name: "Uruchamia proces" }));
     await user.click(await within(dialog).findByRole("button", { name: "Wybierz: Proces" }));
     await user.click(await within(await screen.findByRole("dialog", { name: "Proces" })).findByRole("radio", { name: /Oferta/ }));

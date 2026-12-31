@@ -219,7 +219,7 @@ describe("Builder: chat i formularz", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Pomoc");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Chat z agentem" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     await user.click(within(dialog).getByRole("button", { name: "Wybierz: Agent" }));
     await user.click(await within(await screen.findByRole("dialog", { name: "Agent" })).findByRole("radio", { name: /Doradca/ }));
     expect(await within(dialog).findByRole("button", { name: "Wybierz: Agent" })).toHaveTextContent("Doradca");

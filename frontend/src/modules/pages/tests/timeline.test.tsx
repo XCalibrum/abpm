@@ -130,7 +130,7 @@ describe("Builder: oś czasu", () => {
     renderApp(<App />, { route: "/config/pages/new" });
     await user.type(await screen.findByLabelText(/^Nazwa \*/), "Plan");
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Oś czasu" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body;
     const pick = async (label: string, option: string) => {
       await user.click(await within(dialog).findByRole("button", { name: `Wybierz: ${label}` }));
       await user.click(await within(await screen.findByRole("dialog", { name: label })).findByRole("radio", { name: option }));

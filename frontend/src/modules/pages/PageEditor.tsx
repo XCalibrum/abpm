@@ -456,7 +456,7 @@ function Sketch({ c }: { c: Component }) {
 /**
  * Builder stron w Konfiguracji (`/config/pages/new`, `/config/pages/:id`), jak Lightning App Builder: z lewej paleta
  * komponentów, na środku kanwa z sekcjami. Sekcja to box z kolumnami, a każda kolumna to stos komponentów z własnym
- * polem do upuszczania (także w pustej kolumnie, np. od razu w prawej). Właściwości komponentu są w oknie.
+ * polem do upuszczania (także w pustej kolumnie, np. od razu w prawej). Właściwości komponentu to podwidok (`?element=`).
  */
 export function PageEditorPage() {
   const t = useT();
@@ -470,7 +470,7 @@ export function PageEditorPage() {
   const [components, setComponents] = useState<Component[]>([]);
   const [parentId, setParentId] = useState("");
   const [inMenu, setInMenu] = useState(true);
-  /** historia zmian układu do cofania i ponawiania (Ctrl+Z, Ctrl+Y); zmiany w oknie właściwości to jeden krok */
+  /** historia zmian układu do cofania i ponawiania (Ctrl+Z, Ctrl+Y); zmiany w podwidoku właściwości to jeden krok */
   const [past, setPast] = useState<Component[][]>([]);
   const [future, setFuture] = useState<Component[][]>([]);
   const [objects, setObjects] = useState<ObjItem[]>([]);
@@ -478,7 +478,6 @@ export function PageEditorPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
   /** cofanie poleceń dla agenta od stylów: zostaje po wyjściu z podwidoku, do zamknięcia edytora */
   const [styleSteps, setStyleSteps] = useState<StyleStep[]>([]);
   const [pickAt, setPickAt] = useState<{ index: number; column: number } | null>(null);
@@ -502,7 +501,6 @@ export function PageEditorPage() {
     // cofanie nie może wrócić do układu sprzed cudzej wersji
     setPast([]);
     setFuture([]);
-    setOpenId(null);
     setStyleSteps([]);
     setIssues([]);
     setErrors([]);
@@ -571,7 +569,7 @@ export function PageEditorPage() {
     const n = Math.max(1, Math.min(4, cols));
     apply((all) => all.map((c, i) => (i === g.headerIndex ? { ...c, layout_columns: n } : i > g.headerIndex && i < g.end && (c.column ?? 0) >= n ? { ...c, column: n - 1 } : c)));
   };
-  /** Formularz ustawia się na podwidoku (`?element=`): kreator pól potrzebuje całej szerokości. */
+  /** Każdy komponent ustawia się na podwidoku (`?element=`). */
   const design = (id: string) =>
     setUrlParams(
       (p) => {
@@ -590,6 +588,8 @@ export function PageEditorPage() {
   const designing = components.find((c) => c.id === urlParams.get("element") && c.type === "form") ?? null;
   const styling = components.find((c) => c.id === urlParams.get("element") && c.type === "style") ?? null;
   const siting = components.find((c) => c.id === urlParams.get("element") && SITE_TYPES.includes(c.type)) ?? null;
+  const opened = components.find((c) => c.id === urlParams.get("element")) ?? null;
+  const plain = opened && !designing && !styling && !siting ? opened : null;
   const previewing = urlParams.get("preview") === "1";
   const openPreview = () =>
     setUrlParams(
@@ -606,8 +606,7 @@ export function PageEditorPage() {
     if (styled) return design(styled.id);
     const made = newComponent(type, components);
     apply((all) => place(all, made, null, target, column));
-    if (made.type === "form" || made.type === "style" || SITE_TYPES.includes(made.type)) design(made.id);
-    else setOpenId(made.id);
+    design(made.id);
   };
   /** Upuszczenie (z palety albo przeniesienie karty) na pozycję listy w kolumnie. */
   const dropAt = (target: number, column: number) => {
@@ -722,7 +721,6 @@ export function PageEditorPage() {
   const onHelperWorking = (now: boolean) => {
     setWorking(now);
     if (now) {
-      setOpenId(null);
       setPickAt(null);
     } else if (working) void refreshDraft();
   };
@@ -776,15 +774,13 @@ export function PageEditorPage() {
   };
   const issueFor = (i: number) => issues.filter((x) => (x.path ?? "").startsWith(`components.${i}`)).map((x) => x.message);
   const openSettings = (id: string | null) => {
-    if (id !== null && id !== openId) snapshot();
-    const kind = components.find((c) => c.id === id)?.type;
-    if (id !== null && kind && (kind === "form" || kind === "style" || SITE_TYPES.includes(kind))) return design(id);
-    setOpenId(id);
+    if (id === null) return;
+    snapshot();
+    design(id);
   };
-  const open = components.find((c) => c.id === openId) ?? null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (working || openId !== null || pickAt !== null || designing || styling || previewing || !(e.ctrlKey || e.metaKey)) return;
+      if (working || pickAt !== null || opened || previewing || !(e.ctrlKey || e.metaKey)) return;
       const target = e.target as HTMLElement;
       if (target.closest("input, textarea, [contenteditable=true]")) return;
       const key = e.key.toLowerCase();
@@ -798,7 +794,7 @@ export function PageEditorPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [working, openId, pickAt, designing, styling, previewing, undo, redo]);
+  }, [working, pickAt, opened, previewing, undo, redo]);
 
   const itemCard = ({ c, i }: Cell, column: number) => {
     const Icon = TYPE_ICONS[c.type];
@@ -972,11 +968,11 @@ export function PageEditorPage() {
       </div>
     );
 
-  if (siting || previewing)
+  if (siting || plain || previewing)
     return withHelper(
       <div {...touched.props} {...locked}>
         <Page
-          title={siting ? siting.title || t(`pages.type.${siting.type}`) : t("pages.site.preview")}
+          title={opened ? opened.title || t(`pages.type.${opened.type}`) : t("pages.site.preview")}
           crumbs={[
             { label: t("nav.pages_config"), to: CONFIG },
             { label: name || t("pages.new"), to: canvasUrl() },
@@ -999,6 +995,11 @@ export function PageEditorPage() {
                   <PageBody components={[siting]} pageId="preview" site {...PREVIEW} />
                 </Card>
               </>
+            ) : plain ? (
+              // nazwa rodzaju stoi w tytule ekranu, dopóki komponent nie ma własnego tytułu
+              <Card title={plain.title ? t(`pages.type.${plain.type}`) : t("pages.settings")} collapseKey="page.component.settings">
+                <ComponentSettings pageId={editing ? pageId : undefined} c={plain} objects={objects} params={params} onChange={(change) => patch(plain.id, change)} />
+              </Card>
             ) : (
               <DevicePreview components={components} pageId={editing ? pageId : undefined} parentId={parentId} />
             )}
@@ -1145,7 +1146,7 @@ export function PageEditorPage() {
                     const made = fresh ? newComponent("section", components) : null;
                     if (!made && !from) return;
                     apply((all) => beforeLeading(all, plainMarker([...all, ...(made ? [made] : [])], newComponent), made ? [made] : [], from ?? null));
-                    if (made) setOpenId(made.id);
+                    if (made) design(made.id);
                     return;
                   }
                   if (fresh) return insertAt(after ? g.end : g.headerIndex, 0, "section");
@@ -1256,18 +1257,6 @@ export function PageEditorPage() {
               );
             })}
           </ul>
-        </Modal>
-      )}
-      {open && (
-        <Modal
-          open
-          onOpenChange={(o) => !o && setOpenId(null)}
-          icon={TYPE_ICONS[open.type]}
-          kicker={t(`pages.type.${open.type}`)}
-          title={open.title || t(`pages.type.${open.type}`)}
-          actions={<Button variant="primary" onClick={() => setOpenId(null)}>{t("obj.field.done")}</Button>}
-        >
-          <ComponentSettings pageId={editing ? pageId : undefined} c={open} objects={objects} params={params} onChange={(change) => patch(open.id, change)} />
         </Modal>
       )}
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("pages.delete_title")} message={t("pages.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />

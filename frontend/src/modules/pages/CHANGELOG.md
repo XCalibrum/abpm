@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.31.0 (2026-12-31)
+- Właściwości każdego komponentu i sekcji otwierają się jako podwidok z breadcrumbem, tak jak formularz, style i klocki wizytówki. Okna właściwości już nie ma.
+
 ## 0.30.0 (2026-12-30)
 - Edytor strony ma tę samą ośmiornicę co inne ekrany, także przy nowej stronie.
 

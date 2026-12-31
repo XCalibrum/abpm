@@ -1,5 +1,9 @@
 # CHANGELOG — view_assistant (UI)
 
+## 0.6.1 (2026-12-31)
+- Agent wypełnia formularz „Dodaj gości” (adresy i grupy) i widzi pola zmiany własnego hasła jako tajne.
+- Test sprawdza zgłoszenie pól w każdym komponencie z formularzem, nie w całym pliku.
+
 ## 0.6.0 (2026-12-31)
 - „Moje ustawienia”: ośmiornicę w rogu można ukryć. Czat otwiera wtedy Ctrl+. (na Macu Cmd+.), a w czasie pracy agenta ośmiornica się pokazuje.
 

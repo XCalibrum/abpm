@@ -93,11 +93,21 @@ describe("każdy formularz zgłasza pola czatowi", () => {
     "sources/RelationFormPage",
   ];
 
+  /** opakowania `FormPage`: pola zgłaszają ekrany, które ich używają */
+  const WRAPPERS = ["ProcessForm"];
+
   it("bez wyjątków spoza tej listy", () => {
+    // liczy się każdy komponent osobno: zgłoszenie sąsiada w tym samym pliku niczego nie załatwia
     const missing = Object.entries(sources)
       .filter(([path]) => !path.includes("/tests/") && !EXCEPTIONS.some((c) => path.includes(`/modules/${c}`)))
-      .filter(([, code]) => /<FormPage\b/.test(code) && !/useAssistantForm\(|useAssistantView\(/.test(code))
-      .map(([path]) => path);
+      .flatMap(([path, code]) =>
+        code
+          .split(/^(?=(?:export )?(?:default )?function )/m)
+          .filter((part) => /<FormPage\b/.test(part) && !/useAssistantForm\(|useAssistantView\(/.test(part))
+          .map((part) => ({ path, name: /function (\w+)/.exec(part)?.[1] ?? "" })),
+      )
+      .filter((x) => !WRAPPERS.includes(x.name))
+      .map((x) => `${x.path}: ${x.name}`);
     expect(missing).toEqual([]);
   });
 });

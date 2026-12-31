@@ -295,6 +295,8 @@ export function PasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useAssistantForm({ fields: [textField("current", t("user.current_password"), "", () => undefined, { secret: true }), textField("next", t("user.new_password"), "", () => undefined, { secret: true })] });
+
   const submit = async () => {
     setBusy(true);
     setError(null);

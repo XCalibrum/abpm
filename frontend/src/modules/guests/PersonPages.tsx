@@ -25,6 +25,20 @@ export function PeopleNewPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  /** grupy do wpisania przez czat na ekranie (człowiek wybiera je w oknie z szukaniem) */
+  const [known, setKnown] = useState<Group[]>([]);
+  useEffect(() => {
+    api<{ items: Group[] }>(`${CATALOG}/groups?kind=list&limit=200`).then(
+      (page) => setKnown(page.items),
+      () => undefined,
+    );
+  }, []);
+  useAssistantForm({
+    fields: [
+      textField("addresses", t("guests.addresses"), text, setText, { required: true }),
+      { key: "groups", label: t("guests.groups"), type: "multi", value: picked, options: known.map((g) => ({ value: g.id, label: g.name })), set: (v: never) => setPicked([v].flat().map(String)) },
+    ],
+  });
 
   const submit = async () => {
     setBusy(true);

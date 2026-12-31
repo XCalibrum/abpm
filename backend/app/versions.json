@@ -467,6 +467,12 @@
       "date": "2026-12-31",
       "pl": "Edytor strony: sekcje „Podstawowe informacje” i „Układ strony”, komponenty w grupach w kolumnie po prawej, która zostaje na ekranie przy przewijaniu. Bez wyboru strony nadrzędnej.",
       "en": "Page editor: \"Basic information\" and \"Page layout\" sections, components grouped in a right column that stays on screen while you scroll. No parent page picker."
+    },
+    {
+      "commits": 780,
+      "date": "2026-12-31",
+      "pl": "Wiedza: widać synchronizację źródeł, agenta systemowego w dzienniku na żywo i puste gałęzie w drzewie źródła. Agentowi można dać wskazówki, jak pobierać treść.",
+      "en": "Knowledge: source synchronization is visible, the system agent shows in the live journal and empty branches are marked in the source tree. The agent can be told how to fetch content."
     }
   ]
 }

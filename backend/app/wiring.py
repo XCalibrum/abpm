@@ -173,8 +173,8 @@ def build_container(settings: Settings) -> Container:
     runs.post_run.append(library.collector(db.sessionmaker, Path(settings.data_dir), runs.runs_dir))
 
     async def source_agent(prompt: str, system: str) -> str:
-        return await runs.complete(
-            prompt, system, timeout=120.0, purpose="process", kind="source_agent"
+        return await runs.complete_tracked(
+            prompt, None, "Pobieranie wiedzy", system=system, kind="source_agent"
         )
 
     sources = SourceIndex(

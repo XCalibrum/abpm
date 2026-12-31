@@ -592,21 +592,24 @@ class RunManager:
     async def complete_tracked(
         self,
         prompt: str,
-        owner_id: str,
+        owner_id: str | None,
         name: str,
         *,
+        system: str = "",
+        kind: str = "repair",
         timeout: float = 120.0,
         purpose: Literal["assist", "process"] = "process",
     ) -> str:
         """``complete`` widoczne na zatoce jako krótka praca o podanej nazwie (np. „Asystent napraw”)."""
         run_id = f"assist-{uuid.uuid4()}"
-        self.live.track_ephemeral(run_id, owner_id, name)
+        # bez właściciela (praca systemowa) wpis na żywo widzą administratorzy
+        self.live.track_ephemeral(run_id, owner_id or "", name)
         self.live.started(run_id, None, None)
         start = time.monotonic()
         result = ""
         try:
             result = await self.complete(
-                prompt, timeout=timeout, purpose=purpose, kind="repair", owner_id=owner_id
+                prompt, system, timeout=timeout, purpose=purpose, kind=kind, owner_id=owner_id
             )
         finally:
             self.live.finished(

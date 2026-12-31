@@ -93,7 +93,7 @@ Zadanie: ustal, jak przeglądać źródło spod podanego adresu, żeby człowiek
  "children": {"tool": "nazwa", "args": {"argument": "{id}"}, "items": "ścieżka", "id": "id", "title": "title"}}
 "roots" listuje poziom najwyższy (zawęź go do adresu źródła, gdy adres wskazuje konkretne miejsce).
 "container": true oznacza, że elementy "roots" to same pojemniki bez treści (projekty, przestrzenie, foldery).
-Wtedy "top" listuje zawartość pojemnika. "children" listuje elementy pod elementem (opcjonalne). "id" ma być wartością,
+Wtedy "top" listuje zawartość pojemnika. "children" listuje tylko BEZPOŚREDNIE elementy pod elementem, nie wszystkich potomków (opcjonalne). "id" ma być wartością,
 której przyjmuje narzędzie pobierające treść.
 Zamiast {id} w próbnym wywołaniu wpisz prawdziwy identyfikator z poprzedniej odpowiedzi."""
 )

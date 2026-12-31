@@ -118,7 +118,15 @@ function Tree({ base, kind, hierarchical, mcp, items, onChanged, reload }: Param
     const level = levels[ref];
     if (!level) return <ProgressIndicator active step={t(mcp && depth === 0 ? "src.browse.preparing" : "src.browse.loading")} />;
     if (level.error) return <Alert>{level.error}</Alert>;
-    if (!level.nodes?.length) return <p className="py-1 text-sm text-muted">{t("src.browse.empty")}</p>;
+    if (!level.nodes?.length) {
+      if (depth === 0) return <p className="py-1 text-sm text-muted">{t("src.browse.empty")}</p>;
+      // pusta gałąź zostaje w drzewie: wcięta pod swoim elementem, na wysokości jego nazwy
+      return (
+        <p className="py-1 text-xs italic text-muted" style={{ paddingLeft: `${Math.min(depth, MAX_INDENT) * 1.25 + 2}rem` }}>
+          {t("src.browse.leaf")}
+        </p>
+      );
+    }
     return (
       <ul aria-label={depth === 0 ? t("src.browse") : undefined}>
         {level.nodes.map((node) => {

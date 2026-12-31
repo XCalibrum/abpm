@@ -88,7 +88,7 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
   const [help, setHelp] = useState(false);
   const onDomain = !!domain && mode === "domain";
   const critters = isCritterLook(useLook());
-  // pingwin albo ibis nad formularzem: patrzy w pole loginu, przy haśle zasłania oczy
+  // pingwin albo wielbłąd nad formularzem: patrzy w pole loginu, przy haśle zasłania oczy
   const [focus, setFocus] = useState<"user" | "pass" | null>(null);
   const mood: OctoMood = busy ? "happy" : error ? "oops" : focus === "pass" ? "shy" : focus === "user" ? "look-down" : "idle";
 

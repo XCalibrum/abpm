@@ -187,7 +187,7 @@ const HORIZON_ROWS = 4;
 const QUEUE_PER_ROW = 24;
 const SPEAK_GAP = 0.4;
 const STRIKE_S = 0.37;
-/** Style `penguins` i `egypt`: pingwin dopada rybę (ibis skarabeusza) (`EAT_GRAB_S`), wraca z nią na krę i połyka. Te same proporcje ma `peng-lunge` w CSS. */
+/** Style `penguins` i `egypt`: pingwin dopada rybę (wielbłąd skarabeusza) (`EAT_GRAB_S`), wraca z nią na krę i połyka. Te same proporcje ma `peng-lunge` w CSS. */
 export const EAT_S = 0.75;
 const EAT_GRAB_S = 0.4;
 const SINK_S = 1.8;
@@ -258,7 +258,7 @@ export class SeaModel {
     return isCritterLook(this.cfg.look);
   }
 
-  /** `drones`, `penguins` i `egypt`: atakuje wykonawca (wieża, pingwin, ibis), a nie zadanie. */
+  /** `drones`, `penguins` i `egypt`: atakuje wykonawca (wieża, pingwin, wielbłąd), a nie zadanie. */
   private get attacks(): boolean {
     return this.drones || this.critters;
   }

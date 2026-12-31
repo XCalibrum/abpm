@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { cn } from "./cn";
-import { Ibis } from "./Ibis";
+import { Camel } from "./Camel";
 
 /** Gwiazdy i ziarenka piasku: stałe pozycje (bez losowania przy każdym rysowaniu). */
 const STARS = Array.from({ length: 46 }, (_, i) => ({ x: (i * 197.3) % 1200, y: (i * i * 37.7 + i * 11) % 340, r: 0.8 + (i % 3) * 0.6 }));
 const SAND = Array.from({ length: 24 }, (_, i) => ({ top: 58 + ((i * 17.3) % 40), size: 2 + (i % 3), dur: 7 + (i % 6) * 1.6, delay: -(i * 0.9) }));
 
-/** Małe ibisy na piasku: pozycja i szerokość w procentach sceny, kolor kołnierza. */
+/** Małe wielbłądy na piasku: pozycja i szerokość w procentach sceny, kolor kołnierza. */
 const FLOCK = [
   { left: 5, bottom: 4, width: 6, color: "#b5473a", delay: 0 },
   { left: 12, bottom: 2, width: 4.5, color: "#3f8a6c", delay: -1.2 },
@@ -14,8 +14,30 @@ const FLOCK = [
   { left: 88, bottom: 7, width: 4, color: "#c9822f", delay: -1.8 },
 ] as const;
 
+/** Krokodyl w Nilu: płynie w lewo i co jakiś czas otwiera paszczę. Oś wody w y = 0. */
+function Crocodile({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} data-testid="egypt-crocodile">
+      <g className="egy-croc">
+        <path className="egy-croc-skin" d="M -52 -6 C -30 -26, 30 -26, 56 -12 C 74 -6, 92 -10, 108 -26 C 104 0, 84 12, 56 10 L -40 10 Z" />
+        <path className="egy-croc-skin" d="M -28 -20 l 8 -10 l 7 9 l 8 -11 l 8 11 l 8 -10 l 8 11 l 8 -8 l 7 10 Z" />
+        <path className="egy-croc-skin" d="M -44 -2 L -116 2 C -124 3, -122 11, -112 11 L -44 10 Z" />
+        <g className="egy-croc-jaw">
+          <path className="egy-croc-skin" d="M -40 -12 L -112 -8 C -124 -8, -124 1, -112 1 L -44 3 Z" />
+          <path fill="#fff" d="M -108 1 l 4 6 l 4 -6 Z M -94 1 l 4 6 l 4 -6 Z M -80 2 l 4 6 l 4 -6 Z M -66 2 l 4 6 l 4 -6 Z" />
+          <circle cx={-112} cy={-8} r={4} className="egy-croc-skin" />
+        </g>
+        <circle className="egy-croc-skin" cx={-40} cy={-18} r={11} />
+        <circle cx={-42} cy={-20} r={5.5} fill="#f4e36a" />
+        <ellipse cx={-43} cy={-20} rx={1.6} ry={4} fill="#1d2a12" />
+        <path className="egy-wave" style={{ animation: "none" }} d="M -130 12 q 24 -8 48 0 t 48 0 t 48 0 t 48 0 t 48 0" />
+      </g>
+    </g>
+  );
+}
+
 /** Wielbłąd idący w lewo, stopy w (0, 0). */
-function Camel({ x, y, size, delay }: { x: number; y: number; size: number; delay: number }) {
+function Walker({ x, y, size, delay }: { x: number; y: number; size: number; delay: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${size})`}>
       <g className="egy-step" style={{ animationDelay: `${delay}s` }}>
@@ -45,12 +67,12 @@ function Flamingo({ x, y, size, delay, flip = false }: { x: number; y: number; s
   );
 }
 
-/** Struś: czarne pióra, biały ogon, długa szyja. Stopy w (0, 0). */
+/** Struś (samica): brązowe pióra, jasny ogon, długa szyja. Stopy w (0, 0). */
 function Ostrich({ x, y, size }: { x: number; y: number; size: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${size})`}>
       <path className="egy-ostrich-leg" d="M -6 -34 L -14 -18 L -8 0 M 8 -34 L 14 -16 L 8 0" />
-      <path fill="#2a2430" d="M -24 -48 C -18 -68, 22 -70, 28 -52 C 30 -36, -18 -28, -24 -48 Z" />
+      <path fill="#a87b55" d="M -24 -48 C -18 -68, 22 -70, 28 -52 C 30 -36, -18 -28, -24 -48 Z" />
       <path fill="#f4efe2" d="M 24 -58 C 40 -66, 42 -48, 30 -42 C 32 -50, 28 -56, 24 -58 Z" />
       <g className="egy-peck">
         <path className="egy-ostrich-leg" d="M -20 -52 C -34 -58, -28 -76, -32 -90" />
@@ -62,7 +84,7 @@ function Ostrich({ x, y, size }: { x: number; y: number; size: number }) {
   );
 }
 
-/** Ptak w locie (sylwetka), do klucza nad piramidami. */
+/** Biała czapla w locie, do klucza nad piramidami. */
 function Flyer({ y, size, dur, delay }: { y: number; size: number; dur: number; delay: number }) {
   return (
     <g className="egy-fly" style={{ animationDuration: `${dur}s`, animationDelay: `${delay}s` }}>
@@ -75,8 +97,8 @@ function Flyer({ y, size, dur, delay }: { y: number; size: number; dur: number; 
 
 /**
  * Egipt w tle (styl `egypt`): niebo (noc z gwiazdami w motywie ciemnym), piramidy, Sfinks, karawana wielbłądów,
- * Nil z flamingami, palmy, struś, ptaki w locie i piasek niesiony wiatrem. Tylko ozdoba: nie łapie kliknięć i stoi
- * przy ograniczonym ruchu. `flock` = false chowa małe ibisy (gdy na ekranie jest już własny).
+ * Nil z flamingami i krokodylem, palmy, struś, ptaki w locie i piasek niesiony wiatrem. Tylko ozdoba: nie łapie kliknięć i stoi
+ * przy ograniczonym ruchu. `flock` = false chowa małe wielbłądy (gdy na ekranie jest już własny).
  */
 export function EgyptScene({ flock = true, className }: { flock?: boolean; className?: string }) {
   return (
@@ -121,12 +143,13 @@ export function EgyptScene({ flock = true, className }: { flock?: boolean; class
         <Flamingo x={170} y={682} size={1} delay={0} />
         <Flamingo x={232} y={668} size={0.82} delay={-1.4} flip />
         <Flamingo x={1090} y={676} size={0.9} delay={-0.7} />
+        <Crocodile x={720} y={676} />
         <path className="egy-sand" d="M -20 704 C 200 676, 420 712, 640 698 S 1040 670, 1220 700 L 1220 800 L -20 800 Z" />
         {/* karawana */}
         <g className="egy-caravan">
-          <Camel x={430} y={610} size={0.75} delay={0} />
-          <Camel x={505} y={612} size={0.68} delay={-0.5} />
-          <Camel x={570} y={610} size={0.6} delay={-0.9} />
+          <Walker x={430} y={610} size={0.75} delay={0} />
+          <Walker x={505} y={612} size={0.68} delay={-0.5} />
+          <Walker x={570} y={610} size={0.6} delay={-0.9} />
         </g>
         {/* palmy */}
         {[
@@ -146,7 +169,7 @@ export function EgyptScene({ flock = true, className }: { flock?: boolean; class
       {flock &&
         FLOCK.map((p) => (
           <div key={p.left} className="egy-hop absolute" style={{ left: `${p.left}%`, bottom: `${p.bottom}%`, width: `${p.width}%`, maxWidth: 90, minWidth: 34, animationDelay: `${p.delay}s` }}>
-            <Ibis color={p.color} still viewBox="0 0 160 178" className="h-auto w-full" />
+            <Camel color={p.color} still viewBox="0 0 160 178" className="h-auto w-full" />
           </div>
         ))}
       {SAND.map((s, i) => (

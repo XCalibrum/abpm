@@ -7,7 +7,7 @@ import type { LiveAvatar } from "@/shared/live";
 import { calmColor } from "@/shared/calm";
 import { isCritterLook } from "@/shared/look";
 import { drawBoat, drawCalmSea, drawFarOctopus, drawInk } from "./calm";
-import { drawDesert, drawFarIbis, drawSandball, drawScarab } from "./desert";
+import { drawDesert, drawFarCamel, drawSandball, drawScarab } from "./desert";
 import { drawBeam, drawDrone, drawDroneFar, drawDroneField, drawMissile } from "./drones";
 import { drawFarPenguin, drawFish, drawIceSea, drawSnowball } from "./ice";
 import { HORIZON_Y, type Projectile, type SeaModel, type Ship } from "./model";
@@ -195,7 +195,7 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
       continue;
     }
     if (model.cfg.look === "egypt") {
-      drawFarIbis(ctx, x, y, r, agentColor(a.avatar), Math.round(a.shown), time);
+      drawFarCamel(ctx, x, y, r, agentColor(a.avatar), Math.round(a.shown), time);
       drawFarLabel(ctx, a, x, y - r * 1.8, k, time);
       continue;
     }

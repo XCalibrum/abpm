@@ -11,30 +11,32 @@ import { setLook } from "@/shared/look";
 describe("styl Egipt", () => {
   afterEach(() => act(() => setLook("sea")));
 
-  it("agent jest ibisem, który pokazuje konfigurację i zadania jako skarabeusze", () => {
+  it("agent jest wielbłądem, który pokazuje konfigurację i zadania jako skarabeusze", () => {
     act(() => setLook("egypt"));
     const { container, getByTestId } = render(<Octopus color="teal" skills={2} tools={1} knowledge={0} load={0.5} tasks={3} variant="ships" accessory="glasses" />);
-    expect(container.querySelector("[data-ibis]")).not.toBeNull();
+    expect(container.querySelector("[data-camel]")).not.toBeNull();
     expect(container.querySelector('[data-accessory="glasses"]')).not.toBeNull();
     expect(getByTestId("octo-ships").children).toHaveLength(3);
   });
 
-  it("przy haśle ibis zasłania oczy skrzydłami", () => {
+  it("przy haśle wielbłąd zasłania oczy nogami", () => {
     act(() => setLook("egypt"));
     const { queryByTestId, rerender } = render(<LoginOctopus mood="idle" />);
-    expect(queryByTestId("ibis-hands")).toBeNull();
+    expect(queryByTestId("camel-hands")).toBeNull();
     rerender(<LoginOctopus mood="shy" />);
-    expect(queryByTestId("ibis-hands")).not.toBeNull();
+    expect(queryByTestId("camel-hands")).not.toBeNull();
   });
 
-  it("ibis zastępuje ośmiornicę przy zadaniu, a w tle jest Egipt", () => {
+  it("wielbłąd zastępuje ośmiornicę przy zadaniu, a w tle jest Egipt", () => {
     act(() => setLook("egypt"));
     const clip = render(<ClipOctopus busy />);
-    expect(clip.container.querySelector('[data-ibis][data-mood="busy"]')).not.toBeNull();
-    expect(render(<StyledBackdrop />).getByTestId("egypt")).toBeInTheDocument();
+    expect(clip.container.querySelector('[data-camel][data-mood="busy"]')).not.toBeNull();
+    const back = render(<StyledBackdrop />);
+    expect(back.getByTestId("egypt")).toBeInTheDocument();
+    expect(back.getByTestId("egypt-crocodile")).toBeInTheDocument();
   });
 
-  it("w Zatoce to ibis atakuje, a udane zadanie kończy zjedzeniem skarabeusza", () => {
+  it("w Zatoce to wielbłąd atakuje, a udane zadanie kończy zjedzeniem skarabeusza", () => {
     const model = new SeaModel({ look: "egypt" });
     const run = { t: "", run_id: "r1", agent_id: "a", agent_name: "Analityk", avatar: { color: "teal" }, status: "running" as const, parent_run_id: null, conversation_id: null };
     model.apply({ type: "snapshot", snapshot: { t: "", runs: [run], slots: { used: 1, limit: 8 }, queued: 0, last_hour: { runs: 0, failed: 0, avg_ms: 0, cost_usd: 0 } } });

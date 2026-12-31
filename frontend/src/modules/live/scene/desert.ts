@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-/** Rysunek Zatoki w stylu `egypt`: pustynia z piramidami i Nilem, skarabeusze (zadania), kule piasku i ibisy w oddali. */
+/** Rysunek Zatoki w stylu `egypt`: pustynia z piramidami i Nilem, skarabeusze (zadania), kule piasku i wielbłądy w oddali. */
 
 const PYRAMIDS = [[0.1, 0.78, 0.085], [0.2, 0.52, 0.06], [0.27, 0.3, 0.035], [0.72, 0.42, 0.05], [0.83, 0.68, 0.075]] as const;
 const BIRDS = [[0, 0.22], [0.035, 0.34], [0.07, 0.19]] as const;
@@ -11,6 +11,27 @@ function triangle(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: num
   ctx.lineTo(bx, by);
   ctx.lineTo(cx, cy);
   ctx.closePath();
+  ctx.fill();
+}
+
+/** Krokodyl płynący w lewo: grzbiet, ogon i oko nad wodą; `u` to skala (długość około 60 `u`). */
+function drawCrocodile(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, time: number): void {
+  ctx.fillStyle = "#6f9a4a";
+  ctx.beginPath();
+  ctx.moveTo(x - 30 * u, y);
+  ctx.quadraticCurveTo(x - 22 * u, y - 5 * u, x - 14 * u, y - 4 * u);
+  ctx.quadraticCurveTo(x - 11 * u, y - 10 * u, x - 6 * u, y - 5 * u);
+  for (let i = 0; i < 5; i += 1) {
+    ctx.lineTo(x + (i * 5 - 2) * u, y - 9 * u);
+    ctx.lineTo(x + (i * 5 + 1) * u, y - 5 * u);
+  }
+  ctx.quadraticCurveTo(x + 30 * u, y - 6 * u, x + 36 * u, y - (8 + Math.sin(time * 2) * 2) * u);
+  ctx.lineTo(x + 28 * u, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#f4e36a";
+  ctx.beginPath();
+  ctx.arc(x - 10 * u, y - 6 * u, 1.8 * u, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -61,7 +82,7 @@ export function drawDesert(ctx: CanvasRenderingContext2D, w: number, h: number, 
   ctx.closePath();
   ctx.fill();
   // klucz ptaków przelatujący po niebie
-  ctx.strokeStyle = "rgba(20,14,30,0.75)";
+  ctx.strokeStyle = "rgba(255,250,235,0.85)";
   ctx.lineWidth = 1.4;
   for (const [dx, dy] of BIRDS) {
     const x = ((time * 0.012 + dx) % 1.2) * w - w * 0.1;
@@ -81,6 +102,7 @@ export function drawDesert(ctx: CanvasRenderingContext2D, w: number, h: number, 
   for (let x = w; x >= 0; x -= 32) ctx.lineTo(x, line + h * 0.04 + Math.sin(x / (w * 0.17) + 2) * h * 0.007);
   ctx.closePath();
   ctx.fill();
+  drawCrocodile(ctx, ((time * 0.008 + 0.62) % 1.2) * w - w * 0.1, line + h * 0.026, h * 0.0022, time);
   // wydmy i ziarna niesione wiatrem
   ctx.strokeStyle = "rgba(240,205,140,0.22)";
   ctx.lineWidth = 2;
@@ -166,34 +188,36 @@ export function drawSandball(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.stroke();
 }
 
-/** Daleki ibis na kamiennym bloku z gromadką skarabeuszy wokół. */
-export function drawFarIbis(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, beetles: number, time: number): void {
+/** Daleki wielbłąd na kamiennym bloku z gromadką skarabeuszy wokół. */
+export function drawFarCamel(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, beetles: number, time: number): void {
   ctx.fillStyle = "#c8a468";
   ctx.fillRect(x - r * 1.6, y + r * 1.2, r * 3.2, r * 0.55);
-  ctx.strokeStyle = "#2b2118";
-  ctx.lineWidth = Math.max(1, r * 0.14);
+  ctx.strokeStyle = "#a8743c";
+  ctx.lineWidth = Math.max(1, r * 0.3);
   ctx.beginPath();
-  ctx.moveTo(x - r * 0.25, y + r * 0.6);
-  ctx.lineTo(x - r * 0.3, y + r * 1.2);
-  ctx.moveTo(x + r * 0.25, y + r * 0.6);
-  ctx.lineTo(x + r * 0.3, y + r * 1.2);
+  ctx.moveTo(x - r * 0.4, y + r * 0.6);
+  ctx.lineTo(x - r * 0.4, y + r * 1.2);
+  ctx.moveTo(x + r * 0.4, y + r * 0.6);
+  ctx.lineTo(x + r * 0.4, y + r * 1.2);
   ctx.stroke();
-  ctx.fillStyle = "#fffaf0";
+  ctx.fillStyle = "#d9a86a";
+  for (const [dx, dy, rx, ry] of [[-0.5, -0.1, 0.4, 0.5], [0.5, -0.1, 0.4, 0.5], [0, 0.3, 0.95, 0.65], [0, -0.75, 0.52, 0.62], [-0.55, -1.2, 0.16, 0.24], [0.55, -1.2, 0.16, 0.24]] as const) {
+    ctx.beginPath();
+    ctx.ellipse(x + dx * r, y + dy * r, rx * r, ry * r, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#f0d3a2";
   ctx.beginPath();
-  ctx.ellipse(x, y + r * 0.2, r * 0.95, r * 0.75, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y - r * 0.5, r * 0.44, r * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#1c1a22";
-  ctx.beginPath();
-  ctx.arc(x, y - r * 0.75, r * 0.55, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = "#2b2118";
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(x + side * r * 0.22, y - r * 0.92, Math.max(0.6, r * 0.09), 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = color;
-  ctx.fillRect(x - r * 0.55, y - r * 0.4, r * 1.1, r * 0.32);
-  ctx.strokeStyle = "#4a4550";
-  ctx.lineWidth = Math.max(1, r * 0.2);
-  ctx.beginPath();
-  ctx.moveTo(x, y - r * 0.65);
-  ctx.quadraticCurveTo(x + r * 0.1, y + r * 0.1, x - r * 0.55, y + r * 0.4);
-  ctx.stroke();
+  ctx.fillRect(x - r * 0.55, y - r * 0.2, r * 1.1, r * 0.32);
   for (let i = 0; i < Math.min(7, beetles); i += 1) {
     const a = (i / Math.max(1, Math.min(7, beetles))) * Math.PI * 2 + 0.6;
     ctx.save();

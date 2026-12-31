@@ -6,7 +6,7 @@ import { cn } from "@/shared/cn";
 import { TowerIcon } from "@/shared/drones";
 import { isCritterLook, useLook } from "@/shared/look";
 import { Penguin } from "@/shared/Penguin";
-import { Ibis } from "@/shared/Ibis";
+import { Camel } from "@/shared/Camel";
 import { glowRgb, NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type Season, useSeason } from "@/shared/season";
 import { useTheme } from "@/shared/theme";
@@ -382,7 +382,7 @@ function Fishes({ count }: { count: number }) {
   );
 }
 
-/** Zadania jako skarabeusze idące od krawędzi do ibisa (do sześciu naraz). */
+/** Zadania jako skarabeusze idące od krawędzi do wielbłąda (do sześciu naraz). */
 function Scarabs({ count }: { count: number }) {
   const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
   return (
@@ -400,11 +400,11 @@ function Scarabs({ count }: { count: number }) {
 }
 
 /**
- * Styl `penguins` (i `egypt`, z ibisem): pingwin pokazuje to samo co ośmiornica. Skille, narzędzia i wiedza to plakietki przy skrzydłach,
+ * Styl `penguins` (i `egypt`, z wielbłądem): pingwin pokazuje to samo co ośmiornica. Skille, narzędzia i wiedza to plakietki przy skrzydłach,
  * model to korona, nutka albo błyskawica, praca to szybsze machanie, zadania to ryby.
  */
 function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memory = "remember", anonymize = false, accessory = "none", eyes = "normal", load, tasks = 0, variant = "arms", strike, state = "idle", className, egypt = false }: ComponentProps<typeof SvgOctopus> & { egypt?: boolean }) {
-  const Critter = egypt ? Ibis : Penguin;
+  const Critter = egypt ? Camel : Penguin;
   const Tasks = egypt ? Scarabs : Fishes;
   const busy = load !== undefined;
   const level = Math.max(0, Math.min(1, load ?? 0));

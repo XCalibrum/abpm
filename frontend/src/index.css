@@ -448,7 +448,7 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
   .peng-snow, .peng-swim, .peng-swim-back { display: none; }
 }
 
-/* Styl „egypt”: scena Egiptu (shared/Egypt.tsx); ibis (shared/Ibis.tsx) rusza się jak pingwin (`peng-*`). */
+/* Styl „egypt”: scena Egiptu (shared/Egypt.tsx); wielbłąd (shared/Camel.tsx) rusza się jak pingwin (`peng-*`). */
 .egy-scene { position: relative; background: #f3d9a4; }
 .egy-sky-top { stop-color: #8fc3dd; }
 .egy-sky-bottom { stop-color: #f6dfae; }
@@ -473,7 +473,12 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
 .egy-ostrich-head { fill: #c99a78; }
 .egy-trunk { fill: #7c5630; }
 .egy-leaf { fill: #4d7a43; }
-.egy-bird { fill: #3c2e2a; }
+.egy-bird { fill: #fdf8ea; }
+.egy-croc-skin { fill: #5f8a45; }
+.egy-croc { animation: egy-croc 24s ease-in-out infinite alternate; }
+.egy-croc-jaw { transform-origin: -40px 0; animation: egy-jaw 8s ease-in-out infinite; }
+@keyframes egy-croc { to { transform: translateX(-190px); } }
+@keyframes egy-jaw { 0%, 70%, 100% { transform: none; } 80%, 88% { transform: rotate(20deg); } }
 .egy-grain { position: absolute; left: -12px; border-radius: 9999px; background: #fff0c8; opacity: 0.6; animation: egy-grain linear infinite; }
 :root.dark .egy-scene { background: #1a1230; }
 :root.dark .egy-sky-top { stop-color: #0b0c24; }
@@ -495,7 +500,8 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
 :root.dark .egy-flamingo-neck, :root.dark .egy-flamingo-leg { stroke: #a25a68; }
 :root.dark .egy-leaf { fill: #2c4a30; }
 :root.dark .egy-trunk { fill: #46301c; }
-:root.dark .egy-bird { fill: #0d0a14; }
+:root.dark .egy-bird { fill: #a9a3bd; }
+:root.dark .egy-croc-skin { fill: #34502c; }
 :root.dark .egy-grain { opacity: 0.25; }
 .egy-fly { animation: peng-swim linear infinite; }
 .egy-wing { transform-box: fill-box; transform-origin: center; animation: egy-wing 0.9s ease-in-out infinite; }

@@ -1,7 +1,7 @@
 # CHANGELOG — live
 
 ## 0.18.0 (2026-12-31)
-- Styl „Egipt” (`egypt`): ibisy na kamiennych blokach, zadania jako skarabeusze, kule piasku, pustynia z piramidami i Sfinksem (`scene/desert.ts`).
+- Styl „Egipt” (`egypt`): wielbłądy na kamiennych blokach, zadania jako skarabeusze, kule piasku, pustynia z piramidami i Sfinksem (`scene/desert.ts`).
 
 ## 0.17.0 (2026-12-30)
 - Styl „Pingwiny”: to pingwin atakuje. Rzuca śnieżkami, przy udanym zadaniu skacze na rybę i ją zjada, przy błędzie ryba ucieka. Pingwin nie przegrywa.

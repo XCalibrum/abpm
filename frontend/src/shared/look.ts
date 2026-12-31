@@ -10,13 +10,13 @@ import { setThemeDefault } from "./theme";
  * `neuro` (profesjonalny: siatka neuronowa, ośmiornica i statki z połączonych węzłów) albo `drones`
  * (techniczny: agent to wieża obronna, zadanie to dron, który wieża zestrzeliwuje) albo `penguins` (Antarktyda:
  * agent to pingwin, zadanie to ryba, w scenach same zwierzęta, bez ludzi i bez małp) albo `egypt` (Egipt:
- * agent to ibis, zadanie to skarabeusz, w tle piramidy, Sfinks, wielbłądy i afrykańskie ptaki).
+ * agent to wielbłąd, zadanie to skarabeusz, w tle piramidy, Sfinks, wielbłądy i afrykańskie ptaki).
  * To ustawienie systemowe (`ui.look`, Ustawienia, System), wspólne dla wszystkich. Serwer podaje je też przed
  * zalogowaniem (`GET /settings/public`), a ostatnią znaną wartość pamiętamy w przeglądarce, żeby ekran nie mrugał.
  */
 export type Look = "sea" | "neuro" | "drones" | "penguins" | "egypt";
 
-/** Style z postacią zwierzęcia, która sama atakuje zadania (pingwin ryby, ibis skarabeusze). */
+/** Style z postacią zwierzęcia, która sama atakuje zadania (pingwin ryby, wielbłąd skarabeusze). */
 export const isCritterLook = (look: string | undefined): look is "penguins" | "egypt" => look === "penguins" || look === "egypt";
 
 export const LOOK_KEY = "ui.look";

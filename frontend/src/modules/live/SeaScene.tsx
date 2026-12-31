@@ -6,7 +6,7 @@ import { TowerIcon } from "@/shared/drones";
 import { Penguin, type PenguinProps } from "@/shared/Penguin";
 import { EyeStyle, WornAccessory } from "@/modules/agents/Octopus";
 import { useT } from "@/shared/i18n";
-import { Ibis } from "@/shared/Ibis";
+import { Camel } from "@/shared/Camel";
 import { isCritterLook, useLook, type Look } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type LiveClient, type LiveMessage } from "@/shared/live";
@@ -83,7 +83,7 @@ interface CellProps {
 }
 
 function Critter({ look, ...props }: PenguinProps & { look: Look }) {
-  return look === "egypt" ? <Ibis {...props} /> : <Penguin {...props} />;
+  return look === "egypt" ? <Camel {...props} /> : <Penguin {...props} />;
 }
 
 /** Jedna ośmiornica w DOM. Przerysowuje się tylko przy zmianie własnego stanu (przy dużym ruchu to ważne). */
@@ -112,7 +112,7 @@ const OctoCell = memo(
             <TowerIcon className="h-full w-full" color={agentColor(o.avatar)} state={o.state} dead={dying} shot={o.strike?.key ?? 0} angle={o.aim ? (Math.atan2(o.aim.y * h + octoW * 0.1, o.aim.x * w) * 180) / Math.PI : undefined} />
           </div>
         ) : isCritterLook(look) ? (
-          // pingwin stoi na krze (ibis na kamiennym bloku), przegrany się zsuwa
+          // pingwin stoi na krze (wielbłąd na kamiennym bloku), przegrany się zsuwa
           <div className="relative" style={{ width: octoW * 0.8, marginInline: octoW * 0.1 }}>
             <span className={look === "egypt" ? "absolute inset-x-[2%] bottom-0 h-[12%] rounded-sm bg-[#d9b477] shadow-[0_6px_0_#96693a]" : "absolute inset-x-[-8%] bottom-0 h-[16%] rounded-[50%] bg-[#dceefb] shadow-[0_6px_0_#8fb4d6]"} />
             <div key={o.strike?.key ?? 0} className={o.strike ? "peng-lunge relative" : "relative"} style={{ "--lunge-x": `${(o.strike?.x ?? 0) * w}px`, "--lunge-y": `${(o.strike?.y ?? 0) * h}px`, "--lunge-tilt": (o.strike?.x ?? 0) < 0 ? "-28deg" : "28deg" } as CSSProperties}>

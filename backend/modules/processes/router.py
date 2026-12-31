@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import listing
+from app.core import listing, script
 from app.core.errors import Conflict
 from app.deps import db_session
 from modules.identity import Permission, Principal, Visibility
@@ -101,6 +101,31 @@ async def create_process(
     process = await service.create(s, p, spec)
     await s.commit()
     return await service.detail(s, process)
+
+
+class ScriptIn(BaseModel):
+    script: str = Field(max_length=script.MAX_SCRIPT_CHARS)
+
+
+class ScriptRunIn(ScriptIn):
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/script/check")
+async def check_script(body: ScriptIn, _: Principal = Depends(manage)) -> dict[str, Any]:
+    """Uwagi do kodu kroku „Skrypt” (składnia, nieznane nazwy), bez uruchamiania ``main``."""
+    return {"problems": await script.check_script(body.script)}
+
+
+@router.post("/script/format")
+async def format_script(body: ScriptIn, _: Principal = Depends(manage)) -> dict[str, str]:
+    return {"script": await script.format_script(body.script)}
+
+
+@router.post("/script/run")
+async def run_script(body: ScriptRunIn, _: Principal = Depends(manage)) -> dict[str, Any]:
+    """Próba kodu na danych podanych w edytorze. Starlark nie ma skutków, więc nic nie zostaje."""
+    return {"result": await script.run_script(body.script, body.data)}
 
 
 @router.get("/accepting-record/{object_id}")

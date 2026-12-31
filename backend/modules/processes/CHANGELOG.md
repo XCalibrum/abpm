@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.46.0 (2026-12-31)
+- `POST /api/processes/script/check|format|run`: sprawdzanie, formatowanie i próba kodu kroku „Skrypt”.
+
 ## 0.45.0 (2026-12-31)
 - Krok „Wywołaj usługę” ma `service_environment` (stała albo źródło).
 

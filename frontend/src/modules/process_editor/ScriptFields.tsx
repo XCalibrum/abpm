@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Plus, Trash2 } from "lucide-react";
-import { Button, Card, TextArea, TextField } from "@/modules/design_system";
+import { Button, Card, TextField } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import type { Step } from "./processApi";
+import { ScriptEditor } from "./ScriptEditor";
+import { ScriptTry } from "./ScriptTry";
 import { SourceButton } from "./SourcePicker";
 
 /** Ustawienia kroku „Skrypt”: wartości z przebiegu pod nazwami i kod, który z nich liczy wynik bez AI. */
@@ -24,9 +26,10 @@ export const applyScriptDraft = (step: Step, d: ScriptDraft): Step => ({
 export function ScriptFields({ draft, setDraft }: { draft: ScriptDraft; setDraft: (d: ScriptDraft) => void }) {
   const t = useT();
   const change = (i: number, patch: Partial<ScriptDraft["inputs"][number]>) => setDraft({ ...draft, inputs: draft.inputs.map((row, n) => (n === i ? { ...row, ...patch } : row)) });
+  const names = draft.inputs.map((i) => i.name.trim()).filter(Boolean);
   return (
     <div className="space-y-4">
-      <Card title={t("script.inputs")}>
+      <Card title={t("script.inputs")} collapseKey="process.script.inputs">
         <div className="space-y-2">
           {draft.inputs.map((row, i) => (
             <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-end gap-2">
@@ -43,8 +46,8 @@ export function ScriptFields({ draft, setDraft }: { draft: ScriptDraft; setDraft
           </Button>
         </div>
       </Card>
-      <TextArea mono label={t("script.code")} value={draft.script} onChange={(script) => setDraft({ ...draft, script })} rows={14} />
-      <p className="text-xs text-muted">{t("script.hint")}</p>
+      <ScriptEditor value={draft.script} onChange={(script) => setDraft({ ...draft, script })} inputs={names} />
+      <ScriptTry script={draft.script} inputs={names} />
     </div>
   );
 }

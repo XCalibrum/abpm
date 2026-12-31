@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.90.0 (2026-12-31)
+- `builder_check_script`: sprawdzenie i próbne uruchomienie kodu kroku „Skrypt”.
+
 ## 0.89.0 (2026-12-31)
 - Narzędzia stron bez `parent_id`, `in_menu` i `inherit`. Pomocnik w edytorze tworzy zwykłe strony i łączy je przyciskami albo menu `navbar`.
 

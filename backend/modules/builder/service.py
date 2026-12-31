@@ -34,6 +34,7 @@ from modules.builder.results import RESULTS_TOOL, results_tool
 from modules.builder.roles import ROLE_TOOLS, role_tools
 from modules.builder.runs import RUN_TOOLS, run_tools
 from modules.builder.schemas import SCHEMA_KINDS, schema_for
+from modules.builder.script_check import SCRIPT_TOOL, script_tool
 from modules.builder.session import SESSION_TOOL
 from modules.builder.triggers import TRIGGER_TOOLS, trigger_tools
 from modules.builder.visibility import (
@@ -81,6 +82,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         DOCTOR_TOOL,
         AUTONOMY_TOOL,
         COMPILER_TOOL,
+        SCRIPT_TOOL,
         VISIBILITY_TOOL,
         SHARE_USERS_TOOL,
     ),
@@ -186,6 +188,7 @@ def builtins(
         DOCTOR_TOOL: doctor_tool(sessionmaker),
         AUTONOMY_TOOL: autonomy_tool(sessionmaker),
         COMPILER_TOOL: compiler_tool(sessionmaker),
+        SCRIPT_TOOL: script_tool(sessionmaker),
         SCHEMA_TOOL: mcp_gateway.BuiltinTool(
             name=SCHEMA_TOOL,
             description=(

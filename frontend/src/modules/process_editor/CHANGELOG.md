@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.67.0 (2026-12-31)
+- Krok „Skrypt”: edytor kodu (numery linii, kolory, podpowiedzi, sprawdzanie w locie, formatowanie) i sekcja „Próba”. Opis Starlarka pod ikoną (i).
+
 ## 0.65.0 (2026-12-31)
 - Trzy nowe style schematu: wulkaniczny (lawa i żar), wodny (fale, bąbelki, plusk) i ziemny (piasek, skały, błoto). Cechy stylów w `canvasThemes.ts`.
 

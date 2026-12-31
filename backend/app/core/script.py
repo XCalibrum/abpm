@@ -49,7 +49,56 @@ def _run(payload: bytes, timeout: float) -> tuple[int, bytes]:
 
 async def run_script(script: str, data: dict[str, Any], *, timeout: float = TIMEOUT_SECONDS) -> Any:
     """Wynik ``main(data)``. Błąd skryptu, przekroczony czas i zbyt duży wynik to ``DomainError``."""
-    request = json.dumps({"script": script, "data": data}, ensure_ascii=False, default=str)
+    return await _ask({"script": script, "data": data}, timeout)
+
+
+async def check_script(script: str) -> list[dict[str, Any]]:
+    """Uwagi do kodu dla edytora, z miejscem (linia i kolumna od 1). ``main`` nie jest wywoływane."""
+    out: list[dict[str, Any]] = await _ask({"script": script, "mode": "check"}, TIMEOUT_SECONDS)
+    if not any(p["severity"] == "error" for p in out) and (missing := syntax_error(script)):
+        at = {"line": 1, "column": 1, "end_line": 1, "end_column": 2}
+        out.insert(0, {**at, "severity": "error", "message": missing})
+    return out
+
+
+def _format(script: str) -> tuple[int, bytes]:
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "format",
+            "--isolated",
+            "--stdin-filename",
+            "skrypt.py",
+            "-",
+        ],
+        input=script.encode("utf-8"),
+        capture_output=True,
+        timeout=TIMEOUT_SECONDS,
+        cwd=_BACKEND,
+        env=child_env(),
+        check=False,
+    )
+    return done.returncode, done.stdout
+
+
+async def format_script(script: str) -> str:
+    """Kod ułożony przez ``ruff format`` (Starlark to podzbiór Pythona, więc te same zasady)."""
+    if len(script) > MAX_SCRIPT_CHARS:
+        raise DomainError("script.too_big", "Skrypt albo jego dane są za duże.")
+    with world.outside("script"):
+        code, out = await asyncio.to_thread(_format, script)
+    if code != 0:
+        raise DomainError(
+            "script.unformattable", "Najpierw popraw błędy w kodzie, potem sformatuj."
+        )
+    return out.decode("utf-8").replace("\r\n", "\n")
+
+
+async def _ask(payload: dict[str, Any], timeout: float) -> Any:
+    script = payload["script"]
+    request = json.dumps(payload, ensure_ascii=False, default=str)
     if len(script) > MAX_SCRIPT_CHARS or len(request) > MAX_INPUT_CHARS:
         raise DomainError("script.too_big", "Skrypt albo jego dane są za duże.")
     try:

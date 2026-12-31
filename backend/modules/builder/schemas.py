@@ -362,7 +362,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "(input:, step:, field:, data:, tool:, tpl:, const:). Wartości z formularzy i JSON mają swój typ, z const:, step: "
         "i tpl: są tekstem. Zwrócony słownik to dane kroku (data:<id>.<pole>), jego klucz text to wynik dla człowieka. "
         "Są: round(x, miejsca), json.decode, json.encode, % i .format(). Nie ma f-stringów, try ani wyrażeń "
-        "regularnych. Używaj zamiast kroku agenta, gdy wynik da się policzyć z danych. Przykład: "
+        "regularnych. Kod sprawdź i wypróbuj narzędziem builder_check_script przed zapisem. Używaj zamiast kroku agenta, gdy wynik da się policzyć z danych. Przykład: "
         '{"id": "vat", "pool": "system", "kind": "script", "title": "Policz VAT", "script_inputs": {"netto": '
         '"input:netto"}, "script": "def main(data):\\n    vat = round(float(data[\'netto\']) * 0.23, 2)\\n    '
         "return {'vat': vat, 'text': 'VAT: ' + str(vat)}\"}",

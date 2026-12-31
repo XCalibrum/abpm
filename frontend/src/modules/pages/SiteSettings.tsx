@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Ustawienia klocków wizytówki i sekcji: same pola do wypełnienia i przeciągane pozycje, bez kodu. */
 import { GripVertical, ImagePlus, Plus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Card, ChoiceField, ImagePicker, InputField, RichTextField, Segmented, Switch, imageUrl } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { itemRef, textRef } from "./localize";
@@ -244,8 +244,39 @@ function Items({ pageId, c, links, onChange }: { pageId?: string; c: Component; 
   );
 }
 
-/** Podwidok klocka wizytówki: ustawienia i pozycje. */
-export function SiteSettings({ pageId, c, components, onChange, onSection }: { pageId?: string; c: Component; components: Component[]; onChange: Patch; /** zmiana sekcji (nadanie kotwicy) */ onSection: (id: string, patch: Partial<Component>) => void }) {
+/** Wybór z widocznym podpisem: sam `Segmented` ma nazwę tylko dla czytnika ekranu. */
+function Choice<T extends string>({ label, value, values, name, onChange }: { label: string; value: T; values: readonly T[]; name: (v: T) => string; onChange: (v: T) => void }) {
+  return (
+    <div className="space-y-1">
+      <span aria-hidden className="block text-sm text-muted">
+        {label}
+      </span>
+      <Segmented<T> label={label} value={value} onChange={onChange} options={values.map((v) => ({ value: v, label: name(v) }))} />
+    </div>
+  );
+}
+
+const DESKTOP_WIDTH = 1024;
+
+/** Podgląd w wąskiej kolumnie: układ jak na szerokim ekranie, pomniejszony do szerokości kolumny. */
+function Fit({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => setWidth(el.clientWidth));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [el]);
+  return (
+    <div ref={setEl} className="min-w-0 overflow-hidden">
+      <div style={width > 0 && width < DESKTOP_WIDTH ? { width: DESKTOP_WIDTH, zoom: width / DESKTOP_WIDTH } : undefined}>{children}</div>
+    </div>
+  );
+}
+
+/** Podwidok klocka wizytówki: ustawienia, pozycje i podgląd (przy kaflach obok pozycji). */
+export function SiteSettings({ pageId, c, components, onChange, onSection, preview }: { pageId?: string; c: Component; components: Component[]; onChange: Patch; /** zmiana sekcji (nadanie kotwicy) */ onSection: (id: string, patch: Partial<Component>) => void; preview: ReactNode }) {
   const t = useT();
   const sections = components.filter((x) => x.type === "section" && x.title);
   const links: Links = {
@@ -271,11 +302,25 @@ export function SiteSettings({ pageId, c, components, onChange, onSection }: { p
           {c.type === "hero" && <PointsField label={t("pages.site.hero_points")} value={c.points ?? []} translateRef={(n) => (pageId ? textRef(pageId, c.id, `p:${n}`) : undefined)} onChange={(points) => onChange({ points })} />}
           {c.type === "footer" && <InputField label={t("pages.site.footer_note")} value={c.note ?? ""} translateRef={ref("note")} onChange={(note) => onChange({ note })} />}
           {(c.type === "hero" || c.type === "navbar" || c.type === "footer") && <ImageChoice label={t(c.type === "hero" ? "pages.site.image" : "pages.site.logo")} value={c.image_id} onChange={(image_id) => onChange({ image_id })} />}
-          {c.type === "hero" && <Segmented<"left" | "center"> label={t("pages.site.align")} value={c.align ?? "left"} onChange={(align) => onChange({ align })} options={(["left", "center"] as const).map((v) => ({ value: v, label: t(`pages.site.align.${v}`) }))} />}
-          {c.type === "cards" && <Segmented<string> label={t("pages.site.per_row")} value={String(c.layout_columns)} onChange={(v) => onChange({ layout_columns: Number(v) })} options={["1", "2", "3", "4"].map((v) => ({ value: v, label: v }))} />}
+          {c.type === "hero" && <Choice<"left" | "center"> label={t("pages.site.align")} value={c.align ?? "left"} values={["left", "center"]} name={(v) => t(`pages.site.align.${v}`)} onChange={(align) => onChange({ align })} />}
+          {c.type === "cards" && <Choice<string> label={t("pages.site.per_row")} value={String(c.layout_columns)} values={["1", "2", "3", "4"]} name={(v) => v} onChange={(v) => onChange({ layout_columns: Number(v) })} />}
         </div>
       </Card>
-      <Items pageId={pageId} c={c} links={links} onChange={onChange} />
+      {c.type === "cards" ? (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <Items pageId={pageId} c={c} links={links} onChange={onChange} />
+          <Card className="xl:sticky xl:top-4" title={t("pages.site.preview")} collapseKey="page.site.preview">
+            <Fit>{preview}</Fit>
+          </Card>
+        </div>
+      ) : (
+        <>
+          <Items pageId={pageId} c={c} links={links} onChange={onChange} />
+          <Card title={t("pages.site.preview")} collapseKey="page.site.preview">
+            {preview}
+          </Card>
+        </>
+      )}
     </>
   );
 }
@@ -287,7 +332,7 @@ export function SectionSettings({ pageId, c, onChange }: { pageId?: string; c: C
   const t = useT();
   const ref = (key: "eyebrow" | "text") => (pageId && c[key] ? textRef(pageId, c.id, key) : undefined);
   const segment = <T extends string>(key: "spacing" | "align" | "content_width", values: readonly T[], value: T) => (
-    <Segmented<T> label={t(`pages.site.${key}`)} value={value} onChange={(v) => onChange({ [key]: v })} options={values.map((v) => ({ value: v, label: t(`pages.site.${key}.${v}`) }))} />
+    <Choice<T> label={t(`pages.site.${key}`)} value={value} values={values} name={(v) => t(`pages.site.${key}.${v}`)} onChange={(v) => onChange({ [key]: v })} />
   );
   return (
     <div className="space-y-3">
@@ -298,7 +343,7 @@ export function SectionSettings({ pageId, c, onChange }: { pageId?: string; c: C
           <InputField label={t("pages.site.section_text")} value={c.text} translateRef={ref("text")} onChange={(text) => onChange({ text })} />
         </>
       )}
-      <Segmented<Background> label={t("pages.site.background")} value={c.background ?? "none"} onChange={(background) => onChange({ background })} options={BACKGROUNDS.map((v) => ({ value: v, label: t(`pages.site.background.${v}`) }))} />
+      <Choice<Background> label={t("pages.site.background")} value={c.background ?? "none"} values={BACKGROUNDS} name={(v) => t(`pages.site.background.${v}`)} onChange={(background) => onChange({ background })} />
       {c.background === "image" && <ImageChoice label={t("pages.site.background_image")} value={c.image_id} onChange={(image_id) => onChange({ image_id })} />}
       {segment("spacing", ["s", "m", "l"] as const, c.spacing ?? "m")}
       {segment("align", ["left", "center"] as const, c.align ?? "left")}

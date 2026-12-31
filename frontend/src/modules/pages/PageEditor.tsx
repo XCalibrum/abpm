@@ -1064,12 +1064,7 @@ export function PageEditorPage() {
           <div className="space-y-4">
             <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
             {siting ? (
-              <>
-                <SiteSettings pageId={editing ? pageId : undefined} c={siting} components={components} onChange={(change) => patch(siting.id, change)} onSection={patch} />
-                <Card title={t("pages.site.preview")} collapseKey="page.site.preview">
-                  <PageBody components={[siting]} pageId="preview" site {...PREVIEW} />
-                </Card>
-              </>
+              <SiteSettings pageId={editing ? pageId : undefined} c={siting} components={components} onChange={(change) => patch(siting.id, change)} onSection={patch} preview={<PageBody components={[siting]} pageId="preview" site {...PREVIEW} />} />
             ) : plain ? (
               // nazwa rodzaju stoi w tytule ekranu, dopóki komponent nie ma własnego tytułu
               <Card title={plain.title ? typeName(plain) : t("pages.settings")} collapseKey="page.component.settings">

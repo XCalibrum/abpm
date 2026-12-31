@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.33.1 (2026-12-31)
+- Ustawienia klocków wizytówki i sekcji mają widoczne podpisy przy przyciskach wyboru (np. „Kafli w rzędzie”).
+- W klocku „Kafle” podgląd stoi z prawej obok listy kafli, w układzie jak na szerokim ekranie.
+
 ## 0.33.0 (2026-12-31)
 - Edytor strony ma zwijane sekcje „Podstawowe informacje” i „Układ strony”.
 - Paleta komponentów stoi z prawej i zostaje na ekranie przy przewijaniu. Gdy czat z agentem albo przewodnik zwężają edytor, wraca nad płótno.

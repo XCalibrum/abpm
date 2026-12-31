@@ -30,6 +30,8 @@ async def _start_sleeping(client, runs) -> str:
     run_id = r.json()["id"]
     for _ in range(100):
         if (await client.get(f"/api/runs/{run_id}")).json()["status"] == "running":
+            # status widać chwilę przed tym, jak zadanie sięgnie po swój sygnał przerwania, a testy go zabierają
+            await asyncio.sleep(0.3)
             return run_id
         await asyncio.sleep(0.05)
     raise AssertionError("przebieg nie wystartował")

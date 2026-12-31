@@ -280,6 +280,25 @@ describe("Procesy", () => {
     expect(lastPut(calls).pools.at(-1)).toEqual({ id: "p3", agent_id: "a3", name: "", error: false });
   });
 
+  it("nagłówek toru: kosz usuwa agenta z procesu po potwierdzeniu", async () => {
+    const calls = api();
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1" });
+    await user.click(await screen.findByRole("button", { name: "Usuń agenta Analityk z procesu" }));
+    const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.click(within(dialog).getByRole("button", { name: "Usuń" }));
+    await waitFor(() => expect(lastPut(calls).pools.some((p) => p.agent_id === "a1")).toBe(false));
+  });
+
+  it("nagłówek toru: nazwa agenta otwiera jego szczegóły", async () => {
+    api();
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/processes/w1" });
+    await user.click(await screen.findByRole("button", { name: "Agent Analityk: szczegóły" }));
+    expect(await screen.findByRole("region", { name: "Podstawowe informacje" })).toBeInTheDocument();
+  });
+
   it("ustawienia kroku: tylko treść; bramka z warunkami słownymi gałęzi z kanwy", async () => {
     const gate = { id: "g", pool: "p2", kind: "gate" as const, title: "Wdrożyć?", instructions: "", max_rounds: 3 };
     const edges = [...SPEC.edges, { id: "g1", source: "g", target: "s2", kind: "next" as const, condition: "" }, { id: "g2", source: "g", target: "s1", kind: "next" as const, condition: "" }];

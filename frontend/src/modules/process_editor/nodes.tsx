@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Cpu, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Code, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Cpu, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Code, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
 import { createContext, memo, useContext, useId, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
@@ -84,6 +84,10 @@ export interface CanvasApi {
   /** bloczek startowy — co uruchamia proces */
   openStart: () => void;
   openPool: (id: string) => void;
+  /** usunięcie agenta (toru) z procesu, z potwierdzeniem */
+  askRemovePool: (id: string) => void;
+  /** strona agenta; brak, gdy widok nie prowadzi dalej albo nie ma uprawnienia */
+  openAgent?: (agentId: string) => void;
   /** zwinięcie puli (stan widoku): `fold` = zwiń, `others` = zwiń wszystkie poza tą */
   foldPool: (id: string, fold: boolean) => void;
   foldOthers: (id: string) => void;
@@ -160,25 +164,12 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
       </div>
     );
   }
+  const agentId = pool.system || pool.missing ? null : pool.agent_id;
+  const openAgent = canvas.openAgent;
+  const agentLink = agentId && openAgent ? () => openAgent(agentId) : null;
   const subtitle = pool.system ? t("process.pool.system_hint") : pool.missing ? t("process.pool.missing") : pool.error ? t("process.pool.error") : t("process.pool.agent");
-  return (
-    <div
-      role="group"
-      data-pool={pool.error ? "error" : ""}
-      aria-label={[t("process.pool.aria", { name, n: count }), pool.error ? t("process.pool.error") : "", pool.system ? t("process.pool.system_hint") : ""].filter(Boolean).join(" · ")}
-      title={pool.description || undefined}
-      className={cn(
-        "relative h-full w-full rounded-2xl border border-dashed",
-        others && !canvas.horizontal && "rounded-tr-none",
-        pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && (pool.missing ? "border-warning/60 bg-warning/5" : "border-accent/40 bg-accent/5"),
-      )}
-      style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}0d` } : undefined}
-    >
-      <div
-        data-pool-head={pool.error ? "error" : ""}
-        className={cn("flex items-center gap-2.5 px-3", canvas.horizontal ? "h-full w-[200px] flex-wrap content-center gap-y-1 rounded-l-2xl" : "h-14 rounded-t-2xl", others && !canvas.horizontal && "rounded-tr-none", pool.system ? "bg-raised" : pool.error ? "bg-danger/10" : !hex && "bg-accent/10")}
-        style={hex ? { backgroundColor: `${hex}1f` } : undefined}
-      >
+  const avatarMark = (
+    <>
         {pool.system ? (
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted/15 text-muted">
             <Cog size={16} aria-hidden />
@@ -197,33 +188,78 @@ function PoolNodeImpl({ data }: NodeProps<PoolCanvasNode>) {
             <AlertTriangle size={16} aria-hidden />
           </span>
         )}
-        <span className={cn("min-w-0 flex-1", canvas.horizontal && "basis-[120px]")}>
-          <span className="block truncate text-sm font-semibold text-text">{name}</span>
-          {used ? (
-            <span data-testid="pool-model" title={t("process.pool.models", { models: used })} className="flex items-center gap-1 text-[11px] text-muted">
-              <Cpu size={11} aria-hidden className="shrink-0" />
-              <span className="truncate">{used}</span>
-            </span>
+    </>
+  );
+  // zwykły tor agenta nie ma podtytułu, żeby nazwa miała całą szerokość, a przyciski mieściły się pod nią
+  const note = used ? (
+    <span data-testid="pool-model" title={t("process.pool.models", { models: used })} className="flex min-w-0 items-center gap-1 text-[11px] text-muted">
+      <Cpu size={11} aria-hidden className="shrink-0" />
+      <span className="truncate">{used}</span>
+    </span>
+  ) : pool.system || pool.missing || pool.error ? (
+    <span className={cn("block truncate text-[11px]", pool.error ? "font-semibold text-danger" : "text-muted")}>{subtitle}</span>
+  ) : null;
+  const headBtn = cn(foldBtn, "h-6 w-6");
+  return (
+    <div
+      role="group"
+      data-pool={pool.error ? "error" : ""}
+      aria-label={[t("process.pool.aria", { name, n: count }), pool.error ? t("process.pool.error") : "", pool.system ? t("process.pool.system_hint") : ""].filter(Boolean).join(" · ")}
+      title={pool.description || undefined}
+      className={cn(
+        "relative h-full w-full rounded-2xl border border-dashed",
+        others && !canvas.horizontal && "rounded-tr-none",
+        pool.system ? "border-muted/50 bg-raised/60" : pool.error ? "border-2 border-danger/60 bg-danger/5" : !hex && (pool.missing ? "border-warning/60 bg-warning/5" : "border-accent/40 bg-accent/5"),
+      )}
+      style={hex ? { borderColor: `${hex}66`, backgroundColor: `${hex}0d` } : undefined}
+    >
+      <div
+        data-pool-head={pool.error ? "error" : ""}
+        className={cn("flex items-center gap-2.5 px-3", canvas.horizontal ? "h-full w-[200px] flex-wrap content-center gap-y-1 rounded-l-2xl" : "h-14 rounded-t-2xl", others && !canvas.horizontal && "rounded-tr-none", pool.system ? "bg-raised" : pool.error ? "bg-danger/10" : !hex && "bg-accent/10")}
+        style={hex ? { backgroundColor: `${hex}1f` } : undefined}
+      >
+        {agentLink ? (
+          // ten sam cel co nazwa obok, więc poza kolejnością klawiatury
+          <button type="button" tabIndex={-1} aria-hidden onClick={agentLink} style={{ pointerEvents: "auto" }} className="nopan shrink-0 rounded-lg">
+            {avatarMark}
+          </button>
+        ) : (
+          avatarMark
+        )}
+        <div className={cn("flex min-w-0 flex-1 flex-col justify-center", canvas.horizontal && "basis-[140px]")}>
+          {agentLink ? (
+            <button type="button" aria-label={t("process.pool.agent_open", { name })} title={t("process.pool.agent_open", { name })} onClick={agentLink} style={{ pointerEvents: "auto" }} className="nopan group/agent flex min-w-0 items-center gap-1 self-start text-left text-sm font-semibold text-text max-w-full">
+              <span className="truncate group-hover/agent:text-accent group-hover/agent:underline">{name}</span>
+              <ArrowUpRight size={13} aria-hidden className="shrink-0 text-muted group-hover/agent:text-accent" />
+            </button>
           ) : (
-            <span className={cn("block truncate text-[11px]", pool.error ? "font-semibold text-danger" : "text-muted")}>{subtitle}</span>
+            <span className="block truncate text-sm font-semibold text-text">{name}</span>
           )}
-        </span>
-        <span aria-hidden className="shrink-0 rounded-full bg-surface/80 px-1.5 text-[11px] font-semibold text-muted">
-          {count}
-        </span>
-        {!pool.system && !canvas.readOnly && (
-          <button type="button" aria-label={label} title={label} onClick={() => canvas.openPool(pool.id)} style={{ pointerEvents: "auto" }} className={foldBtn}>
-            <Settings2 size={15} aria-hidden />
-          </button>
-        )}
-        <button type="button" aria-label={t("process.pool.fold", { name })} title={t("process.pool.fold", { name })} onClick={() => canvas.foldPool(pool.id, true)} style={{ pointerEvents: "auto" }} className={foldBtn}>
-          {canvas.horizontal ? <ChevronsDownUp size={15} aria-hidden /> : <ChevronsRightLeft size={15} aria-hidden />}
-        </button>
-        {others && canvas.horizontal && (
-          <button type="button" aria-label={t("process.pool.fold_others", { name })} title={t("process.pool.fold_others", { name })} onClick={() => canvas.foldOthers(pool.id)} style={{ pointerEvents: "auto" }} className={foldBtn}>
-            <Shrink size={14} aria-hidden />
-          </button>
-        )}
+          <div className="flex min-w-0 items-center gap-0.5">
+            <span className="min-w-0 flex-1">{note}</span>
+            <span aria-hidden className="shrink-0 rounded-full bg-surface/80 px-1.5 text-[11px] font-semibold text-muted">
+              {count}
+            </span>
+            {!pool.system && !canvas.readOnly && (
+              <button type="button" aria-label={label} title={label} onClick={() => canvas.openPool(pool.id)} style={{ pointerEvents: "auto" }} className={headBtn}>
+                <Settings2 size={15} aria-hidden />
+              </button>
+            )}
+            {!pool.system && !canvas.readOnly && (
+              <button type="button" aria-label={t("process.pool.remove", { name })} title={t("process.pool.remove", { name })} onClick={() => canvas.askRemovePool(pool.id)} style={{ pointerEvents: "auto" }} className={cn(headBtn, "hover:text-danger")}>
+                <Trash2 size={15} aria-hidden />
+              </button>
+            )}
+            <button type="button" aria-label={t("process.pool.fold", { name })} title={t("process.pool.fold", { name })} onClick={() => canvas.foldPool(pool.id, true)} style={{ pointerEvents: "auto" }} className={headBtn}>
+              {canvas.horizontal ? <ChevronsDownUp size={15} aria-hidden /> : <ChevronsRightLeft size={15} aria-hidden />}
+            </button>
+            {others && canvas.horizontal && (
+              <button type="button" aria-label={t("process.pool.fold_others", { name })} title={t("process.pool.fold_others", { name })} onClick={() => canvas.foldOthers(pool.id)} style={{ pointerEvents: "auto" }} className={headBtn}>
+                <Shrink size={14} aria-hidden />
+              </button>
+            )}
+          </div>
+        </div>
       </div>
       {/* „Zwiń pozostałe” jako zakładka notesu: na zewnątrz poola i zrośnięta z jego ramką (ten sam kolor i linia,
           górna krawędź w jednej linii, bez przerwy, a róg poola w miejscu styku jest prosty) */}

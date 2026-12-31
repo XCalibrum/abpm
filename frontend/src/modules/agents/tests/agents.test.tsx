@@ -79,7 +79,8 @@ describe("Agenci", () => {
   it("strona agenta: wszystko w kartach na jednej stronie, nazwa tylko w breadcrumbie", async () => {
     api();
     renderApp(<App />, { route: "/agents/a1" });
-    await screen.findByRole("region", { name: "Szczegóły" });
+    await screen.findByRole("region", { name: "Podstawowe informacje" });
+    expect(screen.getByRole("region", { name: "Konfiguracja" })).toBeInTheDocument();
     for (const name of ["Skille", "Sub-agenci", "Zasady", "Forma wyniku"]) expect(screen.getByRole("region", { name })).toBeInTheDocument();
     // wiedzy i narzędzi ze skilli agent nie ma, więc ich kart nie ma
     for (const name of ["Wiedza", "Narzędzia", "Dane z XBPM"]) expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
@@ -112,7 +113,7 @@ describe("Agenci", () => {
       }),
     });
     renderApp(<App />, { route: "/agents/a1" });
-    await screen.findByRole("region", { name: "Szczegóły" });
+    await screen.findByRole("region", { name: "Podstawowe informacje" });
     expect(screen.queryByRole("region", { name: "Informacje" })).not.toBeInTheDocument();
   });
 
@@ -177,24 +178,24 @@ describe("Agenci", () => {
     expect(screen.queryByRole("switch", { name: "Jira MCP" })).not.toBeInTheDocument();
   });
 
-  it("szczegóły: model i pamięć bez osobnych podwidoków", async () => {
+  it("konfiguracja: model i pamięć bez osobnych podwidoków", async () => {
     const calls = api();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/agents/a1" });
-    const details = await screen.findByRole("region", { name: "Szczegóły" });
+    const details = await screen.findByRole("region", { name: "Konfiguracja" });
     await user.click(within(details).getByRole("radio", { name: "Opus" }));
     await user.click(within(details).getByRole("radio", { name: "Zapominalski" }));
-    await user.click(within(details).getByRole("radio", { name: "fioletowy" }));
+    await user.click(within(screen.getByRole("region", { name: "Podstawowe informacje" })).getByRole("radio", { name: "fioletowy" }));
     await waitFor(() => expect(lastPut(calls)).toMatchObject({ model: "opus", memory_mode: "forget", avatar: { color: "violet" } }));
     // ośmiornica pokazuje model i pamięć (korona Opusa, dymek zapominalskiego)
     expect(document.querySelector("svg[data-model=opus][data-memory=forget]")).not.toBeNull();
   });
 
-  it("szczegóły: przełącznik dostępności w aplikacji desktop", async () => {
+  it("konfiguracja: przełącznik dostępności w aplikacji desktop", async () => {
     const calls = api();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/agents/a1" });
-    const details = await screen.findByRole("region", { name: "Szczegóły" });
+    const details = await screen.findByRole("region", { name: "Konfiguracja" });
     const toggle = within(details).getByRole("switch", { name: "Dostępny w aplikacji desktop" });
     expect(toggle).not.toBeChecked();
     await user.click(toggle);
@@ -210,7 +211,7 @@ describe("Agenci", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/agents/a1" });
-    const details = await screen.findByRole("region", { name: "Szczegóły" });
+    const details = await screen.findByRole("region", { name: "Konfiguracja" });
     await user.click(within(details).getByRole("radio", { name: "Copilot CLI" }));
     await waitFor(() => expect(lastPut(calls)).toMatchObject({ runtime: "copilot-cli", model: null }));
     expect(await within(details).findByText(/słabszą izolację/)).toBeInTheDocument();
@@ -236,7 +237,7 @@ describe("Agenci", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/agents/a1" });
-    const details = await screen.findByRole("region", { name: "Szczegóły" });
+    const details = await screen.findByRole("region", { name: "Konfiguracja" });
     await user.click(within(details).getByRole("radio", { name: "API zgodne z OpenAI" }));
     await user.click(await within(details).findByRole("button", { name: "Wybierz: Model" }));
     const dialog = await screen.findByRole("dialog");

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { choiceField, flagField, textField, useAssistantForm } from "@/shared/assistantForm";
-import { BookOpen, Check, FileText, GitBranch, IdCard, ListChecks, MessageSquare, Network, Plus, Sparkles, Target, Terminal, Trash2, Undo2, Unlink, Wrench } from "lucide-react";
+import { BookOpen, Check, FileText, GitBranch, IdCard, SlidersHorizontal, ListChecks, MessageSquare, Network, Plus, Sparkles, Target, Terminal, Trash2, Undo2, Unlink, Wrench } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, AuditCard, Button, Card, CardGrid, ConfirmDialog, ExportLink, InfoTip, LinkButton, ModelField, Page, RelatedList, RichTextField, Segmented, Switch, TextField, PickerDialog, PickerField, ToggleList, useProbe, type PickerSource, type RelatedItem, IconField } from "@/modules/design_system";
@@ -165,15 +165,42 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
   const defaultLabel = t("agent.model.default", { model: s.runtime === "claude-cli" && fallback ? t(`model.${fallback}`) : fallback || t("model.none") });
   const set = (patch: Partial<AgentSpec>) => save({ ...s, ...patch });
   return (
-    <Card title={t("agent.details")} icon={IdCard} collapseKey="agent.details" className="lg:col-span-2">
-      <div className="flex gap-6">
-        <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
-          <TextField label={t("agent.name")} value={s.name} translateRef={`agent:${agent.id}:name`} onCommit={(name) => set({ name: name.trim() })} />
-          <TextField label={t("agent.role")} value={s.role} placeholder={t("agent.role_placeholder")} onCommit={(role) => set({ role })} />
-          <div className="sm:col-span-2">
-            <RichTextField label={t("agent.description")} value={s.description} translateRef={`agent:${agent.id}:description`} minRows={2} onCommit={(description) => set({ description })} />
+    <>
+      <Card title={t("agent.section.basics")} icon={IdCard} collapseKey="agent.details" className="lg:col-span-2">
+        <div className="flex gap-6">
+          <div className="grid min-w-0 flex-1 content-start gap-4 sm:grid-cols-2">
+            <TextField label={t("agent.name")} value={s.name} translateRef={`agent:${agent.id}:name`} onCommit={(name) => set({ name: name.trim() })} />
+            <TextField label={t("agent.role")} value={s.role} placeholder={t("agent.role_placeholder")} onCommit={(role) => set({ role })} />
+            <div className="sm:col-span-2">
+              <RichTextField label={t("agent.description")} value={s.description} translateRef={`agent:${agent.id}:description`} minRows={2} onCommit={(description) => set({ description })} />
+            </div>
+            <ColorPicker value={s.avatar} onChange={(avatar) => set({ avatar })} />
+            <IconField className="sm:col-span-2" owner={{ kind: "agent", id: agent.id }} fallback={<AgentAvatar name={s.name} color={s.avatar.color} size={60} />} />
           </div>
-          {/* wykonawca, model i wysiłek zawsze razem w jednej kolumnie */}
+          <div className="hidden shrink-0 flex-col items-center gap-1 self-center md:flex">
+          <Octopus
+            load={activity ? Math.min(1, (activity.running + activity.queued) / activity.limit) : undefined}
+            tasks={activity ? activity.running + activity.queued : 0}
+            variant={variant}
+            color={s.avatar.color}
+            skills={s.skills.length}
+            tools={agent.tool_count}
+            knowledge={agent.effective_knowledge?.length ?? 0}
+            model={isAlias(s.model) ? s.model : s.runtime === "openai-compatible" ? "sonnet" : (MODELS.includes(defaultModel as ModelAlias) ? (defaultModel as ModelAlias) : "sonnet")}
+            memory={s.memory_mode}
+            anonymize={s.anonymize}
+            accessory={look.accessory}
+            eyes={look.eyes}
+            className="w-44 opacity-90"
+          />
+          <SubAgentFleet agent={agent} />
+          {activity && <p className="text-xs text-muted" aria-live="polite">{t("agent.activity", { running: activity.running, queued: activity.queued, day: activity.last_day })}</p>}
+          </div>
+        </div>
+      </Card>
+      <Card title={t("agent.section.config")} icon={SlidersHorizontal} collapseKey="agent.config" className="lg:col-span-2">
+        {/* wykonawca, model i wysiłek zawsze razem w jednej kolumnie */}
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
             {!agent.parent_id && (
               <Labeled label={t("agent.runtime.label")}>
@@ -222,31 +249,10 @@ function DetailsCard({ agent, defaults, save }: { agent: AgentDetail; defaults: 
               <Switch checked={s.mobile === true} onChange={(mobile) => set({ mobile })} label={t("agent.mobile")} />
               <InfoTip text={t("agent.mobile.info")} label={t("agent.mobile")} />
             </span>
-            <ColorPicker value={s.avatar} onChange={(avatar) => set({ avatar })} />
           </div>
-          <IconField className="sm:col-span-2" owner={{ kind: "agent", id: agent.id }} fallback={<AgentAvatar name={s.name} color={s.avatar.color} size={60} />} />
         </div>
-        <div className="hidden shrink-0 flex-col items-center gap-1 self-center md:flex">
-        <Octopus
-          load={activity ? Math.min(1, (activity.running + activity.queued) / activity.limit) : undefined}
-          tasks={activity ? activity.running + activity.queued : 0}
-          variant={variant}
-          color={s.avatar.color}
-          skills={s.skills.length}
-          tools={agent.tool_count}
-          knowledge={agent.effective_knowledge?.length ?? 0}
-          model={isAlias(s.model) ? s.model : s.runtime === "openai-compatible" ? "sonnet" : (MODELS.includes(defaultModel as ModelAlias) ? (defaultModel as ModelAlias) : "sonnet")}
-          memory={s.memory_mode}
-          anonymize={s.anonymize}
-          accessory={look.accessory}
-          eyes={look.eyes}
-          className="w-44 opacity-90"
-        />
-        <SubAgentFleet agent={agent} />
-        {activity && <p className="text-xs text-muted" aria-live="polite">{t("agent.activity", { running: activity.running, queued: activity.queued, day: activity.last_day })}</p>}
-        </div>
-      </div>
-    </Card>
+      </Card>
+    </>
   );
 }
 

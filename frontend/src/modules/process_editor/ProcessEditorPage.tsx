@@ -3,6 +3,7 @@ import { AppWindow, Cpu, Gauge, History, Pencil, Play, Plus, Rocket, Trash2, Und
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ConfirmDialog, EmptyState, ExportLink, LinkButton, Page } from "@/modules/design_system";
+import { useAccess } from "@/modules/shell";
 import { channelKinds, KEYS, useSettings } from "@/modules/settings/api";
 import { PresenceMark, SyncNotice } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
@@ -19,6 +20,7 @@ export function ProcessEditorPage() {
   const t = useT();
   const { processId = "" } = useParams();
   const navigate = useNavigate();
+  const access = useAccess();
   const { process, error, saveErrors, save, replace, settle, refresh, conflict, stale, load, overwrite } = useProcess(processId);
   const [deleting, setDeleting] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -148,7 +150,7 @@ export function ProcessEditorPage() {
           }
         />
       ) : (
-        <ProcessCanvas processId={process.id} spec={s} pools={process.pools} issues={process.issues} onChange={(next) => void edit(next)} readOnly={working} busy={working} changed={changed} follow={chatting} onOpenStep={(id) => !working && navigate(`${base}/steps/${id}`)} onOpenPool={(id) => !working && navigate(`${base}/pools/${id}`)} onOpenStart={() => !working && navigate(`${base}/start`)} onOpenCheckpoint={(id) => !working && navigate(`${base}/checkpoints/${id}`)} />
+        <ProcessCanvas processId={process.id} spec={s} pools={process.pools} issues={process.issues} onChange={(next) => void edit(next)} readOnly={working} busy={working} changed={changed} follow={chatting} onOpenStep={(id) => !working && navigate(`${base}/steps/${id}`)} onOpenPool={(id) => !working && navigate(`${base}/pools/${id}`)} onOpenAgent={access.allows("agent.manage") ? (id) => navigate(`/agents/${id}`) : undefined} onOpenStart={() => !working && navigate(`${base}/start`)} onOpenCheckpoint={(id) => !working && navigate(`${base}/checkpoints/${id}`)} />
       )}
       <ProcessAssistant
         slot={agentSlot}

@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { agentSource } from "@/modules/agents/agentsApi";
 import { Alert, Button, ConfirmDialog, FormPage, PickerChoiceField, Switch } from "@/modules/design_system";
+import { useAccess } from "@/modules/shell";
 import { useT } from "@/shared/i18n";
 import { newId, removePool, tidySystemPool, type Pool, type ProcessDetail } from "./processApi";
 import { PresenceMark, SyncNotice, useTouched } from "@/modules/presence";
@@ -12,6 +13,7 @@ import { useProcess } from "./useProcess";
 function PoolForm({ process, poolId, save, saveErrors, notice, touch }: { process: ProcessDetail; poolId: string; save: ReturnType<typeof useProcess>["save"]; saveErrors: string[]; notice: ReactNode; touch: ReturnType<typeof useTouched>["props"] }) {
   const t = useT();
   const navigate = useNavigate();
+  const access = useAccess();
   const spec = process.spec;
   const base = `/processes/${process.id}`;
   const existing = spec.pools.find((p) => p.id === poolId);
@@ -96,6 +98,11 @@ function PoolForm({ process, poolId, save, saveErrors, notice, touch }: { proces
               </p>
             }
           />
+          {agentId && access.allows("agent.manage") && (
+            <Link to={`/agents/${agentId}`} className="link self-start text-sm">
+              {t("process.pool.agent_details")}
+            </Link>
+          )}
         </div>
       <div>
         <Switch checked={error} onChange={setError} label={t("process.pool.error")} />

@@ -3,6 +3,7 @@ import { stepTime, type CanvasTiming } from "./canvasTiming";
 import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { AlertTriangle, ChevronDown, ChevronUp, ChevronsLeft, ChevronsLeftRight, ChevronsRight, Eye, EyeOff, Maximize, Minus, OctagonAlert, Plus, ShieldCheck, X } from "lucide-react";
+import { ConfirmDialog } from "@/modules/design_system";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSubprocessStarts } from "./subprocessStart";
 import { collapsedOf, collapseGroups, GROUP_ZOOM, useGroups } from "./grouping";
@@ -23,7 +24,7 @@ import { errorRoots } from "./muting";
 import { describeRule } from "./sourceExpr";
 import { DIM_MAX, DIM_MIN, useMuted, type MutedView } from "./useMuted";
 import { dragStore, edgePanDelta, useDragState, type DragPayload } from "./pointerDnd";
-import { branches, connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
+import { branches, connectSteps, detachStep, fits, insertStep, isSystemKind, moveStep, moveToPool, poolFor, removeEdge, removePool, sameSpot, STEP_KINDS, SYSTEM_KINDS, SYSTEM_POOL, triggerOf, type Issue, type PoolOut, type ProcessSpec, type Slot, type LinkMode, type StepKind } from "./processApi";
 import { syncJoins } from "./joins";
 import { LinesNode, pillSpot, type LineHandlers, type LinesCanvasNode } from "./CheckpointLines";
 import type { LineState } from "./checkpoints";
@@ -49,6 +50,7 @@ interface Props {
   onChange: (spec: ProcessSpec) => void;
   onOpenStep: (id: string) => void;
   onOpenPool: (id: string) => void;
+  onOpenAgent?: (agentId: string) => void;
   onOpenStart: () => void;
   /** ustawienia punktu kontrolnego (klik w linię) */
   onOpenCheckpoint?: (id: string) => void;
@@ -340,7 +342,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
   );
 }
 
-function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks, timing }: Props) {
+function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenAgent, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks, timing }: Props) {
   const t = useT();
   const { resolved } = useTheme();
   const style = useCanvasStyle();
@@ -592,11 +594,20 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     return { left: Math.min(at.x - base.left + 16, base.width - 232), top: Math.max(8, Math.min(at.y - base.top - 12, base.height - 336)) };
   })() : null;
 
+  const [removingPool, setRemovingPool] = useState<string | null>(null);
   const removeOnCanvas = (id: string) => {
     const name = title(id);
     change(detachStep(spec, id));
     setUndo({ spec, name });
     setNotice(t("process.step.removed", { name }));
+  };
+  const confirmRemovePool = () => {
+    if (!removingPool) return;
+    const name = poolName(removingPool);
+    change(removePool(spec, removingPool));
+    setRemovingPool(null);
+    setUndo(null);
+    setNotice(t("process.pool.removed", { name }));
   };
   const restore = () => {
     if (!undo) return;
@@ -704,6 +715,8 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
     },
     openStart: onOpenStart,
     openPool: onOpenPool,
+    openAgent: onOpenAgent,
+    askRemovePool: setRemovingPool,
     foldPool: (id, on) => {
       fold.toggle(id, on);
       setNotice(t(on ? "process.pool.folded_notice" : "process.pool.unfolded_notice", { name: poolName(id) }));
@@ -945,6 +958,14 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
                 </div>
               </Panel>
             )}
+            <ConfirmDialog
+              open={removingPool !== null}
+              onOpenChange={(open) => !open && setRemovingPool(null)}
+              title={t("process.pool.delete_title")}
+              message={t("process.pool.delete_confirm", { count: spec.steps.filter((s) => s.pool === removingPool).length })}
+              confirmLabel={t("common.delete")}
+              onConfirm={confirmRemovePool}
+            />
             <IssuesPanel issues={issues} onOpenStep={onOpenStep} onOpenPool={onOpenPool} onOpenStart={onOpenStart} />
           </ReactFlow>
           <div role="status" className="sr-only">

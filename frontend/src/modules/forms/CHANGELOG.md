@@ -1,6 +1,7 @@
 # CHANGELOG — F08 forms
 
 ## Niewydane
+- `FormBuilder editOnly`: sam edytor, bez przełącznika na podgląd.
 - `LayoutMode.settings`: ustawienia pola w układzie. `FormFill custom`: własne kontrolki pól.
 - `FormBuilder layout`: tryb układu rekordu (paleta z gotowymi polami obiektu, bez tworzenia i edycji pól).
 - Pole „Plik” w parametrach procesu. Wybór obiektu i rekordu w oknie z szukaniem (rekordy stronami). `FileFieldInput` i `FileValue` przeniesione z `objects`.

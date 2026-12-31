@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.64.1 (2026-12-31)
+- Bloczek startowy: zakładki „Układ pól” i „Wartości” zamiast przełącznika „Dane / Pola”. Gdy są zakładki, „Układ pól” to sam edytor, bez podglądu.
+
 ## 0.64.0 (2026-12-31)
 - Podgląd przebiegu: smuga biegnąca po przewodzie do kroków z wybranej chwili, bez minimapy.
 

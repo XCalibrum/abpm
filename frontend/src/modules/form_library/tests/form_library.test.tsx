@@ -57,7 +57,7 @@ describe("nowy formularz", () => {
     await user.click(screen.getByRole("button", { name: "Edytuj pole" }));
     await user.type(within(screen.getByRole("dialog")).getByLabelText("Stała wartość", { selector: "input" }), "12");
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("radio", { name: "Dane" }));
+    await user.click(screen.getByRole("tab", { name: "Wartości" }));
     expect(screen.getByDisplayValue("12")).toBeInTheDocument();
   });
 });

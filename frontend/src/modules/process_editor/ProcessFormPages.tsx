@@ -9,6 +9,7 @@ import {
   FormPage,
   InputField,
   Segmented,
+  Tabs,
   TextArea,
   IconField,
   TileIcon,
@@ -603,13 +604,13 @@ function TriggerFields({
           {t("process.inputs.title")}
         </span>
         {trigger.kind !== "process" && (
-          <Segmented<"data" | "fields">
+          <Tabs<"data" | "fields">
             label={t("process.inputs.title")}
             value={tab}
             onChange={setTab}
-            options={[
-              { value: "data", label: t("forms_lib.data") },
+            items={[
               { value: "fields", label: t("forms_lib.fields_tab") },
+              { value: "data", label: t("forms_lib.data") },
             ]}
           />
         )}
@@ -642,6 +643,7 @@ function TriggerFields({
             key={trigger.object_id ?? ""}
             initial={form}
             onChange={changeForm}
+            editOnly={trigger.kind !== "process"}
             extra={trigger.kind === "event" ? valueSource : undefined}
           />
         )}
@@ -738,7 +740,9 @@ function InputsEditor({
   onChange,
   extra,
   scope,
+  editOnly,
 }: {
+  editOnly?: boolean;
   scope: string;
   initial: Form;
   onChange: (f: Form) => void;
@@ -750,6 +754,7 @@ function InputsEditor({
       translateScope={scope}
       form={form}
       mode="params"
+      editOnly={editOnly}
       extra={extra}
       onChange={(f) => {
         setForm(f);

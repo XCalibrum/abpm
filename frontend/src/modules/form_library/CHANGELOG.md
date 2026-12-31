@@ -1,5 +1,8 @@
 # CHANGELOG — F18 form_library
 
+## 0.3.4 — 2026-12-31
+- Zamiast przełącznika „Dane / Pola” są zakładki „Układ pól” i „Wartości” przy samej treści. „Układ pól” to sam edytor, bez podglądu (formularz pokazują „Wartości”).
+
 ## 0.3.3 — 2026-12-31
 - Edycja szablonu ma zwijaną sekcję „Podstawowe informacje”. Dostęp ustawia się w niej, a nie przyciskiem na liście.
 

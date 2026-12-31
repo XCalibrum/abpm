@@ -42,7 +42,8 @@ describe("edycja szablonu formularza", () => {
     renderApp(<App />, { route: "/forms/t1" });
     const name = await screen.findByDisplayValue("Zamówienie");
     expect(screen.queryByRole("button", { name: "Zapisz" })).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Pola" }));
+    await user.click(screen.getByRole("tab", { name: "Układ pól" }));
+    expect(screen.queryByRole("radio", { name: "Podgląd" })).toBeNull();
     await saveForm(user);
     expect(puts()).toEqual([]);
     await user.clear(name);

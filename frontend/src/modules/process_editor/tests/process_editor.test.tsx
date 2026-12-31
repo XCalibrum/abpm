@@ -541,13 +541,13 @@ describe("Procesy", () => {
     expect(lastPut(calls).inputs?.sections[0]?.fields[0]).toMatchObject({ type: "record", object_id: "o1", label: "Klient" });
   });
 
-  it("zakładka „Dane”: stałe wartości parametrów, bez wymagania, zapisane w starcie procesu", async () => {
+  it("zakładka „Wartości”: stałe wartości parametrów, bez wymagania, zapisane w starcie procesu", async () => {
     const calls = api({
       "GET /processes/w1": () => ({ json: { ...PROCESS, spec: { ...SPEC, inputs: { sections: [{ title: "", fields: [{ key: "klient", label: "Klient", type: "text", required: true, help: "", options: [] }] }] } } } }),
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1/start" });
-    await user.click(await screen.findByRole("radio", { name: "Dane" }));
+    await user.click(await screen.findByRole("tab", { name: "Wartości" }));
     const field = screen.getByRole("textbox", { name: "Klient" });
     expect(field).not.toBeRequired();
     await user.type(field, "ACME");

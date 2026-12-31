@@ -502,9 +502,12 @@ function FormBuilderInner({
   record,
   layout,
   allowed,
+  editOnly,
 }: {
   /** właściciel formularza: pola dostają ikonę wartości w innych językach (odnośnik `<scope>:f:<klucz pola>:label`) */
   translateScope?: string;
+  /** sam edytor, bez przełącznika na podgląd (ekran pokazuje formularz obok, np. w zakładce „Wartości”) */
+  editOnly?: boolean;
   /** tylko te rodzaje pól w palecie (np. szablon formularza) */
   allowed?: FieldType[];
   /** pola obiektu: ta sama paleta i płótno, bez źródeł i ustawień zadania */
@@ -961,7 +964,7 @@ function FormBuilderInner({
   const canvas = (
     <Card
       title={t("form.canvas")}
-      actions={<><Segmented label={t("form.mode")} value={mode} onChange={(m) => { setMode(m); if (m === "preview") setPreview(initialValues(form)); }} options={[{ value: "edit", label: t("form.mode.edit") }, ...(review ? [{ value: "sources" as const, label: t("form.mode.sources") }] : []), { value: "preview", label: t("form.mode.preview") }]} /></>}
+      actions={editOnly ? undefined : <><Segmented label={t("form.mode")} value={mode} onChange={(m) => { setMode(m); if (m === "preview") setPreview(initialValues(form)); }} options={[{ value: "edit", label: t("form.mode.edit") }, ...(review ? [{ value: "sources" as const, label: t("form.mode.sources") }] : []), { value: "preview", label: t("form.mode.preview") }]} /></>}
     >
       {mode === "preview" && layout ? (
         layout.preview()

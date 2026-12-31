@@ -419,9 +419,9 @@ export function readParams(raw: string | null): Params {
   }
 }
 
-const NO_NAV: PageNav = { crumbs: [], menu: [], targets: {} };
+const NO_NAV: PageNav = { targets: {} };
 
-/** Ścieżka powrotu, menu podstron i cele przejść z nazwami w języku użytkownika. */
+/** Cele przejść ze strony z nazwami w języku użytkownika. */
 function useNav(pageId: string): PageNav {
   const [nav, setNav] = useState<{ id: string; nav: PageNav } | null>(null);
   useEffect(() => {
@@ -431,14 +431,8 @@ function useNav(pageId: string): PageNav {
     );
   }, [pageId]);
   const raw = nav?.id === pageId ? nav.nav : NO_NAV;
-  const ids = [...new Set([...raw.crumbs.map((c) => c.id), ...raw.menu.map((c) => c.id), ...Object.keys(raw.targets)])];
-  const found = useLocalizedMany(ids.map((id) => `page:${id}:name`));
-  const name = (id: string, own: string) => found[`page:${id}:name`] ?? own;
-  return {
-    crumbs: raw.crumbs.map((c) => ({ ...c, name: name(c.id, c.name) })),
-    menu: raw.menu.map((c) => ({ ...c, name: name(c.id, c.name) })),
-    targets: Object.fromEntries(Object.entries(raw.targets).map(([id, own]) => [id, name(id, own)])),
-  };
+  const found = useLocalizedMany(Object.keys(raw.targets).map((id) => `page:${id}:name`));
+  return { targets: Object.fromEntries(Object.entries(raw.targets).map(([id, own]) => [id, found[`page:${id}:name`] ?? own])) };
 }
 
 /** Parametry strony z adresu, a po powrocie bez nich te wybrane ostatnio w filtrach (`keep` je zapamiętuje). */
@@ -449,7 +443,7 @@ export function usePageParams(pageId: string, raw: string | null): { params: Par
   return { params, keep };
 }
 
-/** Strona do oglądania (`/pages/:id`): menu podstron, komponenty w dół, filtry strony nad danymi. */
+/** Strona do oglądania (`/pages/:id`): komponenty w dół, filtry strony nad danymi. */
 export function PageViewPage() {
   const t = useT();
   const { pageId = "" } = useParams();
@@ -490,24 +484,11 @@ export function PageViewPage() {
   return (
     <Page
       title={page?.name ?? t("nav.pages")}
-      crumbs={[{ label: t("nav.pages"), to: "/pages" }, ...nav.crumbs.map((c) => ({ label: c.name, to: `/pages/${c.id}` }))]}
+      crumbs={[{ label: t("nav.pages"), to: "/pages" }]}
     >
       {error && <Alert>{error}</Alert>}
       {!page && !error && <ProgressIndicator active step={t("pages.loading")} />}
       <StyledFrame scope={pageId} css={css}>
-        {nav.menu.length > 0 && !page?.components.some((c) => c.type === "navbar") && (
-          <nav aria-label={t("pages.menu")} className="xp-menu">
-            <ul className="flex flex-wrap gap-1 border-b border-border pb-2">
-              {nav.menu.map((m) => (
-                <li key={m.id} className="min-w-0">
-                  <Link to={`/pages/${m.id}`} aria-current={m.current ? "page" : undefined} className={cn("xp-menu-link block break-words rounded-md px-3 py-1.5 text-sm", m.current ? "bg-accent/15 font-semibold text-accent" : "text-muted hover:bg-raised hover:text-text")}>
-                    {m.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
         {page && page.components.length === 0 && <EmptyState icon={LayoutDashboard} text={t("pages.empty_page")} />}
         {page && <PageBody components={page.components} {...shared} />}
       </StyledFrame>

@@ -150,25 +150,14 @@ async def test_changes_only_the_open_page_and_its_new_subpages(client, container
     err, text = await _call(client, h, "builder_set_page_style", id=other, css="body{color:red}")
     assert err and "nie powstał w tej rozmowie" in text
 
-    sub = await _ok(client, h, "builder_create_page", spec={"name": "Lekarz", "components": []})
-    got = (await client.get(f"/api/pages/{sub['id']}?draft=true")).json()
-    assert got["parent_id"] == page
+    second = await _ok(client, h, "builder_create_page", spec={"name": "Lekarz", "components": []})
     await _ok(
         client,
         h,
         "builder_edit_page",
-        id=sub["id"],
+        id=second["id"],
         components=[{"id": "t", "type": "markdown", "text": "Terminy"}],
     )
-    err, text = await _call(
-        client,
-        h,
-        "builder_create_page",
-        spec={"name": "Obok", "parent_id": other, "components": []},
-    )
-    assert err and "podstroną otwartej strony" in text
-    err, text = await _call(client, h, "builder_edit_page", id=page, parent_id=other)
-    assert err and "menu" in text
 
     # nic nie jest opublikowane
     assert (await client.get(f"/api/pages/{page}?draft=true")).json()["published_version"] is None

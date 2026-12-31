@@ -118,7 +118,7 @@ export function PageHelper({ slot, pageId, name, needsSave, canUndo, save, befor
             builder_get_page: t("pages.helper.tool.read"),
             builder_get_schema: t("pages.helper.tool.schema"),
             builder_edit_page: t("pages.helper.tool.edit"),
-            builder_create_page: t("pages.helper.tool.subpage"),
+            builder_create_page: t("pages.helper.tool.create"),
             builder_set_page_style: t("pages.helper.tool.style"),
             builder_create_object: t("pages.helper.tool.data"),
             builder_publish_object: t("pages.helper.tool.data"),

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Komponent „Style”: oczyszczanie CSS (ataki), zawężanie, dziedziczenie po rodzicu, agent od stylów."""
+"""Komponent „Style”: oczyszczanie CSS (ataki), zawężanie, wersja opublikowana, agent od stylów."""
 
 from __future__ import annotations
 
@@ -140,10 +140,10 @@ def test_component_is_cleaned_on_save_and_only_once_per_page():
         )
 
 
-def _spec(name: str, css: str | None = None, inherit: bool = True, **extra) -> dict:
+def _spec(name: str, css: str | None = None, **extra) -> dict:
     components = [{"id": "t", "type": "markdown", "text": "Cześć"}]
     if css is not None:
-        components.append({"id": "s", "type": "style", "css": css, "style_inherit": inherit})
+        components.append({"id": "s", "type": "style", "css": css})
     return {"name": name, "components": components, **extra}
 
 
@@ -157,53 +157,44 @@ async def _style(client, page: dict) -> str:
     return (await client.get(f"/api/pages/{page['id']}/style")).json()["css"]
 
 
-async def test_inheritance_and_published_version(client, container):
-    parent = await _page(client, _spec("Rodzic", ".xp-card { color: red }"))
-    child = await _page(client, _spec("Dziecko", parent_id=parent["id"]))
-    own = await _page(client, _spec("Własne", ".xp-tile { color: blue }", parent_id=parent["id"]))
-    alone = await _page(
-        client, _spec("Osobne", ".xp-tile { color: blue }", False, parent_id=parent["id"])
-    )
-    grand = await _page(client, _spec("Wnuk", parent_id=own["id"]))
+async def test_published_version_and_access(client, container):
+    page = await _page(client, _spec("Cennik", ".xp-card { color: red }"))
+    other = await _page(client, _spec("Osobne", ".xp-tile { color: blue }"))
+    scope = f'[data-xpage="{page["id"]}"] .xp-card'
+    assert scope in await _style(client, page)
+    assert "red" not in await _style(client, other)
 
-    scope = f'[data-xpage="{child["id"]}"] .xp-card'
-    assert scope in await _style(client, child)
-    mixed = await _style(client, own)
-    assert mixed.index("red") < mixed.index("blue")  # własne nadpisują dziedziczone
-    assert "red" not in await _style(client, alone)
-    assert "red" in await _style(client, grand) and "blue" in await _style(client, grand)
-
-    # szkic rodzica nie wychodzi na podstrony przed publikacją
+    # szkic nie wychodzi do oglądających przed publikacją
     r = await client.put(
-        f"/api/pages/{parent['id']}",
-        json=_spec("Rodzic", ".xp-card { color: green }"),
+        f"/api/pages/{page['id']}",
+        json=_spec("Cennik", ".xp-card { color: green }"),
         headers={"x-test-draft": "1"},
     )
     assert r.status_code == 200 and r.json()["has_unpublished_changes"]
-    assert "red" in await _style(client, child) and "green" not in await _style(client, child)
-    await client.post(f"/api/pages/{parent['id']}/publish", json={})
-    assert "green" in await _style(client, child)
+    assert "red" in await _style(client, page) and "green" not in await _style(client, page)
+    await client.post(f"/api/pages/{page['id']}/publish", json={})
+    assert "green" in await _style(client, page)
 
     # oglądający nie dostaje elementu „Style”, a CSS tylko zawężony i tylko z dostępem
     user = (await client.post("/api/users", json={"username": "ola", "roles": ["auditor"]})).json()
-    await client.put(f"/api/pages/{child['id']}/shares", json={"users": [user["id"]], "roles": []})
+    await client.put(f"/api/pages/{page['id']}/shares", json={"users": [user["id"]], "roles": []})
     await _act_as(client, container, user["id"])
-    assert (await client.get(f"/api/pages/{parent['id']}/style")).status_code == 404
-    assert "green" in await _style(client, child)
+    assert (await client.get(f"/api/pages/{other['id']}/style")).status_code == 404
+    assert "green" in await _style(client, page)
     denied = await client.post("/api/pages/style/preview", json={"css": "a{}"})
     assert denied.status_code == 403
     r = await client.post("/api/pages/style/generate", json={"prompt": "x"})
     assert r.status_code == 403
     client._transport.app.state.identity_stub_principal = None
-    viewed = (await client.get(f"/api/pages/{parent['id']}")).json()
+    viewed = (await client.get(f"/api/pages/{page['id']}")).json()
     assert [c["type"] for c in viewed["components"]] == ["markdown"]
 
-    exported = (await client.get(f"/api/pages/{parent['id']}/export")).json()
+    exported = (await client.get(f"/api/pages/{page['id']}/export")).json()
     assert any(c.get("css", "").startswith(".xp-card") for c in exported["components"])
     imported = await client.post("/api/pages/import", json={**exported, "name": "Kopia"})
     assert imported.status_code == 201, imported.text
 
-    restored = await client.post(f"/api/pages/{parent['id']}/versions/1/restore")
+    restored = await client.post(f"/api/pages/{page['id']}/versions/1/restore")
     assert "color: red" in restored.json()["components"][1]["css"]
 
 
@@ -222,15 +213,14 @@ async def test_stored_css_is_cleaned_again_when_served(client, container):
     assert "fixed" not in css and "~" not in css and f'[data-xpage="{page["id"]}"] a' in css
 
 
-async def test_preview_scopes_draft_and_parent(client):
-    parent = await _page(client, _spec("Rodzic", ".xp-card { color: red }"))
+async def test_preview_scopes_draft(client):
     r = await client.post(
         "/api/pages/style/preview",
-        json={"css": "a { position: fixed; color: blue }", "parent_id": parent["id"]},
+        json={"css": "a { position: fixed; color: blue }"},
     )
     out = r.json()
     assert out["dropped"] == 1
-    assert '[data-xpage="preview"] .xp-card' in out["css"] and "blue" in out["css"]
+    assert '[data-xpage="preview"] a' in out["css"] and "blue" in out["css"]
     too_big = await client.post("/api/pages/style/preview", json={"css": "a" * (MAX_CSS + 1)})
     assert too_big.status_code == 422
 
@@ -292,9 +282,9 @@ async def test_builder_sets_style(client, container):
     assert out["dropped"] == 1 and "fixed" not in out["css"]
     saved = (await client.get(f"/api/pages/{page['id']}?draft=true")).json()["components"]
     assert [c["type"] for c in saved] == ["markdown", "style"]
-    await call(id=page["id"], css="", inherit=False)
+    await call(id=page["id"], css="")
     saved = (await client.get(f"/api/pages/{page['id']}?draft=true")).json()["components"]
-    assert saved[1]["style_inherit"] is False and saved[1]["css"] == ""
+    assert [c["type"] for c in saved] == ["markdown"]  # pusty arkusz usuwa własne style
     await call(id=page["id"], css="")
     saved = (await client.get(f"/api/pages/{page['id']}?draft=true")).json()["components"]
     assert [c["type"] for c in saved] == ["markdown"]

@@ -66,11 +66,11 @@ function DeviceFrame({ device, title, children }: { device: Device; title: strin
   );
 }
 
-export function DevicePreview({ components, pageId, parentId }: { components: Component[]; pageId?: string; parentId: string }) {
+export function DevicePreview({ components }: { components: Component[] }) {
   const t = useT();
   const [device, setDevice] = useState<Device>("computer");
   const style = components.find((c) => c.type === "style");
-  const css = usePreviewCss(style?.css ?? "", style?.style_inherit ?? true, parentId, pageId);
+  const css = usePreviewCss(style?.css ?? "");
   const site = isSite(components);
   return (
     <div className="space-y-3">

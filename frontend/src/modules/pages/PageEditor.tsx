@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Puzzle, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, Eye, PanelTop, Megaphone, LayoutGrid, CircleHelp, PanelBottom, type LucideIcon, Users } from "lucide-react";
+import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Puzzle, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, Eye, PanelTop, Megaphone, LayoutGrid, CircleHelp, PanelBottom, Search, type LucideIcon, Users } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, LinkButton, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon, useAutoSave } from "@/modules/design_system";
@@ -8,6 +8,7 @@ import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { PageServiceLink } from "./PageServiceLink";
+import { usePaletteHeight } from "./usePaletteHeight";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
 import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, GUEST_EMAIL_PARAM, GUEST_PARAM, RECORD_PARAM, SITE_TYPES, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
@@ -58,9 +59,9 @@ function useFields(objectId: string | null): ObjField[] {
 const fieldChoices = (fields: ObjField[], types?: string[]): Choice[] => fields.filter((f) => !types || types.includes(f.type)).map((f) => ({ value: f.key, label: f.label }));
 
 /** Odcisk treści szkicu: porównuje to, co na ekranie, z tym, co w bazie (domyślne wartości się nie liczą). */
-function draftKey(p: { name: string; description: string; parent_id?: string | null; in_menu?: boolean; components: Component[] }): string {
+function draftKey(p: { name: string; description: string; components: Component[] }): string {
   const sorted = (v: unknown): unknown => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, sorted(x)])) : v);
-  return JSON.stringify(sorted([p.name, p.description, p.parent_id ?? null, p.in_menu ?? true, p.components.map((c) => ({ ...c, column: c.column ?? 0 }))]));
+  return JSON.stringify(sorted([p.name, p.description, p.components.map((c) => ({ ...c, column: c.column ?? 0 }))]));
 }
 
 /** Unikalna nazwa parametru filtra strony z klucza pola (nazwa API nie jest pokazywana w formularzu). */
@@ -210,6 +211,20 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   footer: PanelBottom,
 };
 
+/** Do porównywania w szukaniu: bez wielkości liter i polskich znaków. */
+const fold = (s: string) => s.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/\p{M}/gu, "");
+
+function PaletteSearch({ value, onChange, focus }: { value: string; onChange: (v: string) => void; focus?: boolean }) {
+  const t = useT();
+  return (
+    <label className="flex items-center gap-1.5 rounded-md border border-field bg-surface px-2 py-1.5 focus-within:border-accent">
+      <Search size={14} className="shrink-0 text-muted" aria-hidden />
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus -- okno wyboru otwiera się po to, żeby wybrać */}
+      <input type="search" autoFocus={focus} aria-label={t("pages.palette_search")} placeholder={t("pages.palette_search")} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+    </label>
+  );
+}
+
 /** Grupy palety. Klocki dodatków mają typ `addon`, więc stoją w „Działaniach” za czatem. */
 const CATEGORIES: [string, ComponentType[]][] = [
   ["layout", ["section", "style"]],
@@ -249,7 +264,7 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
     case "kanban":
       return `${c.group_by || "?"} · ${obj}`;
     case "style":
-      return t(c.css ? "pages.style.set" : c.style_inherit === false ? "pages.style.off" : "pages.style.none");
+      return t(c.css ? "pages.style.set" : "pages.style.none");
     case "button":
       return `${t(`pages.action.${c.action ?? "page"}`)}${c.action === "url" && c.url ? `: ${c.url}` : ""}`;
     case "section":
@@ -491,9 +506,6 @@ export function PageEditorPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [components, setComponents] = useState<Component[]>([]);
-  /** strony nadrzędnej nie wybiera się w edytorze, ale zapis nie może jej zgubić */
-  const [parentId, setParentId] = useState("");
-  const [inMenu, setInMenu] = useState(true);
   /** historia zmian układu do cofania i ponawiania (Ctrl+Z, Ctrl+Y); zmiany w podwidoku właściwości to jeden krok */
   const [past, setPast] = useState<Component[][]>([]);
   const [future, setFuture] = useState<Component[][]>([]);
@@ -527,8 +539,6 @@ export function PageEditorPage() {
     setAudit(p);
     setName(p.name);
     setDescription(p.description);
-    setParentId(p.parent_id ?? "");
-    setInMenu(p.in_menu ?? true);
     setComponents(p.components.map((c) => ({ ...c, column: c.column ?? 0 })));
     // cofanie nie może wrócić do układu sprzed cudzej wersji
     setPast([]);
@@ -663,7 +673,7 @@ export function PageEditorPage() {
   const [helperSlot, setHelperSlot] = useState<HTMLElement | null>(null);
   /** szkice sprzed kolejnych próśb do pomocnika, do cofnięcia jego zmian */
   const [helperUndo, setHelperUndo] = useState<PageDetail[]>([]);
-  const changedLocally = !!audit && draftKey({ name, description, parent_id: parentId || null, in_menu: inMenu, components }) !== draftKey(audit);
+  const changedLocally = !!audit && draftKey({ name, description, components }) !== draftKey(audit);
   const shownNow = useRef({ components, audit });
   shownNow.current = { components, audit };
   const asked = useRef(0);
@@ -677,8 +687,6 @@ export function PageEditorPage() {
     setAudit(p);
     setName(p.name);
     setDescription(p.description);
-    setParentId(p.parent_id ?? "");
-    setInMenu(p.in_menu ?? true);
     setComponents(p.components.map((c) => ({ ...c, column: c.column ?? 0 })));
     setStyleSteps([]);
     setIssues([]);
@@ -698,7 +706,7 @@ export function PageEditorPage() {
   };
   /** Zapisuje to, co na ekranie, żeby pomocnik pracował na tym samym. Nowa strona dostaje nazwę i adres. */
   const saveDraft = async (): Promise<string> => {
-    const body = { name: name.trim() || t("pages.helper.new_name"), description, parent_id: parentId || null, in_menu: inMenu, components };
+    const body = { name: name.trim() || t("pages.helper.new_name"), description, components };
     try {
       if (editing) {
         const saved = await sync.write((query) => api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }));
@@ -740,7 +748,7 @@ export function PageEditorPage() {
   const undoHelper = async () => {
     const back = helperUndo[helperUndo.length - 1];
     if (!back) return;
-    const body = { name: back.name, description: back.description, parent_id: back.parent_id, in_menu: back.in_menu, components: back.components };
+    const body = { name: back.name, description: back.description, components: back.components };
     try {
       const saved = await sync.write((query) => api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }));
       if (!saved) return;
@@ -781,7 +789,7 @@ export function PageEditorPage() {
     setBusy(true);
     setIssues([]);
     try {
-      const body = { name, description, parent_id: parentId || null, in_menu: inMenu, components };
+      const body = { name, description, components };
       const saved = await sync.write((query) => (editing ? api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }) : api<PageDetail>("/pages", { method: "POST", body })));
       if (!saved) return false;
       if (editing) {
@@ -801,7 +809,7 @@ export function PageEditorPage() {
       setBusy(false);
     }
   };
-  const auto = useAutoSave(editing && !working && audit?.id === pageId ? [name, description, parentId, inMenu, components] : null, () => submit());
+  const auto = useAutoSave(editing && !working && audit?.id === pageId ? [name, description, components] : null, () => submit());
   const overwrite = async () => {
     if (await sync.rebase()) await submit();
   };
@@ -947,6 +955,12 @@ export function PageEditorPage() {
     );
   };
 
+  const [query, setQuery] = useState("");
+  const [pickQuery, setPickQuery] = useState("");
+  const found = (q: string) => palette.filter((p) => fold(`${p.label} ${p.hint}`).includes(fold(q.trim())));
+  const [paletteEl, setPaletteEl] = useState<HTMLElement | null>(null);
+  const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
+  const paletteStyle = usePaletteHeight(paletteEl, canvasEl);
   const categories = CATEGORIES.map(([category, types]) => ({ category, items: types.flatMap((type) => palette.filter((p) => p.type === type)) }));
 
   const paletteItem = ({ key, type, label, hint, preset }: PaletteEntry) => {
@@ -1037,7 +1051,7 @@ export function PageEditorPage() {
         >
           <div className="space-y-4">
             <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
-            <StyleDesigner pageId={editing ? pageId : undefined} c={styling} components={components} parentId={parentId} history={styleSteps} onHistory={setStyleSteps} onChange={(change) => patch(styling.id, change)} />
+            <StyleDesigner c={styling} components={components} history={styleSteps} onHistory={setStyleSteps} onChange={(change) => patch(styling.id, change)} />
           </div>
         </Page>
       </div>
@@ -1071,7 +1085,7 @@ export function PageEditorPage() {
                 <ComponentSettings typeName={typeName(plain)} pageId={editing ? pageId : undefined} c={plain} objects={objects} params={params} onChange={(change) => patch(plain.id, change)} />
               </Card>
             ) : (
-              <DevicePreview components={components} pageId={editing ? pageId : undefined} parentId={parentId} />
+              <DevicePreview components={components} />
             )}
           </div>
         </Page>
@@ -1132,7 +1146,7 @@ export function PageEditorPage() {
         <Card title={t("pages.section.layout")} collapseKey="page.layout">
         <div className="page-builder">
           <div className="page-builder-grid">
-          <div role="group" aria-label={t("pages.canvas")} className="min-w-0 flex-1 space-y-4">
+          <div ref={setCanvasEl} role="group" aria-label={t("pages.canvas")} className="min-w-0 flex-1 space-y-4">
             {groups.map((g) => (
               <Fragment key={g.headerIndex}>
               <section
@@ -1242,8 +1256,9 @@ export function PageEditorPage() {
               </div>
             )}
           </div>
-          <aside aria-label={t("pages.palette")} className="page-builder-palette space-y-1.5">
-            <div className="page-builder-head flex items-center justify-between">
+          <aside ref={setPaletteEl} style={paletteStyle} aria-label={t("pages.palette")} className="page-builder-palette space-y-1.5">
+            <div className="page-builder-head space-y-1.5">
+              <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("pages.palette")}</p>
               <span className="flex gap-0.5">
                 <Button variant="ghost" aria-label={t("pages.undo")} title={`${t("pages.undo")} (Ctrl+Z)`} disabled={past.length === 0} onClick={undo}>
@@ -1253,12 +1268,21 @@ export function PageEditorPage() {
                   <Redo2 size={14} aria-hidden />
                 </Button>
               </span>
+              </div>
+              <PaletteSearch value={query} onChange={setQuery} />
             </div>
-            {categories.map(({ category, items }) => (
-              <Card key={category} title={t(`pages.cat.${category}`)} collapseKey={`page.palette.${category}`} flush>
-                <ul className="page-builder-types gap-1.5 p-1.5">{items.map(paletteItem)}</ul>
-              </Card>
-            ))}
+            {query.trim() ? (
+              <>
+                <ul className="page-builder-types gap-1.5">{found(query).map(paletteItem)}</ul>
+                {found(query).length === 0 && <p className="text-xs text-muted">{t("pages.palette_none")}</p>}
+              </>
+            ) : (
+              categories.map(({ category, items }) => (
+                <Card key={category} title={t(`pages.cat.${category}`)} collapseKey={`page.palette.${category}`} flush>
+                  <ul className="page-builder-types gap-1.5 p-1.5">{items.map(paletteItem)}</ul>
+                </Card>
+              ))
+            )}
             {objects.length === 0 && <p className="text-xs text-muted">{t("pages.no_objects")}</p>}
           </aside>
           </div>
@@ -1268,10 +1292,14 @@ export function PageEditorPage() {
       </FormPage>
       </div>
       {pickAt !== null && (
-        <Modal open onOpenChange={(o) => !o && setPickAt(null)} title={t("pages.pick_component")}>
+        <Modal open onOpenChange={(o) => !o && (setPickAt(null), setPickQuery(""))} title={t("pages.pick_component")}>
           <div className="space-y-3">
+            <PaletteSearch value={pickQuery} onChange={setPickQuery} focus />
+            {found(pickQuery).every(({ type }) => type === "section") && <p className="text-sm text-muted">{t("pages.palette_none")}</p>}
             {categories.map(({ category, items }) => {
-              const shown = items.filter(({ type }) => type !== "section");
+              const matching = new Set(found(pickQuery).map((p) => p.key));
+              const shown = items.filter(({ type, key }) => type !== "section" && matching.has(key));
+              if (shown.length === 0) return null;
               return (
                 <section key={category} aria-label={t(`pages.cat.${category}`)} className="space-y-1.5">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{t(`pages.cat.${category}`)}</h3>
@@ -1285,6 +1313,7 @@ export function PageEditorPage() {
                             onClick={() => {
                               const at = pickAt;
                               setPickAt(null);
+                              setPickQuery("");
                               insertAt(at.index, at.column, type, preset);
                             }}
                             className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60"

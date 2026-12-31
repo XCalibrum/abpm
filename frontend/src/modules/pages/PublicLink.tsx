@@ -393,7 +393,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
             {!root.published && <p className="text-sm text-muted">{t("pages.public.unpublished")}</p>}
             {state.pages.map((p, i) => (
               <div key={p.id} className="space-y-2">
-                {i > 0 && <Switch checked={!!choice.pages[p.id]} onChange={(on) => setChoice((c) => ({ ...c, pages: { ...c.pages, [p.id]: on } }))} label={t("pages.public.subpage", { name: p.name })} ariaLabel={`${t("pages.public.include")}: ${p.name}`} />}
+                {i > 0 && <Switch checked={!!choice.pages[p.id]} onChange={(on) => setChoice((c) => ({ ...c, pages: { ...c.pages, [p.id]: on } }))} label={t("pages.public.linked", { name: p.name })} ariaLabel={`${t("pages.public.include")}: ${p.name}`} />}
                 {p.published && choice.pages[p.id] && <PagePreview serviceId={service.id} rootId={root.id} page={p} choice={choice} setChoice={setChoice} published={!!state.path} />}
               </div>
             ))}

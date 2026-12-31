@@ -127,9 +127,8 @@ async def _file_of(
 
 
 def _page_names(file: dict[str, Any]) -> set[str]:
-    """Strony, na które wskazuje strona (nadrzędna i otwierane kliknięciem): w pliku są po nazwie."""
-    names = {str(file.get("parent_name") or "")}
-    names |= {
+    """Strony, na które wskazuje strona (otwierane kliknięciem): w pliku są po nazwie."""
+    names = {
         str(c.get("open_page_name") or "")
         for c in file.get("components") or []
         if isinstance(c, dict)

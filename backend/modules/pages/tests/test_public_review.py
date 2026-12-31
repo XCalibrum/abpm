@@ -61,7 +61,7 @@ async def test_new_text_or_link_needs_consent_like_new_data(client):
 
 async def test_agent_cannot_publish_or_rename_what_guests_see(client, container):
     page = await _page(client, "Oferta", [{"id": "a", "type": "markdown", "text": "Cennik"}])
-    child = await _page(client, "Podstrona", [], parent_id=page["id"])
+    child = await _page(client, "Terminy", [])
     token = await _enable(client, child["id"])
     h = await _headers(container, client)
 
@@ -72,16 +72,13 @@ async def test_agent_cannot_publish_or_rename_what_guests_see(client, container)
     css = ".xpage::after { content: 'x' }"
     err, text = await _call(client, h, "builder_set_page_style", id=page["id"], css=css)
     assert not err, text
-    # styl strony nadrzędnej trafia do publicznej podstrony
-    err, text = await _call(client, h, "builder_publish_page", id=page["id"])
-    assert err and "publiczn" in text, text
     err, text = await edit(child["id"], components=[{"id": "n", "type": "markdown", "text": "x"}])
     assert not err, text
     err, text = await _call(client, h, "builder_publish_page", id=child["id"])
     assert err and "publiczn" in text, text
     err, text = await edit(child["id"], name="Dane klienta")
     assert err and "publiczn" in text, text
-    assert (await client.get(f"/api/public-pages/{token}")).json()["name"] == "Podstrona"
+    assert (await client.get(f"/api/public-pages/{token}")).json()["name"] == "Terminy"
 
 
 async def test_description_stays_inside(client):

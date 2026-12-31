@@ -7,7 +7,7 @@ import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
 import { newComponent } from "../pagesApi";
 
 const text = (id: string, value: string) => ({ ...newComponent("markdown", []), id, title: value, text: value });
-const PAGE = { id: "p1", name: "Wizyty", description: "", version: 0, published_version: null, has_unpublished_changes: true, parent_id: null, in_menu: true, folder_id: null, can_edit: true, revision: "r1", components: [text("t", "Stary tekst")] };
+const PAGE = { id: "p1", name: "Wizyty", description: "", version: 0, published_version: null, has_unpublished_changes: true, folder_id: null, can_edit: true, revision: "r1", components: [text("t", "Stary tekst")] };
 const AGENT = { agent_id: "page_helper", name: "Pomocnik stron", color: "violet" };
 const CONV = { id: "c1", agent_id: "h1", title: "Strona: Wizyty", favorite: false, created_at: "", updated_at: "", pending_attachments: [] };
 const RUN = { id: "r1", agent_id: "h1", conversation_id: "c1", prompt: "Zmień", result_text: null, error: null, model: null, runtime_version: null, cost_usd: null, num_turns: null, created_at: "", started_at: null, finished_at: null };

@@ -391,9 +391,8 @@ class Component(_Strict):
     #: kanban: kolumny z pola wyboru ``group_by``, czy karty można przenosić (zapis rekordu)
     movable: bool = True
     #: „style” (widoczny tylko w edytorze): dodatkowy CSS strony, zawsze oczyszczony (``pages.style``). Dotyczy
-    #: kontenera strony, klasy ``xp-*``. ``style_inherit``: najpierw style stron nadrzędnych
+    #: kontenera strony, klasy ``xp-*``
     css: str = Field(default="", max_length=style.MAX_CSS)
-    style_inherit: bool = True
     #: klocki wizytówki: pozycje (przyciski, kafle, pytania, linki), mały nadtytuł (sekcja, baner), druga linia
     #: nagłówka banera w kolorze akcentu, punkty pod banerem i dopisek na dole stopki (np. prawa autorskie)
     points: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
@@ -425,7 +424,7 @@ class Component(_Strict):
         if t == "style":
             self.css = style.clean(self.css).css
         else:
-            self.css, self.style_inherit = "", True
+            self.css = ""
         if t in OBJECT_TYPES and not self.object_id:
             raise ValueError("Wybierz obiekt dla komponentu.")
         if t in ("kpi", "chart") and self.metric != "count" and not self.field:
@@ -547,9 +546,6 @@ class Component(_Strict):
 class PageSpec(_Strict):
     name: str = Field(min_length=2, max_length=120)
     description: str = Field(default="", max_length=2000)
-    #: strona nadrzędna (ta jest wtedy jej podstroną) i czy pokazywać ją w menu strony
-    parent_id: str | None = Field(default=None, max_length=36)
-    in_menu: bool = True
     components: list[Component] = Field(default_factory=list, max_length=MAX_COMPONENTS)
 
     @model_validator(mode="after")

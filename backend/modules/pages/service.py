@@ -21,8 +21,6 @@ from modules.pages.models import Page, PagePublication, PageShare, PageVersion
 from modules.pages.spec import PAGE_PREFIX, Component, PageSpec
 
 MAX_PAGES = 200
-#: ile poziomów podstron (menu i ścieżka powrotu muszą zostać czytelne)
-MAX_DEPTH = 5
 
 
 def has_unpublished_changes(page: Page) -> bool:
@@ -36,8 +34,6 @@ def to_spec(page: Page, *, draft: bool = False) -> PageSpec:
         {
             "name": page.name,
             "description": page.description,
-            "parent_id": page.parent_id,
-            "in_menu": page.in_menu,
             "components": components,
         }
     )
@@ -55,8 +51,6 @@ def content(page: Page) -> dict[str, Any]:
     return {
         "name": page.name,
         "description": page.description,
-        "parent_id": page.parent_id,
-        "in_menu": page.in_menu,
         "components": page.components,
     }
 
@@ -67,8 +61,6 @@ def to_dict(page: Page) -> dict[str, Any]:
         "name": page.name,
         "description": page.description,
         "folder_id": page.folder_id,
-        "parent_id": page.parent_id,
-        "in_menu": page.in_menu,
         "components": page.components,
         "version": page.version,
         "published_version": page.published_version,
@@ -305,85 +297,11 @@ async def _process_problem(
     return None
 
 
-async def _check_parent(s: AsyncSession, parent_id: str | None, page_id: str | None) -> None:
-    """Strona nadrzędna istnieje, nie tworzy pętli i nie zagłębia podstron za bardzo."""
-
-    def bad(message: str) -> ValidationFailed:
-        return ValidationFailed(
-            "Popraw stronę nadrzędną.", [Issue("pages.parent", message, "parent_id")]
-        )
-
-    if not parent_id:
-        return
-    parents = dict((await s.execute(select(Page.id, Page.parent_id))).all())
-    if parent_id not in parents:
-        raise bad("Strona nadrzędna już nie istnieje.")
-    above = 0
-    current: str | None = parent_id
-    while current is not None:
-        if current == page_id:
-            raise bad("Strona nie może być podstroną samej siebie ani swojej podstrony.")
-        above += 1
-        if above >= MAX_DEPTH:
-            break
-        current = parents.get(current)
-
-    def below(node: str, level: int) -> int:
-        if level >= MAX_DEPTH:
-            return level
-        return max((below(k, level + 1) for k, v in parents.items() if v == node), default=level)
-
-    if above + (below(page_id, 0) if page_id else 0) >= MAX_DEPTH:
-        raise bad(f"Najwyżej {MAX_DEPTH} poziomów podstron.")
-
-
-async def navigation(
+async def link_targets(
     s: AsyncSession, actor: Principal | None, page: Page, only: set[str] | None = None
-) -> dict[str, Any]:
-    """Ścieżka powrotu, menu i strony otwierane przez komponenty: tylko te, które oglądający może zobaczyć."""
-    rows = {r.id: r for r in await s.scalars(select(Page).order_by(func.lower(Page.name)))}
-    visible: dict[str, bool] = {}
-
-    async def shown(page_id: str) -> bool:
-        if page_id not in visible:
-            row = rows.get(page_id)
-            seen_by_actor = row is not None and (
-                page_id in only
-                if only is not None
-                else actor is not None and await can_view(s, actor, row)
-            )
-            visible[page_id] = (
-                row is not None
-                and (row.published_components is not None or row.id == page.id)
-                and seen_by_actor
-            )
-        return visible[page_id]
-
-    def item(row: Page) -> dict[str, Any]:
-        return {"id": row.id, "name": row.name, "current": row.id == page.id}
-
-    crumbs: list[dict[str, Any]] = []
-    seen = {page.id}
-    current = page.parent_id
-    while current and current in rows and current not in seen:
-        seen.add(current)
-        if await shown(current):
-            crumbs.insert(0, {"id": current, "name": rows[current].name})
-        current = rows[current].parent_id
-
-    async def children(parent_id: str) -> list[Page]:
-        return [
-            r for r in rows.values() if r.parent_id == parent_id and r.in_menu and await shown(r.id)
-        ]
-
-    # strona z podstronami pokazuje siebie i podstrony, podstrona pokazuje rodzica i rodzeństwo
-    root: Page | None = page
-    under = await children(page.id)
-    if not under:
-        root = rows.get(page.parent_id or "")
-        under = await children(root.id) if root is not None and await shown(root.id) else []
-    menu = [item(root), *map(item, under)] if root is not None and under else []
-    targets = {}
+) -> dict[str, str]:
+    """Strony otwierane przez komponenty (id i nazwa): tylko opublikowane i takie, które oglądający może zobaczyć."""
+    targets: dict[str, str] = {}
     for c in page.published_components or []:
         linked = [str(c.get("open_page_id") or "")] + [
             str(i.get("link", "")).removeprefix(PAGE_PREFIX)
@@ -391,9 +309,16 @@ async def navigation(
             if str(i.get("link", "")).startswith(PAGE_PREFIX)
         ]
         for target in linked:
-            if target and await shown(target):
-                targets[target] = rows[target].name
-    return {"crumbs": crumbs, "menu": menu, "targets": targets}
+            row = await s.get(Page, target) if target and target not in targets else None
+            if row is None or (row.published_components is None and row.id != page.id):
+                continue
+            if only is not None:
+                visible = row.id in only
+            else:
+                visible = actor is not None and await can_view(s, actor, row)
+            if visible:
+                targets[row.id] = row.name
+    return targets
 
 
 async def _check_name(s: AsyncSession, name: str, except_id: str | None) -> None:
@@ -409,13 +334,10 @@ async def create(s: AsyncSession, actor: Principal, spec: PageSpec) -> Page:
     if (await s.scalar(select(func.count()).select_from(Page)) or 0) >= MAX_PAGES:
         raise Conflict("pages.limit", f"Najwyżej {MAX_PAGES} stron.")
     await _check_name(s, spec.name, None)
-    await _check_parent(s, spec.parent_id, None)
     await _check_refs(s, spec, actor)
     page = Page(
         name=spec.name,
         description=spec.description,
-        parent_id=spec.parent_id or None,
-        in_menu=spec.in_menu,
         components=[c.model_dump() for c in spec.components],
         owner_id=actor.user_id,
         version=0,
@@ -430,14 +352,12 @@ async def update(s: AsyncSession, actor: Principal, page_id: str, spec: PageSpec
     """Zapis zmienia tylko szkic. Oglądający dalej widzą wersję opublikowaną."""
     page = await get(s, page_id)
     await _check_name(s, spec.name, page.id)
-    await _check_parent(s, spec.parent_id, page.id)
     await _check_refs(s, spec, actor, page)
     components = [c.model_dump() for c in spec.components]
     changed = components != page.components
     if changed:
         page.components = components
     page.name, page.description = spec.name, spec.description
-    page.parent_id, page.in_menu = spec.parent_id or None, spec.in_menu
     await s.flush()
     _audit(s, actor, "page.update", page, changed_components=changed)
     return page
@@ -493,9 +413,6 @@ DELETE_HOOKS: list[Callable[[AsyncSession, str], Awaitable[None]]] = []
 async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
     page = await get(s, page_id)
     _audit(s, actor, "page.delete", page)
-    # podstrony zostają jako samodzielne strony
-    for child in await s.scalars(select(Page).where(Page.parent_id == page.id)):
-        child.parent_id = None
     await s.execute(sql_delete(PagePublication).where(PagePublication.page_id == page.id))
     await s.delete(page)
     for hook in DELETE_HOOKS:
@@ -505,42 +422,25 @@ async def delete(s: AsyncSession, actor: Principal, page_id: str) -> None:
 # ---------------------------------------------------------------------------- style
 
 
-def _own_style(components: list[dict[str, Any]] | None) -> tuple[str, bool]:
-    """CSS i dziedziczenie z elementu „Style”. Bez elementu strona dziedziczy po nadrzędnej."""
+def _own_style(components: list[dict[str, Any]] | None) -> str:
+    """CSS z elementu „Style”."""
     for c in components or []:
         if c.get("type") == "style":
-            return str(c.get("css") or ""), c.get("style_inherit") is not False
-    return "", True
-
-
-async def inherited_css(s: AsyncSession, parent_id: str | None, skip: str = "") -> str:
-    """Opublikowane style strony nadrzędnej i jej przodków (od najdalszego), dopóki dziedziczą."""
-    chain: list[str] = []
-    seen = {skip}
-    while parent_id and parent_id not in seen and len(seen) <= MAX_DEPTH:
-        seen.add(parent_id)
-        parent = await s.get(Page, parent_id)
-        if parent is None:
-            break
-        css, inherit = _own_style(parent.published_components)
-        chain.insert(0, css)
-        parent_id = parent.parent_id if inherit else None
-    return "\n".join(x for x in chain if x)
+            return str(c.get("css") or "")
+    return ""
 
 
 def scoped_css(css: str, scope: str) -> str:
     """CSS gotowy do wstawienia w stronę: oczyszczony jeszcze raz i zawężony do jej kontenera."""
     try:
-        return style.clean(css, scope, max_length=style.MAX_CSS * (MAX_DEPTH + 1)).css
+        return style.clean(css, scope).css
     except ValueError:
         return ""
 
 
-async def page_css(s: AsyncSession, page: Page) -> str:
-    """Style opublikowanej strony razem z dziedziczonymi."""
-    own, inherit = _own_style(page.published_components)
-    above = await inherited_css(s, page.parent_id, page.id) if inherit else ""
-    return scoped_css("\n".join(x for x in (above, own) if x), page.id)
+def page_css(page: Page) -> str:
+    """Style opublikowanej strony."""
+    return scoped_css(_own_style(page.published_components), page.id)
 
 
 # ---------------------------------------------------------------------------- dostęp (faza D)

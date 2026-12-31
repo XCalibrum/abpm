@@ -36,7 +36,7 @@ def _id(args: dict[str, Any]) -> str:
 
 #: to, co widzi anonimowy gość, zmienia wyłącznie człowiek
 PUBLIC_PAGE = (
-    "Ta strona (albo jej podstrona) ma włączony link publiczny albo pokazują ją tablety. Nową wersję, nazwę i stronę nadrzędną zmienia tu "
+    "Ta strona ma włączony link publiczny albo pokazują ją tablety. Nową wersję, i nazwę zmienia tu "
     "tylko człowiek w edytorze strony. Szkic możesz dalej przygotowywać."
 )
 
@@ -85,7 +85,7 @@ def page_tools(
             await ensure_quota(s, grant)
             if page_id:
                 now = await pages.get(s, page_id)
-                if (spec.name, spec.parent_id or None) != (now.name, now.parent_id):
+                if spec.name != now.name:
                     await _keep_private(s, page_id)
             try:
                 page = (
@@ -147,9 +147,9 @@ def page_tools(
 
     async def set_page_style(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         page_id = _id(args)
-        css, inherit = args.get("css", ""), args.get("inherit", True)
-        if not isinstance(css, str) or not isinstance(inherit, bool):
-            raise DomainError("builder.bad_args", "css to tekst, a inherit to tak albo nie.")
+        css = args.get("css", "")
+        if not isinstance(css, str):
+            raise DomainError("builder.bad_args", "css to tekst.")
         try:
             cleaned = pages.clean_css(css)
         except ValueError as exc:
@@ -158,7 +158,7 @@ def page_tools(
             await actor_for(s, grant, PERMISSION)
             spec = pages.to_spec(await pages.get(s, page_id), draft=True).model_dump()
         others = [c for c in spec["components"] if c["type"] != "style"]
-        if cleaned.css or not inherit:
+        if cleaned.css:
             old = next((c for c in spec["components"] if c["type"] == "style"), None)
             used = {c["id"] for c in others}
             free = next(f"style_{n}" for n in range(1, 100) if f"style_{n}" not in used)
@@ -166,7 +166,6 @@ def page_tools(
                 {
                     **(old or {"id": free, "type": "style"}),
                     "css": cleaned.css,
-                    "style_inherit": inherit,
                 }
             )
         out = await save(grant, {"spec": {**spec, "components": others}}, page_id)
@@ -202,8 +201,8 @@ def page_tools(
                 description=(
                     "Tworzy stronę jako SZKIC z pełnej definicji (nazwa, komponenty: table, kpi, chart, record, filter, "
                     "markdown, image, clock, timeline, chat, form, button, gallery, calendar, kanban, style (wygląd, zob. builder_set_page_style), klocki wizytówki navbar, hero, cards, faq, footer). Przycisk (button) otwiera stronę, adres http(s) albo "
-                    "uruchamia proces, tabela, oś czasu, karta rekordu i wartości mogą otwierać podstronę (open_page_id), "
-                    "a parent_id robi z niej podstronę. Wywołaj najpierw builder_get_schema(page). Udostępnia człowiek w UI."
+                    "uruchamia proces, tabela, oś czasu, karta rekordu i wartości mogą otwierać inną stronę (open_page_id)."
+                    " Wywołaj najpierw builder_get_schema(page). Udostępnia człowiek w UI."
                 ),
                 input_schema={
                     "type": "object",
@@ -229,7 +228,7 @@ def page_tools(
                 name="builder_set_page_style",
                 description=(
                     "Ustawia wygląd strony (element „Style”, niewidoczny na gotowej stronie) w SZKICU: css to CAŁY "
-                    "arkusz (pusty z inherit=true usuwa własne style). inherit: najpierw style stron nadrzędnych. "
+                    "arkusz (pusty usuwa własne style). "
                     "Selektory działają tylko w kontenerze strony: body, .xp-menu, .xp-menu-link, .xp-section, "
                     '.xp-section-title, .xp-block[data-type="kpi"], .xp-card, .xp-card header, .xp-card h2, '
                     ".xp-button, .xp-kpi-value, .xp-table, .xp-tile, .xp-kanban-column, .xp-slot, .xp-form, wizytówka: "
@@ -243,7 +242,6 @@ def page_tools(
                     "properties": {
                         "id": {"type": "string"},
                         "css": {"type": "string"},
-                        "inherit": {"type": "boolean"},
                     },
                     "required": ["id"],
                 },
@@ -255,7 +253,7 @@ def page_tools(
                     "Zmienia części SZKICU strony, najlepszy sposób budowania krok po kroku. components: element o nowym "
                     "id dopisuje (wymagane type), o istniejącym id zmienia tylko podane pola. after (id poprzedniego "
                     "elementu, pusty = początek) albo before ustawiają miejsce. remove: lista id do usunięcia. name, "
-                    "description, parent_id, in_menu zmieniają stronę. Sekcja (type section, layout_columns 1 do 4) "
+                    "description zmieniają stronę. Sekcja (type section, layout_columns 1 do 4) "
                     "dzieli następne elementy na kolumny, element stoi w kolumnie column (od 0). Pola elementów: "
                     "builder_get_schema(page). Wynik: aktualna lista elementów (layout)."
                 ),
@@ -267,8 +265,6 @@ def page_tools(
                         "remove": {"type": "array", "items": {"type": "string"}},
                         "name": {"type": "string"},
                         "description": {"type": "string"},
-                        "parent_id": {"type": ["string", "null"]},
-                        "in_menu": {"type": "boolean"},
                     },
                     "required": ["id"],
                 },

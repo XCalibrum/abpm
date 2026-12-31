@@ -1,5 +1,9 @@
 # Changelog: pages (A23)
 
+## 0.31.0 (2026-12-31)
+- Koniec podstron: znikają `parent_id`, `in_menu` i dziedziczenie stylu (`style_inherit`), migracja 0150. Menu między stronami robi się klockiem `navbar`.
+- `GET /api/pages/{id}/nav` oddaje już tylko `targets`. Pliki eksportu sprzed tej wersji nadal się wczytują.
+
 ## 0.30.0 (2026-12-31)
 - `_guest` to id gościa z katalogu gości, nie id rekordu.
 

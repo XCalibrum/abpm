@@ -14,7 +14,7 @@ const view = (idle: number) => ({
     name: "Salka",
     needs_login: false,
     page: { id: "p1", name: "Salka", description: "", components: [{ ...newComponent("markdown", []), id: "m", text: "Wolne od 12 [dalej](https://example.com/x)" }] },
-    nav: { crumbs: [], menu: [], targets: {} },
+    nav: { targets: {} },
     css: "",
     device: { name: "Recepcja", idle_seconds: idle, refresh_seconds: 60 },
   },

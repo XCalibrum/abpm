@@ -25,7 +25,7 @@ style. Odpowiadasz WYŁĄCZNIE jednym blokiem ```css z CAŁYM arkuszem po zmiani
 
 Za co można chwycić (tylko to, co jest w kontenerze strony):
 - body albo .xpage: cała strona (tło, czcionka, kolor tekstu)
-- .xp-menu, .xp-menu-link, .xp-menu-link[aria-current="page"]: menu podstron
+- .xp-menu, .xp-menu-link, .xp-menu-link[aria-current="page"]: menu strony
 - .xp-section, .xp-section-title, .xp-column: sekcje i kolumny
 - .xp-block: każdy element strony, z atrybutami data-type (np. .xp-block[data-type="kpi"]) i data-id
 - .xp-card, .xp-card header, .xp-card h2: karta elementu i jej nagłówek

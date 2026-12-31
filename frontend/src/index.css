@@ -335,7 +335,7 @@ main { transition: padding-right 0.3s ease-out; }
 .page-builder-hint { display: block; }
 @container (min-width: 34rem) {
   .page-builder-grid { flex-direction: row; align-items: flex-start; }
-  .page-builder-palette { width: 13rem; flex-shrink: 0; position: sticky; top: 0; max-height: calc(100vh - 10rem); overflow-y: auto; }
+  .page-builder-palette { width: 13rem; flex-shrink: 0; position: sticky; top: 0; max-height: var(--palette-max, calc(100vh - 10rem)); overflow-y: auto; }
   .page-builder-head { position: sticky; top: 0; z-index: 1; background: rgb(var(--surface)); }
   .page-builder-types { grid-template-columns: minmax(0, 1fr); }
   .page-builder-hint { display: none; }

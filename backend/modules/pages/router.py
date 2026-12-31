@@ -132,22 +132,14 @@ async def create_page(
 
 class StylePreviewIn(BaseModel):
     css: str = Field(default="", max_length=style.MAX_CSS)
-    parent_id: str | None = Field(default=None, max_length=36)
-    inherit: bool = True
     page_id: str = Field(default="", max_length=36)
 
 
 @router.post("/style/preview")
-async def style_preview(
-    body: StylePreviewIn, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
-) -> dict[str, Any]:
-    """Podgląd w edytorze: CSS (z dziedziczonym) oczyszczony i zawężony do kontenera ``preview``."""
+async def style_preview(body: StylePreviewIn, _: Principal = Depends(manage)) -> dict[str, Any]:
+    """Podgląd w edytorze: CSS oczyszczony i zawężony do kontenera ``preview``."""
     own = style.clean(body.css)
-    above = ""
-    if body.inherit and body.parent_id:
-        above = await service.inherited_css(s, body.parent_id, body.page_id)
-    css = service.scoped_css("\n".join(x for x in (above, own.css) if x), "preview")
-    return {"css": css, "dropped": own.dropped}
+    return {"css": service.scoped_css(own.css, "preview"), "dropped": own.dropped}
 
 
 @router.post("/style/generate")
@@ -163,7 +155,7 @@ async def page_style(
     page_id: str, me: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, str]:
     """Style opublikowanej strony (z dziedziczonymi), zawężone do jej kontenera."""
-    return {"css": await service.page_css(s, await service.view_for(s, me, page_id))}
+    return {"css": service.page_css(await service.view_for(s, me, page_id))}
 
 
 @router.get("/{page_id}/export")
@@ -191,8 +183,9 @@ async def get_page(
 async def page_nav(
     page_id: str, me: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
-    """Ścieżka powrotu, menu podstron i strony otwierane przez komponenty (tylko widoczne dla oglądającego)."""
-    return await service.navigation(s, me, await service.view_for(s, me, page_id))
+    """Strony otwierane przez komponenty (tylko widoczne dla oglądającego)."""
+    page = await service.view_for(s, me, page_id)
+    return {"targets": await service.link_targets(s, me, page)}
 
 
 @router.patch("/{page_id}/meta")

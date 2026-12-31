@@ -72,7 +72,6 @@ function RecordDetails({ pageId, at, params, back }: { pageId: string; at: strin
 
 /** Treść strony gościa. `refresh` rośnie, gdy z zewnątrz trzeba odczytać dane od nowa (kiosk). */
 export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page: NonNullable<PublicView["page"]> }; refresh?: number }) {
-  const t = useT();
   const pages = usePageApi();
   const [search, setSearch] = useSearchParams();
   const raw = search.get("params");
@@ -91,37 +90,14 @@ export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page
   const [version, setVersion] = useState(0);
   const changed = useCallback(() => setVersion((v) => v + 1), []);
   const page = view.page;
-  const nav = view.nav ?? { crumbs: [], menu: [], targets: {} };
+  const nav = view.nav ?? { targets: {} };
   const record = search.get("record");
   const site = isSite(page.components);
-  const ownMenu = site && page.components.some((c) => c.type === "navbar");
-  // na stronie WWW menu, ścieżka i szczegóły rekordu mają ten sam margines co sekcje
+  // na stronie WWW szczegóły rekordu mają ten sam margines co sekcje
   const inset = site ? "mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6" : undefined;
   return (
     <StyledFrame scope={page.id} css={view.css ?? ""} flush={site}>
-      {nav.crumbs.length > 0 && !ownMenu && (
-        <nav aria-label={t("pages.public.crumbs")} className={cn("flex flex-wrap gap-x-2 text-sm", inset)}>
-          {nav.crumbs.map((c) => (
-            <Link key={c.id} to={pages.link(c.id, {})} className="link">
-              {c.name}
-            </Link>
-          ))}
-        </nav>
-      )}
       {!site && <h1 className="xp-title break-words text-xl font-semibold">{page.name}</h1>}
-      {nav.menu.length > 0 && !ownMenu && (
-        <nav aria-label={t("pages.menu")} className={cn("xp-menu", inset)}>
-          <ul className="flex flex-wrap gap-1 border-b border-border pb-2">
-            {nav.menu.map((m) => (
-              <li key={m.id} className="min-w-0">
-                <Link to={pages.link(m.id, {})} aria-current={m.current ? "page" : undefined} className={cn("xp-menu-link block break-words rounded-md px-3 py-1.5 text-sm", m.current ? "bg-accent/15 font-semibold text-accent" : "text-muted hover:bg-raised hover:text-text")}>
-                  {m.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
       {record ? (
         <div className={inset}>
           <RecordDetails key={record} pageId={page.id} at={record} params={raw ?? ""} back={pages.link(page.id, params)} />
@@ -150,7 +126,7 @@ export function PublicPagePage() {
     const path = pageId ? `${pages.base(pageId)}` : `/public-pages/${token}`;
     const get = (from: string) => api<PublicView>(`${from}?lang=${encodeURIComponent(locale)}`);
     get(path)
-      // podstrona bez sesji gościa pokazuje ten sam ekran z kodem co strona główna
+      // druga strona bez sesji gościa pokazuje ten sam ekran z kodem co strona główna
       .catch((e: unknown) => (e instanceof ApiError && (e.code === "guests.required" || e.code === "pages.internal") ? get(`/public-pages/${token}`) : Promise.reject(e)))
       .then(
         (view) => setFound({ key: `${token}/${pageId}`, view }),

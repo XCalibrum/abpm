@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Przyciski, przejścia z rekordem, podstrony i uruchamianie procesu ze strony."""
+"""Przyciski, przejścia z rekordem, linki między stronami i uruchamianie procesu ze strony."""
 
 from __future__ import annotations
 
@@ -119,56 +119,45 @@ async def test_record_from_link_is_shown_and_respects_filters(client, world):  #
     assert r.status_code == 422
 
 
-async def test_subpages_menu_crumbs_and_visibility(client, container):
+async def test_nav_gives_only_link_targets_the_viewer_may_see(client, container):
     root = await _page(client, "Przychodnia")
-    visits = await _page(client, "Wizyty", parent_id=root["id"])
-    doctors = await _page(client, "Lekarze", parent_id=root["id"])
-    detail = await _page(client, "Lekarz", parent_id=doctors["id"], in_menu=False)
+    visits = await _page(client, "Wizyty")
+    doctors = await _page(client, "Lekarze")
+    menu = {
+        "id": "menu",
+        "type": "navbar",
+        "items": [
+            {"id": "a", "title": "Wizyty", "link": f"page:{visits['id']}"},
+            {"id": "b", "title": "Lekarze", "link": f"page:{doctors['id']}"},
+        ],
+    }
+    r = await client.put(
+        f"/api/pages/{root['id']}", json={"name": "Przychodnia", "components": [menu]}
+    )
+    assert r.status_code == 200, r.text
+    await client.post(f"/api/pages/{root['id']}/publish", json={})
     nav = (await client.get(f"/api/pages/{root['id']}/nav")).json()
-    assert [m["name"] for m in nav["menu"]] == ["Przychodnia", "Lekarze", "Wizyty"]
-    assert nav["crumbs"] == []
-    nav = (await client.get(f"/api/pages/{detail['id']}/nav")).json()
-    assert [c["name"] for c in nav["crumbs"]] == ["Przychodnia", "Lekarze"]
-    assert nav["menu"] == []  # ukryta w menu, więc „Lekarze” nie ma czego pokazać
-    nav = (await client.get(f"/api/pages/{visits['id']}/nav")).json()
-    assert [m["name"] for m in nav["menu"]] == ["Przychodnia", "Lekarze", "Wizyty"]
-    assert [m["current"] for m in nav["menu"]] == [False, False, True]
+    assert nav == {"targets": {visits["id"]: "Wizyty", doctors["id"]: "Lekarze"}}
 
     ola = await _user(client, "ola")
     await _share(client, visits, ola)
     await _share(client, root, ola)
     await _act_as(client, container, ola)
-    nav = (await client.get(f"/api/pages/{visits['id']}/nav")).json()
-    assert [m["name"] for m in nav["menu"]] == ["Przychodnia", "Wizyty"]  # bez nieudostępnionej
-    assert (await client.get(f"/api/pages/{doctors['id']}/nav")).status_code == 404
-
-
-async def test_parent_cannot_loop_go_too_deep_or_vanish(client):
-    pages = [await _page(client, "P0")]
-    for n in range(1, 5):
-        pages.append(await _page(client, f"P{n}", parent_id=pages[-1]["id"]))
-    r = await client.post("/api/pages", json={"name": "P5", "parent_id": pages[-1]["id"]})
-    assert r.status_code == 422
-    r = await client.put(
-        f"/api/pages/{pages[0]['id']}", json={"name": "P0", "parent_id": pages[2]["id"]}
-    )
-    assert r.json()["error"]["issues"][0]["code"] == "pages.parent"
-    r = await client.post("/api/pages", json={"name": "X", "parent_id": "nie-ma"})
-    assert r.status_code == 422
-    assert (await client.delete(f"/api/pages/{pages[0]['id']}")).status_code == 204
-    assert (await client.get(f"/api/pages/{pages[1]['id']}")).json()["parent_id"] is None
+    nav = (await client.get(f"/api/pages/{root['id']}/nav")).json()
+    assert nav == {"targets": {visits["id"]: "Wizyty"}}  # bez nieudostępnionej
 
 
 async def test_export_and_import_use_names_for_pages(client):
     root = await _page(client, "Start")
-    child = await _page(client, "Dalej", parent_id=root["id"])
+    child = await _page(client, "Dalej")
     button = {"id": "idz", "type": "button", "open_page_id": child["id"]}
     await client.put(f"/api/pages/{root['id']}", json={"name": "Start", "components": [button]})
     file = (await client.get(f"/api/pages/{root['id']}/export")).json()
     assert file["components"][0]["open_page_name"] == "Dalej"
     assert child["id"] not in json.dumps(file)
     child_file = (await client.get(f"/api/pages/{child['id']}/export")).json()
-    assert child_file["parent_name"] == "Start" and root["id"] not in json.dumps(child_file)
+    # pliki sprzed usunięcia podstron mają jeszcze te pola i nadal się wczytują
+    child_file |= {"parent_name": "Start", "in_menu": True}
     await client.delete(f"/api/pages/{root['id']}")
     await client.delete(f"/api/pages/{child['id']}")
 
@@ -181,8 +170,6 @@ async def test_export_and_import_use_names_for_pages(client):
     listed = {p["name"]: p for p in (await client.get("/api/pages")).json()["items"]}
     start = (await client.get(f"/api/pages/{listed['Start']['id']}")).json()
     assert start["components"][0]["open_page_id"] == listed["Dalej"]["id"]
-    dalej = (await client.get(f"/api/pages/{listed['Dalej']['id']}")).json()
-    assert dalej["parent_id"] == listed["Start"]["id"]
 
 
 async def _process(client, agent: str, name: str, **inputs) -> str:

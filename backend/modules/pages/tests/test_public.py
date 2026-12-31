@@ -259,7 +259,7 @@ async def test_guest_cannot_reach_records_the_page_does_not_list(client, clinic)
     assert refs.status_code == 404
 
 
-async def test_subpage_not_chosen_is_not_reachable(client, clinic):
+async def test_linked_page_not_chosen_is_not_reachable(client, clinic):
     token = await _enable(client, clinic["root"], pages=[clinic["root"]])
     page = (await client.get(f"/api/public-pages/{token}")).json()
     gallery = next(c for c in page["page"]["components"] if c["id"] == "lista")

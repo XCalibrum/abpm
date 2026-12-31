@@ -42,7 +42,7 @@ _MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$")
 #: ustawienia wyglądu: ich zmiana nie zmienia tego, co gość widzi z danych, więc nie wymaga ponownej zgody
 _COSMETIC = (
     "title size column layout_columns text greeting success_text submit_label palette legend show_values grid x_title "
-    "y_title target target_label number_format prefix suffix chart stack css style_inherit clock_style timezone "
+    "y_title target target_label number_format prefix suffix chart stack css clock_style timezone "
     "hour12 seconds show_date height crop width image_id scale orientation show_now autoplay calendar_view "
     "eyebrow accent note points background spacing align content_width hide_title"
 ).split()

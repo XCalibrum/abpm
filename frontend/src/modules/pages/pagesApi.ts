@@ -234,7 +234,6 @@ export interface Component {
   movable?: boolean;
   /** „style” (tylko w edytorze): CSS strony i dziedziczenie po stronie nadrzędnej */
   css?: string;
-  style_inherit?: boolean;
   /** klocki wizytówki */
   items?: SiteItem[];
   eyebrow?: string;
@@ -252,13 +251,9 @@ export interface Component {
 export interface PageSpec {
   name: string;
   description: string;
-  parent_id?: string | null;
-  in_menu?: boolean;
   components: Component[];
 }
 export interface PageNav {
-  crumbs: { id: string; name: string }[];
-  menu: { id: string; name: string; current: boolean }[];
   /** strony otwierane przez komponenty, które oglądający może zobaczyć: id → nazwa */
   targets: Record<string, string>;
 }
@@ -307,7 +302,7 @@ export function pagePath(pageId: string, params: Record<string, string>): string
 export const newComponent = (type: ComponentType, existing: Component[]): Component => {
   let n = existing.length + 1;
   while (existing.some((c) => c.id === `${type}_${n}`)) n += 1;
-  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...APP_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0, css: "", style_inherit: true, ...(SITE_TYPES.includes(type) ? { items: [], ...(type === "cards" ? { layout_columns: 3 } : {}) } : {}) };
+  return { id: `${type}_${n}`, type, title: type === "section" ? "Sekcja" : "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, paginate: false, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", ...CHART_DEFAULTS, ...CLOCK_DEFAULTS, ...TIMELINE_DEFAULTS, ...EMBED_DEFAULTS, ...BUTTON_DEFAULTS, ...APP_DEFAULTS, ...(type === "timeline" ? { limit: 100 } : {}), param: "", key_field: "", related: [], text: "", image_id: "", crop: null, width: 0, css: "", ...(SITE_TYPES.includes(type) ? { items: [], ...(type === "cards" ? { layout_columns: 3 } : {}) } : {}) };
 };
 
 /** Komponent gotowy do zapisu: wymagane odwołania są uzupełnione (serwer sprawdza resztę). */

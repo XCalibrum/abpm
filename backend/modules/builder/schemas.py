@@ -186,8 +186,6 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
     },
     "page": {
         "name": "Raport klientów",
-        "parent_id": None,
-        "in_menu": True,
         "components": [
             {
                 "id": "szczegoly",
@@ -242,7 +240,6 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
                 "id": "wyglad",
                 "type": "style",
                 "css": ".xp-card { border-radius: 16px; }",
-                "style_inherit": True,
             },
             {
                 "id": "zegar",

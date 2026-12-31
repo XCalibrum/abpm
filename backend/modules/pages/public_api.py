@@ -218,7 +218,7 @@ async def _view(
 ) -> dict[str, Any]:
     shown = pages[page.id]
     components = [publication.view_component(c) for c in shown.components]
-    nav = await service.navigation(s, None, page, only=set(pages))
+    targets = await service.link_targets(s, None, page, only=set(pages))
     #: opis strony jest dla zespołu, gość go nie dostaje
     title = page.name
     if lang and lang.replace("-", "").replace("_", "").isalnum() and len(lang) <= 20:
@@ -226,9 +226,9 @@ async def _view(
         title = found.get(f"page:{page.id}:name", title)
         for c in components:
             _localize(c, f"page:{page.id}:c:{c['id']}", found)
-        for item in [*nav["crumbs"], *nav["menu"]]:
-            others = await translations.prefix_values(s, f"page:{item['id']}", lang)
-            item["name"] = others.get(f"page:{item['id']}:name", item["name"])
+        for target in targets:
+            others = await translations.prefix_values(s, f"page:{target}", lang)
+            targets[target] = others.get(f"page:{target}:name", targets[target])
     return {
         "name": title,
         "needs_login": False,
@@ -238,8 +238,8 @@ async def _view(
             "description": "",
             "components": components,
         },
-        "nav": nav,
-        "css": await service.page_css(s, page),
+        "nav": {"targets": targets},
+        "css": service.page_css(page),
     }
 
 

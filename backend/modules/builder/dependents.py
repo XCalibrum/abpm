@@ -37,8 +37,7 @@ async def users_of(s: AsyncSession, kind: str, resource_id: str) -> list[str]:
         for page in rows:
             used = [*(page.components or []), *(page.published_components or [])]
             if page.id != resource_id and (
-                page.parent_id == resource_id
-                or any(c.get("open_page_id") == resource_id for c in used)
+                any(c.get("open_page_id") == resource_id for c in used)
                 or any(
                     i.get("link") == f"page:{resource_id}" for c in used for i in c.get("items", [])
                 )

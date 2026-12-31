@@ -33,17 +33,17 @@ export function usePageCss(pageId: string): string {
 }
 
 /** Style szkicu dla podglądu w edytorze (zawężone do kontenera „preview”). */
-export function usePreviewCss(css: string, inherit: boolean, parentId: string, pageId?: string): string {
+export function usePreviewCss(css: string): string {
   const [found, setFound] = useState("");
   useEffect(() => {
     let live = true;
-    api<{ css?: string }>("/pages/style/preview", { method: "POST", body: { css, inherit, parent_id: parentId || null, page_id: pageId ?? "" } }).then(
+    api<{ css?: string }>("/pages/style/preview", { method: "POST", body: { css } }).then(
       (r) => live && setFound(typeof r?.css === "string" ? r.css : ""),
       () => live && setFound(""),
     );
     return () => {
       live = false;
     };
-  }, [css, inherit, parentId, pageId]);
+  }, [css]);
   return found;
 }

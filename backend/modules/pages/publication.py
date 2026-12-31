@@ -124,21 +124,11 @@ def published(page: Page) -> list[Component]:
 
 
 async def is_public(s: AsyncSession, page_id: str) -> bool:
-    """Czy zmiana tej strony może trafić do gości: jest w włączonej publikacji (albo na tabletach) lub jest nadrzędną
-    takiej strony (podstrona dziedziczy jej styl)."""
+    """Czy zmiana tej strony może trafić do gości: jest w włączonej publikacji albo na tabletach."""
     tablets = select(PageDevice.page_id)
     shared = or_(PagePublication.enabled.is_(True), PagePublication.page_id.in_(tablets))
-    for pub in await s.scalars(select(PagePublication).where(shared)):
-        for granted in pub.grants or {}:
-            current: str | None = granted
-            seen: set[str] = set()
-            while current and current not in seen:
-                if current == page_id:
-                    return True
-                seen.add(current)
-                page = await s.get(Page, current)
-                current = page.parent_id if page else None
-    return False
+    pubs = await s.scalars(select(PagePublication).where(shared))
+    return any(page_id in (pub.grants or {}) for pub in pubs)
 
 
 async def shown_pages(s: AsyncSession, pub: PagePublication) -> dict[str, public.Shown]:
@@ -216,7 +206,7 @@ async def draft(s: AsyncSession, page_id: str) -> PagePublication:
 
 
 async def _candidates(s: AsyncSession, root: Page) -> list[tuple[Page, int]]:
-    """Strona i to, co da się z niej udostępnić: podstrony oraz strony otwierane przez komponenty (z ich dalszymi)."""
+    """Strona i to, co da się z niej udostępnić: strony otwierane przez komponenty (z ich dalszymi)."""
     rows = {p.id: p for p in await s.scalars(select(Page).order_by(Page.name))}
     out: list[tuple[Page, int]] = [(root, 0)]
     seen = {root.id}
@@ -234,8 +224,7 @@ async def _candidates(s: AsyncSession, root: Page) -> list[tuple[Page, int]]:
             for item in c.get("items") or []
             if str(item.get("link", "")).startswith(PAGE_PREFIX)
         ]
-        children = [p.id for p in rows.values() if p.parent_id == page.id]
-        for page_id in [*(str(t) for t in targets if t), *children]:
+        for page_id in [str(t) for t in targets if t]:
             if page_id in rows and page_id not in seen and len(out) < MAX_PAGES:
                 seen.add(page_id)
                 out.append((rows[page_id], depth + 1))
@@ -282,7 +271,7 @@ async def _page_preview(
 
 
 async def preview(s: AsyncSession, page_id: str) -> dict[str, Any]:
-    """Stan publikacji i to, co gość zobaczy albo mógłby zobaczyć, dla strony i jej podstron."""
+    """Stan publikacji i to, co gość zobaczy albo mógłby zobaczyć, dla strony i stron, do których prowadzi."""
     root = await service.get(s, page_id)
     pub = await find(s, page_id)
     pages = []

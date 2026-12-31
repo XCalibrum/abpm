@@ -2,7 +2,7 @@
 /** Podwidok elementu „Style”: wygląd opisany słowami, agent układa style, podgląd, poprawki i cofanie. */
 import { Undo2, Wand2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Alert, Button, Card, ProgressIndicator, Segmented, Switch } from "@/modules/design_system";
+import { Alert, Button, Card, ProgressIndicator, Segmented } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -34,18 +34,14 @@ function usePreviewTheme() {
 }
 
 export function StyleDesigner({
-  pageId,
   c,
   components,
-  parentId,
   history,
   onHistory,
   onChange,
 }: {
-  pageId?: string;
   c: Component;
   components: Component[];
-  parentId: string;
   history: StyleStep[];
   onHistory: Dispatch<SetStateAction<StyleStep[]>>;
   onChange: (patch: Partial<Component>) => void;
@@ -59,12 +55,11 @@ export function StyleDesigner({
   const [preview, setPreview] = useState<{ css: string } | null>(null);
   const [theme, setTheme] = usePreviewTheme();
   const css = c.css ?? "";
-  const inherit = c.style_inherit !== false;
 
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      api<{ css: string; dropped: number }>("/pages/style/preview", { method: "POST", body: { css, inherit, parent_id: parentId || null, page_id: pageId ?? "" }, signal: ctrl.signal }).then(
+      api<{ css: string; dropped: number }>("/pages/style/preview", { method: "POST", body: { css }, signal: ctrl.signal }).then(
         (r) => setPreview({ css: r.css }),
         (e: unknown) => {
           if ((e as Error).name !== "AbortError") setError(humanMessage(e));
@@ -75,7 +70,7 @@ export function StyleDesigner({
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [css, inherit, parentId, pageId]);
+  }, [css]);
 
   const generate = async () => {
     const wish = prompt.trim();
@@ -165,7 +160,6 @@ export function StyleDesigner({
             {history.map((h, i) => (h.prompt ? <li key={i} className="break-words">{h.prompt}</li> : null))}
           </ol>
         )}
-        {parentId && <Switch checked={inherit} onChange={(style_inherit) => onChange({ style_inherit })} label={t("pages.style.inherit")} />}
       </Card>
       <Card
         title={t("pages.style.preview")}

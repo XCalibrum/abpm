@@ -241,6 +241,20 @@ describe("Strony", () => {
     expect(group(3)).not.toBeInTheDocument();
   });
 
+  it("builder: szukanie pokazuje tylko pasujące komponenty, bez względu na polskie znaki", async () => {
+    const user = userEvent.setup();
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /objects": () => ({ json: { items: [], total: 0 } }) });
+    renderApp(<App />, { route: "/config/pages/new" });
+    const palette = await screen.findByRole("complementary", { name: "Komponenty" });
+    expect(within(palette).getByRole("region", { name: "Dane" })).toBeInTheDocument();
+    await user.type(within(palette).getByRole("searchbox", { name: "Szukaj komponentu" }), "wartosci");
+    expect(within(palette).getByRole("button", { name: "Dodaj: Karta wartości" })).toBeInTheDocument();
+    expect(within(palette).queryByRole("button", { name: "Dodaj: Sekcja" })).toBeNull();
+    await user.clear(within(palette).getByRole("searchbox", { name: "Szukaj komponentu" }));
+    await user.type(within(palette).getByRole("searchbox", { name: "Szukaj komponentu" }), "zzzz");
+    expect(within(palette).getByText("Nie ma takiego komponentu.")).toBeInTheDocument();
+  });
+
   it("builder: niekompletny komponent jest oznaczony, a pusta strona proponuje dodanie sekcji", async () => {
     const user = userEvent.setup();
     mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /objects": () => ({ json: { items: [], total: 0 } }) });

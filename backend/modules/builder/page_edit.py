@@ -9,7 +9,7 @@ from typing import Any
 from app.core.errors import DomainError
 
 EDIT_TOOL = "builder_edit_page"
-PAGE_FIELDS = ("name", "description", "parent_id", "in_menu")
+PAGE_FIELDS = ("name", "description")
 
 
 def _bad(message: str) -> DomainError:

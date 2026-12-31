@@ -1,5 +1,10 @@
 # Changelog: pages (F12)
 
+## 0.34.0 (2026-12-31)
+- Szukanie komponentu w palecie i w oknie dodawania (bez względu na polskie znaki).
+- Wysokość palety dopasowuje się do wolnego miejsca, więc sama nie dokłada paska przewijania całej strony.
+- Koniec podstron: znika menu podstron, ścieżka powrotu i przejmowanie stylu.
+
 ## 0.33.1 (2026-12-31)
 - Ustawienia klocków wizytówki i sekcji mają widoczne podpisy przy przyciskach wyboru (np. „Kafli w rzędzie”).
 - W klocku „Kafle” podgląd stoi z prawej obok listy kafli, w układzie jak na szerokim ekranie.

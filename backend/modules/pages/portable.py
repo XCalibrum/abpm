@@ -2,7 +2,7 @@
 """Eksport i import stron (``abpm.page/1``).
 
 W pliku obiekty są wskazane kluczem (``object_key``), agenci czatu i procesy przycisków nazwą (``agent_name``,
-``process_name``), a strony (nadrzędna i otwierane kliknięciem) tylko nazwą (``parent_name``, ``open_page_name``),
+``process_name``), a strony otwierane kliknięciem tylko nazwą (``open_page_name``),
 więc strona przenosi się między instalacjami. Strony mogą wskazywać na siebie nawzajem, dlatego brakująca strona nie
 zatrzymuje importu: odwołanie zostaje puste, a import wielu stron naraz uzupełnia je na końcu (``link_imported``).
 """
@@ -39,8 +39,6 @@ async def export_page(s: AsyncSession, page: Page) -> dict[str, Any]:
     names = {a.id: a.name for a in await s.scalars(select(agents.Agent))}
     spec = service.to_spec(page).model_dump()
     pages = dict((await s.execute(select(Page.id, Page.name))).all())
-    if parent := spec.pop("parent_id", None):
-        spec["parent_name"] = pages.get(parent, "")
     runs = {p.id: p.name for p in await s.scalars(select(processes.Process))}
     for c in spec["components"]:
         if target := c.pop("open_page_id", ""):
@@ -124,12 +122,14 @@ async def import_page(s: AsyncSession, actor: Principal, payload: dict[str, Any]
     body = copy.deepcopy({k: v for k, v in payload.items() if k != "format"})
     await _unpack_images(s, actor, body)
     pages = dict((await s.execute(select(Page.name, Page.id))).all())
-    if parent := body.pop("parent_name", None):
-        body["parent_id"] = pages.get(str(parent))
+    # pliki sprzed usunięcia podstron
+    for old in ("parent_name", "parent_id", "in_menu"):
+        body.pop(old, None)
     runs: dict[str, str] | None = None
     for i, c in enumerate(body.get("components", [])):
         if not isinstance(c, dict):
             continue
+        c.pop("style_inherit", None)
         if target := c.pop("open_page_name", None):
             c["open_page_id"] = pages.get(str(target), "")
         for item in c.get("items") or []:
@@ -205,9 +205,6 @@ async def link_imported(s: AsyncSession, page_id: str, payload: dict[str, Any]) 
     """Uzupełnia w szkicu świeżo zaimportowanej strony odwołania do stron, które powstały później niż ona."""
     page = await service.get(s, page_id)
     pages = dict((await s.execute(select(Page.name, Page.id))).all())
-    parent = pages.get(str(payload.get("parent_name") or ""))
-    if parent and not page.parent_id and parent != page.id:
-        page.parent_id = parent
     targets = {
         str(c.get("id")): pages.get(str(c.get("open_page_name") or ""), "")
         for c in payload.get("components") or []

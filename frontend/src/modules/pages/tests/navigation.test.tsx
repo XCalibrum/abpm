@@ -16,14 +16,14 @@ const HOME = page("p1", "Przychodnia", [
   { ...BASE, id: "www", type: "button", title: "Nasza strona", action: "url", url: "https://example.com", new_tab: true },
   { ...BASE, id: "start", type: "button", title: "Przypomnij", action: "process", process_id: "pr1" },
 ]);
-const NAV = { crumbs: [], menu: [{ id: "p1", name: "Przychodnia", current: true }, { id: "p2", name: "Lekarz", current: false }], targets: { p2: "Lekarz" } };
+const NAV = { targets: { p2: "Lekarz" } };
 const BASE_ROUTES = {
   "GET /me": () => ({ json: ADMIN }),
   "GET /pages/p1": () => ({ json: HOME }),
   "GET /pages/p1/nav": () => ({ json: NAV }),
   "GET /pages/p1/components/tab/data": () => ({ json: { columns: [{ key: "nazwa", label: "Nazwa", type: "text" }], rows: [{ id: "r1", nazwa: "Nowak" }], total: 1 } }),
   "GET /pages/p2": () => ({ json: page("p2", "Lekarz", [{ ...BASE, id: "karta", type: "record", object_id: "o1", param: "_record" }]) }),
-  "GET /pages/p2/nav": () => ({ json: { crumbs: [{ id: "p1", name: "Przychodnia" }], menu: [], targets: {} } }),
+  "GET /pages/p2/nav": () => ({ json: { targets: {} } }),
   "GET /pages/p2/components/karta/data": () => ({ json: { empty: false, id: "r1", fields: [{ key: "nazwa", label: "Nazwa", type: "text", value: "Nowak" }], sections: [], related: [] } }),
 };
 
@@ -37,13 +37,11 @@ describe("Strony: nawigacja i przyciski", () => {
     expect(problem({ ...newComponent("button", []), action: "url", url: "javascript:1" })).toBe("url");
   });
 
-  it("wiersz tabeli otwiera podstronę z rekordem i ścieżką powrotu, menu pokazuje podstrony", async () => {
+  it("wiersz tabeli otwiera podstronę z rekordem", async () => {
     const user = userEvent.setup();
     const calls = mockApi(BASE_ROUTES);
     renderApp(<App />, { route: "/pages/p1" });
-    const menu = await screen.findByRole("navigation", { name: "Menu strony" });
-    expect(within(menu).getByRole("link", { name: "Przychodnia" })).toHaveAttribute("aria-current", "page");
-    expect(within(menu).getByRole("link", { name: "Lekarz" })).toHaveAttribute("href", "/pages/p2");
+    await screen.findByRole("heading", { name: "Przychodnia" });
     // strona, której oglądający nie widzi, nie ma przycisku
     expect(screen.queryByText("Tajne")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Nasza strona/ })).toHaveAttribute("rel", "noopener noreferrer");
@@ -51,8 +49,6 @@ describe("Strony: nawigacja i przyciski", () => {
     await user.click(within(table).getByRole("cell", { name: /Nowak/ }));
     expect(await screen.findByRole("heading", { name: "Lekarz" })).toBeInTheDocument();
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/pages/p2/components/karta/data") && decodeURIComponent(c.path).includes('"_record":"r1"'))).toBe(true));
-    const crumbs = screen.getByRole("navigation", { name: /Ścieżka|Okruszki|Breadcrumb/i });
-    expect(within(crumbs).getByRole("link", { name: "Przychodnia" })).toHaveAttribute("href", "/pages/p1");
   });
 
   it("proces bez pól rusza po potwierdzeniu", async () => {
@@ -105,13 +101,11 @@ describe("Strony: nawigacja i przyciski", () => {
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Przycisk" }));
     await choose((await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body, "Strona");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    // podstron nie ustawia się w edytorze
-    expect(screen.queryByRole("button", { name: "Wybierz: Strona nadrzędna" })).toBeNull();
     for (const section of ["Podstawowe informacje", "Układ strony"]) expect(screen.getByRole("region", { name: section })).toBeInTheDocument();
     await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body;
-      expect(body).toMatchObject({ parent_id: null, in_menu: true, components: [{ type: "button", action: "page", open_page_id: "p2", pass_params: true }] });
+      expect(body).toMatchObject({ components: [{ type: "button", action: "page", open_page_id: "p2", pass_params: true }] });
     });
   });
 

@@ -175,3 +175,31 @@ async def test_agent_hint_reaches_the_agent_and_changing_it_drops_the_recipe(cli
     changed = {**body, "config": {**config, "agent_hint": "Something else."}}
     assert (await client.put(f"/api/knowledge/{kid}", json=changed)).status_code == 200
     assert (await saved())["recipe"] is None
+
+
+async def test_page_fetched_by_two_items_is_returned_once(client, container):
+    fake = FakeMcp()
+    container.services.http._transport = httpx.MockTransport(fake)
+    container.sources.complete = FakeAgent(fake)
+    server = await client.post(
+        "/api/mcp/servers",
+        json={"name": "Atlas", "transport": "http", "url": "https://mcp.example.test/mcp"},
+    )
+    body = {
+        "kind": "url",
+        "title": "Docs",
+        "value": "https://acme.atlassian.net/wiki",
+        "config": {"mcp_server_id": server.json()["id"]},
+    }
+    kid = (await client.post("/api/knowledge", json=body)).json()["id"]
+    # ten sam element wskazany dwa razy: identyfikatorem i adresem
+    refs = ["100", "https://acme.atlassian.net/wiki/spaces/PAY/pages/100/Payments"]
+    assert (
+        await client.post(f"/api/knowledge/{kid}/items", json={"refs": refs})
+    ).status_code == 201
+    overview = (await client.post(f"/api/knowledge/{kid}/check")).json()
+    assert [i["documents"] for i in overview["items"]] == [1, 1], overview["items"]
+    assert overview["documents"] == 1
+    assert (await client.get(f"/api/knowledge/{kid}/documents")).json()["total"] == 1
+    hits = (await client.post(f"/api/knowledge/{kid}/search", json={"query": "timeout"})).json()
+    assert len(hits["items"]) == 1

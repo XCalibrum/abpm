@@ -331,10 +331,13 @@ async def search(
             for k, v in (filters or {}).items()
         ):
             continue
-        key = (document.url or document.id, section.ordinal)
-        if key in seen:
+        # ta sama strona bywa pobrana przez kilka pozycji (np. z podstronami i osobno): raz z adresem, raz bez
+        keys = {(f"{document.knowledge_id}:{document.external_id}", section.ordinal)}
+        if document.url:
+            keys.add((document.url, section.ordinal))
+        if keys & seen:
             continue
-        seen.add(key)
+        seen |= keys
         url = section_url(document, section)
         hits.append(
             {

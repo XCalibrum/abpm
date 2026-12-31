@@ -87,7 +87,11 @@ async def _overview(
         "hierarchical": is_system(knowledge),
         "automatic": sources.automatic(knowledge),
         "items": items,
-        "documents": await count(SourceDocument),
+        "documents": await s.scalar(
+            select(func.count(SourceDocument.external_id.distinct())).where(
+                SourceDocument.knowledge_id == knowledge.id
+            )
+        ),
         "chunks": await count(SourceChunk),
         "vectors": await count(SourceChunk, SourceChunk.vector.is_not(None)),
         "embedding_error": sources.last_embed_error,

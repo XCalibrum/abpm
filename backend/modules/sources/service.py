@@ -843,9 +843,11 @@ class SourceIndex:
             stmt = stmt.where(func.lower(SourceDocument.title).contains(q.strip().lower()))
         rows = list(await s.scalars(stmt.order_by(func.lower(SourceDocument.title))))
         audience = dict((knowledge.config or {}).get("audience") or {})
-        visible = [
+        allowed = [
             d for d in rows if index.allowed(d.audience or audience, viewer, knowledge.owner_id)
         ]
+        # strona pobrana przez kilka pozycji jest na liście raz
+        visible = list({d.external_id: d for d in allowed}.values())
         dimensions = (knowledge.config or {}).get("categories") or []
         found = await self._categories_of(s, knowledge.id, visible)
         counts = Counter(

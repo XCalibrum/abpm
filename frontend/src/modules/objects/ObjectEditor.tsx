@@ -14,7 +14,6 @@ import { ObjectApiCard } from "./ObjectApiCard";
 import { QuickActionsCard } from "./QuickActionsCard";
 import { RecordTriggersCard } from "./RecordTriggersCard";
 import { useRelatedBlocks } from "./RelatedBlocks";
-import { BookingRule } from "./BookingRule";
 import { fromForm, toForm } from "./builder";
 import type { ObjectSection } from "./layout";
 import { RecordLayoutsCard } from "./RecordLayoutsCard";
@@ -296,11 +295,6 @@ export function ObjectFormPage() {
                 record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
               />
               {dialogs}
-              {editing && audit?.published_version != null && (
-                <Card title={t("obj.booking")} info={t("obj.booking.info")} collapseKey="object.booking">
-                  <BookingRule key={audit.published_version} objectId={objectId} />
-                </Card>
-              )}
               {editing && <RecordLayoutsCard objectId={objectId} />}
               {editing && <QuickActionsCard objectId={objectId} />}
               {editing && <RecordTriggersCard objectId={objectId} />}

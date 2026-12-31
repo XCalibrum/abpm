@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /**
- * Rezerwacje bez nakładania: ustawienie obiektu (działa od razu, wszędzie). Używane w edytorze obiektu i w
- * ustawieniach kalendarza na stronie.
+ * Rezerwacje bez nakładania. Ustawia się je w komponencie kalendarza na stronie, a reguła jest zapisana w obiekcie,
+ * więc serwer pilnuje jej przy każdym zapisie.
  */
 import { useEffect, useState } from "react";
 import { Alert, ChoiceField, ProgressIndicator, Switch, ToggleList, type Choice } from "@/modules/design_system";

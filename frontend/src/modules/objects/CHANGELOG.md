@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 - Kłódka udostępniania na kafelku obiektu, filtr „Moje / Publiczne”. Cudzy obiekt otwiera się jako podgląd pól.
+- Z edytora obiektu zniknęła karta „Rezerwacje”. Nakładanie ustawia się w komponencie kalendarza na stronie.
 
 ## 0.24.0 (2026-12-29)
 - Lista rekordów i formularz zgłaszają stan czatowi na ekranie (`useAssistantView`): filtry, szukanie, widok, sortowanie, kolumny, strona i pola formularza.

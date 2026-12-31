@@ -403,7 +403,7 @@ def _slot_problem(rule: dict[str, Any], keys: set[str], filled: dict[str, str]) 
     by_slot = any(p in SLOT_PARAMS for p in filled.values())
     if not rule:
         if by_slot:
-            return "Obiekt nie pilnuje terminów, więc goście mogliby zająć ten sam dwa razy. Włącz rezerwacje w obiekcie."
+            return "Obiekt nie pilnuje terminów, więc goście mogliby zająć ten sam dwa razy. Włącz rezerwacje w ustawieniach kalendarza."
         return ""
     if filled.get(str(start)) != START_PARAM or (end and filled.get(str(end)) != END_PARAM):
         return "Rezerwacja przez gościa musi brać początek i koniec terminu z kalendarza."

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AppWindow, Check, Download, Share, SquarePlus } from "lucide-react";
+import { AppWindow, ArrowRight, Check, Download, Share, SquarePlus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Alert, Button, Card } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
@@ -37,6 +37,28 @@ function AppRow({ icon, name, children }: { icon: string; name: string; children
   );
 }
 
+/** Cały kafel jest odnośnikiem do XBPM Desktop, w kolorach jego ikony (takich samych w jasnym i ciemnym motywie). */
+function DesktopTile({ action, text, newTab }: { action: string; text: string; newTab?: boolean }) {
+  return (
+    <a
+      href="/desktop/"
+      {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
+      aria-label={action}
+      className="group flex w-full max-w-md items-center gap-4 rounded-2xl bg-gradient-to-br from-[#0b2440] to-[#0f4a55] p-4 text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg"
+    >
+      <img src={DESKTOP_ICON} alt="" width={72} height={72} className="h-[4.5rem] w-[4.5rem] shrink-0" />
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        <span className="text-base font-semibold">XBPM Desktop</span>
+        <span className="text-xs text-white/75">{text}</span>
+        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#4fe0cc] px-3 py-1 text-xs font-semibold text-[#06222e]">
+          {action}
+          <ArrowRight size={14} aria-hidden className="transition group-hover:translate-x-0.5" />
+        </span>
+      </span>
+    </a>
+  );
+}
+
 /** Instalacja XBPM jako aplikacji (PWA): przycisk tam, gdzie przeglądarka go daje, inaczej kroki dla danego systemu. */
 export function InstallAppCard() {
   const t = useT();
@@ -57,12 +79,10 @@ export function InstallAppCard() {
   if (pwa.platform !== "desktop" && !pwa.installed) {
     return (
       <Card title={t("pwa.title")} icon={AppWindow} collapseKey="pwa-install">
-        <AppRow icon={DESKTOP_ICON} name="XBPM Desktop">
-          <a href="/desktop/" className="inline-flex items-center justify-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white">
-            <Download size={16} aria-hidden /> {t("pwa.phone.install")}
-          </a>
+        <div className="space-y-3">
+          <DesktopTile action={t("pwa.phone.install")} text={t("pwa.desktop.text")} />
           {pwa.platform === "ios-other" && <Alert>{t("pwa.ios.other")}</Alert>}
-        </AppRow>
+        </div>
       </Card>
     );
   }
@@ -104,12 +124,7 @@ export function InstallAppCard() {
         <AppRow icon={XBPM_ICON} name="XBPM">
           {body}
         </AppRow>
-        <AppRow icon={DESKTOP_ICON} name="XBPM Desktop">
-          <p className="text-sm text-muted">{t("pwa.desktop.text")}</p>
-          <a href="/desktop/" target="_blank" rel="noopener" className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium">
-            {t("pwa.desktop.open")}
-          </a>
-        </AppRow>
+        <DesktopTile action={t("pwa.desktop.open")} text={t("pwa.desktop.text")} newTab />
       </div>
     </Card>
   );

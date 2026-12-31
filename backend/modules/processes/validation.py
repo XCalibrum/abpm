@@ -620,8 +620,10 @@ def _service_step(v: _V, s: Step, path: str) -> None:
         )
     steps = {x.id for x in v.spec.steps if x.id != s.id}
     inputs = {f.key for f in v.spec.inputs.all_fields()}
-    for key, expr in s.call_params.items():
-        where, label = f"{path}.call_params.{key}", f"Argument „{key}”"
+    sources = [(f"{path}.call_params.{k}", f"Argument „{k}”", e) for k, e in s.call_params.items()]
+    if s.service_environment:
+        sources.append((f"{path}.service_environment", "Środowisko", s.service_environment))
+    for where, label, expr in sources:
         if not _SOURCE.match(expr):
             v.err("service_source", f"{label}: niepoprawne źródło „{expr}”.", where, s)
             continue

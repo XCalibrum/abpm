@@ -331,6 +331,9 @@ class Step(_Strict):
     #: wartość to źródło jak w ``record_map`` (``input:``, ``step:``, ``field:``, ``data:``, ``tool:``, ``const:``, ``tpl:``)
     service_id: str | None = Field(default=None, min_length=1, max_length=36)
     service_operation: str = Field(default="", max_length=64)
+    #: środowisko wywołania: puste = domyślne usługi, ``const:production`` albo źródło (``input:``, ``step:``…),
+    #: którego wartość to nazwa środowiska (``test``, ``Testowe``…)
+    service_environment: str = Field(default="", max_length=200)
     call_params: dict[str, str] = Field(default_factory=dict, max_length=100)
     #: wyjątek od poczekalni (A41): wywołania z tego kroku, także agenta, wychodzą od razu
     skip_hold: bool = False

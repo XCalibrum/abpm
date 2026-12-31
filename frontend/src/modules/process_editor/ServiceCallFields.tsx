@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Pencil } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, FieldPickerDialog, PickerChoiceField, type PickerSource } from "@/modules/design_system";
-import type { Operation, ServiceItem } from "@/modules/services/servicesApi";
+import { Button, Card, FieldPickerDialog, PickerChoiceField, Segmented, type PickerSource } from "@/modules/design_system";
+import { ENVIRONMENTS, type Operation, type ServiceItem } from "@/modules/services/servicesApi";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { Step } from "./processApi";
@@ -15,9 +15,10 @@ export interface ServiceDraft {
   operation: string;
   params: Record<string, string>;
   skipHold: boolean;
+  environment: string;
 }
 
-export const serviceDraftOf = (s: Step): ServiceDraft => ({ service_id: s.service_id ?? "", operation: s.service_operation ?? "", params: s.call_params ?? {}, skipHold: !!s.skip_hold });
+export const serviceDraftOf = (s: Step): ServiceDraft => ({ service_id: s.service_id ?? "", operation: s.service_operation ?? "", params: s.call_params ?? {}, skipHold: !!s.skip_hold, environment: s.service_environment ?? "" });
 
 export const applyServiceDraft = (step: Step, d: ServiceDraft): Step => ({
   ...step,
@@ -25,7 +26,37 @@ export const applyServiceDraft = (step: Step, d: ServiceDraft): Step => ({
   service_operation: d.operation,
   call_params: Object.fromEntries(Object.entries(d.params).filter(([, v]) => v.trim())),
   skip_hold: d.skipHold,
+  service_environment: d.environment,
 });
+
+/** Środowisko wywołania: domyślne, wskazane (aktywne w usłudze) albo nazwa brana ze zmiennej procesu. */
+function EnvironmentField({ service, value, onChange }: { service: ServiceItem; value: string; onChange: (next: string) => void }) {
+  const t = useT();
+  const fixed = ENVIRONMENTS.find((e) => value === `const:${e}`);
+  const [variable, setVariable] = useState(!!value && !fixed);
+  const choice = variable || (!!value && !fixed) ? "variable" : (fixed ?? "");
+  const offered = ENVIRONMENTS.filter((e) => e === fixed || (!!service.settings?.environments?.[e]?.base_url && service.settings.environments[e].enabled !== false));
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm text-muted">{t("svc.call.environment")}</span>
+      <Segmented<string>
+        label={t("svc.call.environment")}
+        value={choice}
+        onChange={(next) => {
+          setVariable(next === "variable");
+          onChange(next === "variable" || !next ? "" : `const:${next}`);
+        }}
+        options={[{ value: "", label: t("svc.call.environment.default") }, ...offered.map((e) => ({ value: e as string, label: t(`svc.environment.${e}`) })), { value: "variable", label: t("svc.call.environment.variable") }]}
+      />
+      {choice === "variable" && (
+        <>
+          <SourceButton label={t("svc.call.environment")} value={value} onChange={onChange} />
+          <p className="text-xs text-muted">{t("svc.call.environment.hint")}</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 const SERVICE_SOURCE: PickerSource<{ id: string; name: string; folder_id?: string | null }> = { path: "/services", folderScope: "services", toItem: (s) => ({ id: s.id, label: s.name, folder_id: s.folder_id }) };
 
@@ -101,7 +132,8 @@ export function ServiceCallFields({ draft, setDraft }: { draft: ServiceDraft; se
     <div className="space-y-4">
       <Card title={t("svc.call.sec.service")} collapseKey="step.service_call.service" summary={service ? `${service.name}${op ? ` · ${opLabel(op)}` : ""}` : t("svc.call.sum.none")}>
         {error && <p className="text-sm text-danger">{error}</p>}
-        <PickerChoiceField label={t("svc.call.service")} source={SERVICE_SOURCE} value={draft.service_id || null} currentLabel={service?.name} onChange={(id) => set({ service_id: id, operation: "", params: {} })} empty={<p className="text-sm text-muted">{t("svc.call.none")}</p>} />
+        <PickerChoiceField label={t("svc.call.service")} source={SERVICE_SOURCE} value={draft.service_id || null} currentLabel={service?.name} onChange={(id) => set({ service_id: id, operation: "", params: {}, environment: "" })} empty={<p className="text-sm text-muted">{t("svc.call.none")}</p>} />
+        {service && <EnvironmentField key={service.id} service={service} value={draft.environment} onChange={(environment) => set({ environment })} />}
         {service && (
           <div className="space-y-1">
             <p className="text-sm text-muted">{t("svc.call.operation")}</p>

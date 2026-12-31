@@ -367,7 +367,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         '"input:netto"}, "script": "def main(data):\\n    vat = round(float(data[\'netto\']) * 0.23, 2)\\n    '
         "return {'vat': vat, 'text': 'VAT: ' + str(vat)}\"}",
         "wywolanie_uslugi": "Krok service_call (pool systemowy) wywołuje operację usługi zewnętrznej bez agenta i idzie dalej: "
-        "service_id, service_operation (nazwa operacji z builder_get_service) i call_params {argument: źródło}. Argumentem jest "
+        "service_id, service_operation (nazwa operacji z builder_get_service) i call_params {argument: źródło}. Opcjonalne service_environment wybiera środowisko usługi: const:test, const:integration, const:preproduction, const:production albo źródło (np. input:srodowisko), którego wartość to nazwa środowiska. Pominięte to domyślne. Argumentem jest "
         "nazwa parametru operacji (ścieżka, zapytanie, nagłówek), body (całe ciało, źródło zwraca obiekt) albo body.pole.podpole "
         "(jedno pole ciała). Źródło jak w object_save (input:, step:, field:, data:, tool:, tpl:, const:), wartość dostaje typ ze "
         "schematu argumentu. Każdy wymagany argument musi mieć źródło, inaczej uwaga service_params_missing. Odpowiedź czytają "

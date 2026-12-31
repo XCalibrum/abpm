@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.63.0 (2026-12-31)
+- Krok „Wywołaj usługę”: wybór środowiska (domyślne, wskazane albo ze zmiennej).
+
 ## 0.62.0 (2026-12-30)
 - Pole „Asystent zadania” zniknęło z kroku: agenta wybiera się w czacie, a agent toru jest wybrany domyślnie.
 

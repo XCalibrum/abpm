@@ -43,6 +43,16 @@ MAX_HOLD_MINUTES = 1440
 EffectClass = Literal["reversible", "restorable", "compensable", "irreversible", "unknown"]
 
 
+def environment_name(value: str) -> str:
+    """Nazwa środowiska z klucza albo polskiej etykiety (``Testowe``), bez względu na wielkość liter.
+    Nieznana wartość wraca bez zmian, żeby wywołanie zgłosiło ją po imieniu."""
+    text = value.strip().lower()
+    for key, label in ENVIRONMENT_LABELS.items():
+        if text in (key, label.lower()):
+            return key
+    return value.strip()
+
+
 def clean_headers(headers: dict[str, str]) -> dict[str, str]:
     """Stałe nagłówki żądania: poprawna nazwa, wartość w jednej linii, bez sekretów i nagłówków połączenia."""
     if len(headers) > MAX_HEADERS:

@@ -64,6 +64,7 @@ from modules.services.spec import (
     HttpMethod,
     OperationDef,
     ParamDef,
+    environment_name,
 )
 from modules.services.trace import BUSY, Found, Question, Seen, Ticket, TraceStore
 
@@ -107,6 +108,7 @@ __all__ = [
     "credential_usage",
     "delete_operation",
     "delete_service",
+    "environment_name",
     "get",
     "held_message",
     "held_result",

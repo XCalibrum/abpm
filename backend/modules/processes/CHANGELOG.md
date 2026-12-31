@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.45.0 (2026-12-31)
+- Krok „Wywołaj usługę” ma `service_environment` (stała albo źródło).
+
 ## 0.44.0 (2026-12-30)
 - Pole `foreign_shell` (powłoka przy danych spoza firmy), domyślnie wyłączone i nieobecne w zapisie. Włącza je tylko `create`, `update` i `publish` z `allow_shell`, zmiana trafia do audytu `process.foreign_shell`. Kopia procesu startuje bez niego.
 

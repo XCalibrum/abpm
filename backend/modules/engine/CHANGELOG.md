@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.66.0 (2026-12-31)
+- Krok usługi wywołuje środowisko z definicji albo ze zmiennej. Pusta zmienna zatrzymuje krok.
+
 ## 0.65.0 (2026-12-30)
 - Przebieg z obcą treścią nie usuwa sam: krok „Wywołaj usługę” z operacją DELETE i prośby agentów o usunięcie dają zadanie właściciela procesu („Usuń” albo „Anuluj”, bez terminu), przebieg czeka i wznawia się po decyzji.
 

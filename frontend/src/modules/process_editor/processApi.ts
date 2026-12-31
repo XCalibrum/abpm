@@ -104,6 +104,8 @@ export interface Step {
   record_match_fallback?: "create" | "skip" | "fail";
   /** wywołanie usługi: usługa, nazwa operacji i skąd brać argumenty (`param`, `body`, `body.pole.podpole` → źródło) */
   service_id?: string | null;
+  /** puste = domyślne, `const:<środowisko>` albo źródło z nazwą środowiska */
+  service_environment?: string;
   service_operation?: string;
   call_params?: Record<string, string>;
   /** wywołania z tego kroku pomijają poczekalnię */

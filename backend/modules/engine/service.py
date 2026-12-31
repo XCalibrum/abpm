@@ -2124,6 +2124,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                         f"Usługa „{svc.name}” nie ma operacji „{step.service_operation}”.",
                     )
                 args = self._call_args(step, st, op)
+                environment = self._call_environment(step, st)
                 origin = services.response_mark(svc)
                 shape = services.operation_shape(svc, step.service_operation, op)
                 holds_effect = op.holds() and not step.skip_hold and run.world_id is None
@@ -2180,6 +2181,7 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                         step.service_id,
                         step.service_operation,
                         args,
+                        environment=environment,
                         actor_type=audit.ActorType.USER if approved_by else audit.ActorType.SYSTEM,
                         actor_id=approved_by,
                         run_id=run_id,
@@ -2529,6 +2531,19 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             else:
                 args[head] = _arg_typed(value, schema)
         return args
+
+    def _call_environment(self, step: Step, st: dict[str, Any]) -> str:
+        """Środowisko wywołania usługi. Ustawione źródło bez wartości to błąd, a nie środowisko domyślne: domyślne
+        może być produkcją."""
+        if not step.service_environment:
+            return ""
+        value = self._resolve(step.service_environment, st)
+        if not isinstance(value, str) or not value.strip():
+            raise DomainError(
+                "engine.environment",
+                "Krok nie dostał nazwy środowiska, więc nic nie zostało wysłane.",
+            )
+        return services.environment_name(value)
 
     @staticmethod
     def _resolve(expr: str, st: dict[str, Any], row: dict[str, Any] | None = None) -> Any:

@@ -145,7 +145,9 @@ async def toolset_usage(
         for a in await s.scalars(select(Agent).order_by(func.lower(Agent.name)))
         if skill_ids & set(AgentSpec.model_validate(a.spec).skills) and _seen(viewer, a)
     ]
-    knowledge = await s.scalars(select(LibraryKnowledge).order_by(func.lower(LibraryKnowledge.title)))
+    knowledge = await s.scalars(
+        select(LibraryKnowledge).order_by(func.lower(LibraryKnowledge.title))
+    )
     return {
         "used_by_agents": agents,
         "used_by_skills": [{"id": k.id, "name": k.name} for k in skills if _seen(viewer, k)],
@@ -650,10 +652,13 @@ async def update_knowledge(
         del data["config"]
     else:
         old = item.config or {}
-        same = all(
-            old.get(key, data["config"][key]) == data["config"][key]
-            for key in ("mcp_server_id", "mcp_tools")
-        ) and old.get("agent_hint", "") == data["config"]["agent_hint"]
+        same = (
+            all(
+                old.get(key, data["config"][key]) == data["config"][key]
+                for key in ("mcp_server_id", "mcp_tools")
+            )
+            and old.get("agent_hint", "") == data["config"]["agent_hint"]
+        )
         # przepis układa serwer w tle: formularz bez niego nie ma go kasować
         if data["config"]["recipe"] is None and same:
             data["config"]["recipe"] = old.get("recipe")

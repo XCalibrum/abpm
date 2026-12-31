@@ -400,7 +400,7 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
           )}
 
           <div className={cn("min-w-0", data.spec && "lg:relative")}>
-            <div ref={side} data-testid="run-step-side" className={cn("space-y-3", data.spec && "lg:absolute lg:inset-0 lg:overflow-y-auto")}>
+            <div ref={side} data-testid="run-step-side" className={cn("space-y-3", data.spec && "lg:absolute lg:inset-0 lg:overflow-y-auto lg:overflow-x-hidden")}>
               <section aria-label={t("run.player.step_panel")} className="space-y-2 rounded-lg border border-border bg-raised p-3 text-sm">
                 <h3 className="font-semibold">{current.title}</h3>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs 2xl:grid-cols-4">

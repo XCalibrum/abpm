@@ -123,6 +123,8 @@ async def test_block_for_a_guest_needs_consent(client: Any, settings: Any, tmp_p
 
     token = await publish({"rozmowa": {"fp": row["fp"], "actions": []}})
     shown = (await client.get(f"/api/public-pages/{token}")).json()
-    assert "a1" not in str(shown["page"]["components"])  # identyfikator elementu zostaje na serwerze
+    assert "a1" not in str(
+        shown["page"]["components"]
+    )  # identyfikator elementu zostaje na serwerze
     opened = await client.get(f"/api/public-pages/{token}/pages/{ident}/{path}")
     assert opened.json() == {"addon_id": "demo", "token": "t" * 24}

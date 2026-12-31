@@ -479,6 +479,12 @@
       "date": "2026-12-31",
       "pl": "Przyciski dodawania, edycji i usuwania widzi tylko ten, kto ma do nich uprawnienie. Nowy układ „Moich ustawień”, XBPM Desktop jako osobny kafel, zwijane sekcje właściwości procesu, układ pól dla dodatków i przełącznik synchronizacji uprawnień z rolą.",
       "en": "Add, edit and delete buttons are shown only to people who have the permission. New layout of My settings, XBPM Desktop as its own tile, collapsible process property sections, field layouts for add-ons and a switch that syncs account permissions with the role."
+    },
+    {
+      "commits": 800,
+      "date": "2026-12-31",
+      "pl": "Style graficzne Wulkan, Kosmos, Podziemia i Kraina elfów z własnymi postaciami, także na schematach procesów i w XBPM Desktop w przeglądarce. Zwijana karta Agenci w ustawieniach procesów i przebiegów.",
+      "en": "Volcano, space, dungeon and elf graphic looks with their own characters, also on process diagrams and in XBPM Desktop in the browser. A collapsible Agents card in process and run settings."
     }
   ]
 }

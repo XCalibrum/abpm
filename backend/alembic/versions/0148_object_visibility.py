@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LicenseRef-ABPM
 """Udostępnianie obiektów: widoczność. Obiekty sprzed tej wersji zostają publiczne, nowe są prywatne.
 
 Revision ID: 0148

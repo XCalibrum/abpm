@@ -157,11 +157,11 @@ export function TasksQueue({
           {pages > 1 && (
             <div className="flex items-center justify-between gap-2 border-t border-border px-2 py-1 text-xs text-muted">
               <Button variant="ghost" disabled={shown === 0} onClick={() => setPage(shown - 1)}>
-                {t("mcp.prev_page")}
+                {t("tasks.queue.page_prev")}
               </Button>
               <span>{t("picker.range", { from: shown * PAGE + 1, to: Math.min(found, (shown + 1) * PAGE), total: found })}</span>
               <Button variant="ghost" disabled={shown >= pages - 1} onClick={() => setPage(shown + 1)}>
-                {t("mcp.next_page")}
+                {t("tasks.queue.page_next")}
               </Button>
             </div>
           )}
@@ -211,11 +211,11 @@ function ProcessPicker({ open, onOpenChange, processes, total, selected, nameOf,
       {pages > 1 && (
         <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
           <Button variant="ghost" disabled={shown === 0} onClick={() => setPage(shown - 1)}>
-            {t("mcp.prev_page")}
+            {t("tasks.queue.page_prev")}
           </Button>
           <span>{t("picker.range", { from: shown * PAGE + 1, to: Math.min(found.length, (shown + 1) * PAGE), total: found.length })}</span>
           <Button variant="ghost" disabled={shown >= pages - 1} onClick={() => setPage(shown + 1)}>
-            {t("mcp.next_page")}
+            {t("tasks.queue.page_next")}
           </Button>
         </div>
       )}

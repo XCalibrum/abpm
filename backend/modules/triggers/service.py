@@ -814,7 +814,9 @@ async def page_services(
         in_folder=in_folder,
         q=q,
         #: „addon” to usługi wszystkich dodatków, „addon:<id>” tylko jednego
-        match=(lambda r: not {r.kind, _shown_kind(r)}.isdisjoint(listing.picked(kind))) if kind else None,
+        match=(lambda r: not {r.kind, _shown_kind(r)}.isdisjoint(listing.picked(kind)))
+        if kind
+        else None,
         letter=letter,
         sort=sort,
         direction=direction,

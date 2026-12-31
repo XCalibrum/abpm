@@ -96,7 +96,7 @@ const LISTS: Record<string, ListRoute[]> = {
 /** ekrany, które nie są listą (formularze, szczegóły, edytory, strony publiczne). Ich czas przyjdzie w etapie 3 */
 const OTHERS = new Set(
   (
-    "AddonPage AgentChildCreatePage AgentCreatePage AgentPage AppShell AutonomyPage BrokerServicePage ChatPage CheckpointFormPage " +
+    "AbpmToolsPage AbpmToolsetPage AddonPage AgentChildCreatePage AgentCreatePage AgentPage AppShell AutonomyPage BrokerServicePage ChatPage CheckpointFormPage " +
     "CompilerPage ConsentPage CredentialFormPage DoctorPage FolderFormPage GroupPage GuestGroupPage GuidePage PeopleNewPage PersonPage Home KioskPage KnowledgeFilePage " +
     "KnowledgeFormPage LibraryFilePage LiveDetailPage LogRedirect McpImportPage McpPackagePage McpServerFormPage MissingLinkPage " +
     "MySettingsPage Navigate ObjectFormPage OperationTryPage PackageBuilderPage PackageEditPage PackagePage PageDevicePage " +

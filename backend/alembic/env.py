@@ -7,6 +7,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
+from sqlalchemy import event
 from sqlalchemy.engine import Connection
 
 import app.models  # noqa: F401  — rejestruje tabele modułów
@@ -46,6 +47,15 @@ def run_offline() -> None:
 
 async def run_online() -> None:
     engine = create_engine(_url())
+    if engine.dialect.name == "sqlite":
+        # batch_alter_table w SQLite kasuje i zakłada tabelę od nowa. Przy włączonych kluczach obcych kaskada
+        # usunęłaby wtedy wszystko, co na nią wskazuje. PRAGMA działa tylko poza transakcją, więc przy połączeniu.
+        @event.listens_for(engine.sync_engine, "connect")
+        def _no_foreign_keys(dbapi_conn, _) -> None:
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA foreign_keys=OFF")
+            cur.close()
+
     async with engine.connect() as conn:
         await conn.run_sync(_configure)
     await engine.dispose()

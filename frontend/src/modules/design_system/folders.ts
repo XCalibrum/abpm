@@ -36,6 +36,8 @@ export function folderChain(folders: FolderItem[], id: string | null | undefined
 /** Foldery jednego rodzaju zasobów (każdy rodzaj ma własne drzewo): agents | processes | skills | knowledge. */
 export function useFolders(scope: string | null) {
   const [folders, setFolders] = useState<FolderItem[]>([]);
+  /** dla którego rodzaju drzewo już przyszło (bez tego pozycje z folderów wyglądają jak z katalogu głównego) */
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
   const reload = useCallback(
     async () => {
       if (scope === null) return;
@@ -43,11 +45,12 @@ export function useFolders(scope: string | null) {
         (r) => setFolders(r.items),
         () => setFolders([]),
       );
+      setLoadedScope(scope);
     },
     [scope],
   );
   useEffect(() => {
     void reload();
   }, [reload]);
-  return { folders, reload };
+  return { folders, reload, loaded: scope === null || loadedScope === scope };
 }

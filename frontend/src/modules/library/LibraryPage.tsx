@@ -2,7 +2,7 @@
 import { Download, Folder, FolderUp, Library as LibraryIcon, Pencil, SearchX, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, folderChain, folderPath, PAGE_SIZES, LinkButton, Page, Pagination, MultiSegmented, Segmented, ShareButton, Tile, TileGrid, TileIcon, useFolders, useListSort, usePageSize, type DragItem, type FolderItem, type TableSort, FilterRow } from "@/modules/design_system";
+import { Alert, Button, ConfirmDialog, EmptyState, FilterBar, folderChain, folderPath, PAGE_SIZES, LinkButton, Page, Pagination, ProgressIndicator, MultiSegmented, Segmented, ShareButton, Tile, TileGrid, TileIcon, useFolders, useListSort, usePageSize, type DragItem, type FolderItem, type TableSort, FilterRow } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
@@ -36,7 +36,7 @@ export function LibraryPage() {
       },
       { replace: true },
     );
-  const { folders, reload: reloadFolders } = useFolders("library");
+  const { folders, reload: reloadFolders, loaded: foldersLoaded } = useFolders("library");
   const [query, setQuery] = useFilterState("query", "");
   const [debounced, setDebounced] = useState(() => query);
   const [scope, setScope] = useFilterState<"mine" | "shared">("scope", "mine");
@@ -45,7 +45,8 @@ export function LibraryPage() {
   const [to, setTo] = useFilterState("to", "");
   const [{ key: sort, dir }, setSorting] = useListSort<"name" | "created">("/library", ["name", "created"], { key: "created", dir: "desc" });
   const [size, setSize] = usePageSize();
-  const [data, setData] = useState<{ items: LibraryFile[]; total: number; folder_counts?: Record<string, number> } | null>(null);
+  /** `place`: folder i zakres, z których są pliki (po przejściu dalej nie pokazujemy poprzednich) */
+  const [loaded, setData] = useState<{ place: string; items: LibraryFile[]; total: number; folder_counts?: Record<string, number> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folderToDelete, setFolderToDelete] = useState<FolderItem | null>(null);
   const [fileToDelete, setFileToDelete] = useState<LibraryFile | null>(null);
@@ -64,19 +65,22 @@ export function LibraryPage() {
   const folderParam = scope === "shared" || filtering ? "" : (hereId ?? "root");
   const request: LibraryQuery = { q: debounced, scope, source, from, to, sort, dir, folder: folderParam, page, size };
   const url = listUrl(request);
+  const place = `${scope}|${folderParam}`;
+  const waiting = current !== null && !foldersLoaded;
+  const data = !waiting && loaded?.place === place ? loaded : null;
 
   const load = useCallback(
     (signal?: AbortSignal) =>
-      api<{ items: LibraryFile[]; total: number; folder_counts?: Record<string, number> }>(url, { signal }).then(
+      waiting ? Promise.resolve() : api<{ items: LibraryFile[]; total: number; folder_counts?: Record<string, number> }>(url, { signal }).then(
         (r) => {
-          setData(r);
+          setData({ ...r, place });
           setError(null);
         },
         (e: unknown) => {
           if ((e as Error).name !== "AbortError") setError(humanMessage(e));
         },
       ),
-    [url],
+    [url, place, waiting],
   );
   useEffect(() => {
     const ctrl = new AbortController();
@@ -203,6 +207,7 @@ export function LibraryPage() {
           </FilterRow>
         </FilterBar>
       )}
+      <ProgressIndicator active={!error && data === null} />
       {empty && <EmptyState icon={LibraryIcon} text={t("library.empty")} />}
       {!empty && data && (
         <TileGrid label={here?.name ?? t("nav.library")} sort={sorting}>

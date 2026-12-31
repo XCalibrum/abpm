@@ -74,6 +74,8 @@ export function AboutCard({ children }: { children?: ReactNode }) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [checkError, setCheckError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -131,23 +133,17 @@ export function AboutCard({ children }: { children?: ReactNode }) {
       setBusy(false);
     }
   };
-  const run = async (apply: boolean) => {
+  const apply = async () => {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      if (apply) {
-        const r = await api<{ to: string; restarting?: boolean }>("/update", { method: "POST" });
-        setUpdate(null);
-        if (r.restarting) {
-          setMessage(t("settings.about.restarting"));
-          waitForRestart(about?.version ?? "");
-        } else setMessage(t("settings.about.updated", { version: r.to }));
-      } else {
-        const r = await api<UpdateInfo>("/update");
-        setUpdate(r);
-        if (!r.available) setMessage(t("settings.about.up_to_date"));
-      }
+      const r = await api<{ to: string; restarting?: boolean }>("/update", { method: "POST" });
+      setUpdate(null);
+      if (r.restarting) {
+        setMessage(t("settings.about.restarting"));
+        waitForRestart(about?.version ?? "");
+      } else setMessage(t("settings.about.updated", { version: r.to }));
     } catch (e) {
       setError(humanMessage(e));
     } finally {
@@ -156,6 +152,10 @@ export function AboutCard({ children }: { children?: ReactNode }) {
   };
   useEffect(() => {
     api<About>("/about").then(setAbout, () => setAbout(null));
+    // nowszej wersji szukamy sami przy wejściu, bez przycisku
+    api<UpdateInfo>("/update")
+      .then(setUpdate, (e) => setCheckError(humanMessage(e)))
+      .finally(() => setChecking(false));
   }, []);
   // po odświeżeniu strony w trakcie aktualizacji dalej pokazujemy jej etap
   const resumable = Boolean(about?.installer) && mayInstall;
@@ -182,9 +182,6 @@ export function AboutCard({ children }: { children?: ReactNode }) {
         </details>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void run(false)} disabled={busy || restarting}>
-          {t("settings.about.check")}
-        </Button>
         {about.installer && mayInstall && (
           <>
             <input
@@ -205,11 +202,14 @@ export function AboutCard({ children }: { children?: ReactNode }) {
           </>
         )}
         {update?.available && mayInstall && (update.source_install || update.installer) && (
-          <Button variant="primary" onClick={() => void run(true)} disabled={busy || restarting}>
+          <Button variant="primary" onClick={() => void apply()} disabled={busy || restarting}>
             {t("settings.about.update", { version: update.latest })}
           </Button>
         )}
       </div>
+      <ProgressIndicator active={checking} step={t("settings.about.checking")} />
+      {update && !update.available && !message && <p className="text-sm">{t("settings.about.up_to_date")}</p>}
+      {checkError && <p className="text-sm text-muted">{checkError}</p>}
       {update?.available && (
         <>
           <p className="text-sm">{t("settings.about.available", { version: update.latest })}</p>

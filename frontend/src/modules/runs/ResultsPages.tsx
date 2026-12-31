@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, FileText, Folder, FolderUp, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, MultiSegmented, Page, Pagination, PAGE_SIZES, SavedViewsMenu, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView, FilterRow } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, FilterBar, folderChain, LinkButton, MultiSegmented, Page, Pagination, PAGE_SIZES, ProgressIndicator, SavedViewsMenu, Segmented, Tabs, TextField, Tile, TileGrid, TileIcon, useSavedViews, usePageSize, useFolders, type DragItem, type FolderItem, type SavedView, FilterRow } from "@/modules/design_system";
 import { DRAG_TYPE } from "@/modules/design_system/Tile";
 import { FormFill, type Form, type Values } from "@/modules/forms";
 import { AdvancedOnly } from "@/modules/shell";
@@ -46,7 +46,8 @@ export function ResultsPage() {
   const [size, setSize] = usePageSize("rows");
   const saved = useSavedViews<ResultsState>("results");
   const [viewId, setViewId] = useFilterState("view", "");
-  const [items, setItems] = useState<ResultItem[] | null>(null);
+  /** `place`: skąd są wyniki. W katalogu głównym są wczytane, ale schowane, i nie mogą mignąć po wejściu w folder */
+  const [loaded, setItems] = useState<{ place: string; rows: ResultItem[] } | null>(null);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
   const [query, setQuery] = useFilterState("query", "");
@@ -71,6 +72,10 @@ export function ResultsPage() {
     setOffset(0);
   }
   const [error, setError] = useState<string | null>(null);
+  // bez filtrów w katalogu głównym widać foldery: własne i procesów
+  const root = !process && !folderId && !query.trim() && only === "all" && !status && !subject;
+  const place = `${process}|${folderId}|${root}`;
+  const items = loaded?.place === place ? loaded.rows : null;
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -83,7 +88,7 @@ export function ResultsPage() {
     if (subject) params.set("subject", subject);
     api<{ items: ResultItem[]; total: number; unread: number; folders?: ProcessFolder[]; folder_counts?: Record<string, number>; statuses?: string[] }>(`/results?${params}`, { signal: ctrl.signal }).then(
       (r) => {
-        setItems(r.items);
+        setItems({ place, rows: r.items });
         setTotal(r.total);
         setUnread(r.unread);
         setFolders(r.folders ?? []);
@@ -93,10 +98,8 @@ export function ResultsPage() {
       (e: unknown) => (e as Error).name !== "AbortError" && setError(humanMessage(e)),
     );
     return () => ctrl.abort();
-  }, [query, only, offset, process, folderId, status, subject, size, version]);
+  }, [query, only, offset, process, folderId, status, subject, size, version, place]);
 
-  // bez filtrów w katalogu głównym widać foldery: własne i procesów
-  const root = !process && !folderId && !query.trim() && only === "all" && !status && !subject;
   const chain = folderChain(custom, folderId);
   const here = chain.at(-1) ?? null;
   const subfolders = custom.filter((f) => (f.parent_id ?? null) === (folderId || null));
@@ -269,6 +272,7 @@ export function ResultsPage() {
             ))}
         </TileGrid>
       )}
+      <ProgressIndicator active={!error && items === null} />
       {!showFolders && items && items.length === 0 && subfolders.length === 0 && <EmptyState icon={FileText} text={t("results.empty")} />}
       {!showFolders && items && items.length > 0 && (
         <div
@@ -322,7 +326,7 @@ export function ResultsPage() {
           navigate(customUrl(target.parent_id), { replace: true });
         }}
       />
-      {!showFolders && <Pagination top kind="rows" page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
+      {!showFolders && items && <Pagination top kind="rows" page={Math.floor(offset / size) + 1} size={size} total={total} onPage={(p) => setOffset((p - 1) * size)} onSize={(n) => (setSize(n), setOffset(0))} />}
     </Page>
   );
 }

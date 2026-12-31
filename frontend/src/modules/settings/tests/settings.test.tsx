@@ -73,7 +73,7 @@ describe("Ustawienia", () => {
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("O programie: historia wersji i aktualizacja z GitHuba po sprawdzeniu", async () => {
+  it("O programie: historia wersji i aktualizacja z GitHuba, sprawdzana sama po wejściu", async () => {
     const user = userEvent.setup();
     const posted: string[] = [];
     api({
@@ -84,9 +84,9 @@ describe("Ustawienia", () => {
     renderApp(<App />, { route: "/settings?tab=system" });
     const card = await screen.findByRole("region", { name: "System" });
     expect(card).toHaveTextContent("Historia wersji");
-    await user.click(within(card).getByRole("button", { name: "Sprawdź aktualizacje" }));
     expect(await within(card).findByText(/Dostępna wersja 0.0.6/)).toBeInTheDocument();
     expect(card).toHaveTextContent("Wersjonowanie");
+    expect(within(card).queryByRole("button", { name: "Sprawdź aktualizacje" })).not.toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: "Zaktualizuj do 0.0.6" }));
     expect(await within(card).findByText(/Zaktualizowano do wersji 0.0.6/)).toBeInTheDocument();
     expect(posted).toHaveLength(1);

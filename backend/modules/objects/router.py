@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -45,7 +46,7 @@ async def _live(s: AsyncSession, p: Principal, object_id: str) -> ObjectDef:
     return service.live(await access.load(s, p, object_id))
 
 
-def _visible(p: Principal):
+def _visible(p: Principal) -> Callable[[ObjectDef], bool]:
     return lambda target: access.can_view(p, target)
 
 

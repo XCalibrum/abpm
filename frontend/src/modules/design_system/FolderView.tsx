@@ -18,6 +18,7 @@ import { FormPage } from "./FormPage";
 import { InputField } from "./InputField";
 import { Alert, Page } from "./Page";
 import { Segmented } from "./Segmented";
+import { ProgressIndicator } from "./ProgressIndicator";
 import { useReadOnly } from "./readOnly";
 import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
@@ -169,7 +170,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       },
       { replace: true },
     );
-  const { folders, reload: reloadFolders } = useFolders(withFolders ? folderScope : null);
+  const { folders, reload: reloadFolders, loaded: foldersLoaded } = useFolders(withFolders ? folderScope : null);
   const current = params.get("folder");
   const [filterValues, setFilterValues] = useFilterState<Record<string, string>>("filters", {});
   const [savedColumns, setColumns] = useListColumns();
@@ -238,6 +239,9 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   for (const f of activeFilters) request.set(f.id, filterValues[f.id]!);
   const requestKey = server ? request.toString() : "";
   const stale = server && data !== null && dataFolder !== request.get("in_folder");
+  // wejście prosto do folderu: przed drzewem folderów nie wiemy, co gdzie leży, i pokazalibyśmy wszystko
+  const waiting = current !== null && !foldersLoaded;
+  const listed = foldersLoaded ? items : null;
   const found = server && !stale ? data : null;
   const total = server ? foldersShown.length + (found?.total ?? 0) : entries.length;
   const pages = pageCount(total, size);
@@ -245,6 +249,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
   const pageEntries: typeof entries = server ? [...folderRows.map((folder) => ({ folder })), ...(found?.items ?? []).map((item) => ({ item }))] : pageSlice(entries, here_page, size);
 
   const load = async () => {
+    if (waiting && fetchPage) return;
     const mine = ++sequence.current;
     try {
       if (fetchPage) {
@@ -277,7 +282,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     const timer = setInterval(() => void refresh(), refreshMs);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope, refreshMs, requestKey]);
+  }, [scope, refreshMs, requestKey, waiting]);
   // strona za końcem (np. po usunięciu ostatniego elementu) wraca na ostatnią
   useEffect(() => {
     if (server && !stale && data && page > 1 && data.items.length === 0 && folderRows.length === 0) setPage(pageCount(foldersShown.length + data.total, size));
@@ -444,7 +449,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     open: `${base}/{id}`,
     // po usunięciu, przeniesieniu albo kopii zrobionej przez czat
     refresh: () => void refresh(),
-    ready: items !== null && (!server || (needle === query.trim() && loadedKey === requestKey)),
+    ready: listed !== null && (!server || (needle === query.trim() && loadedKey === requestKey)),
   });
 
   const withFolder = (to: string) => (here && mine(here) ? `${to}${to.includes("?") ? "&" : "?"}folder=${here.id}` : to);
@@ -474,13 +479,13 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     </>
   );
   const crumbs = here ? [{ label: title, to: base }, ...chain.slice(0, -1).map((f) => ({ label: f.name, to: folderUrl(base, f.id) }))] : undefined;
-  const nothing = items !== null && folders.length === 0 && (server ? data?.all_total === 0 && scope === "all" : items.length === 0);
+  const nothing = listed !== null && folders.length === 0 && (server ? data?.all_total === 0 && scope === "all" : listed.length === 0);
 
   return (
     <Page title={here?.name ?? title} crumbs={crumbs} actions={actions}>
       {header}
       {error && <Alert>{error}</Alert>}
-      {items && !nothing && (
+      {listed && !nothing && (
         <>
           <FilterBar viewToggle columns={columns} extra={
             <SavedViewsMenu
@@ -522,8 +527,9 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
           <AlphaBar top letters={letters} value={letter} onChange={changed(setLetter)} />
         </>
       )}
+      <ProgressIndicator active={!error && (listed === null || stale)} />
       {nothing && <EmptyState icon={emptyIcon} text={readOnly ? t("folder.empty_view") : emptyText} />}
-      {items && !nothing && (
+      {listed && !nothing && (
         <TileGrid label={here?.name ?? title} sort={headerSort} columns={columns}>
           {!flat && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={readOnly ? {} : { onDropItem: (d) => void move(d, here.parent_id) }} />}
           {pageEntries.map((entry) => {
@@ -564,7 +570,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
           })}
         </TileGrid>
       )}
-      {items && !nothing && <Pagination top page={here_page} size={size} total={total} onPage={setPage} onSize={changed(setSize)} />}
+      {listed && !nothing && <Pagination top page={here_page} size={size} total={total} onPage={setPage} onSize={changed(setSize)} />}
       {!here && footer}
       <ConfirmDialog
         open={folderToDelete !== null}
@@ -574,7 +580,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         confirmLabel={t("common.delete")}
         onConfirm={removeFolder}
       />
-      {items && !nothing && !stale && total === 0 && <EmptyState icon={SearchX} text={t("folder.none_found")} />}
+      {listed && !nothing && !stale && total === 0 && <EmptyState icon={SearchX} text={t("folder.none_found")} />}
     </Page>
   );
 }

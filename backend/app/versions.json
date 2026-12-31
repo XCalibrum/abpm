@@ -443,6 +443,12 @@
       "date": "2026-12-31",
       "pl": "Czat na ekranie usuwa, przenosi do folderu i powiela pozycje list, z Twoimi prawami. Listy pamiętają rozwinięte filtry. Czytelniejsze formularze poświadczeń, usług i komponentów stron.",
       "en": "The on-screen chat deletes, moves to folders and duplicates list items with your permissions. Lists remember expanded filters. Clearer forms for credentials, services and page components."
+    },
+    {
+      "commits": 740,
+      "date": "2026-12-31",
+      "pl": "Usługi zewnętrzne: stałe nagłówki, metody HEAD i OPTIONS, cztery środowiska z osobnymi narzędziami MCP i wybór środowiska w kroku procesu. Edycja zapisuje się sama.",
+      "en": "External services: fixed headers, HEAD and OPTIONS methods, four environments with separate MCP tools and an environment choice in a process step. Edits save themselves."
     }
   ]
 }

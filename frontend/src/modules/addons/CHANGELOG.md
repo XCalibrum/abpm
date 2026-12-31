@@ -1,5 +1,8 @@
 # addons
 
+## 0.7.0 (2026-12-31)
+- `window.XBPM.assistant`: dodatek zgłasza czatowi na ekranie listy (`useAssistantList`) i formularze (`useAssistantForm`) tak jak ekrany platformy.
+
 ## 0.6.0 (2026-12-31)
 - Karta dodatku w Ustawieniach pokazuje, że jest nowsza wersja („Aktualizuj do X”). Przy najnowszej i przy dodatku spoza katalogu nie ma przycisku aktualizacji z GitHuba.
 

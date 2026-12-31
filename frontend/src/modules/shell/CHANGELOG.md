@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.34.0 (2026-12-31)
+- „Moje ustawienia”: przełącznik ośmiornicy z czatem.
+
 ## 0.33.0 (2026-12-31)
 - Menu: „Goście” jako pozycja pod „Usługami wyzwalającymi”.
 

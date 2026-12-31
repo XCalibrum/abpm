@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.14.0 (2026-12-31)
+- `CornerOctopus`: otwierana też skrótem Ctrl+. i ukrywana zgodnie z wyborem w „Moich ustawieniach”.
+
 ## 0.13.0 (2026-12-30)
 - Przycisk „Wyślij” (i „Stop”) jest pod polem wpisywania, po prawej: czat, panel asystenta i czat osadzony.
 

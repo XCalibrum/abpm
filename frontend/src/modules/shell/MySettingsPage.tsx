@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useAssistantList } from "@/shared/assistantList";
+import { OCTOPUS_SHORTCUT, setOctopusHidden, useOctopusHidden } from "@/shared/octopusChoice";
+import { useAccess } from "./access";
 import { outline } from "@/shared/outline";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { Card, PageHeader, Segmented } from "@/modules/design_system";
+import { Card, PageHeader, Segmented, Switch } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { ConnectedAppsCard } from "@/modules/ext_apps";
 import { MyLimitsCard } from "@/modules/runs";
@@ -15,6 +17,8 @@ import { LocaleSwitcher } from "./LocaleSwitcher";
 export function MySettingsPage() {
   const t = useT();
   const { choice, setChoice } = useTheme();
+  const { allows } = useAccess();
+  const octopusHidden = useOctopusHidden();
   useAssistantList({ params: [], outline: () => outline() });
   return (
     <>
@@ -38,6 +42,18 @@ export function MySettingsPage() {
             ]}
           />
         </div>
+        {allows("agent.run") && (
+          <div className="mt-3">
+            <Switch
+              label={t("view.octopus.show", { keys: OCTOPUS_SHORTCUT })}
+              checked={!octopusHidden}
+              onChange={(on) => {
+                setOctopusHidden(!on);
+                savedLocally();
+              }}
+            />
+          </div>
+        )}
       </Card>
       <InstallAppCard />
       <MyLimitsCard />

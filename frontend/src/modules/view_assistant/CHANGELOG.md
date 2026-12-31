@@ -1,5 +1,8 @@
 # CHANGELOG — view_assistant (UI)
 
+## 0.6.0 (2026-12-31)
+- „Moje ustawienia”: ośmiornicę w rogu można ukryć. Czat otwiera wtedy Ctrl+. (na Macu Cmd+.), a w czasie pracy agenta ośmiornica się pokazuje.
+
 ## 0.5.0 (2026-12-31)
 - Etap 5: na listach z folderami agent usuwa, przenosi i powiela pozycje, lista odświeża się sama. Panel wypisuje te zmiany (usunięcia: „Nie da się cofnąć”), a po treści z zewnątrz pyta przyciskiem.
 

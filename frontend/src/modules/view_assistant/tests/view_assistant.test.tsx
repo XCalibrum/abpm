@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectDataPage, RecordFormPage } from "@/modules/objects/ObjectDataPage";
 import { mockApi, renderApp } from "@/test/utils";
+import { setOctopusHidden } from "@/shared/octopusChoice";
 import { chosenAgent, rememberAgent, screenKey } from "../choice";
 import { ScreenAssistant } from "../ScreenAssistant";
 import { useOwnAssistant } from "../screen";
@@ -218,5 +219,20 @@ describe("czat na ekranie", () => {
     expect(chosenAgent("config/ekran-0")).toBeNull();
     expect(document.cookie.length).toBeLessThan(4096);
     vi.restoreAllMocks();
+  });
+});
+
+describe("ukryta ośmiornica", () => {
+  it("znika z rogu, a Ctrl+. nadal otwiera czat", async () => {
+    rememberAgent("home", "a1");
+    api();
+    const user = userEvent.setup();
+    app("/");
+    await screen.findByRole("button", { name: "Czat z agentem na tym ekranie" });
+    act(() => setOctopusHidden(true));
+    expect(screen.queryByRole("button", { name: "Czat z agentem na tym ekranie" })).not.toBeInTheDocument();
+    await user.keyboard("{Control>}.{/Control}");
+    expect(await screen.findByRole("complementary", { name: /Pomocnik/ })).toBeInTheDocument();
+    act(() => setOctopusHidden(false));
   });
 });

@@ -11,6 +11,8 @@ import * as ui from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { GuestsPanel } from "@/modules/guests/GuestsPanel";
 import { api, ApiError, humanMessage } from "@/shared/api";
+import { choiceField, flagField, textField, useAssistantForm } from "@/shared/assistantForm";
+import { letterParam, pageParams, searchParam, useAssistantList } from "@/shared/assistantList";
 import { cn } from "@/shared/cn";
 import { t, useLocale } from "@/shared/i18n";
 import { refreshAddons } from "./api";
@@ -45,7 +47,11 @@ export interface AddonModule {
 /** Gotowe widoki platformy dla dodatków. */
 const panels = { RunActivity, AgentActivity, ProcessInputs, Guests: GuestsPanel };
 
-const sdk = { panels, React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
+/** Ekran dodatku zgłasza czatowi listę (`useAssistantList`) albo formularz (`useAssistantForm`), tak jak ekrany
+ *  platformy. Bez zgłoszenia agent zna tylko adres i tytuł. Treść ekranów dodatków liczy się jako obca. */
+const assistant = { useAssistantList, useAssistantForm, searchParam, letterParam, pageParams, textField, flagField, choiceField };
+
+const sdk = { assistant, panels, React, jsx, dom, router, ui, api, ApiError, humanMessage, cn, t, useLocale, useCurrentUser, refreshAddons };
 
 const loaded = new Map<string, Promise<AddonModule>>();
 

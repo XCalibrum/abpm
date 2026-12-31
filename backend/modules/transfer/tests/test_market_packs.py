@@ -82,13 +82,14 @@ def _texts(value: Any):
 
 @pytest.mark.parametrize("slug", sorted(PACKS))
 async def test_pack_imports_completely_and_is_clean(client, slug, repo_dir):
-    file = _real_dirs(PACKS[slug].build(), repo_dir)
+    file = PACKS[slug].build()
     if os.environ.get("MARKET_WRITE"):
         target = ROOT / "docs" / "marketplace" / slug
         target.mkdir(parents=True, exist_ok=True)
         (target / "pack.json").write_text(
             json.dumps(file, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
+    file = _real_dirs(file, repo_dir)  # po zapisie: ścieżka próby nie może trafić do repozytorium
     text = json.dumps(file, ensure_ascii=False)
     assert "—" not in text and "sk-" not in text and "ghp_" not in text
     inspected = await client.post("/api/transfer/packages/inspect", json=file)

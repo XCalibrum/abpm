@@ -3,12 +3,12 @@
   "kind": "package",
   "category": "connectors",
   "lang": "pl",
-  "version": "1.0",
+  "version": "1.1",
   "featured": true,
   "sort": 10,
   "name": { "pl": "Jira i Confluence przez REST, bez płatnego MCP", "en": "Jira and Confluence over REST, no paid MCP" },
   "summary": {
-    "pl": "Własne narzędzia do Jiry i Confluence zbudowane z usług REST i Twojego tokenu. Działają też z Confluence, które w MCP wymaga chmury.",
-    "en": "Your own tools for Jira and Confluence built from REST services and your token. They work with Confluence too, which needs the cloud for MCP."
+    "pl": "Własne narzędzia do Jiry i Confluence zbudowane z usług REST i Twojego tokenu. Dla Jiry i Confluence w chmurze Atlassian.",
+    "en": "Your own tools for Jira and Confluence built from REST services and your token. For Jira and Confluence in Atlassian Cloud."
   }
 }

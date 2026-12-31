@@ -47,7 +47,7 @@
         "operations": {
           "search_issues": {
             "title": "Szukaj zgłoszeń (JQL)",
-            "description": "Zwraca zgłoszenia pasujące do zapytania JQL, np. project = ABC AND status = 'To Do'. Pola: summary, status, assignee.",
+            "description": "Zwraca zgłoszenia pasujące do zapytania JQL, np. project = ABC AND status = 'To Do' ORDER BY updated DESC. Zapytanie musi mieć warunek (samo ORDER BY jest odrzucane). Kolejna strona: nextPageToken z poprzedniej odpowiedzi.",
             "method": "GET",
             "path": "/rest/api/3/search/jql",
             "params": [
@@ -70,13 +70,23 @@
                 }
               },
               {
-                "name": "fields",
+                "name": "nextPageToken",
                 "location": "query",
                 "required": false,
-                "description": "Pola po przecinku, np. summary,status,assignee",
+                "description": "Znacznik kolejnej strony wyników",
                 "schema": {
                   "type": "string"
                 }
+              },
+              {
+                "name": "fields",
+                "location": "query",
+                "required": false,
+                "description": "",
+                "schema": {
+                  "type": "string"
+                },
+                "fixed": "summary,status,assignee,issuetype,priority,labels,duedate,updated"
               }
             ],
             "read_only": true
@@ -92,6 +102,51 @@
                 "location": "path",
                 "required": true,
                 "description": "Klucz zgłoszenia, np. ABC-123",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "list_projects": {
+            "title": "Lista projektów",
+            "description": "Zwraca projekty (klucz i nazwa).",
+            "method": "GET",
+            "path": "/rest/api/3/project/search",
+            "params": [
+              {
+                "name": "query",
+                "location": "query",
+                "required": false,
+                "description": "Fragment nazwy albo klucza",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              {
+                "name": "startAt",
+                "location": "query",
+                "required": false,
+                "description": "Od którego wyniku",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            ],
+            "read_only": true
+          },
+          "list_issue_types": {
+            "title": "Typy zgłoszeń w projekcie",
+            "description": "Zwraca typy zgłoszeń projektu (id i nazwa w języku konta). Sprawdź przed założeniem zgłoszenia.",
+            "method": "GET",
+            "path": "/rest/api/3/issue/createmeta/{projectKey}/issuetypes",
+            "params": [
+              {
+                "name": "projectKey",
+                "location": "path",
+                "required": true,
+                "description": "Klucz projektu, np. ABC",
                 "schema": {
                   "type": "string"
                 }
@@ -137,7 +192,7 @@
                       "properties": {
                         "name": {
                           "type": "string",
-                          "description": "Typ, np. Task, Bug, Story"
+                          "description": "Nazwa typu dokładnie jak w list_issue_types"
                         }
                       },
                       "required": [
@@ -268,10 +323,19 @@
         "operations": {
           "list_spaces": {
             "title": "Lista przestrzeni",
-            "description": "Zwraca przestrzenie (klucz i nazwa).",
+            "description": "Zwraca przestrzenie (id, klucz i nazwa). Do założenia strony potrzebne jest id przestrzeni.",
             "method": "GET",
-            "path": "/rest/api/space",
+            "path": "/api/v2/spaces",
             "params": [
+              {
+                "name": "keys",
+                "location": "query",
+                "required": false,
+                "description": "Tylko przestrzenie o tych kluczach (po przecinku)",
+                "schema": {
+                  "type": "string"
+                }
+              },
               {
                 "name": "limit",
                 "location": "query",
@@ -280,13 +344,22 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              {
+                "name": "cursor",
+                "location": "query",
+                "required": false,
+                "description": "Znacznik kolejnej strony wyników (z pola _links.next)",
+                "schema": {
+                  "type": "string"
+                }
               }
             ],
             "read_only": true
           },
           "search_content": {
             "title": "Szukaj stron (CQL)",
-            "description": "Szuka stron zapytaniem CQL, np. space = DOC AND text ~ 'wdrożenie' AND type = page.",
+            "description": "Szuka stron zapytaniem CQL, np. space = DOC AND text ~ 'wdrożenie' AND type = page. Zwraca id i tytuły, treść daje get_page. Świeżo zapisana strona pojawia się w szukaniu z opóźnieniem.",
             "method": "GET",
             "path": "/rest/api/content/search",
             "params": [
@@ -307,15 +380,24 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              {
+                "name": "cursor",
+                "location": "query",
+                "required": false,
+                "description": "Znacznik kolejnej strony wyników (z pola _links.next)",
+                "schema": {
+                  "type": "string"
+                }
               }
             ],
             "read_only": true
           },
           "get_page": {
             "title": "Pobierz stronę",
-            "description": "Treść strony (body.storage) i numer wersji (version.number). Parametr expand=body.storage,version.",
+            "description": "Tytuł, treść (body.storage.value) i numer wersji (version.number) strony.",
             "method": "GET",
-            "path": "/rest/api/content/{contentId}",
+            "path": "/api/v2/pages/{contentId}",
             "params": [
               {
                 "name": "contentId",
@@ -327,81 +409,70 @@
                 }
               },
               {
-                "name": "expand",
+                "name": "body-format",
                 "location": "query",
                 "required": false,
-                "description": "Dołącz pola, np. body.storage,version",
+                "description": "",
                 "schema": {
                   "type": "string"
-                }
+                },
+                "fixed": "storage"
               }
             ],
             "read_only": true
           },
           "create_page": {
             "title": "Utwórz stronę",
-            "description": "Zakłada stronę w przestrzeni. Treść w formacie storage (HTML).",
+            "description": "Zakłada stronę w przestrzeni. spaceId to liczbowe id z list_spaces. Treść w formacie storage (HTML).",
             "method": "POST",
-            "path": "/rest/api/content",
+            "path": "/api/v2/pages",
             "params": [],
             "read_only": false,
             "body_schema": {
               "type": "object",
               "properties": {
-                "type": {
+                "spaceId": {
+                  "type": "string",
+                  "description": "Id przestrzeni z list_spaces"
+                },
+                "status": {
                   "type": "string",
                   "enum": [
-                    "page"
+                    "current"
                   ]
                 },
                 "title": {
                   "type": "string",
                   "description": "Tytuł strony"
                 },
-                "space": {
-                  "type": "object",
-                  "properties": {
-                    "key": {
-                      "type": "string",
-                      "description": "Klucz przestrzeni"
-                    }
-                  },
-                  "required": [
-                    "key"
-                  ]
+                "parentId": {
+                  "type": "string",
+                  "description": "Id strony nadrzędnej (bez tego: pod główną)"
                 },
                 "body": {
                   "type": "object",
                   "properties": {
-                    "storage": {
-                      "type": "object",
-                      "properties": {
-                        "value": {
-                          "type": "string",
-                          "description": "Treść w formacie storage (HTML Confluence)"
-                        },
-                        "representation": {
-                          "type": "string",
-                          "enum": [
-                            "storage"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "value",
-                        "representation"
+                    "representation": {
+                      "type": "string",
+                      "enum": [
+                        "storage"
                       ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "Treść w formacie storage (HTML Confluence)"
                     }
                   },
                   "required": [
-                    "storage"
+                    "representation",
+                    "value"
                   ]
                 }
               },
               "required": [
-                "type",
+                "spaceId",
+                "status",
                 "title",
-                "space",
                 "body"
               ]
             },
@@ -409,9 +480,9 @@
           },
           "update_page": {
             "title": "Zmień stronę",
-            "description": "Zmienia tytuł i treść strony. Podaj numer wersji o jeden większy niż obecny (z get_page).",
+            "description": "Zastępuje tytuł i całą treść strony. Pole id to ten sam identyfikator co contentId. Podaj numer wersji o jeden większy niż obecny (z get_page).",
             "method": "PUT",
-            "path": "/rest/api/content/{contentId}",
+            "path": "/api/v2/pages/{contentId}",
             "params": [
               {
                 "name": "contentId",
@@ -427,15 +498,38 @@
             "body_schema": {
               "type": "object",
               "properties": {
-                "type": {
+                "id": {
+                  "type": "string",
+                  "description": "Id strony"
+                },
+                "status": {
                   "type": "string",
                   "enum": [
-                    "page"
+                    "current"
                   ]
                 },
                 "title": {
                   "type": "string",
                   "description": "Tytuł strony"
+                },
+                "body": {
+                  "type": "object",
+                  "properties": {
+                    "representation": {
+                      "type": "string",
+                      "enum": [
+                        "storage"
+                      ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "Treść w formacie storage (HTML Confluence)"
+                    }
+                  },
+                  "required": [
+                    "representation",
+                    "value"
+                  ]
                 },
                 "version": {
                   "type": "object",
@@ -448,110 +542,54 @@
                   "required": [
                     "number"
                   ]
-                },
-                "body": {
-                  "type": "object",
-                  "properties": {
-                    "storage": {
-                      "type": "object",
-                      "properties": {
-                        "value": {
-                          "type": "string",
-                          "description": "Treść w formacie storage (HTML Confluence)"
-                        },
-                        "representation": {
-                          "type": "string",
-                          "enum": [
-                            "storage"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "value",
-                        "representation"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "storage"
-                  ]
                 }
               },
               "required": [
-                "type",
+                "id",
+                "status",
                 "title",
-                "version",
-                "body"
+                "body",
+                "version"
               ]
             },
             "body_required": true
           },
           "add_comment": {
             "title": "Dodaj komentarz do strony",
-            "description": "Dopisuje komentarz do strony.",
+            "description": "Dopisuje komentarz pod stroną.",
             "method": "POST",
-            "path": "/rest/api/content",
+            "path": "/api/v2/footer-comments",
             "params": [],
             "read_only": false,
             "body_schema": {
               "type": "object",
               "properties": {
-                "type": {
+                "pageId": {
                   "type": "string",
-                  "enum": [
-                    "comment"
-                  ]
-                },
-                "container": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "description": "Id strony"
-                    },
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "page"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "type"
-                  ]
+                  "description": "Id strony"
                 },
                 "body": {
                   "type": "object",
                   "properties": {
-                    "storage": {
-                      "type": "object",
-                      "properties": {
-                        "value": {
-                          "type": "string",
-                          "description": "Treść w formacie storage (HTML Confluence)"
-                        },
-                        "representation": {
-                          "type": "string",
-                          "enum": [
-                            "storage"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "value",
-                        "representation"
+                    "representation": {
+                      "type": "string",
+                      "enum": [
+                        "storage"
                       ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "Treść w formacie storage (HTML Confluence)"
                     }
                   },
                   "required": [
-                    "storage"
+                    "representation",
+                    "value"
                   ]
                 }
               },
               "required": [
-                "type",
-                "container",
+                "pageId",
                 "body"
               ]
             },
@@ -578,7 +616,7 @@
           }
         ],
         "name": "Jira i Confluence przez REST",
-        "instructions": "Masz narzędzia do Jiry i Confluence, które działają przez REST API firmy (tokenem użytkownika, bez płatnych serwerów MCP). Nazwy narzędzi zaczynają się od nazwy usługi.\n\nJira: szukaj zgłoszeń zapytaniem JQL, czytaj pełne dane zgłoszenia, zakładaj zgłoszenia, komentuj i zmieniaj status. Zmiana statusu to dwa kroki: najpierw lista przejść, potem przejście o wybranym id.\nConfluence: szukaj stron zapytaniem CQL, czytaj stronę razem z numerem wersji, zakładaj strony i dopisuj komentarze. Zmiana strony wymaga numeru wersji o jeden większego niż obecny, więc zawsze najpierw pobierz stronę.\n\nZasady: nie zakładaj ani nie zmieniaj niczego, o co użytkownik nie poprosił. Przed utworzeniem zgłoszenia albo strony powiedz, co dokładnie założysz, jeśli polecenie było niejednoznaczne. Podawaj klucze zgłoszeń i tytuły stron w odpowiedzi, żeby użytkownik mógł je otworzyć. Nie ujawniaj tokenów ani adresów wewnętrznych.",
+        "instructions": "Masz narzędzia do Jiry i Confluence, które działają przez REST API firmy (tokenem użytkownika, bez płatnych serwerów MCP). Nazwy narzędzi zaczynają się od nazwy usługi.\n\nJira: szukaj zgłoszeń zapytaniem JQL, czytaj pełne dane zgłoszenia, zakładaj zgłoszenia, komentuj i zmieniaj status. Zmiana statusu to dwa kroki: najpierw lista przejść, potem przejście o wybranym id. Przed założeniem zgłoszenia sprawdź typy zgłoszeń projektu, bo ich nazwy zależą od języka i ustawień projektu.\nConfluence: szukaj stron zapytaniem CQL, czytaj stronę razem z numerem wersji, zakładaj i zmieniaj strony, dopisuj komentarze. Nową stronę zakładasz z id przestrzeni (z listy przestrzeni), nie z kluczem. Zmiana strony zastępuje całą treść i wymaga numeru wersji o jeden większego niż obecny, więc zawsze najpierw pobierz stronę i zachowaj to, czego nie zmieniasz.\n\nZasady: nie zakładaj ani nie zmieniaj niczego, o co użytkownik nie poprosił. Przed utworzeniem zgłoszenia albo strony powiedz, co dokładnie założysz, jeśli polecenie było niejednoznaczne. Podawaj klucze zgłoszeń i tytuły stron w odpowiedzi, żeby użytkownik mógł je otworzyć. Nie ujawniaj tokenów ani adresów wewnętrznych.",
         "tools": [
           {
             "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
@@ -587,6 +625,14 @@
           {
             "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
             "operation": "get_issue"
+          },
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "list_projects"
+          },
+          {
+            "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
+            "operation": "list_issue_types"
           },
           {
             "service_id": "ad4ba1bc-b8d1-5afd-b7fe-e0cc742bd0c8",
@@ -686,14 +732,14 @@
           {
             "kind": "verify",
             "title": "Poświadczenie do Jiry",
-            "text": "Wpisz adres e-mail konta Atlassian i token API. Dla Jiry Server albo Data Center zmień rodzaj na Bearer i wklej token osobisty.",
+            "text": "Wpisz adres e-mail konta Atlassian i token API.",
             "menu": "credentials",
             "item_name": "Jira REST (e-mail i token API)"
           },
           {
             "kind": "verify",
             "title": "Poświadczenie do Confluence",
-            "text": "Dla Atlassian Cloud to ten sam e-mail i token, ale zostaw osobne poświadczenie, żeby w razie potrzeby zawęzić uprawnienia.",
+            "text": "To ten sam e-mail i token, ale zostaw osobne poświadczenie, żeby w razie potrzeby zawęzić uprawnienia.",
             "menu": "credentials",
             "item_name": "Confluence REST (e-mail i token API)"
           },
@@ -707,7 +753,7 @@
           {
             "kind": "verify",
             "title": "Usługa Confluence REST",
-            "text": "Ustaw adres Confluence. W chmurze to adres Atlassian z końcówką /wiki, w wersji własnej adres z kontekstem, np. /confluence.",
+            "text": "Ustaw adres Confluence Cloud: adres Atlassian z końcówką /wiki.",
             "menu": "services",
             "item_name": "Confluence REST"
           },

@@ -69,19 +69,28 @@ def obj(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
     return {"type": "object", "properties": properties, "required": required}
 
 
+def fixed(name: str, value: str) -> dict[str, Any]:
+    """Parametr zapytania wysyłany zawsze, niewidoczny dla agenta."""
+    return {**param(name, "query", ""), "fixed": value}
+
+
 KEY = param("issueKey", "path", "Klucz zgłoszenia, np. ABC-123", required=True)
 CONTENT_ID = param("contentId", "path", "Identyfikator strony Confluence", required=True)
+PROJECT_KEY = param("projectKey", "path", "Klucz projektu, np. ABC", required=True)
+CURSOR = param("cursor", "query", "Znacznik kolejnej strony wyników (z pola _links.next)")
 
 JIRA_OPERATIONS: dict[str, dict[str, Any]] = {
     "search_issues": op(
         "Szukaj zgłoszeń (JQL)",
-        "Zwraca zgłoszenia pasujące do zapytania JQL, np. project = ABC AND status = 'To Do'. Pola: summary, status, assignee.",
+        "Zwraca zgłoszenia pasujące do zapytania JQL, np. project = ABC AND status = 'To Do' ORDER BY updated DESC. "
+        "Zapytanie musi mieć warunek (samo ORDER BY jest odrzucane). Kolejna strona: nextPageToken z poprzedniej odpowiedzi.",
         "GET",
         "/rest/api/3/search/jql",
         [
             param("jql", "query", "Zapytanie JQL", required=True),
             param("maxResults", "query", "Ile zgłoszeń najwyżej (domyślnie 50)", kind="integer"),
-            param("fields", "query", "Pola po przecinku, np. summary,status,assignee"),
+            param("nextPageToken", "query", "Znacznik kolejnej strony wyników"),
+            fixed("fields", "summary,status,assignee,issuetype,priority,labels,duedate,updated"),
         ],
         read_only=True,
     ),
@@ -91,6 +100,25 @@ JIRA_OPERATIONS: dict[str, dict[str, Any]] = {
         "GET",
         "/rest/api/2/issue/{issueKey}",
         [KEY],
+        read_only=True,
+    ),
+    "list_projects": op(
+        "Lista projektów",
+        "Zwraca projekty (klucz i nazwa).",
+        "GET",
+        "/rest/api/3/project/search",
+        [
+            param("query", "query", "Fragment nazwy albo klucza"),
+            param("startAt", "query", "Od którego wyniku", kind="integer"),
+        ],
+        read_only=True,
+    ),
+    "list_issue_types": op(
+        "Typy zgłoszeń w projekcie",
+        "Zwraca typy zgłoszeń projektu (id i nazwa w języku konta). Sprawdź przed założeniem zgłoszenia.",
+        "GET",
+        "/rest/api/3/issue/createmeta/{projectKey}/issuetypes",
+        [PROJECT_KEY],
         read_only=True,
     ),
     "create_issue": op(
@@ -108,7 +136,12 @@ JIRA_OPERATIONS: dict[str, dict[str, Any]] = {
                         "summary": {**STRING, "description": "Tytuł"},
                         "description": {**STRING, "description": "Opis"},
                         "issuetype": obj(
-                            {"name": {**STRING, "description": "Typ, np. Task, Bug, Story"}},
+                            {
+                                "name": {
+                                    **STRING,
+                                    "description": "Nazwa typu dokładnie jak w list_issue_types",
+                                }
+                            },
                             ["name"],
                         ),
                     },
@@ -149,96 +182,96 @@ JIRA_OPERATIONS: dict[str, dict[str, Any]] = {
 
 STORAGE = obj(
     {
-        "storage": obj(
-            {
-                "value": {**STRING, "description": "Treść w formacie storage (HTML Confluence)"},
-                "representation": {"type": "string", "enum": ["storage"]},
-            },
-            ["value", "representation"],
-        )
+        "representation": {"type": "string", "enum": ["storage"]},
+        "value": {**STRING, "description": "Treść w formacie storage (HTML Confluence)"},
     },
-    ["storage"],
+    ["representation", "value"],
 )
+STATUS = {"type": "string", "enum": ["current"]}
 
+# Confluence Cloud: stare adresy /rest/api/content i /rest/api/space odpowiadają 410, działa API v2.
+# Wyjątkiem jest szukanie CQL, które v2 nie ma i zostaje pod starym adresem.
 CONF_OPERATIONS: dict[str, dict[str, Any]] = {
     "list_spaces": op(
         "Lista przestrzeni",
-        "Zwraca przestrzenie (klucz i nazwa).",
+        "Zwraca przestrzenie (id, klucz i nazwa). Do założenia strony potrzebne jest id przestrzeni.",
         "GET",
-        "/rest/api/space",
-        [param("limit", "query", "Ile najwyżej (domyślnie 25)", kind="integer")],
+        "/api/v2/spaces",
+        [
+            param("keys", "query", "Tylko przestrzenie o tych kluczach (po przecinku)"),
+            param("limit", "query", "Ile najwyżej (domyślnie 25)", kind="integer"),
+            CURSOR,
+        ],
         read_only=True,
     ),
     "search_content": op(
         "Szukaj stron (CQL)",
-        "Szuka stron zapytaniem CQL, np. space = DOC AND text ~ 'wdrożenie' AND type = page.",
+        "Szuka stron zapytaniem CQL, np. space = DOC AND text ~ 'wdrożenie' AND type = page. "
+        "Zwraca id i tytuły, treść daje get_page. Świeżo zapisana strona pojawia się w szukaniu z opóźnieniem.",
         "GET",
         "/rest/api/content/search",
         [
             param("cql", "query", "Zapytanie CQL", required=True),
             param("limit", "query", "Ile najwyżej (domyślnie 25)", kind="integer"),
+            CURSOR,
         ],
         read_only=True,
     ),
     "get_page": op(
         "Pobierz stronę",
-        "Treść strony (body.storage) i numer wersji (version.number). Parametr expand=body.storage,version.",
+        "Tytuł, treść (body.storage.value) i numer wersji (version.number) strony.",
         "GET",
-        "/rest/api/content/{contentId}",
-        [CONTENT_ID, param("expand", "query", "Dołącz pola, np. body.storage,version")],
+        "/api/v2/pages/{contentId}",
+        [CONTENT_ID, fixed("body-format", "storage")],
         read_only=True,
     ),
     "create_page": op(
         "Utwórz stronę",
-        "Zakłada stronę w przestrzeni. Treść w formacie storage (HTML).",
+        "Zakłada stronę w przestrzeni. spaceId to liczbowe id z list_spaces. Treść w formacie storage (HTML).",
         "POST",
-        "/rest/api/content",
+        "/api/v2/pages",
         body=obj(
             {
-                "type": {"type": "string", "enum": ["page"]},
+                "spaceId": {**STRING, "description": "Id przestrzeni z list_spaces"},
+                "status": STATUS,
                 "title": {**STRING, "description": "Tytuł strony"},
-                "space": obj({"key": {**STRING, "description": "Klucz przestrzeni"}}, ["key"]),
+                "parentId": {
+                    **STRING,
+                    "description": "Id strony nadrzędnej (bez tego: pod główną)",
+                },
                 "body": STORAGE,
             },
-            ["type", "title", "space", "body"],
+            ["spaceId", "status", "title", "body"],
         ),
     ),
     "update_page": op(
         "Zmień stronę",
-        "Zmienia tytuł i treść strony. Podaj numer wersji o jeden większy niż obecny (z get_page).",
+        "Zastępuje tytuł i całą treść strony. Pole id to ten sam identyfikator co contentId. "
+        "Podaj numer wersji o jeden większy niż obecny (z get_page).",
         "PUT",
-        "/rest/api/content/{contentId}",
+        "/api/v2/pages/{contentId}",
         [CONTENT_ID],
         obj(
             {
-                "type": {"type": "string", "enum": ["page"]},
+                "id": {**STRING, "description": "Id strony"},
+                "status": STATUS,
                 "title": {**STRING, "description": "Tytuł strony"},
+                "body": STORAGE,
                 "version": obj(
                     {"number": {"type": "integer", "description": "Nowy numer wersji"}}, ["number"]
                 ),
-                "body": STORAGE,
             },
-            ["type", "title", "version", "body"],
+            ["id", "status", "title", "body", "version"],
         ),
     ),
     "add_comment": op(
         "Dodaj komentarz do strony",
-        "Dopisuje komentarz do strony.",
+        "Dopisuje komentarz pod stroną.",
         "POST",
-        "/rest/api/content",
+        "/api/v2/footer-comments",
         body=obj(
-            {
-                "type": {"type": "string", "enum": ["comment"]},
-                "container": obj(
-                    {
-                        "id": {**STRING, "description": "Id strony"},
-                        "type": {"type": "string", "enum": ["page"]},
-                    },
-                    ["id", "type"],
-                ),
-                "body": STORAGE,
-            },
-            ["type", "container", "body"],
+            {"pageId": {**STRING, "description": "Id strony"}, "body": STORAGE},
+            ["pageId", "body"],
         ),
     ),
 }
@@ -247,9 +280,11 @@ SKILL_TEXT = """Masz narzędzia do Jiry i Confluence, które działają przez RE
 serwerów MCP). Nazwy narzędzi zaczynają się od nazwy usługi.
 
 Jira: szukaj zgłoszeń zapytaniem JQL, czytaj pełne dane zgłoszenia, zakładaj zgłoszenia, komentuj i zmieniaj status. \
-Zmiana statusu to dwa kroki: najpierw lista przejść, potem przejście o wybranym id.
-Confluence: szukaj stron zapytaniem CQL, czytaj stronę razem z numerem wersji, zakładaj strony i dopisuj komentarze. \
-Zmiana strony wymaga numeru wersji o jeden większego niż obecny, więc zawsze najpierw pobierz stronę.
+Zmiana statusu to dwa kroki: najpierw lista przejść, potem przejście o wybranym id. Przed założeniem zgłoszenia \
+sprawdź typy zgłoszeń projektu, bo ich nazwy zależą od języka i ustawień projektu.
+Confluence: szukaj stron zapytaniem CQL, czytaj stronę razem z numerem wersji, zakładaj i zmieniaj strony, dopisuj komentarze. \
+Nową stronę zakładasz z id przestrzeni (z listy przestrzeni), nie z kluczem. Zmiana strony zastępuje całą treść i wymaga \
+numeru wersji o jeden większego niż obecny, więc zawsze najpierw pobierz stronę i zachowaj to, czego nie zmieniasz.
 
 Zasady: nie zakładaj ani nie zmieniaj niczego, o co użytkownik nie poprosił. Przed utworzeniem zgłoszenia albo strony \
 powiedz, co dokładnie założysz, jeśli polecenie było niejednoznaczne. Podawaj klucze zgłoszeń i tytuły stron w odpowiedzi, \
@@ -344,14 +379,14 @@ def build() -> dict[str, Any]:
                 step(
                     "verify",
                     "Poświadczenie do Jiry",
-                    "Wpisz adres e-mail konta Atlassian i token API. Dla Jiry Server albo Data Center zmień rodzaj na Bearer i wklej token osobisty.",
+                    "Wpisz adres e-mail konta Atlassian i token API.",
                     menu="credentials",
                     item_name=JIRA_CRED,
                 ),
                 step(
                     "verify",
                     "Poświadczenie do Confluence",
-                    "Dla Atlassian Cloud to ten sam e-mail i token, ale zostaw osobne poświadczenie, żeby w razie potrzeby zawęzić uprawnienia.",
+                    "To ten sam e-mail i token, ale zostaw osobne poświadczenie, żeby w razie potrzeby zawęzić uprawnienia.",
                     menu="credentials",
                     item_name=CONF_CRED,
                 ),
@@ -365,7 +400,7 @@ def build() -> dict[str, Any]:
                 step(
                     "verify",
                     "Usługa Confluence REST",
-                    "Ustaw adres Confluence. W chmurze to adres Atlassian z końcówką /wiki, w wersji własnej adres z kontekstem, np. /confluence.",
+                    "Ustaw adres Confluence Cloud: adres Atlassian z końcówką /wiki.",
                     menu="services",
                     item_name=CONF,
                 ),

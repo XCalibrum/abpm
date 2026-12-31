@@ -27,18 +27,26 @@ FIND, CALL = "sys_find", "sys_call"
 TOOLS = (FIND, CALL)
 METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 
-#: tych adresów agent nie woła: logowanie, ten czat (sam zatwierdzałby swoje zmiany), rozmowy agentów, trasy
-#: z własnym tokenem (dla obcych) i transmisje bez końca
+#: tych adresów agent nie woła: logowanie, ten czat (sam zatwierdzałby swoje zmiany), rozmowy agentów (także
+#: asystenci edytorów i czaty na stronach, bo mają własne narzędzia i własne zasady), trasy z własnym tokenem (dla
+#: obcych) i transmisje bez końca
 _CLOSED = re.compile(
     r"^/api/(auth/(login|logout|password|forgot|password-link)|view-assistant|chat|conversations"
     r"|internal|mcp$|mcp/relay|oauth|ext/oauth|ext/v1|bridge|public-|hooks|soap|form-api|kiosk|live)(/|-|$)"
     r"|^/api/public-|/stream$"
+    r"|^/api/(page-helper|processes/[^/]+/assistant|agents/[^/]+/conversations"
+    r"|pages/[^/]+/components/[^/]+/chat)(/|$)"
 )
 #: zmiany, które dają prawa, uruchamiają kod, decydują za człowieka albo dotyczą całej instalacji
 _SENSITIVE = re.compile(
     r"^/api/(local-commands|users|roles|groups|permissions|credentials|settings|auth|update|autostart|mcp|addons|x"
-    r"|ext|sharing|transfer|skills|trigger-services|tasks|attention|immunity|autonomy|effects)(/|$)"
+    r"|ext|sharing|transfer|skills|trigger-services|tasks|attention|immunity|autonomy|effects"
+    r"|services|limits|runs|guests|guest-catalog|compiler|agents/packages)(/|$)"
+    # publikuje człowiek, a udostępnienia i usuwanie przez POST to nie są zwykłe zmiany
+    r"|/(publish|shares|delete|discard|discard-draft)$|^/api/objects/[^/]+/api$"
 )
+#: zapis agenta, w którym może dojść skill, czyli nowe zdolności
+AGENT_SPEC = re.compile(r"^/api/agents(?:/(?P<id>[^/]+))?$")
 #: odczyty z konfiguracji firmy; reszta (rekordy, przebiegi, pliki, poczta) to treść, która mogła przyjść z zewnątrz
 _OWN = re.compile(
     r"^/api/(agents|skills|local-commands|settings|users|roles|role-options|user-options|groups|permissions|me"
@@ -76,7 +84,14 @@ def closed(path: str) -> bool:
 
 
 def needs_confirm(method: str, path: str) -> bool:
-    return method == "DELETE" or bool(_SENSITIVE.match(path.lower()))
+    return method == "DELETE" or bool(_SENSITIVE.search(path.lower()))
+
+
+def adds_skills(body: Any, current: list[str]) -> bool:
+    skills = body.get("skills") if isinstance(body, dict) else None
+    return bool(skills) and (
+        not isinstance(skills, list) or any(x not in current for x in skills)
+    )
 
 
 def foreign_read(path: str) -> bool:

@@ -399,7 +399,11 @@ def builtins(
                 await _quota(s, msg, 1, "call")
                 run = await s.get(runtime.AgentRun, grant.run_id, populate_existing=True)
                 mark = runtime.provenance.of_run(run) if run else None
-                if system.needs_confirm(method, path) or (mark is not None and mark.foreign):
+                if (
+                    system.needs_confirm(method, path)
+                    or (mark is not None and mark.foreign)
+                    or await grants_skills(s, actor, path, body)
+                ):
                     return await ask_call(s, msg, grant, method, path, query, body)
                 user_id, msg_id = actor.user_id, msg.id
             await s.commit()
@@ -423,6 +427,15 @@ def builtins(
                     "Powiedz człowiekowi dokładnie, którego uprawnienia brakuje (message)."
                 )
         return answer
+
+    async def grants_skills(s: AsyncSession, actor: Principal, path: str, body: Any) -> bool:
+        hit = system.AGENT_SPEC.match(path)
+        if hit is None:
+            return False
+        current: list[str] = []
+        if agent_id := hit["id"]:
+            current = list((await agents.get_for(s, actor, agent_id)).spec.get("skills") or [])
+        return system.adds_skills(body, current)
 
     async def ask_call(
         s: AsyncSession,

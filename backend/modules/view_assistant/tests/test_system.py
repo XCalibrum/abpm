@@ -125,3 +125,60 @@ async def test_call_runs_with_that_persons_rights(world: World) -> None:
     answer = await system.perform(app, uid, "POST", "/api/local-commands", {}, COMMAND)
     assert answer["status"] == 403
     assert "command.manage" in system.error_message(answer)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/processes/p/publish",
+        "/api/objects/o/publish",
+        "/api/pages/p/publish",
+        "/api/pages/p/shares",
+        "/api/pages/p/discard-draft",
+        "/api/objects/o/api",
+        "/api/process-runs/delete",
+        "/api/process-runs/r/discard",
+        "/api/runs",
+        "/api/limits",
+        "/api/services/s/operations/o/call",
+        "/api/guests/x/y/invite",
+        "/api/guest-catalog/people",
+        "/api/compiler/programs/p",
+        "/api/agents/packages/s/install",
+    ],
+)
+def test_grants_publishing_and_deleting_wait_for_the_button(path: str) -> None:
+    assert system.needs_confirm("POST", path)
+
+
+def test_ordinary_edits_stay_direct() -> None:
+    for path in ("/api/processes", "/api/agents/a", "/api/objects/o/records", "/api/process-runs"):
+        assert not system.needs_confirm("POST", path), path
+
+
+def test_other_agent_chats_are_closed() -> None:
+    for path in (
+        "/api/processes/p/assistant",
+        "/api/page-helper/p",
+        "/api/agents/a/conversations",
+        "/api/pages/p/components/c/chat/x/messages",
+    ):
+        assert system.closed(path), path
+
+
+async def test_adding_a_skill_to_an_agent_waits_for_the_button(world: World) -> None:
+    skill = (await world.client.post("/api/skills", json={"name": "Nowy"})).json()["id"]
+    target = (await world.client.post("/api/agents", json={"name": "Cel"})).json()["id"]
+    await _with_system(world)
+    run = await world.say()
+    spec = (await world.client.get(f"/api/agents/{target}")).json()["spec"]
+    asked = await world.call(
+        run,
+        "sys_call",
+        method="PUT",
+        path=f"/api/agents/{target}",
+        body={**spec, "skills": [skill]},
+    )
+    assert "NIE wykonane" in asked["status"]
+    after = (await world.client.get(f"/api/agents/{target}")).json()
+    assert after["spec"]["skills"] == []

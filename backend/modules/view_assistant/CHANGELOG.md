@@ -1,5 +1,8 @@
 # CHANGELOG — A51 view_assistant
 
+## 0.8.0 (2026-12-31)
+- Przegląd bezpieczeństwa (etap 6): `sys_call` czeka na „Wykonaj” także przy publikacji, udostępnieniu strony, wystawieniu obiektu przez API, usuwaniu żądaniem POST, uruchomieniu agenta, limitach, usługach, gościach, skryptach kompilatora, instalacji paczki agentów i dodaniu agentowi skilla. Czaty asystentów edytorów i czaty na stronach są dla agenta zamknięte.
+
 ## 0.7.0 (2026-12-31)
 - Czat na ekranie, etap 5: `view_delete` i `view_save` na pozycjach list z folderami (agenci, procesy, skille, wiedza, formularze, przewodniki, obiekty, strony, poświadczenia, MCP, usługi, wyzwalacze): usunięcie, przeniesienie do folderu i kopia (agenci i procesy), żądaniem ekranu z prawami człowieka. Element w użyciu zostaje, a agent mówi, co go używa. Po obcej treści wszystkie trzy czekają na przycisk.
 - `sys_call`: odpowiedź bez treści (204) nie kończy się już błędem po wykonanym usunięciu.

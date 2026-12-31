@@ -33,8 +33,9 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
   procesie). Uprawnienia sprawdzają te same trasy co dla ekranów, więc nowy endpoint jest od razu dostępny.
 - Tożsamość człowieka idzie w `scope[ACTING_SCOPE]`, którego nie da się ustawić z sieci.
 - Zamknięte (`_CLOSED`): logowanie, ten czat (agent nie zatwierdza sam siebie), rozmowy, trasy z tokenem.
-- „Wykonaj” (`_SENSITIVE`, DELETE, obca treść): nową trasę, która daje prawa, uruchamia kod albo decyduje za
-  człowieka, dopisz do `_SENSITIVE`.
+- „Wykonaj” (`_SENSITIVE`, DELETE, obca treść, dodanie skilla agentowi): nową trasę, która daje prawa, uruchamia kod,
+  publikuje, usuwa żądaniem POST albo decyduje za człowieka, dopisz do `_SENSITIVE`. Nowy czat z własnymi narzędziami
+  dopisz do `_CLOSED`.
 - Haseł, kluczy i tokenów agent nie wysyła, a w odpowiedziach są maskowane.
 
 ## Pliki

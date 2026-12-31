@@ -53,7 +53,8 @@ async def _setup(client) -> tuple[str, str]:
 async def _failed_run(client, container, hook: str, payload: dict) -> str:
     r = await client.post(f"/api/trigger-services/{hook}/test-event", json={"payload": payload})
     assert r.status_code == 202, r.text
-    await asyncio.sleep(0.4)
+    # zdarzenie przetwarza się w tle: stała pauza nie wystarcza na wolnej bazie
+    await container.triggers.wait()
     run_id = (await client.get("/api/process-runs")).json()["items"][0]["id"]
     await container.engine.wait(run_id)
     await container.repair.wait()

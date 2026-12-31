@@ -43,7 +43,9 @@ class TriggerSubjects:
         if path and found.get("external"):
             path = f"{await self._public_base(s)}{path}"
         to = str(found.get("to") or f"/addons/{kind.removeprefix(ADDON)}")
-        return guests.Subject(kind, subject_id, str(found["name"]), path, to), str(found["owner_id"])
+        return guests.Subject(kind, subject_id, str(found["name"]), path, to), str(
+            found["owner_id"]
+        )
 
     async def _public_base(self, s: AsyncSession) -> str:
         if not await settings.get_value(s, settings.BRIDGE_ENABLED):

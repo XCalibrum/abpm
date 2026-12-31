@@ -72,12 +72,18 @@ def data_dir(settings, tmp_path: Path):
 async def test_guests_of_an_addon_item(data_dir, client):
     assert (await client.post("/api/addons/upload", content=package())).status_code == 200
     # bez własnego adresu w „Używane przez” jest link do widoku dodatku
-    listed = await client.post("/api/guest-catalog/people", json={"email": "ewa@example.test", "name": "Ewa"})
+    listed = await client.post(
+        "/api/guest-catalog/people", json={"email": "ewa@example.test", "name": "Ewa"}
+    )
     person = listed.json()["id"]
-    await client.put(f"/api/guests/x.demo/{ITEM}/access", json={"people": [person], "groups": [], "prefill": {}})
+    await client.put(
+        f"/api/guests/x.demo/{ITEM}/access", json={"people": [person], "groups": [], "prefill": {}}
+    )
     used = (await client.get(f"/api/guest-catalog/people/{person}")).json()["used_by"]
     assert [u["to"] for u in used] == ["/addons/demo"]
-    await client.put(f"/api/guests/x.demo/{ITEM}/access", json={"people": [], "groups": [], "prefill": {}})
+    await client.put(
+        f"/api/guests/x.demo/{ITEM}/access", json={"people": [], "groups": [], "prefill": {}}
+    )
     base, page = f"/api/guests/x.demo/{ITEM}", f"/api/public-x/demo/{TOKEN}"
     guest = await client.post(
         "/api/guest-catalog/people", json={"email": "anna@firma.test", "name": "Anna"}

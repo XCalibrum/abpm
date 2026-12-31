@@ -226,7 +226,8 @@ export function UserPage() {
       </Card>
       <Card title={t("user.permissions")} collapseKey="user.permissions">
         {isAdmin && <p className="text-xs text-muted">{t("user.admin_all")}</p>}
-        <PermissionToggles groups={groups} value={user.permissions} locked={isAdmin} onChange={(permissions) => void patch({ permissions })} />
+        {!isAdmin && <Switch label={t("user.sync_role")} checked={!user.custom_permissions} onChange={(sync_role) => void patch({ sync_role })} />}
+        <PermissionToggles groups={groups} value={user.permissions} locked={isAdmin} disabled={!user.custom_permissions} onChange={(permissions) => void patch({ permissions })} />
       </Card>
       <Card title={t("user.access")} collapseKey="user.access">
         <AccessSummary userId={user.id} isAdmin={isAdmin} />

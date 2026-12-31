@@ -517,6 +517,22 @@ async def set_permissions(
     return frozenset(permissions)
 
 
+async def set_role_sync(session: AsyncSession, user_id: str, sync: bool) -> None:
+    """Synchronizacja z rolą: włączona kasuje zestaw z konta, wyłączona zapisuje na koncie to, co dają role."""
+    user = await session.get(User, user_id)
+    if user is None:
+        raise NotFound("użytkownik", user_id)
+    if sync == (not user.custom_permissions):
+        return
+    if sync:
+        await session.execute(delete(UserPermission).where(UserPermission.user_id == user_id))
+        user.custom_permissions = False
+        await session.flush()
+        return
+    held = await role_permissions(session, await roles_of(session, user_id))
+    await set_permissions(session, user_id, sorted(held & KNOWN_PERMISSIONS))
+
+
 async def set_roles(session: AsyncSession, user_id: str, roles: list[str]) -> frozenset[str]:
     """Zastępuje role użytkownika. Nie da się odebrać roli ostatniemu administratorowi."""
     known = await known_role_keys(session)

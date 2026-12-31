@@ -711,6 +711,8 @@ class UserUpdate(BaseModel):
     roles: list[str] | None = Field(default=None, max_length=20)
     #: zestaw uprawnień konta (zastępuje szablon ról)
     permissions: list[str] | None = None
+    #: true: uprawnienia zawsze jak w roli, false: kopia zestawu z roli do ręcznej edycji
+    sync_role: bool | None = None
 
 
 async def _user(s: AsyncSession, u: User) -> dict[str, Any]:
@@ -1109,7 +1111,14 @@ async def update_user(
         role_store.ensure_can_grant(p, set(body.permissions) & service.KNOWN_PERMISSIONS - held)
         await service.set_permissions(s, user_id, body.permissions)
         changed.append("permissions")
-    if {"roles", "permissions"} & set(changed) and user_id != p.user_id:
+    if body.sync_role is not None and body.sync_role == user.custom_permissions:
+        if body.sync_role:  # powrót do roli może dać więcej niż konto ma teraz
+            held = (await service.principal_for(s, user)).permissions
+            granted = await service.role_permissions(s, await service.roles_of(s, user_id))
+            role_store.ensure_can_grant(p, granted - held)
+        await service.set_role_sync(s, user_id, body.sync_role)
+        changed.append("sync_role")
+    if {"roles", "permissions", "sync_role"} & set(changed) and user_id != p.user_id:
         await sessions.end_sessions(s, user_id)
     await s.flush()
     _audit(s, p, "user.update", user, fields=changed)

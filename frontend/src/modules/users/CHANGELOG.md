@@ -1,5 +1,8 @@
 # CHANGELOG — F10 users
 
+## 0.8.0 (2026-12-31)
+- Konto: przełącznik „Synchronizuj z rolą” w uprawnieniach. Włączony blokuje ręczną edycję.
+
 ## 0.7.0 (2026-12-30)
 - Strona hasła w stylu „Pingwiny”.
 

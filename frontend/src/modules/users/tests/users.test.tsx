@@ -24,8 +24,8 @@ function api(extra: Record<string, Handler> = {}) {
     "GET /permissions": () => ({ json: { groups: GROUPS } }),
     "GET /role-options": () => ({ json: { items: ROLE_OPTIONS, total: ROLE_OPTIONS.length } }),
     "PATCH /users/u2": (body) => {
-      const b = body as Partial<UserItem>;
-      current = { ...current, ...b, custom_permissions: b.permissions ? true : current.custom_permissions };
+      const { sync_role, ...b } = body as Partial<UserItem> & { sync_role?: boolean };
+      current = { ...current, ...b, custom_permissions: sync_role === undefined ? !!b.permissions || current.custom_permissions : !sync_role };
       return { json: current };
     },
     ...extra,
@@ -62,7 +62,12 @@ describe("Użytkownicy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/users/u2" });
     const create = await screen.findByRole("region", { name: "Konfiguracja" });
-    await user.click(within(create).getByRole("switch", { name: "Agenci: tworzenie" }));
+    const toggle = within(create).getByRole("switch", { name: "Agenci: tworzenie" });
+    expect(toggle).toBeDisabled();
+    await user.click(screen.getByRole("switch", { name: "Synchronizuj z rolą" }));
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ sync_role: false });
+    await user.click(toggle);
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({ permissions: ["agent.run", "process.run", "task.work", "agent.manage"] }));
     await user.click(screen.getByRole("button", { name: "Wybierz: Rola" }));
     await user.click(await within(await screen.findByRole("dialog", { name: "Rola" })).findByRole("radio", { name: "Konfigurator" }));

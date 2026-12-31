@@ -3,8 +3,8 @@ import { ToggleList } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import type { PermissionGroup } from "./usersApi";
 
-/** Przełączniki uprawnień w grupach jak w menu (konto i rola). `locked` = wszystko zaznaczone i zablokowane. */
-export function PermissionToggles({ groups, value, locked, onChange }: { groups: PermissionGroup[]; value: string[]; locked?: boolean; onChange: (next: string[]) => void }) {
+/** Przełączniki uprawnień w grupach jak w menu (konto i rola). `locked` = wszystko zaznaczone i zablokowane, `disabled` = stan widoczny bez edycji. */
+export function PermissionToggles({ groups, value, locked, disabled, onChange }: { groups: PermissionGroup[]; value: string[]; locked?: boolean; disabled?: boolean; onChange: (next: string[]) => void }) {
   const t = useT();
   return (
     <>
@@ -16,7 +16,7 @@ export function PermissionToggles({ groups, value, locked, onChange }: { groups:
             items={g.permissions.map((p) => {
               // zmiana obejmuje podgląd tego samego zasobu: pole podglądu jest wtedy zaznaczone i zablokowane
               const implied = p.endsWith(".view") && value.includes(`${p.slice(0, -5)}.manage`);
-              return { key: p, label: t(`perm.${p}`), checked: !!locked || implied || value.includes(p), disabled: !!locked || implied };
+              return { key: p, label: t(`perm.${p}`), checked: !!locked || implied || value.includes(p), disabled: !!locked || !!disabled || implied };
             })}
             onToggle={(p, on) => onChange(on ? [...value, p] : value.filter((x) => x !== p))}
           />

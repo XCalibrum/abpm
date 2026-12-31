@@ -108,6 +108,24 @@ async def test_permissions_follow_account_and_apply_immediately(auth):
     assert bad.status_code == 422
 
 
+async def test_sync_role_locks_to_role_and_copies_it_when_off(auth):
+    admin = await _bearer(auth, "szef", ADMIN_PW)
+    worker = await _bearer(auth, "wykonawca", WORKER_PW)
+    uid = (await auth.get("/api/me", headers=worker)).json()["id"]
+    url = f"/api/users/{uid}"
+    role = (await auth.get(url, headers=admin)).json()["permissions"]
+    off = (await auth.patch(url, headers=admin, json={"sync_role": False})).json()
+    assert off["custom_permissions"] is True and off["permissions"] == role
+    await auth.patch(url, headers=admin, json={"permissions": ["task.work"]})
+    on = (await auth.patch(url, headers=admin, json={"sync_role": True})).json()
+    assert on["custom_permissions"] is False and on["permissions"] == role
+    # nieaktywne konto nie ma uprawnień, a kopia z roli i tak nie może być pusta
+    await auth.patch(url, headers=admin, json={"is_active": False})
+    await auth.patch(url, headers=admin, json={"sync_role": False})
+    back = (await auth.patch(url, headers=admin, json={"is_active": True})).json()
+    assert back["permissions"] == role
+
+
 async def test_last_admin_and_self_protection(auth):
     admin = await _bearer(auth, "szef", ADMIN_PW)
     me = (await auth.get("/api/me", headers=admin)).json()

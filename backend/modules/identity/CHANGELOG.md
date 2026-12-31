@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.21.0 (2026-12-31)
+- `PATCH /api/users/{id}` przyjmuje `sync_role`: true przywraca uprawnienia z roli, false zapisuje je na koncie do ręcznej edycji.
+
 ## 0.20.0 (2026-12-31)
 - Uprawnienia `talker.view` i `talker.manage` (dodatek Talker). Domyślnie zarządzanie ma autor procesów.
 

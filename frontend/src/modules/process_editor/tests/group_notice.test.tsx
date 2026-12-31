@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { insertStep, type ProcessDetail, type ProcessSpec } from "../processApi";
 import { installFlowPolyfills } from "./flow-polyfills";
 
@@ -39,7 +39,7 @@ describe("Zadanie do odhaczenia dla grupy z parametru", () => {
     const section = screen.getByRole("region", { name: "Kto widzi zadanie" });
     await user.click(within(section).getByRole("switch", { name: "Odbiorcy" }));
     await user.click(within(section).getByRole("switch", { name: "Osobne zadanie dla każdej osoby" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toBeDefined());
     const step = saved?.steps.find((s) => s.id === id);
     expect(step?.ack).toBe(true);

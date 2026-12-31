@@ -1107,7 +1107,6 @@ export const EN: Record<string, string> = {
   "trigger.sample.files": "Sample files",
   "trigger.sample.size": "{kb} KB",
   "trigger.sample.remove_file": "Remove file {name}",
-  "trigger.sample.save": "Save sample",
   "trigger.sample.from_last": "Remember the last request",
   "trigger.sample.clear": "Remove sample",
   "trigger.sample.fields": "Fields the process will get",

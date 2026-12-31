@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { insertStep, moveStep, type ProcessDetail, type ProcessSpec } from "../processApi";
 import { installFlowPolyfills } from "./flow-polyfills";
 
@@ -56,20 +56,21 @@ describe("Zadanie manualne w edytorze procesu", () => {
     await user.clear(label);
     await user.type(label, "Imię klienta");
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toBeDefined());
     const form = saved?.steps.find((s) => s.id === id)?.form;
     expect(form?.sections[0]?.fields[0]).toMatchObject({ label: "Imię klienta", type: "text", required: true });
   });
 
-  it("formularz z błędem (wybór bez opcji) blokuje zapis", async () => {
+  it("formularz z błędem (wybór bez opcji) nie zapisuje się, dopóki błąd zostaje", async () => {
     const user = userEvent.setup();
     const manual = insertStep(SPEC, { after: "s1", pool: "p1" }, "manual", "Dane klienta")?.spec as ProcessSpec;
     const id = manual.steps.find((s) => s.kind === "manual")?.id as string;
-    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /processes/w1": () => ({ json: detail(manual) }) });
+    const calls = mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /processes/w1": () => ({ json: detail(manual) }) });
     renderApp(<App />, { route: `/processes/w1/steps/${id}/form` });
     await user.click(await screen.findByRole("button", { name: "Dodaj pole: Wybór jednej opcji" }));
-    expect(screen.getByRole("button", { name: "Zapisz" })).toBeDisabled();
+    expect(await screen.findByText("Nie zapisano")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
     // obok błędu pola może pojawić się powiadomienie o zapisie (też role=alert), więc szukamy po treści
     expect(screen.getByText("Dodaj co najmniej jedną opcję.")).toHaveAttribute("role", "alert");
   });
@@ -115,7 +116,7 @@ describe("Zadanie manualne w edytorze procesu", () => {
     expect(screen.queryByRole("switch", { name: /odrzuc/i })).toBeNull();
     await user.click(screen.getByRole("switch", { name: "Tylko do odczytu" }));
     await user.click(screen.getByRole("switch", { name: /odrzuc/i }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved?.steps.find((s) => s.id === id)).toMatchObject({ title: "Kursy dla człowieka", allow_reject: false });
   });
@@ -143,7 +144,7 @@ describe("Element „Obiekt” w formularzu zadania manualnego", () => {
     expect(await screen.findByText("Które rekordy dla tej instancji")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/^Etykieta/)).toHaveValue("Klient"));
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved?.steps.find((s) => s.id === id)?.form?.sections[0]?.fields[0]).toMatchObject({ type: "object", object_id: "o1", label: "Klient", save: true });
   });
@@ -183,7 +184,7 @@ describe("Krok „Publikuj wynik”", () => {
     await user.clear(label);
     await user.type(label, "Status oceny");
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toBeDefined());
     const step = saved?.steps.find((s) => s.id === id);
     expect(step).toMatchObject({ result_update: true, result_missing: "error", result_status: "" });

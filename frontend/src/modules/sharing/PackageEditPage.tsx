@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Link2, Save, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, Page, Switch, Tabs, TextArea, TextField, type TabItem } from "@/modules/design_system";
+import { Link2, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, Page, Switch, Tabs, TextArea, TextField, useAutoSave, type TabItem } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -14,19 +14,20 @@ const keyOf = (i: { kind: string; id: string }) => `${i.kind}:${i.id}`;
 /** Zmiana zapisanej paczki: nazwa, opis, usuwanie elementów i dokładanie nowych (z zależnościami). */
 export function PackageEditPage() {
   const t = useT();
-  const nav = useNavigate();
   const { packageId = "" } = useParams();
   const { can } = useCurrentUser();
   const kinds = useMemo(() => KINDS.filter((k) => can(KIND_META[k].permission)), [can]);
   const [pkg, setPkg] = useState<PackageSummary | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [removed, setRemoved] = useState<Set<number>>(new Set());
+  const [removing, setRemoving] = useState<number | null>(null);
   const [kind, setKind] = useState<SharingKind>(kinds[0] ?? "agent");
   const [picked, setPicked] = useState<Map<string, PickItem>>(new Map());
   const [withDeps, setWithDeps] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // zapisy po kolei: usuwanie jest po pozycji, więc dwa naraz nie mogą się mijać
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const back = `${BASE}/${packageId}`;
 
   useEffect(() => {
@@ -47,28 +48,39 @@ export function PackageEditPage() {
       else next.set(keyOf(item), item);
       return next;
     });
-  const flip = (n: number) =>
-    setRemoved((prev) => {
-      const next = new Set(prev);
-      if (next.has(n)) next.delete(n);
-      else next.add(n);
-      return next;
+  const put = (change: { remove?: number[]; items?: { kind: string; id: string }[] }) => {
+    const sent = queue.current.then(async () => {
+      setError(null);
+      try {
+        setPkg(await api<PackageSummary>(`/transfer/packages/${packageId}`, { method: "PUT", body: { name: name.trim() || pkg?.name, description, remove: [], items: [], with_dependencies: withDeps, ...change } }));
+        return true;
+      } catch (e) {
+        setError(humanMessage(e));
+        return false;
+      }
     });
+    queue.current = sent;
+    return sent;
+  };
+  const auto = useAutoSave(pkg ? [name.trim(), description] : null, () => {
+    if (name.trim()) return put({});
+    setError(t("sharing.error.name"));
+    return false;
+  });
 
-  const save = async () => {
-    setError(null);
-    if (!name.trim()) return setError(t("sharing.error.name"));
+  const act = async (change: Parameters<typeof put>[0]) => {
     setBusy(true);
-    try {
-      await api(`/transfer/packages/${packageId}`, {
-        method: "PUT",
-        body: { name: name.trim(), description, remove: [...removed], items: [...picked.values()].map(({ kind: k, id }) => ({ kind: k, id })), with_dependencies: withDeps },
-      });
-      nav(back);
-    } catch (e) {
-      setError(humanMessage(e));
-      setBusy(false);
-    }
+    const ok = await put(change);
+    setBusy(false);
+    return ok;
+  };
+  const add = async () => {
+    if (await act({ items: [...picked.values()].map(({ kind: k, id }) => ({ kind: k, id })) })) setPicked(new Map());
+  };
+  const remove = async () => {
+    const n = removing!;
+    setRemoving(null);
+    await act({ remove: [n] });
   };
 
   const counts = (k: SharingKind) => [...picked.values()].filter((i) => i.kind === k).length;
@@ -81,17 +93,7 @@ export function PackageEditPage() {
         { label: t("nav.sharing"), to: BASE },
         { label: pkg?.name ?? "…", to: back },
       ]}
-      actions={
-        <>
-          <Button variant="ghost" onClick={() => nav(back)}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant="primary" onClick={() => void save()} disabled={!pkg || busy}>
-            <Save size={14} aria-hidden />
-            {t("common.save")}
-          </Button>
-        </>
-      }
+      actions={<AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />}
     >
       {error && <Alert>{error}</Alert>}
       {pkg && (
@@ -102,25 +104,24 @@ export function PackageEditPage() {
               <TextArea label={t("sharing.field.description")} value={description} onChange={setDescription} rows={3} />
             </div>
           </Card>
-          <Card title={`${t("sharing.builder.contents")} (${pkg.items.length - removed.size})`} collapseKey="sharing.contents">
+          <Card title={`${t("sharing.builder.contents")} (${pkg.items.length})`} collapseKey="sharing.contents">
             <ul className="divide-y divide-border">
               {pkg.items.map((it, n) => {
                 const Icon = KIND_META[it.kind].icon;
-                const gone = removed.has(n);
                 return (
                   <li key={n} className="flex items-center gap-3 py-2 text-sm">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent" title={t(`sharing.kind.${it.kind}`)}>
                       <Icon size={15} aria-hidden />
                     </span>
-                    <span className={gone ? "min-w-0 flex-1 truncate text-muted line-through" : "min-w-0 flex-1 truncate"}>{it.name}</span>
+                    <span className="min-w-0 flex-1 truncate">{it.name}</span>
                     {it.dependency && (
                       <span className="flex shrink-0 items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs text-muted">
                         <Link2 size={11} aria-hidden />
                         {t("sharing.dependency")}
                       </span>
                     )}
-                    <button type="button" className="rounded p-1 text-muted hover:bg-raised hover:text-text" aria-label={`${gone ? t("sharing.restore") : t("sharing.remove")}: ${it.name}`} onClick={() => flip(n)}>
-                      {gone ? t("sharing.restore") : <X size={14} aria-hidden />}
+                    <button type="button" className="rounded p-1 text-muted hover:bg-raised hover:text-text disabled:opacity-40" aria-label={`${t("sharing.remove")}: ${it.name}`} disabled={busy || pkg.items.length === 1} onClick={() => setRemoving(n)}>
+                      <X size={14} aria-hidden />
                     </button>
                   </li>
                 );
@@ -132,9 +133,21 @@ export function PackageEditPage() {
               <div className="space-y-3">
                 <Tabs<SharingKind> label={t("sharing.builder.kinds")} value={kind} items={tabs} onChange={setKind} />
                 <KindPicker key={kind} kind={kind} picked={picked} onToggle={toggle} />
+                <Button variant="primary" busy={busy} disabled={picked.size === 0} onClick={() => void add()}>
+                  <Plus size={14} aria-hidden />
+                  {t("sharing.edit.add_picked", { count: picked.size })}
+                </Button>
               </div>
             </Card>
           )}
+          <ConfirmDialog
+            open={removing !== null}
+            onOpenChange={(open) => !open && setRemoving(null)}
+            title={t("sharing.remove_title")}
+            message={t("sharing.remove_confirm", { name: pkg.items[removing ?? 0]?.name ?? "" })}
+            confirmLabel={t("common.delete")}
+            onConfirm={remove}
+          />
         </>
       )}
     </Page>

@@ -2,7 +2,7 @@
 /** Listy powiązane w kreatorze obiektu: element palety „Dane”, bloczki pod sekcjami i okno ustawień. */
 import { ListTree, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, ConfirmDialog, Modal } from "@/modules/design_system";
+import { Alert, AutoSaveStatus, Button, ConfirmDialog, Modal, useAutoSave } from "@/modules/design_system";
 import type { RecordMode } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
 import { LocalizedText } from "@/shared/LocalizedText";
@@ -12,25 +12,37 @@ import { RelatedFields, useRelatedForm } from "./RelatedFields";
 
 const ICON_BTN = "grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-text";
 
-function RelatedDialog({ objectId, relatedId, onClose }: { objectId: string; relatedId: string; onClose: (saved: boolean) => void }) {
+function RelatedDialog({ objectId, relatedId, onSaved, onClose }: { objectId: string; relatedId: string; onSaved: () => void; onClose: () => void }) {
   const t = useT();
   const form = useRelatedForm(objectId, relatedId);
+  const save = async () => {
+    const ok = await form.save();
+    if (ok) onSaved();
+    return ok;
+  };
+  const auto = useAutoSave(form.editing && form.loaded ? [form.name, form.source, form.columns, [...form.links], form.runAction] : null, save);
   const title = t(form.editing ? "obj.related.edit" : "obj.related.new");
   return (
-    <Modal open onOpenChange={(open) => !open && onClose(false)} title={title} icon={ListTree}>
+    <Modal open onOpenChange={(open) => !open && onClose()} title={title} icon={ListTree}>
       <div className="space-y-4">
         {form.errors.map((m) => (
           <Alert key={m}>{m}</Alert>
         ))}
         <RelatedFields form={form} />
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => onClose(false)}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant="primary" busy={form.busy} onClick={() => void form.save().then((ok) => ok && onClose(true))}>
-            {t("common.save")}
-          </Button>
-        </div>
+        {form.editing ? (
+          <div className="flex justify-end gap-2">
+            <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />
+          </div>
+        ) : (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => onClose()}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="primary" busy={form.busy} onClick={() => void save().then((ok) => ok && onClose())}>
+              {t("agent.create")}
+            </Button>
+          </div>
+        )}
       </div>
     </Modal>
   );
@@ -96,10 +108,8 @@ export function useRelatedBlocks(objectId: string | null) {
         <RelatedDialog
           objectId={objectId}
           relatedId={editing}
-          onClose={(saved) => {
-            setEditing(null);
-            if (saved) load();
-          }}
+          onSaved={load}
+          onClose={() => setEditing(null)}
         />
       )}
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} title={t("obj.related.delete_title")} message={t("obj.related.delete_confirm", { name: deleting?.name ?? "" })} confirmLabel={t("common.delete")} onConfirm={remove} />

@@ -96,7 +96,7 @@ describe("Konto z e-mailem", () => {
     renderApp(<App />, { route: "/config/users/new" });
     await user.type(await screen.findByLabelText(/Adres e-mail/), "anna@firma.test");
     expect(await screen.findByRole("switch", { name: /Wyślij e-mail/ })).toHaveAttribute("aria-checked", "true");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("button", { name: "Utwórz" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "", display_name: "", roles: ["executor"], email: "anna@firma.test", send_link: true }));
     expect(await screen.findByText(/wysłany na anna@firma\.test/)).toBeInTheDocument();
   });

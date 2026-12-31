@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Copy, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Page, Segmented, Switch } from "@/modules/design_system";
+import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, InputField, LinkButton, Page, Segmented, Switch, useAutoSave } from "@/modules/design_system";
 import { cleanForm, emptyForm, FormBuilder, FormFill, formOf, problems, withPrefill, type Form, type FormField, type Values } from "@/modules/forms";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
@@ -10,6 +10,12 @@ import { useT } from "@/shared/i18n";
 import { fillable, keptValues, PALETTE, rekey, STORABLE, templateValues, type Template } from "./model";
 
 type Tab = "data" | "fields";
+
+/** To, co idzie do zapisu szablonu. */
+function bodyOf(name: string, description: string, visibility: "private" | "public", form: Form, values: Values, savedKeys: ReadonlySet<string>) {
+  const clean = cleanForm(form, savedKeys);
+  return { name, description, visibility, form: clean, values: rekey(form, clean, templateValues(form, values)) };
+}
 
 function Editor({ template }: { template: Template | null }) {
   const t = useT();
@@ -30,15 +36,20 @@ function Editor({ template }: { template: Template | null }) {
   const [deleting, setDeleting] = useState(false);
   const touched = useTouched();
   const readOnly = template ? !template.can_edit : false;
+  const accept = useRef<(next: unknown) => void>(() => undefined);
   const show = useCallback(
     (fresh: Template) => {
       const next = formOf(fresh.form);
+      const filled = withPrefill(next, fresh.values);
+      const keys = new Set(fresh.form.sections.flatMap((s) => s.fields).map((f) => f.key));
+      // cudza wersja to nowy stan wyjściowy, nie odsyłamy jej
+      accept.current(bodyOf(fresh.name.trim(), fresh.description, fresh.visibility === "public" ? "public" : "private", next, filled, keys));
       setName(fresh.name);
       setDescription(fresh.description);
       setShared(fresh.visibility === "public");
       setForm(next);
-      setValues(withPrefill(next, fresh.values));
-      setSavedKeys(new Set(fresh.form.sections.flatMap((s) => s.fields).map((f) => f.key)));
+      setValues(filled);
+      setSavedKeys(keys);
       setError(null);
       touched.reset();
     },
@@ -58,10 +69,27 @@ function Editor({ template }: { template: Template | null }) {
   }, [template, seen]);
   const invalid = !name.trim() || problems(form).length > 0 || fillable(form).length === 0;
 
-  const body = (templateName: string, visibility: "private" | "public") => {
-    const clean = cleanForm(form, savedKeys);
-    return { name: templateName, description, visibility, form: clean, values: rekey(form, clean, templateValues(form, values)) };
+  const body = (templateName: string, visibility: "private" | "public") => bodyOf(templateName, description, visibility, form, values, savedKeys);
+  const data = body(name.trim(), shared ? "public" : "private");
+  const latest = useRef("");
+  latest.current = JSON.stringify(data);
+  const update = async () => {
+    if (!template || invalid) return false;
+    const sent = latest.current;
+    setError(null);
+    try {
+      // `null` = konflikt zapisu, wybór pokazuje `SyncNotice`
+      const saved = await sync.write((query) => api(`/form-templates/${template.id}${query}`, { method: "PUT", body: data }));
+      if (saved === null) return false;
+      if (latest.current === sent) touched.reset();
+      return true;
+    } catch (e) {
+      setError(humanMessage(e));
+      return false;
+    }
   };
+  const auto = useAutoSave(template && !readOnly ? data : null, update);
+  accept.current = auto.accept;
 
   /** Zmiana pól: wartość usuniętego pola nie może przejść na nowe pole o tym samym kluczu. */
   const changeForm = (next: Form) => {
@@ -81,8 +109,7 @@ function Editor({ template }: { template: Template | null }) {
     setBusy(true);
     setError(null);
     try {
-      // `null` = konflikt zapisu, zostajemy na ekranie z wyborem
-      if ((await action()) === null) return setBusy(false);
+      await action();
       navigate(to, { replace: true });
     } catch (e) {
       setError(humanMessage(e));
@@ -90,16 +117,14 @@ function Editor({ template }: { template: Template | null }) {
     }
   };
 
-  const save = () =>
+  const create = () =>
     run(async () => {
-      const data = body(name.trim(), shared ? "public" : "private");
-      if (template) return sync.write((query) => api(`/form-templates/${template.id}${query}`, { method: "PUT", body: data }));
       const made = await api<Template>("/form-templates", { method: "POST", body: data });
       if (folder) await api(`/form-templates/${made.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
     }, back);
 
   const overwrite = async () => {
-    if (await sync.rebase()) await save();
+    if (await sync.rebase()) await auto.flush();
   };
 
   /** Cudzy publiczny szablon: własna prywatna kopia z tym, co widać na ekranie. */
@@ -110,7 +135,7 @@ function Editor({ template }: { template: Template | null }) {
     <Page
       className="max-w-none"
       comments={template ? { kind: "form_template", id: template.id } : undefined}
-      title={template ? template.name : t("forms_lib.new")}
+      title={template ? name.trim() || template.name : t("forms_lib.new")}
       crumbs={[{ label: t("nav.forms"), to: back }]}
       actions={
         <>
@@ -126,13 +151,17 @@ function Editor({ template }: { template: Template | null }) {
               <Trash2 size={14} aria-hidden />
             </Button>
           )}
-          <LinkButton to={back} replace variant="ghost">
-            {t("common.cancel")}
-          </LinkButton>
-          {!readOnly && (
-            <Button variant="primary" busy={busy} disabled={invalid} onClick={() => void save()}>
-              {t("common.save")}
-            </Button>
+          {template ? (
+            <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />
+          ) : (
+            <>
+              <LinkButton to={back} replace variant="ghost">
+                {t("common.cancel")}
+              </LinkButton>
+              <Button variant="primary" busy={busy} disabled={invalid} onClick={() => void create()}>
+                {t("agent.create")}
+              </Button>
+            </>
           )}
         </>
       }

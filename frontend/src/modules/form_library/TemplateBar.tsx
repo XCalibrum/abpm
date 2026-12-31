@@ -127,7 +127,7 @@ export function TemplateBar({ form, values, onApply, children }: { form: Form; v
             </Button>
             <Button variant="primary" busy={busy} disabled={!name.trim()} onClick={() => void save()}>
               <Check size={14} aria-hidden />
-              {t("common.save")}
+              {t("agent.create")}
             </Button>
           </div>
         </div>

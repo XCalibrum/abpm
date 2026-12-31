@@ -84,7 +84,7 @@ describe("Użytkownicy", () => {
     await user.type(await screen.findByLabelText(/Login/), "nowy");
     await user.click(await screen.findByRole("button", { name: "Wybierz: Rola" }));
     await user.click(await within(await screen.findByRole("dialog", { name: "Rola" })).findByRole("radio", { name: "Autor agentów" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("button", { name: "Utwórz" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ username: "nowy", display_name: "", roles: ["agent_author"] }));
     expect(await screen.findByTestId("temp-password")).toHaveTextContent("Tmp-Nowe-5678");
   });
@@ -152,7 +152,7 @@ describe("Nawigacja Wstecz", () => {
     await user.click(await screen.findByRole("link", { name: "Nowy użytkownik" }));
     expect(screen.getByTestId("path")).toHaveTextContent("/config/users/new");
     await user.type(await screen.findByLabelText(/Login/), "nowy");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("button", { name: "Utwórz" }));
     await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/config/users/u2"));
     await user.click(screen.getByRole("button", { name: "wstecz-przegladarki" }));
     await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent(/^\/config\/users$/));
@@ -203,7 +203,7 @@ describe("Role", () => {
     await user.click(screen.getByRole("link", { name: "Dodaj rolę" }));
     await user.type(await screen.findByLabelText(/Nazwa roli/), "Kadry");
     await user.click(within(await screen.findByRole("region", { name: "Konfiguracja" })).getByRole("switch", { name: "Agenci: tworzenie" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("button", { name: "Utwórz" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Kadry", description: "", permissions: ["agent.manage"] }));
   });
 

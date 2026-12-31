@@ -21,7 +21,7 @@ describe("Pamięć agenta", () => {
     expect(await screen.findByText("Sprawdź fakturę")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Dodaj notatkę" }));
     await user.type(screen.getByLabelText("Notatka dla agenta"), "Zawsze pytaj o NIP");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("button", { name: "Utwórz" }));
     expect(await screen.findAllByText("Zawsze pytaj o NIP")).not.toHaveLength(0);
     await user.click(screen.getByText("Sprawdź fakturę"));
     await user.click(within(screen.getByText("Sprawdź fakturę").closest("li") as HTMLElement).getByRole("button", { name: "Usuń wpis" }));

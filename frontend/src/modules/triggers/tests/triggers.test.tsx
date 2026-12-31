@@ -401,17 +401,18 @@ describe("Przykładowe żądanie zdarzenia", () => {
     await user.click(area);
     await user.paste("nie json");
     expect(within(card).getByText("To nie jest poprawny JSON.")).toBeInTheDocument();
-    expect(within(card).getByRole("button", { name: "Zapisz przykład" })).toBeDisabled();
+    await saveForm(user);
+    expect(saved).toBeNull();
+    await user.click(area);
     await user.clear(area);
     await user.paste('{"zamowienie": {"numer": "Z1"}}');
-    await user.click(within(card).getByRole("button", { name: "Zapisz przykład" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toEqual({ kind: "json", json: { zamowienie: { numer: "Z1" } } }));
     expect(within(card).getByRole("list", { name: "Pola, które dostanie proces" })).toHaveTextContent("zamowienie");
     // lista plików: nazwa, typ i rozmiar z wybranych plików
     await user.click(within(card).getByRole("radio", { name: "Lista plików" }));
     const input = within(card).getByLabelText("Dodaj pliki");
     await user.upload(input, [new File(["a"], "a.pdf", { type: "application/pdf" }), new File(["bb"], "b.png", { type: "image/png" })]);
-    await user.click(within(card).getByRole("button", { name: "Zapisz przykład" }));
     await waitFor(() => expect(saved).toEqual({ kind: "files", files: [{ name: "a.pdf", content_type: "application/pdf", size: 1 }, { name: "b.png", content_type: "image/png", size: 2 }] }));
     expect(within(card).getByRole("list", { name: "Pola, które dostanie proces" })).toHaveTextContent("plik: a.pdf");
     await user.click(within(card).getByRole("button", { name: "Zapamiętaj ostatnie żądanie" }));

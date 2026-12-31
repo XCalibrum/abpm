@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FileText, Sparkles, Trash2 } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, InfoTip, LinkButton, Page, RichTextField, Switch } from "@/modules/design_system";
+import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, InfoTip, Page, RichTextField, Switch, useAutoSave } from "@/modules/design_system";
 import { TemplatePicker, type Template } from "@/modules/form_library";
 import { allFields, cleanForm, FormBuilder, formOf, isInput, problems, setReadOnly, type Form } from "@/modules/forms";
 import { useAccess } from "@/modules/shell";
@@ -51,7 +51,8 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
   const [publishDraft, setPublishDraft] = useState(() => publishDraftOf(step));
   const [deleting, setDeleting] = useState(false);
   const manual = step.kind === "manual";
-  const [busy, setBusy] = useState(false);
+  // klucze pól sprzed wejścia na ekran: pola dodane teraz dostają klucz z etykiety aż do wyjścia
+  const [savedKeys] = useState(() => new Set(allFields(formOf(step.form)).map((f) => f.key)));
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
   const [library, setLibrary] = useState(false);
@@ -60,7 +61,7 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
   // odrzucenie można wyłączyć tylko w widoku tylko do odczytu
   const canReject = !form.read_only || allowReject;
 
-  /** AI proponuje widok wyniku z kroków procesu; człowiek poprawia go w kreatorze i zapisuje. */
+  /** AI proponuje widok wyniku z kroków procesu; człowiek poprawia go w kreatorze. */
   const suggest = async () => {
     setSuggesting(true);
     setSuggestError(null);
@@ -92,8 +93,8 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
   };
 
   const submit = async () => {
-    setBusy(true);
-    const savedKeys = new Set(allFields(formOf(step.form)).map((f) => f.key));
+    // braki pokazuje kreator, zapis pójdzie po ich uzupełnieniu
+    if (found.length > 0) return false;
     const base: Step = {
       ...step,
       title: title.trim() || t(`process.kind.${step.kind}`),
@@ -111,9 +112,9 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
       const spec = step.kind === "review" && !canReject ? { ...fresh, edges: fresh.edges.filter((e) => !(e.source === step.id && e.kind === "rework")) } : fresh;
       return updateStep(spec, next);
     });
-    setBusy(false);
-    if (saved) navigate(back, { replace: true });
+    return !!saved;
   };
+  const auto = useAutoSave([title, instructions, allowReject, assignees, ack, notify, publishDraft, form], submit);
 
   return (
     <Page
@@ -141,12 +142,7 @@ function Builder({ process, step, save, saveErrors, notice, touch }: { process: 
           <Button variant="ghost" aria-label={t("process.step.delete")} onClick={() => setDeleting(true)}>
             <Trash2 size={14} aria-hidden />
           </Button>
-          <LinkButton to={back} replace variant="ghost">
-            {t("common.cancel")}
-          </LinkButton>
-          <Button variant="primary" busy={busy} disabled={found.length > 0} onClick={() => void submit()}>
-            {t("common.save")}
-          </Button>
+          <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />
         </>
       }
     >

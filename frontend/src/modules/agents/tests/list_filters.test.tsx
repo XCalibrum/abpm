@@ -69,7 +69,7 @@ describe("lista agentów na serwerze", () => {
 
     await u.click(screen.getByRole("button", { name: "Zapisz jako widok" }));
     await u.type(screen.getByLabelText("Nazwa widoku"), "Samodzielni");
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
+    await u.click(screen.getByRole("button", { name: "Utwórz" }));
     await u.click(screen.getByRole("button", { name: "Widoki listy: Samodzielni" }));
     await u.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Wszystkie" }));
     await waitFor(() => expect(lastQuery(calls).get("sub_agents")).toBeNull());
@@ -105,7 +105,7 @@ describe("lista agentów na serwerze", () => {
 
     await u.click(screen.getByRole("button", { name: "Zapisz jako widok" }));
     await u.type(screen.getByLabelText("Nazwa widoku"), "Modele");
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
+    await u.click(screen.getByRole("button", { name: "Utwórz" }));
     const stored = JSON.parse(localStorage.getItem("abpm.views./agents") ?? "[]") as { state: { columns: string[] } }[];
     expect(stored[0]!.state.columns).toEqual(["model", "info", "created", "updated"]);
 

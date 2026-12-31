@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { App } from "@/App";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { GuideColumn } from "../GuideColumn";
 import { GuidePage } from "../GuidePage";
 import { PresentOctopus } from "@/modules/shell/PresentOctopus";
@@ -151,14 +152,14 @@ describe("edytor przewodnika", () => {
     });
     renderApp(<GuidePage />, { route: "/guides/new" });
     // bez nazwy nie da się zapisać
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await userEvent.click(screen.getByRole("button", { name: "Utwórz" }));
     expect(await screen.findByText("Nazwa przewodnika jest wymagana, a nie jest wpisana.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Zapisz mimo to" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Wróć do edycji" }));
     await userEvent.type(screen.getByLabelText(/^Nazwa/), "Start");
     await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Rozmawiaj" }));
     await userEvent.type(screen.getByLabelText(/^Tytuł kroku/), "Zapytaj");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await userEvent.click(screen.getByRole("button", { name: "Utwórz" }));
     expect(await screen.findByText("krok 1: agent")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz mimo to" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/guides?lenient=true")).toBe(true));
@@ -212,5 +213,32 @@ describe("edytor przewodnika", () => {
     await userEvent.click(screen.getByRole("switch", { name: /Chodzi o rekord obiektu/ }));
     expect(screen.getByRole("button", { name: "Wybierz obiekt" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Wybierz rekord" })).toBeDisabled();
+  });
+});
+
+describe("edycja zapisanego przewodnika", () => {
+  it("zapisuje się sama, a nowy krok dostaje identyfikator tylko raz", async () => {
+    const guide = { id: "g1", name: "Start", description: "", visibility: "private", shared_progress: false, folder_id: null, can_edit: true, steps: [] };
+    const bodies: { steps: { id: string; title: string }[] }[] = [];
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /guides/menus": () => ({ json: { items: [] } }),
+      "GET /guides/g1": () => ({ json: guide }),
+      "PUT /guides/g1?lenient=true": (body) => {
+        const sent = body as (typeof bodies)[number];
+        bodies.push(sent);
+        return { json: { ...guide, steps: sent.steps.map((step, i) => ({ ...step, id: step.id || `new${i}` })) } };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/guides/g1" });
+    await user.click(await screen.findByRole("button", { name: "Dodaj krok: Rozmawiaj" }));
+    await saveForm(user);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    await user.type(screen.getByLabelText(/^Tytuł kroku/), "Zapytaj");
+    await saveForm(user);
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]!.steps).toEqual([expect.objectContaining({ id: "new0", title: "Zapytaj" })]);
+    expect(screen.queryByRole("button", { name: "Zapisz" })).toBeNull();
   });
 });

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Alert, Button, Card, ChoiceField, InputField, Page, ToggleList } from "@/modules/design_system";
+import { Alert, AutoSaveStatus, Card, ChoiceField, InputField, Page, ToggleList, useAutoSave } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { RelationsCard } from "./RelationsCard";
@@ -33,7 +33,10 @@ export function SourceDocumentPage() {
     setError("");
     return api(`/knowledge/${itemId}/documents/${docId}/categories`, { method: "PUT", body: { section_id: sectionId, categories } })
       .then(() => api<DocumentDetail>(`/knowledge/${itemId}/documents/${docId}`))
-      .then(setDoc, (e: unknown) => setError(humanMessage(e)));
+      .then(
+        (fresh) => (setDoc(fresh), true),
+        (e: unknown) => (setError(humanMessage(e)), false),
+      );
   };
   const url = doc ? safeUrl(doc.url) : null;
   const documentDimensions = dimensions.filter((d) => d.level === "document");
@@ -79,25 +82,29 @@ export function SourceDocumentPage() {
 }
 
 const list = (value: string | string[] | undefined): string[] => (Array.isArray(value) ? value : value ? [value] : []);
-const sameValue = (a: string | string[] | undefined, b: string | string[] | undefined) => [...list(a)].sort().join("\n") === [...list(b)].sort().join("\n");
 
 function CategoryEditor({ name, dimensions, value, onSave }: { name: string; dimensions: CategoryDimension[]; value: Categories; onSave: (next: Categories) => Promise<unknown> }) {
   const t = useT();
   const [draft, setDraft] = useState(value);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => setDraft(value), [value]);
+  const auto = useAutoSave(draft, () => onSave(draft));
+  const base = useRef(value);
+  const current = useRef(draft);
+  current.current = draft;
+  const { accept } = auto;
+  // nowa wersja z serwera: przyjmujemy ją, o ile na ekranie nie ma nowszej zmiany
+  useEffect(() => {
+    if (JSON.stringify(current.current) === JSON.stringify(base.current)) {
+      setDraft(value);
+      accept(value);
+    }
+    base.current = value;
+  }, [value, accept]);
   const set = (key: string, next: string | string[]) => {
     const copy = { ...draft };
     if (next.length) copy[key] = next;
     else delete copy[key];
     setDraft(copy);
   };
-  const submit = async () => {
-    setBusy(true);
-    await onSave(draft);
-    setBusy(false);
-  };
-  const changed = dimensions.some((d) => !sameValue(draft[d.key], value[d.key]));
   return (
     <div className="flex flex-wrap items-end gap-3">
       {dimensions.map((d) =>
@@ -125,9 +132,7 @@ function CategoryEditor({ name, dimensions, value, onSave }: { name: string; dim
           <InputField key={d.key} label={d.label} value={list(draft[d.key]).join(", ")} onChange={(v) => set(d.key, v)} />
         ),
       )}
-      <Button aria-label={t("src.doc.save", { name })} busy={busy} disabled={!changed} onClick={() => void submit()}>
-        {t("common.save")}
-      </Button>
+      <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />
     </div>
   );
 }

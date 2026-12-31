@@ -99,7 +99,7 @@ describe("Listy powiązane", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Wybierz: Obiekt podrzędny" }));
     await user.click(await screen.findByRole("radio", { name: "Zamówienie (pole Klient)" }));
-    await user.click(within(dialog).getByRole("button", { name: "Zapisz" }));
+    await user.click(within(dialog).getByRole("button", { name: "Utwórz" }));
 
     const block = await screen.findByRole("region", { name: "Listy powiązane" });
     expect(block).toHaveTextContent("Zamówienia");

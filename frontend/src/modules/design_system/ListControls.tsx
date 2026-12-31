@@ -139,7 +139,7 @@ export function SavedViewsMenu<S>({ views, activeId, dirty, onApply, onSave, onR
                 <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t("list.view.name")} placeholder={t("list.view.name")} className="w-full rounded-md border border-field bg-surface px-2.5 py-1.5 text-sm" />
               </label>
               <Button type="submit" variant="primary" disabled={!name.trim()}>
-                {t("common.save")}
+                {t("agent.create")}
               </Button>
             </form>
           )}

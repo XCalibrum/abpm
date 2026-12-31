@@ -45,7 +45,7 @@ export function PeopleNewPage() {
   };
 
   return (
-    <FormPage title={t("guests.people.new")} crumbs={[{ label: t("guests.title"), to: BASE }]} cancelTo={BASE} onSubmit={submit} busy={busy} errors={errors}>
+    <FormPage title={t("guests.people.new")} submitLabel={t("agent.create")} crumbs={[{ label: t("guests.title"), to: BASE }]} cancelTo={BASE} onSubmit={submit} busy={busy} errors={errors}>
       <TextArea mono label={t("guests.addresses")} value={text} onChange={setText} rows={5} placeholder={"anna@firma.pl\nJan Kowalski <jan@firma.pl>"} />
       {notice && (
         <p role="status" className="text-sm text-muted">

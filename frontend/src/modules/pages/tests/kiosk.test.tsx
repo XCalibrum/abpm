@@ -93,7 +93,7 @@ describe("Urządzenia strony", () => {
     });
     renderApp(<App />, { route: "/config/triggers/p1/devices/new" });
     await user.type(await screen.findByRole("textbox", { name: /Nazwa urządzenia/ }), "Recepcja");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("button", { name: "Utwórz" }));
     expect(await screen.findByText("ABCD-EFGH")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Kod QR/ })).toBeInTheDocument();
     expect(screen.getByLabelText("Link z kodem")).toHaveTextContent(`${window.location.origin}/kiosk/s1/#kod=ABCD-EFGH`);

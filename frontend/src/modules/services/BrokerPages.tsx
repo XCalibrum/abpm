@@ -69,7 +69,7 @@ export function BrokerServicePage() {
   const field = (path: string) => issues.find((i) => i.path === path)?.message;
 
   return (
-    <FormPage title={t("svc.broker.new")} crumbs={[{ label: t("nav.services"), to: SERVICES }]} cancelTo={SERVICES} onSubmit={submit} busy={busy} errors={errors}>
+    <FormPage title={t("svc.broker.new")} submitLabel={t("agent.create")} crumbs={[{ label: t("nav.services"), to: SERVICES }]} cancelTo={SERVICES} onSubmit={submit} busy={busy} errors={errors}>
       <Segmented<BrokerKind> label={t("svc.broker.kind")} value={kind} onChange={setKind} options={[{ value: "kafka", label: t("svc.broker.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("svc.broker.kind.rabbitmq"), icon: Rabbit }]} />
       <InputField label={t("svc.name")} value={name} onChange={setName} required error={field("name")} />
       <InputField label={t(`svc.broker.address.${kind}`)} value={address} onChange={setAddress} required placeholder={kind === "kafka" ? "broker1:9092,broker2:9092" : "amqps://mq.example.com/vhost"} error={field("base_url")} />

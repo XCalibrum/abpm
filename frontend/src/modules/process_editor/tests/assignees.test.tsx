@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { insertStep, type ProcessDetail, type ProcessSpec } from "../processApi";
 import { installFlowPolyfills } from "./flow-polyfills";
 
@@ -41,7 +41,7 @@ describe("Przydział zadania manualnego", () => {
     await user.click(await screen.findByRole("switch", { name: /Księgowość/ }));
     await user.keyboard("{Escape}");
     await user.click(await within(section).findByRole("switch", { name: "Tylko wskazani" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved?.steps.find((s) => s.id === id)?.assignees).toEqual({ user_ids: [], group_ids: ["g1"], only: true });
   });

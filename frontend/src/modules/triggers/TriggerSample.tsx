@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { FileUp, History, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { Button, Card, Segmented, TextArea } from "@/modules/design_system";
+import { AutoSaveStatus, Button, Card, Segmented, TextArea, useAutoSave } from "@/modules/design_system";
 import { PathTree } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -50,7 +50,8 @@ export function TriggerSample({ serviceId, webhook, initial, onSaved }: { servic
   }
   const draft: TriggerSampleValue | null = kind === "json" ? (parsed !== undefined && !jsonError ? { kind, json: parsed } : null) : files.length === 0 ? null : kind === "file" ? { kind, file: files[0]! } : { kind, files };
 
-  const send = async (path: string, body?: unknown) => {
+  /** `show` = treść przyszła z serwera (ostatnie żądanie, wyczyszczenie) i ma się pokazać w polach */
+  const send = async (path: string, body?: unknown, show = true) => {
     setBusy(true);
     setError(null);
     try {
@@ -58,19 +59,27 @@ export function TriggerSample({ serviceId, webhook, initial, onSaved }: { servic
       const next = svc.config.sample ?? null;
       setSaved(next);
       onSaved(next);
-      if (next?.kind === "json") {
-        setKind("json");
-        setText(JSON.stringify(next.json, null, 2));
-      } else if (next) {
-        setKind(next.kind);
-        setFiles(next.kind === "file" ? [next.file] : next.files);
+      if (show) {
+        const json = next?.kind === "json" ? JSON.stringify(next.json, null, 2) : "";
+        const nextFiles = next?.kind === "file" ? [next.file] : next?.kind === "files" ? next.files : [];
+        const nextKind = next?.kind ?? kind;
+        setKind(nextKind);
+        setText(json);
+        setFiles(nextFiles);
+        auto.accept([nextKind, json, nextFiles]);
       }
+      return true;
     } catch (e) {
       setError(humanMessage(e));
+      return false;
     } finally {
       setBusy(false);
     }
   };
+
+  const sample = `/trigger-services/${serviceId}/sample`;
+  // pusty albo błędny przykład niczego nie nadpisuje (błąd widać przy polu)
+  const auto = useAutoSave([kind, text, files], () => (draft ? send(sample, { sample: draft }, false) : true));
 
   return (
     <Card title={t("trigger.sample")} collapseKey="trigger.sample" summary={saved ? t(`trigger.sample.kind.${saved.kind}`) : t("trigger.sample.none")}>
@@ -115,17 +124,15 @@ export function TriggerSample({ serviceId, webhook, initial, onSaved }: { servic
         )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" busy={busy} disabled={!draft} onClick={() => void send(`/trigger-services/${serviceId}/sample`, { sample: draft })}>
-            {t("trigger.sample.save")}
-          </Button>
+          <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />
           {webhook && (
-            <Button busy={busy} onClick={() => void send(`/trigger-services/${serviceId}/sample/from-last`)}>
+            <Button busy={busy} onClick={() => void send(`${sample}/from-last`)}>
               <History size={14} aria-hidden />
               {t("trigger.sample.from_last")}
             </Button>
           )}
           {saved && (
-            <Button variant="ghost" busy={busy} onClick={() => void send(`/trigger-services/${serviceId}/sample`, { sample: null })}>
+            <Button variant="ghost" busy={busy} onClick={() => void send(sample, { sample: null })}>
               <Trash2 size={14} aria-hidden />
               {t("trigger.sample.clear")}
             </Button>

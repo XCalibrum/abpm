@@ -49,7 +49,7 @@ describe("Lista użytkowników: strony, litery, własne widoki", () => {
     expect(items[0]).toHaveTextContent("Łukasz");
     await u.click(screen.getByRole("button", { name: /Zapisz jako widok/ }));
     await u.type(screen.getByLabelText("Nazwa widoku"), "Na L");
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
+    await u.click(screen.getByRole("button", { name: "Utwórz" }));
     const views = await screen.findByRole("button", { name: "Widoki listy: Na L" });
     expect(JSON.parse(localStorage.getItem("abpm.views.users") ?? "[]")).toMatchObject([{ name: "Na L", state: { letter: "L" } }]);
     await u.click(views);

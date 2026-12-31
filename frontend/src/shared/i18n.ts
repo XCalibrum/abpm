@@ -1142,7 +1142,6 @@ const PL: Record<string, string> = {
   "trigger.sample.files": "Pliki przykładu",
   "trigger.sample.size": "{kb} KB",
   "trigger.sample.remove_file": "Usuń plik {name}",
-  "trigger.sample.save": "Zapisz przykład",
   "trigger.sample.from_last": "Zapamiętaj ostatnie żądanie",
   "trigger.sample.clear": "Usuń przykład",
   "trigger.sample.fields": "Pola, które dostanie proces",

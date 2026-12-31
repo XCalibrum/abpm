@@ -2,7 +2,7 @@
 import { Download, Play, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, InputField, LinkButton, Modal, Page, RichTextView, ShareButton, Switch } from "@/modules/design_system";
+import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, InputField, LinkButton, Modal, Page, RichTextView, ShareButton, Switch, useAutoSave } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { GuideFlow } from "./GuideFlow";
@@ -90,7 +90,7 @@ function Editor({ guide }: { guide: Guide | null }) {
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const readOnly = guide ? !guide.can_edit : false;
-  // braki w krokach: zapis jest możliwy po potwierdzeniu w oknie, brak nazwy blokuje zapis
+  // braki w krokach: przy tworzeniu potwierdza się je w oknie, przy edycji widać je nad krokami; brak nazwy blokuje zapis
   const missing = steps.flatMap((s, i) => gaps(s).map((key) => t("guides.gap.step", { n: i + 1, what: t(key) })));
   const [confirming, setConfirming] = useState(false);
 
@@ -112,10 +112,29 @@ function Editor({ guide }: { guide: Guide | null }) {
     }
   };
 
-  const save = () =>
+  const data = { name: name.trim(), description, visibility: guide?.visibility ?? "private", shared_progress: sharedProgress, steps: steps.map(payload) };
+  // identyfikatory nadane nowym krokom: kolejny zapis nie może zakładać ich od nowa
+  const made_ids = useRef(new Map<string, string>());
+  const update = async () => {
+    if (!guide || !data.name) return false;
+    const sent = steps.map((s) => s.uid);
+    setError(null);
+    try {
+      const saved = await api<Guide>(`/guides/${guide.id}?lenient=true`, { method: "PUT", body: { ...data, steps: steps.map((s) => payload({ ...s, id: s.id || (made_ids.current.get(s.uid) ?? "") })) } });
+      sent.forEach((key, i) => {
+        const id = saved?.steps?.[i]?.id;
+        if (id) made_ids.current.set(key, id);
+      });
+      return true;
+    } catch (e) {
+      setError(humanMessage(e));
+      return false;
+    }
+  };
+  const auto = useAutoSave(guide && !readOnly ? data : null, update);
+
+  const create = () =>
     run(async () => {
-      const data = { name: name.trim(), description, visibility: guide?.visibility ?? "private", shared_progress: sharedProgress, steps: steps.map(payload) };
-      if (guide) return api(`/guides/${guide.id}?lenient=true`, { method: "PUT", body: data });
       const made = await api<Guide>("/guides?lenient=true", { method: "POST", body: data });
       if (folder) await api(`/guides/${made.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
     }, back);
@@ -123,6 +142,7 @@ function Editor({ guide }: { guide: Guide | null }) {
   const start = async () => {
     if (!guide) return;
     try {
+      await auto.flush();
       await api(`/guides/${guide.id}/start`, { method: "POST" });
       setActiveGuide(guide.id);
       navigate("/");
@@ -135,12 +155,12 @@ function Editor({ guide }: { guide: Guide | null }) {
     <Page
       className="max-w-none"
       comments={guide ? { kind: "guide", id: guide.id } : undefined}
-      title={guide ? guide.name : t("guides.new")}
+      title={guide ? name.trim() || guide.name : t("guides.new")}
       crumbs={[{ label: t("nav.guides"), to: back }]}
       actions={
         <>
           {guide && (
-            <Button onClick={() => void start()} disabled={guide.steps.length === 0}>
+            <Button onClick={() => void start()} disabled={steps.length === 0}>
               <Play size={14} aria-hidden />
               {t("guides.start")}
             </Button>
@@ -157,13 +177,17 @@ function Editor({ guide }: { guide: Guide | null }) {
               <Trash2 size={14} aria-hidden />
             </Button>
           )}
-          <LinkButton to={back} replace variant="ghost">
-            {t("common.cancel")}
-          </LinkButton>
-          {!readOnly && (
-            <Button variant="primary" busy={busy} onClick={() => (!name.trim() || missing.length > 0 ? setConfirming(true) : void save())}>
-              {t("common.save")}
-            </Button>
+          {guide ? (
+            <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />
+          ) : (
+            <>
+              <LinkButton to={back} replace variant="ghost">
+                {t("common.cancel")}
+              </LinkButton>
+              <Button variant="primary" busy={busy} onClick={() => (!name.trim() || missing.length > 0 ? setConfirming(true) : void create())}>
+                {t("agent.create")}
+              </Button>
+            </>
           )}
         </>
       }
@@ -191,7 +215,7 @@ function Editor({ guide }: { guide: Guide | null }) {
                 busy={busy}
                 onClick={() => {
                   setConfirming(false);
-                  void save();
+                  void create();
                 }}
               >
                 {t("guides.gap.save_anyway")}
@@ -213,6 +237,16 @@ function Editor({ guide }: { guide: Guide | null }) {
             <Switch checked={sharedProgress} onChange={setSharedProgress} label={t("guides.shared_progress")} />
             <p className="text-xs text-muted">{t(sharedProgress ? "guides.shared_progress_on" : "guides.shared_progress_off")}</p>
           </Card>
+          {guide && missing.length > 0 && (
+            <div className="text-sm text-warning">
+              <p>{t("guides.gap.intro")}</p>
+              <ul className="list-disc pl-5">
+                {missing.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <GuideFlow guideId={guide?.id} steps={steps} menus={menus} onChange={setSteps} newUid={blank} />
         </>
       )}

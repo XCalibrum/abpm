@@ -241,7 +241,7 @@ describe("wiedza z linków", () => {
     expect(section).toHaveTextContent("30 sekund");
     expect(screen.queryByRole("link", { name: /Otwórz oryginał/ })).not.toBeInTheDocument();
     await user.type(await within(section).findByLabelText("System"), "Bramka");
-    await user.click(within(section).getByRole("button", { name: "Zapisz kategorie: Limit" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ section_id: "s1", categories: { system: "Bramka" } }));
   });
 });

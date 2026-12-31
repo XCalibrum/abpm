@@ -93,7 +93,6 @@ export const SOURCES_PL: Record<string, string> = {
   "src.doc.categories": "Kategorie dokumentu",
   "src.doc.intro": "(początek)",
   "src.doc.manual": "Poprawione ręcznie",
-  "src.doc.save": "Zapisz kategorie: {name}",
 };
 
 export const SOURCES_EN: Record<string, string> = {
@@ -188,5 +187,4 @@ export const SOURCES_EN: Record<string, string> = {
   "src.doc.categories": "Document categories",
   "src.doc.intro": "(beginning)",
   "src.doc.manual": "Corrected manually",
-  "src.doc.save": "Save categories: {name}",
 };

@@ -218,7 +218,7 @@ function NewDevice({ serviceId }: { serviceId: string }) {
     }
   };
   return (
-    <FormPage title={t("pages.devices.new")} crumbs={[{ label: t("pages.devices.title"), to: back }]} cancelTo={back} onSubmit={submit} busy={busy} errors={errors}>
+    <FormPage title={t("pages.devices.new")} submitLabel={t("agent.create")} crumbs={[{ label: t("pages.devices.title"), to: back }]} cancelTo={back} onSubmit={submit} busy={busy} errors={errors}>
       <Card title={t("pages.devices.settings")} collapseKey="page.devices.new">
         <div className="space-y-3">
           <InputField label={t("pages.devices.name")} value={name} onChange={setName} placeholder={t("pages.devices.name_hint")} maxLength={80} required />

@@ -89,7 +89,7 @@ export function RoleCreatePage() {
   // uprawnienia roli zaznacza człowiek
   useAssistantForm({ fields: [textField("name", t("role.name"), name, setName, { required: true }), textField("description", t("role.description"), description, setDescription)] });
   return (
-    <FormPage title={t("role.new")} crumbs={[{ label: t("nav.roles"), to: LIST }]} cancelTo={LIST} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
+    <FormPage title={t("role.new")} submitLabel={t("agent.create")} crumbs={[{ label: t("nav.roles"), to: LIST }]} cancelTo={LIST} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
       <InputField label={t("role.name")} value={name} onChange={setName} required />
       <InputField label={t("role.description")} value={description} onChange={setDescription} />
       <PermissionToggles groups={groups} value={permissions} onChange={setPermissions} />

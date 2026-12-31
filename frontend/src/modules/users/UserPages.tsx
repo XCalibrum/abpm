@@ -75,7 +75,7 @@ export function UserCreatePage() {
   };
 
   return (
-    <FormPage title={t("user.new")} crumbs={[{ label: t("nav.users"), to: BASE }]} cancelTo={BASE} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
+    <FormPage title={t("user.new")} submitLabel={t("agent.create")} crumbs={[{ label: t("nav.users"), to: BASE }]} cancelTo={BASE} onSubmit={submit} busy={busy} errors={error ? [error] : []}>
       <InputField label={t("user.email")} value={email} onChange={setEmail} />
       <InputField label={t(email.trim() ? "user.username_optional" : "auth.username")} value={username} onChange={setUsername} required={!email.trim()} />
       <InputField label={t("user.display_name")} value={displayName} onChange={setDisplayName} />

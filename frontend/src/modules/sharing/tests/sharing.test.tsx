@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import type { PackageSummary } from "../sharingApi";
 
 const PKG: PackageSummary = {
@@ -120,5 +120,35 @@ describe("Współdzielenie", () => {
     await u.click(within(again).getByRole("button", { name: "Rozwiń: Informacje" }));
     expect(decodeURIComponent(document.cookie)).not.toContain("sharing.about");
     document.cookie = "abpm_cards=; path=/; max-age=0";
+  });
+});
+
+describe("Edycja paczki", () => {
+  it("nazwa zapisuje się sama, usunięcie po potwierdzeniu idzie od razu", async () => {
+    let current: PackageSummary = PKG;
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /transfer/packages/p1": () => ({ json: current }),
+      "PUT /transfer/packages/p1": (body) => {
+        const { name, remove } = body as { name: string; remove: number[] };
+        current = { ...current, name, items: current.items.filter((_, n) => !remove.includes(n)) };
+        return { json: current };
+      },
+    });
+    const bodies = () => calls.filter((c) => c.method === "PUT").map((c) => c.body);
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/sharing/p1/edit" });
+    const name = await screen.findByDisplayValue("Zestaw analityka");
+    expect(screen.queryByRole("button", { name: "Zapisz" })).toBeNull();
+    await user.clear(name);
+    await user.type(name, "Zestaw");
+    await saveForm(user);
+    await waitFor(() => expect(bodies()).toEqual([expect.objectContaining({ name: "Zestaw", remove: [], items: [] })]));
+    await user.click(screen.getByRole("button", { name: "Usuń z paczki: Regulamin" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Usuń" }));
+    await waitFor(() => expect(bodies()[1]).toMatchObject({ remove: [0] }));
+    await waitFor(() => expect(screen.queryByText("Regulamin")).toBeNull());
+    // ostatniego elementu nie da się usunąć
+    expect(screen.getByRole("button", { name: "Usuń z paczki: Analityk" })).toBeDisabled();
   });
 });

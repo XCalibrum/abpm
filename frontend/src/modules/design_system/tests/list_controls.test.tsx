@@ -57,7 +57,7 @@ describe("SavedViewsMenu", () => {
     render(<SavedViewsMenu views={[]} activeId="" dirty onApply={nothing} onSave={(n) => saved.push(n)} onRemove={nothing} />);
     fireEvent.click(screen.getByRole("button", { name: "Zapisz jako widok" }));
     fireEvent.change(screen.getByLabelText("Nazwa widoku"), { target: { value: "Moje" } });
-    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    fireEvent.click(screen.getByRole("button", { name: "Utwórz" }));
     expect(saved).toEqual(["Moje"]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

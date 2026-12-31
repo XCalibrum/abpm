@@ -96,7 +96,7 @@ export function MemoryCard({ agentId, remembers }: { agentId: string; remembers:
         <div className="space-y-2">
           <TextArea label={t("memory.note")} value={note} onChange={setNote} rows={3} />
           <Button variant="primary" disabled={!note.trim()} onClick={() => void addNote()}>
-            {t("common.save")}
+            {t("agent.create")}
           </Button>
         </div>
       )}

@@ -26,24 +26,25 @@ async def _record(client, obj: str, **data: Any) -> str:
 
 @pytest.fixture
 async def site(client) -> dict[str, Any]:
-    patient = await _object(
-        client,
-        "Pacjent",
-        [{"label": "Nazwisko", "type": "text"}, {"label": "Poczta", "type": "text"}],
-    )
     visit = await _object(
         client,
         "Wizyta",
         [
             {"label": "Temat", "type": "text", "required": True},
-            {"label": "Pacjent", "type": "reference", "ref_object": patient, "filterable": True},
+            {"label": "Gość", "type": "text", "filterable": True},
         ],
     )
-    anna = await _record(client, patient, nazwisko="Anna", poczta="anna@firma.test")
-    ewa = await _record(client, patient, nazwisko="Ewa", poczta="ewa@firma.test")
-    await _record(client, visit, temat="Kontrola Anny", pacjent=anna)
-    await _record(client, visit, temat="Kontrola Ewy", pacjent=ewa)
-    mine = {"op": "and", "items": [{"field": "pacjent", "op": "eq", "value": "param:_guest"}]}
+    people = {}
+    for name in ("Anna", "Ewa"):
+        r = await client.post(
+            "/api/guest-catalog/people",
+            json={"email": f"{name.lower()}@firma.test", "name": name},
+        )
+        assert r.status_code == 201, r.text
+        people[name] = r.json()["id"]
+    await _record(client, visit, temat="Kontrola Anny", gosc=people["Anna"])
+    await _record(client, visit, temat="Kontrola Ewy", gosc=people["Ewa"])
+    mine = {"op": "and", "items": [{"field": "gosc", "op": "eq", "value": "param:_guest"}]}
     components = [
         {"id": "moje", "type": "table", "object_id": visit, "columns": ["temat"], "filters": mine},
         {
@@ -52,7 +53,7 @@ async def site(client) -> dict[str, Any]:
             "object_id": visit,
             "form_mode": "create",
             "columns": ["temat"],
-            "prefill": [{"field": "pacjent", "param": "_guest"}],
+            "prefill": [{"field": "gosc", "param": "_guest"}],
         },
     ]
     r = await client.post("/api/pages", json={"name": "Moje wizyty", "components": components})
@@ -76,15 +77,13 @@ async def site(client) -> dict[str, Any]:
         json={"enabled": True, "guest_required": True, "pages": {page: grants}},
     )
     assert saved.status_code == 200, saved.text
-    group = await client.post(
-        "/api/guest-catalog/groups",
-        json={
-            "name": "Pacjenci",
-            "kind": "records",
-            "source": {"object_id": patient, "email_field": "poczta", "name_field": "nazwisko"},
-        },
-    )
+    group = await client.post("/api/guest-catalog/groups", json={"name": "Pacjenci"})
     assert group.status_code == 201, group.text
+    added = await client.post(
+        f"/api/guest-catalog/groups/{group.json()['id']}/members",
+        json={"ids": list(people.values())},
+    )
+    assert added.status_code == 200, added.text
     r = await _access(client, service, groups=[group.json()["id"]])
     assert r.status_code == 200, r.text
     assert await _sync(client, service) == 2
@@ -99,8 +98,8 @@ async def site(client) -> dict[str, Any]:
         "visit": visit,
         "codes": codes,
         "url": f"/api/public-pages/{token}",
-        "anna": anna,
-        "ewa": ewa,
+        "anna": people["Anna"],
+        "ewa": people["Ewa"],
     }
 
 
@@ -137,7 +136,7 @@ async def test_guest_page_shows_and_creates_only_own_records(client, site):
     assert r.status_code == 201, r.text
     all_rows = (await client.get(f"/api/objects/{site['visit']}/records")).json()["items"]
     made = next(x for x in all_rows if x["data"]["temat"] == "Nowa wizyta")
-    assert made["data"]["pacjent"] == site["anna"]
+    assert made["data"]["gosc"] == site["anna"]
 
 
 async def test_without_guest_access_own_records_filter_shows_nothing(client, site):

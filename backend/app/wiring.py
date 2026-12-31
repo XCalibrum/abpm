@@ -21,7 +21,6 @@ from app.core.outbound import HttpFactory, OutboundPolicy
 from app.guest_ports import TRIGGER as GUEST_TRIGGER
 from app.guest_ports import (
     GuestMail,
-    GuestRecords,
     GuestSourcePort,
     PageGuestsPort,
     TriggerSubjects,
@@ -248,7 +247,6 @@ def build_container(settings: Settings) -> Container:
         db.sessionmaker,
         guest_subjects,
         GuestMail(http, mail_auth, mail_content),
-        GuestRecords(),
     )
     builder.GUEST_SOURCE[:] = [GuestSourcePort(guests)]
     builder.GUEST_GROUPS[:] = [lambda s, q: guests_module.list_groups(s, q, 100, 0)]

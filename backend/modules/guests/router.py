@@ -65,32 +65,23 @@ async def list_guests(
     offset: int = Query(default=0, ge=0),
     t: Target = Depends(target),
 ) -> dict[str, Any]:
-    records = get_container(request).guests.records
-    out = await owner.overview(t.s, t.subject, records, q, limit, offset)
+    out = await owner.overview(t.s, t.subject, q, limit, offset)
     out["mail_ready"] = await get_container(request).guests.mailer.ready(t.s)
     return out
 
 
 @router.put("/access")
-async def save_access(
-    body: owner.AccessIn, request: Request, t: Target = Depends(target)
-) -> dict[str, Any]:
-    records = get_container(request).guests.records
-    out = await owner.set_access(t.s, t.actor, t.subject, records, body)
+async def save_access(body: owner.AccessIn, t: Target = Depends(target)) -> dict[str, Any]:
+    out = await owner.set_access(t.s, t.actor, t.subject, body)
     await t.s.commit()
     return out
 
 
 @router.post("/sync")
 async def sync_guests(
-    request: Request,
-    source: int = Query(default=0, ge=0),
-    offset: int = Query(default=0, ge=0),
-    t: Target = Depends(target),
+    offset: int = Query(default=0, ge=0), t: Target = Depends(target)
 ) -> dict[str, Any]:
-    records = get_container(request).guests.records
-    cursor = owner.Cursor(source=source, offset=offset)
-    out = await owner.sync(t.s, t.actor, t.subject, records, cursor)
+    out = await owner.sync(t.s, t.actor, t.subject, offset)
     await t.s.commit()
     return out
 
@@ -223,13 +214,12 @@ async def delete_person(
 async def list_groups(
     q: str = Query(default="", max_length=200),
     ids: str = Query(default="", max_length=8000),
-    kind: str = Query(default="", max_length=8),
     limit: int = Query(default=25, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     p: Principal = Depends(reader),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
-    return await catalog.groups(s, q, limit, offset, _ids(ids), kind)
+    return await catalog.groups(s, q, limit, offset, _ids(ids))
 
 
 @catalog_router.post("/groups", status_code=201)
@@ -240,7 +230,7 @@ async def add_group(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     guests = get_container(request).guests
-    group_id = await catalog.add_group(s, p, guests.records, body)
+    group_id = await catalog.add_group(s, p, body)
     await s.commit()
     return await catalog.group_view(s, guests.subjects, group_id)
 
@@ -264,7 +254,7 @@ async def change_group(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     guests = get_container(request).guests
-    await catalog.change_group(s, p, guests.records, group_id, body)
+    await catalog.change_group(s, p, group_id, body)
     await s.commit()
     return await catalog.group_view(s, guests.subjects, group_id)
 

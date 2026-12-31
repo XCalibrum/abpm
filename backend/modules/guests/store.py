@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select, update
@@ -12,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import codes, crypto
 from app.core.db import utcnow
-from app.core.filter_expr import FilterGroup
 from modules.guests.models import Guest, GuestAccess, GuestGrant, GuestSession
 
 #: klucz wiersza z ustawieniami wspólnymi dla wszystkich elementów
@@ -33,35 +33,25 @@ class GuestSettings(BaseModel):
     code_request: bool = True
 
 
-class RecordSource(BaseModel):
-    """Rekordy obiektu jako grupa gości."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    object_id: str = Field(default="", max_length=36)
-    email_field: str = Field(default="", max_length=40)
-    name_field: str = Field(default="", max_length=40)
-    language_field: str = Field(default="", max_length=40)
-    #: tylko rekordy spełniające filtr
-    filters: FilterGroup = Field(default_factory=FilterGroup)
+#: dane gościa z katalogu, którymi można wypełnić pole formularza
+GuestData = Literal["name", "email", "language"]
 
 
 class SubjectConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: ``{klucz pola formularza: klucz pola obiektu}``, jedyne dane rekordu, które widzi gość
-    prefill: dict[str, str] = Field(default_factory=dict, max_length=50)
+    #: ``{klucz pola formularza: która dana gościa je wypełnia}``
+    prefill: dict[str, GuestData] = Field(default_factory=dict, max_length=50)
 
 
 @dataclass(frozen=True)
 class Person:
-    """Kto wchodzi pod danym adresem: z katalogu gości, z rekordu obiektu albo z obu."""
+    """Gość z katalogu, który wchodzi pod danym adresem."""
 
     email: str
     name: str
     language: str
-    record_id: str | None = None
-    person_id: str | None = None
+    person_id: str
 
 
 async def settings_of(s: AsyncSession) -> GuestSettings:
@@ -158,28 +148,19 @@ async def adopt(
 ) -> tuple[Guest, bool]:
     """Wiersz gościa dla osoby, która ma dostęp do elementu: ``(gość, czy nowy)``.
 
-    Blokada przy elemencie idzie za osobą i rekordem także po zmianie adresu. Zmiana adresu albo tego, kim jest
-    osoba pod adresem, kończy stare sesje i unieważnia kod."""
+    Blokada przy elemencie idzie za osobą także po zmianie adresu. Zmiana adresu albo tego, kim jest osoba pod
+    adresem, kończy stare sesje i unieważnia kod."""
     mine = await find_email(s, kind, subject_id, person.email)
-    same = []
-    if person.person_id:
-        same.append(Guest.person_id == person.person_id)
-    if person.record_id:
-        same.append(Guest.record_id == person.record_id)
-    before: Guest | None = None
-    for condition in same:
-        before = await s.scalar(
-            select(Guest)
-            .where(
-                Guest.kind == kind,
-                Guest.subject_id == subject_id,
-                Guest.email != person.email,
-                condition,
-            )
-            .limit(1)
+    before: Guest | None = await s.scalar(
+        select(Guest)
+        .where(
+            Guest.kind == kind,
+            Guest.subject_id == subject_id,
+            Guest.email != person.email,
+            Guest.person_id == person.person_id,
         )
-        if before is not None:
-            break
+        .limit(1)
+    )
     created = False
     if mine is None and before is not None:
         mine, before = before, None
@@ -192,20 +173,19 @@ async def adopt(
             subject_id=subject_id,
             email=person.email,
             person_id=person.person_id,
-            record_id=person.record_id,
         )
         s.add(mine)
         await s.flush()
         await issue_code(s, mine, hours)
         created = True
-    elif (mine.person_id, mine.record_id) != (person.person_id, person.record_id):
+    elif mine.person_id != person.person_id:
         await end_sessions(s, mine.id)
         await issue_code(s, mine, hours)
     if before is not None:
         mine.active = mine.active and before.active
         await end_sessions(s, before.id)
         await s.delete(before)
-    mine.person_id, mine.record_id = person.person_id, person.record_id
+    mine.person_id = person.person_id
     mine.name, mine.language = person.name, person.language
     await s.flush()
     return mine, created

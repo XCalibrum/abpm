@@ -28,8 +28,7 @@ export interface GuestRow {
   logged_in: boolean;
   send_state: "" | "queued" | "sent" | "error";
   send_error: string;
-  record_id?: string | null;
-  problem?: "" | "gone" | "duplicate" | "disabled";
+  problem?: "" | "gone" | "disabled";
 }
 interface Overview {
   items: GuestRow[];
@@ -38,7 +37,7 @@ interface Overview {
   mail_ready: boolean;
   sends?: { queued: number; sent: number; error: number };
 }
-type Cursor = { source: number; offset: number } | null;
+type Cursor = { offset: number } | null;
 
 /** Goście usługi (`/config/triggers/:id/guests`). */
 export function GuestsPage() {
@@ -91,11 +90,11 @@ export function GuestsPanel({ kind, subjectId, crumbs }: { kind: string; subject
     return () => clearInterval(timer);
   }, [load]);
 
-  // osoby z grup i rekordy dochodzą na listę porcjami: przy wejściu na ekran i po zmianie dostępu
+  // osoby z grup dochodzą na listę porcjami: przy wejściu na ekran i po zmianie dostępu
   const sync = useCallback(async () => {
     setSyncing(true);
     try {
-      for (let cursor: Cursor = { source: 0, offset: 0 }; cursor !== null; ) cursor = (await api<{ next: Cursor }>(`${base}/sync?source=${cursor.source}&offset=${cursor.offset}`, { method: "POST" })).next;
+      for (let cursor: Cursor = { offset: 0 }; cursor !== null; ) cursor = (await api<{ next: Cursor }>(`${base}/sync?offset=${cursor.offset}`, { method: "POST" })).next;
     } catch (e) {
       setError(humanMessage(e));
     } finally {
@@ -127,7 +126,7 @@ export function GuestsPanel({ kind, subjectId, crumbs }: { kind: string; subject
   };
 
   const people = useMemo(() => personSource(`${CATALOG}/people`, manage), [manage]);
-  const groups = useMemo(() => groupSource(`${CATALOG}/groups`, manage, (g: Group) => (g.kind === "records" ? t("guests.group.records") : t("guests.group.count", { count: g.count ?? 0 }))), [manage, t]);
+  const groups = useMemo(() => groupSource(`${CATALOG}/groups`, manage, (g: Group) => t("guests.group.count", { count: g.count })), [manage, t]);
 
   // czat na ekranie: lista gości bez kodów wejścia
   useAssistantList(data ? { params: [searchParam(t, q, (v) => (setQ(v), setPage(1))), ...pageParams(t, page, setPage, size, setSize, PAGE_SIZES.tiles)], total: data.total, items: data.items.map((g) => ({ id: g.id, name: g.name || g.email })), ready: true } : null);
@@ -194,9 +193,9 @@ export function GuestsPanel({ kind, subjectId, crumbs }: { kind: string; subject
             </div>
             {(saving || syncing) && <ProgressIndicator active step={t("guests.syncing")} />}
           </Card>
-          {serviceId && access.objects.length > 0 && (
+          {serviceId && (access.groups.length > 0 || access.people.length > 0) && (
             <Card title={t("guests.prefill")} collapseKey="guests.prefill">
-              <PrefillTable serviceId={serviceId} objects={access.objects} value={access.prefill} onChange={(prefill) => save({ ...access, prefill })} />
+              <PrefillTable serviceId={serviceId} value={access.prefill} onChange={(prefill) => save({ ...access, prefill })} />
             </Card>
           )}
           <Card title={t("guests.list")} collapseKey="guests.list">
@@ -247,7 +246,6 @@ export function GuestsPanel({ kind, subjectId, crumbs }: { kind: string; subject
                         <span className="block truncate">{g.name || g.email}</span>
                         {g.name && <span className="block truncate text-xs text-muted">{g.email}</span>}
                         <span className="flex flex-wrap gap-x-3 text-xs text-muted">
-                          {g.record_id && !g.problem && <span>{t("guests.from_record")}</span>}
                           {g.problem && <span className="text-danger">{t(`guests.problem_${g.problem}`)}</span>}
                           {!g.active && <span className="text-warning">{t("guests.blocked")}</span>}
                           {g.locked_until && <span className="text-warning">{t("guests.locked", { time: when(g.locked_until) })}</span>}

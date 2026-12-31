@@ -1,5 +1,10 @@
 # CHANGELOG A52 guests
 
+## 0.10.0 (2026-12-31)
+- Grupy gości to wyłącznie listy osób z katalogu. Obiekty i rekordy nie są już źródłem gości.
+- Formularz wypełniają dane gościa (nazwa, adres, język), `_guest` to id w katalogu, a `_guest.record_id` to teraz `_guest.id`.
+- Migracja 0149 usuwa grupy z rekordów, gości spoza katalogu i dawne wypełnianie pól. Potrzebne osoby trzeba dodać w Gościach.
+
 ## 0.9.2 (2026-12-31)
 - W „Używane przez” każda nazwa jest linkiem, także przy elementach dodatków.
 

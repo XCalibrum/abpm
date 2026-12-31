@@ -32,15 +32,13 @@ class GuestPerson(Audited, Base):
 
 
 class GuestGroup(Audited, Base):
-    """Grupa gości: wskazane osoby (``list``) albo rekordy obiektu czytane na żywo (``records``)."""
+    """Grupa gości: osoby wskazane z katalogu."""
 
     __tablename__ = "guest_groups"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     description: Mapped[str] = mapped_column(String(500), default="")
-    kind: Mapped[str] = mapped_column(String(8), default="list")
-    source: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -71,7 +69,7 @@ class GuestGrant(Base):
 
 
 class GuestAccess(Base):
-    """Ustawienia elementu (wypełnianie pól z rekordu). Wiersz ``system`` trzyma ustawienia wspólne."""
+    """Ustawienia elementu (wypełnianie pól danymi gościa). Wiersz ``system`` trzyma ustawienia wspólne."""
 
     __tablename__ = "guest_access"
 
@@ -96,10 +94,8 @@ class Guest(Base):
     email: Mapped[str] = mapped_column(String(254))
     name: Mapped[str] = mapped_column(String(200), default="")
     language: Mapped[str] = mapped_column(String(12), default="")
-    #: wpis w katalogu gości (``None`` = gość tylko z rekordu)
+    #: wpis w katalogu gości
     person_id: Mapped[str | None] = mapped_column(String(36), default=None, index=True)
-    #: rekord obiektu, z którego pochodzi gość (``None`` = gość tylko z katalogu)
-    record_id: Mapped[str | None] = mapped_column(String(36), default=None)
     active: Mapped[bool] = mapped_column(default=True)
 
     #: skrót do sprawdzania i wersja zaszyfrowana do pokazania i wysłania

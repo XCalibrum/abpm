@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.88.0 (2026-12-31)
+- `builder_set_guest_source` ustawia tylko grupy gości i pola formularza z danych gościa.
+
 ## 0.87.1 (2026-12-31)
 - Opis strony dla agentów: komponent `addon` (klocek dodatku, np. rozmowa z Talkera).
 

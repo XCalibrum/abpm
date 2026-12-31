@@ -30,7 +30,7 @@ export interface FormConversation {
 /** Kto może wypełnić formularz: każdy z linkiem, zalogowany w XBPM albo gość z kodem jednorazowym. */
 export type FormAccess = "open" | "login" | "guest";
 /** Pola zalogowanego gościa, które można przypisać do parametrów procesu. */
-const GUEST_FIELDS = ["_guest.email", "_guest.name", "_guest.record_id"] as const;
+const GUEST_FIELDS = ["_guest.email", "_guest.name", "_guest.id"] as const;
 
 export interface FormTriggerState {
   channels: FormChannels;

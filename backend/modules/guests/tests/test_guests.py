@@ -96,7 +96,7 @@ async def _person(client, email: str, **extra: Any) -> str:
 
 
 async def _sync(client, service_id: str) -> int:
-    added, cursor = 0, {"source": 0, "offset": 0}
+    added, cursor = 0, {"offset": 0}
     while cursor is not None:
         r = await client.post(_url(service_id, "/sync"), params=cursor)
         assert r.status_code == 200, r.text

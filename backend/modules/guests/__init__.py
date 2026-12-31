@@ -11,10 +11,10 @@ from modules.guests.models import (
     GuestPerson,
     GuestSession,
 )
-from modules.guests.owner import set_source
-from modules.guests.ports import Letter, Mailer, Records, Subject, Subjects
+from modules.guests.owner import set_by_tool
+from modules.guests.ports import Letter, Mailer, Subject, Subjects
 from modules.guests.service import Guests, Visitor
-from modules.guests.store import GuestSettings, Person, RecordSource, forget, reseal
+from modules.guests.store import GuestSettings, Person, forget, reseal
 
 __all__ = [
     "Guest",
@@ -29,13 +29,11 @@ __all__ = [
     "Letter",
     "Mailer",
     "Person",
-    "RecordSource",
-    "Records",
     "Subject",
     "Subjects",
     "Visitor",
     "forget",
     "list_groups",
     "reseal",
-    "set_source",
+    "set_by_tool",
 ]

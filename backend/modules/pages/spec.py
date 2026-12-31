@@ -92,7 +92,7 @@ RECORD_PARAM = "_record"
 START_PARAM = "_start"
 END_PARAM = "_end"
 SLOT_PARAMS = (START_PARAM, END_PARAM)
-#: zalogowany gość (strona „Gość z kodem”): id jego rekordu i adres. Wartość wstawia wyłącznie serwer
+#: zalogowany gość (strona „Gość z kodem”): jego id w katalogu gości i adres. Wartość wstawia wyłącznie serwer
 GUEST_PARAM = "_guest"
 GUEST_EMAIL_PARAM = "_guest_email"
 GUEST_PARAMS = (GUEST_PARAM, GUEST_EMAIL_PARAM)

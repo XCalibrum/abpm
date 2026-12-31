@@ -16,9 +16,8 @@ export interface Group extends AuditInfo {
   id: string;
   name: string;
   description: string;
-  kind: "list" | "records";
-  /** liczba osób, dla grupy z rekordów `null` */
-  count: number | null;
+  /** liczba osób */
+  count: number;
 }
 
 export interface UsedBy {
@@ -33,8 +32,6 @@ export interface Access {
   people: string[];
   groups: string[];
   prefill: Record<string, string>;
-  /** obiekty wskazanych grup z rekordów */
-  objects: string[];
 }
 
 export const personSource = (path: string, link: boolean): PickerSource<Person> => ({

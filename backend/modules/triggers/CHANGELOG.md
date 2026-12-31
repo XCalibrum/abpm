@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.39.0 (2026-12-31)
+- Formularz gościa: `_guest.id` (id w katalogu gości) zamiast `_guest.record_id`.
+
 ## 0.38.0 (2026-12-30)
 - `event_runs`: przebiegi uruchomione przez zdarzenie o danym kluczu (dla dodatków).
 

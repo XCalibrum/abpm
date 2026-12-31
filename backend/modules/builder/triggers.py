@@ -24,7 +24,7 @@ TRIGGER_TOOLS = (
     "builder_replay_trigger_events",
 )
 PERMISSION = identity.Permission.TRIGGER_MANAGE
-#: ustawia źródło gości z rekordów (A52), wpinane w ``app/wiring.py``
+#: ustawia dostęp gości do usługi (A52), wpinane w ``app/wiring.py``
 GuestSource = Callable[
     [AsyncSession, identity.Principal, str, dict[str, Any]], Awaitable[dict[str, Any]]
 ]
@@ -234,8 +234,8 @@ def trigger_tools(
         "builder_list_guest_groups": mcp_gateway.BuiltinTool(
             name="builder_list_guest_groups",
             description=(
-                "Grupy gości z Konfiguracji (id, name, description, kind: list to wskazane osoby, records to rekordy "
-                "obiektu, count). Bez adresów i nazwisk. q zawęża po nazwie."
+                "Grupy gości z Konfiguracji (id, name, description, count: liczba osób). Bez adresów i nazwisk. "
+                "q zawęża po nazwie."
             ),
             input_schema={"type": "object", "properties": {"q": {"type": "string"}}},
             handler=list_guest_groups,
@@ -245,21 +245,14 @@ def trigger_tools(
             description=(
                 "Dostęp gości z kodem do usługi (formularz albo strona). Goście i grupy gości są wspólne dla XBPM "
                 "(Konfiguracja, Goście). Ustawiaj tylko na wyraźną prośbę człowieka, bo daje to dostęp wielu osobom. "
-                "Grupa z rekordów tej usługi: object_id (pusty odłącza grupy z rekordów), email_field (klucz jawnego "
-                "pola z adresem), name_field, language_field, filters (drzewo filtra rekordów, np. tylko aktywni). "
                 "group_ids zastępuje grupy wskazane przy usłudze istniejącymi grupami z builder_list_guest_groups. "
-                "prefill {klucz pola formularza: klucz pola obiektu} wypełnia formularz z rekordu gościa. Podane "
-                "pola zastępują dotychczasowe. Osób, kodów i wysyłki zaproszeń narzędzia nie mają."
+                "prefill {klucz pola formularza: name, email albo language} wypełnia formularz danymi gościa. "
+                "Podane pola zastępują dotychczasowe. Osób, kodów i wysyłki zaproszeń narzędzia nie mają."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
                     "id": {"type": "string"},
-                    "object_id": {"type": "string"},
-                    "email_field": {"type": "string"},
-                    "name_field": {"type": "string"},
-                    "language_field": {"type": "string"},
-                    "filters": {"type": "object"},
                     "prefill": {"type": "object"},
                     "group_ids": {"type": "array", "items": {"type": "string"}},
                 },
@@ -374,7 +367,7 @@ def trigger_tools(
                 "klucz_pola} (bez mapowania pole o tym samym kluczu co parametr trafia do niego samo), "
                 "access open (bez logowania, domyślnie), login (tylko użytkownicy XBPM) albo guest (gość z kodem jednorazowym: "
                 "adres e-mail i kod, bez konta. Listę gości i wysyłkę kodów prowadzi właściciel na ekranie usługi, agent "
-                "nie dodaje gości ani nie zna kodów. Goście i grupy gości są wspólne dla XBPM (Konfiguracja, Goście), usługa je tylko wskazuje. Grupa może być rekordami obiektu (builder_set_guest_source: źródło, filtr, group_ids i pola formularza z rekordu). Procesowi można podać w mapping _guest.email, _guest.name i _guest.record_id), intro, done_message, theme ocean (domyślny: tło logowania w stylu graficznym z ui.look, nagłówek z logo XBPM i "
+                "nie dodaje gości ani nie zna kodów. Goście i grupy gości są wspólne dla XBPM (Konfiguracja, Goście), usługa je tylko wskazuje. Grupy i pola formularza z danych gościa ustawia builder_set_guest_source. Procesowi można podać w mapping _guest.email, _guest.name i _guest.id), intro, done_message, theme ocean (domyślny: tło logowania w stylu graficznym z ui.look, nagłówek z logo XBPM i "
                 "maskotka w rogu) albo plain (zwykła strona), channels form (tylko strona), api (tylko REST) albo both (oba, "
                 "zwykle najlepszy wybór dla nowej usługi), auth jak w webhooku dla API (token albo OAuth, przy logowaniu na "
                 "stronie i channels both wymagany OAuth), origins: lista stron (https://portal.firma.pl, bez ścieżki), "

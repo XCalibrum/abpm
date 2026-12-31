@@ -2,18 +2,16 @@
 import { Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, Pagination, PickerDialog, ProgressIndicator, Segmented, TextArea, TextField, toggleRows, usePageSize } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, Pagination, PickerDialog, ProgressIndicator, TextArea, TextField, toggleRows, usePageSize } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { useLocale, useT } from "@/shared/i18n";
-import { EMPTY_SOURCE, GuestSource, type Source } from "./GuestSource";
 import { BASE, CATALOG, personSource, type Group, type Person, type UsedBy } from "./guestsApi";
 import { UsedByList } from "./UsedBy";
 
 const LIST = `${BASE}?tab=groups`;
 
 interface GroupView extends Group {
-  source: Source;
   used_by: UsedBy[];
 }
 
@@ -131,13 +129,13 @@ function Members({ groupId }: { groupId: string }) {
   );
 }
 
-/** Nowa grupa albo edycja (`/config/guests/groups/:groupId`): wskazane osoby albo rekordy obiektu. */
+/** Nowa grupa albo edycja (`/config/guests/groups/:groupId`) z osobami z katalogu. */
 export function GuestGroupPage() {
   const t = useT();
   const navigate = useNavigate();
   const { groupId } = useParams();
   const creating = !groupId || groupId === "new";
-  const [group, setGroup] = useState<GroupView | null>(creating ? { id: "", name: "", description: "", kind: "list", count: 0, source: EMPTY_SOURCE, used_by: [] } : null);
+  const [group, setGroup] = useState<GroupView | null>(creating ? { id: "", name: "", description: "", count: 0, used_by: [] } : null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -152,14 +150,14 @@ export function GuestGroupPage() {
   useAssistantForm(group ? { saves: !creating, fields: [textField("name", t("guests.group.name"), group.name, set("name"), { required: true }), textField("description", t("guests.group.description"), group.description, set("description"))] } : null);
   if (!group) return errors.length ? <Alert>{errors[0]}</Alert> : null;
 
-  const body = { name: group.name.trim(), description: group.description.trim(), kind: group.kind, ...(group.kind === "records" ? { source: group.source } : {}) };
+  const body = { name: group.name.trim(), description: group.description.trim() };
   const submit = async () => {
     setBusy(true);
     setErrors([]);
     try {
       const saved = await api<{ id: string }>(creating ? `${CATALOG}/groups` : url, { method: creating ? "POST" : "PUT", body });
-      // nowa grupa z listą zostaje otwarta, żeby dodać do niej osoby
-      if (creating) navigate(group.kind === "list" ? `${BASE}/groups/${saved.id}` : LIST, { replace: true });
+      // nowa grupa zostaje otwarta, żeby dodać do niej osoby
+      if (creating) navigate(`${BASE}/groups/${saved.id}`, { replace: true });
       return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
@@ -187,7 +185,7 @@ export function GuestGroupPage() {
         audit={group}
         below={
           <>
-            {!creating && group.kind === "list" && <Members groupId={group.id} />}
+            {!creating && <Members groupId={group.id} />}
             {!creating && <UsedByList items={group.used_by} id={group.id} field="groups" onChanged={() => void load()} onError={(e) => setErrors([humanMessage(e)])} />}
           </>
         }
@@ -207,8 +205,6 @@ export function GuestGroupPage() {
       >
         <TextField label={t("guests.group.name")} value={group.name} onCommit={set("name")} />
         <TextField label={t("guests.group.description")} value={group.description} onCommit={set("description")} rows={2} />
-        {creating && <Segmented<Group["kind"]> label={t("guests.group.kind")} value={group.kind} onChange={(kind) => setGroup({ ...group, kind })} options={(["list", "records"] as const).map((v) => ({ value: v, label: t(`guests.group.${v}`) }))} />}
-        {group.kind === "records" && <GuestSource value={group.source} onChange={(source) => setGroup({ ...group, source })} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("guests.groups.delete_title")} message={t("guests.groups.delete_confirm", { name: group.name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>

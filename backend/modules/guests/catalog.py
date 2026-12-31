@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, delete, func, select, update
@@ -22,7 +22,7 @@ from modules.guests.models import (
     GuestPerson,
     GuestSession,
 )
-from modules.guests.ports import Records, Subjects
+from modules.guests.ports import Subjects
 from modules.identity import Principal
 
 MAX_IMPORT = 1000
@@ -64,8 +64,6 @@ class GroupIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=500)
-    kind: Literal["list", "records"] = "list"
-    source: store.RecordSource = Field(default_factory=store.RecordSource)
 
 
 class MembersIn(BaseModel):
@@ -173,20 +171,16 @@ async def _free_email(s: AsyncSession, address: str) -> None:
         raise Conflict("guests.exists", "Gość z tym adresem już jest w katalogu.")
 
 
-async def _list_groups(s: AsyncSession, ids: Sequence[str]) -> list[str]:
-    """Id grup z listą osób, bez powtórzeń. Do grupy z rekordów nie dopisuje się ludzi."""
+async def _known_groups(s: AsyncSession, ids: Sequence[str]) -> list[str]:
+    """Id istniejących grup, bez powtórzeń."""
     wanted = list(dict.fromkeys(ids))
     if not wanted:
         return []
-    found = set(
-        await s.scalars(
-            select(GuestGroup.id).where(GuestGroup.id.in_(wanted), GuestGroup.kind == "list")
-        )
-    )
+    found = set(await s.scalars(select(GuestGroup.id).where(GuestGroup.id.in_(wanted))))
     if len(found) != len(wanted):
         raise ValidationFailed(
             "Popraw dane.",
-            [Issue("guests.group", "Wybierz grupę z listą osób.", "groups")],
+            [Issue("guests.group", "Wybranej grupy już nie ma.", "groups")],
         )
     return wanted
 
@@ -194,7 +188,7 @@ async def _list_groups(s: AsyncSession, ids: Sequence[str]) -> list[str]:
 async def add_person(s: AsyncSession, actor: Principal, body: PersonIn) -> str:
     address = fields.email(body.email)
     await _free_email(s, address)
-    groups = await _list_groups(s, body.groups)
+    groups = await _known_groups(s, body.groups)
     row = GuestPerson(
         email=address,
         name=fields.name(body.name),
@@ -243,7 +237,7 @@ async def change_person(
         if not body.active:
             await _end_access(s, row.id)
     if body.groups is not None:
-        groups = await _list_groups(s, body.groups)
+        groups = await _known_groups(s, body.groups)
         mine = select(GuestMember.group_id).where(GuestMember.person_id == person_id)
         # widok zapisuje sam i zawsze wysyła grupy: te same nie są zmianą
         if set(groups) != set(await s.scalars(mine)):
@@ -274,7 +268,7 @@ async def import_people(s: AsyncSession, actor: Principal, body: ImportIn) -> di
             "Za dużo adresów naraz.",
             [Issue("guests.too_many", f"Wklej najwyżej {MAX_IMPORT} adresów.", "text")],
         )
-    groups = await _list_groups(s, [body.group_id] if body.group_id else [])
+    groups = await _known_groups(s, [body.group_id] if body.group_id else [])
     rows = await s.execute(
         select(GuestPerson.email, GuestPerson.id).where(
             GuestPerson.email.in_([e for e, _ in entries])
@@ -325,20 +319,16 @@ def group_dict(row: GuestGroup, count: int) -> dict[str, Any]:
         "id": row.id,
         "name": row.name,
         "description": row.description,
-        "kind": row.kind,
-        #: liczba osób, dla grupy z rekordów nieznana z góry
-        "count": count if row.kind == "list" else None,
+        "count": count,
     }
 
 
 async def groups(
-    s: AsyncSession, q: str, limit: int, offset: int, ids: Sequence[str] = (), kind: str = ""
+    s: AsyncSession, q: str, limit: int, offset: int, ids: Sequence[str] = ()
 ) -> dict[str, Any]:
     where: list[ColumnElement[bool]] = []
     if ids:
         where.append(GuestGroup.id.in_(ids))
-    if kind:
-        where.append(GuestGroup.kind == kind)
     if needle := q.strip():
         where.append(GuestGroup.name.icontains(needle, autoescape=True))
     total = await s.scalar(select(func.count()).select_from(GuestGroup).where(*where)) or 0
@@ -359,7 +349,6 @@ async def group_view(s: AsyncSession, subjects: Subjects, group_id: str) -> dict
     row = await get_group(s, group_id)
     count = (await _counts(s, [row.id])).get(row.id, 0)
     return group_dict(row, count) | {
-        "source": store.RecordSource.model_validate(row.source).model_dump(),
         "used_by": await _used_by(s, subjects, GuestGrant.group_id == group_id),
     }
 
@@ -380,49 +369,24 @@ async def _free_name(s: AsyncSession, value: str, but: str = "") -> str:
     return cleaned
 
 
-async def _source(
-    s: AsyncSession, actor: Principal, records: Records, body: GroupIn
-) -> dict[str, Any]:
-    if body.kind != "records":
-        return {}
-    if not body.source.object_id:
-        raise ValidationFailed(
-            "Popraw dane.", [Issue("guests.field", "Wybierz obiekt z gośćmi.", "object_id")]
-        )
-    await records.check(s, actor, body.source, set())
-    return body.source.model_dump()
-
-
-async def add_group(s: AsyncSession, actor: Principal, records: Records, body: GroupIn) -> str:
+async def add_group(s: AsyncSession, actor: Principal, body: GroupIn) -> str:
     row = GuestGroup(
         name=await _free_name(s, body.name),
         description=fields.name(body.description)[:500],
-        kind=body.kind,
-        source=await _source(s, actor, records, body),
         created_by=actor.user_id,
     )
     s.add(row)
     await s.flush()
-    _audit(s, actor, "guest.group_add", row.id, name=row.name, kind=row.kind)
+    _audit(s, actor, "guest.group_add", row.id, name=row.name)
     return row.id
 
 
-async def change_group(
-    s: AsyncSession, actor: Principal, records: Records, group_id: str, body: GroupIn
-) -> None:
-    """Rodzaj grupy się nie zmienia: lista osób i rekordy to różne rzeczy."""
+async def change_group(s: AsyncSession, actor: Principal, group_id: str, body: GroupIn) -> None:
     row = await get_group(s, group_id)
-    if body.kind != row.kind:
-        raise ValidationFailed(
-            "Popraw dane.", [Issue("guests.kind", "Rodzaju grupy nie można zmienić.", "kind")]
-        )
     row.name = await _free_name(s, body.name, row.id)
     row.description = fields.name(body.description)[:500]
-    source = await _source(s, actor, records, body)
-    changed = source != row.source
-    row.source = source
     await s.flush()
-    _audit(s, actor, "guest.group_update", row.id, name=row.name, source_changed=changed)
+    _audit(s, actor, "guest.group_update", row.id, name=row.name)
 
 
 async def delete_group(s: AsyncSession, actor: Principal, group_id: str) -> None:
@@ -471,7 +435,7 @@ async def _join(s: AsyncSession, group_id: str, ids: Sequence[str]) -> int:
 
 
 async def add_members(s: AsyncSession, actor: Principal, group_id: str, body: MembersIn) -> int:
-    await _list_groups(s, [group_id])
+    await _known_groups(s, [group_id])
     found = list(await s.scalars(select(GuestPerson.id).where(GuestPerson.id.in_(body.ids))))
     added = await _join(s, group_id, found)
     if added:

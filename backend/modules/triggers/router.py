@@ -1084,7 +1084,7 @@ async def get_public_form(
     out = {**view, "needs_login": False}
     if guest is not None:
         out["guest"] = {"email": guest.email, "name": guest.name}
-        # z rekordu gościa wychodzą tylko pola wskazane przez właściciela
+        # dane gościa trafiają tylko do pól wskazanych przez właściciela
         inputs = {f.key for f in forms.Form.model_validate(svc.config["form"]).input_fields()}
         filled = await get_container(request).guests.prefill(s, GUEST_KIND, svc.id, guest)
         out["values"] = {k: v for k, v in filled.items() if k in inputs}
@@ -1183,9 +1183,11 @@ async def submit_public_form(
     if owner is not None:
         payload["_submitted_by"] = owner
     if guest is not None:
-        payload[formtrigger.GUEST_KEY] = {"email": guest.email, "name": guest.name}
-        if guest.record_id:
-            payload[formtrigger.GUEST_KEY]["record_id"] = guest.record_id
+        payload[formtrigger.GUEST_KEY] = {
+            "email": guest.email,
+            "name": guest.name,
+            "id": guest.person_id,
+        }
     if chat is not None:
         payload[conversation.KEY] = chat
     key = (body.submission_id or "").strip() or None

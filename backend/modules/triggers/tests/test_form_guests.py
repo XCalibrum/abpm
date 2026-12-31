@@ -55,7 +55,12 @@ async def test_guest_sees_the_form_only_after_the_code(client, container):
     await asyncio.sleep(0.3)
     events = (await client.get(f"/api/trigger-services/{created['id']}/events")).json()["items"]
     payload = events[0]["payload"]
-    assert payload["_guest"] == {"email": "anna@firma.test", "name": "Anna"}
+    person = (await client.get("/api/guest-catalog/people", params={"q": "anna@"})).json()
+    assert payload["_guest"] == {
+        "email": "anna@firma.test",
+        "name": "Anna",
+        "id": person["items"][0]["id"],
+    }
     assert payload["_submitted_by"].startswith("guest:")
 
     assert (await client.post(f"{url}/guest/logout", headers=head)).status_code == 204

@@ -27,7 +27,7 @@ from app.core.ratelimit import RateLimiter
 from modules import audit, mail
 from modules.guests import entitled, store
 from modules.guests.models import Guest, GuestSession
-from modules.guests.ports import Letter, Mailer, Records, Subjects
+from modules.guests.ports import Letter, Mailer, Subjects
 
 log = logging.getLogger("abpm.guests")
 
@@ -55,11 +55,12 @@ class Visitor:
     email: str
     name: str
     language: str
-    record_id: str | None
+    #: id gościa w katalogu
+    person_id: str
 
 
 def _visitor(guest: Guest) -> Visitor:
-    return Visitor(guest.id, guest.email, guest.name, guest.language, guest.record_id)
+    return Visitor(guest.id, guest.email, guest.name, guest.language, guest.person_id or "")
 
 
 class Guests:
@@ -68,9 +69,7 @@ class Guests:
         sessionmaker: async_sessionmaker[AsyncSession],
         subjects: Subjects,
         mailer: Mailer,
-        records: Records,
     ) -> None:
-        self.records = records
         self.sessionmaker = sessionmaker
         self.subjects = subjects
         self.mailer = mailer
@@ -110,39 +109,24 @@ class Guests:
         self, s: AsyncSession, kind: str, subject_id: str, email: str
     ) -> Guest | None:
         """Gość o tym adresie. Kto dostał dostęp niedawno, ma wiersz od pierwszej prośby o kod."""
-        person = await entitled.resolve(s, self.records, kind, subject_id, email)
+        person = await entitled.resolve(s, kind, subject_id, email)
         if person is None:
             return None
         hours = (await store.settings_of(s)).code_hours
         return (await store.adopt(s, kind, subject_id, person, hours))[0]
 
     async def valid(self, s: AsyncSession, guest: Guest) -> bool:
-        """Gość działa, dopóki ma dostęp: przez wpis, grupę albo rekord, który jako jedyny ma ten adres."""
-        person = await entitled.resolve(s, self.records, guest.kind, guest.subject_id, guest.email)
-        return person is not None and (person.person_id, person.record_id) == (
-            guest.person_id,
-            guest.record_id,
-        )
+        """Gość działa, dopóki ma dostęp: przez wpis albo grupę."""
+        person = await entitled.resolve(s, guest.kind, guest.subject_id, guest.email)
+        return person is not None and person.person_id == guest.person_id
 
     async def prefill(
         self, s: AsyncSession, kind: str, subject_id: str, visitor: Visitor
     ) -> dict[str, Any]:
-        """``{klucz pola formularza: wartość z rekordu gościa}``, tylko pola wskazane przez właściciela."""
+        """``{klucz pola formularza: dana gościa}``, tylko pola wskazane przez właściciela."""
         config = await store.config_of(s, kind, subject_id)
-        if visitor.record_id is None or not config.prefill:
-            return {}
-        values: dict[str, Any] = {}
-        for group in await entitled.record_groups(s, kind, subject_id):
-            values = await self.records.values(
-                s, entitled.source_of(group), visitor.record_id, set(config.prefill.values())
-            )
-            if values:
-                break
-        return {
-            field: values[source]
-            for field, source in config.prefill.items()
-            if values.get(source) not in (None, "")
-        }
+        values = {"name": visitor.name, "email": visitor.email, "language": visitor.language}
+        return {field: values[source] for field, source in config.prefill.items() if values[source]}
 
     async def can_request(self, s: AsyncSession, kind: str, subject_id: str) -> bool:
         """Czy ekran logowania pokazuje „Wyślij mi kod” (poczta działa i nie wyłączono tego w Gościach)."""

@@ -76,7 +76,7 @@ function control(f) {
   return { node: wrap(el("label", { htmlFor: id, textContent: label }), input), read: () => input.value, error };
 }
 
-/** Wartość z rekordu gościa wpisana w pole przed pokazaniem formularza. */
+/** Dana gościa wpisana w pole przed pokazaniem formularza. */
 function preset(node, f, value) {
   if (f.type === "boolean") node.querySelector("input").checked = value === true;
   else if (f.type === "multi") node.querySelectorAll("input").forEach((box) => (box.checked = [].concat(value).includes(box.value)));

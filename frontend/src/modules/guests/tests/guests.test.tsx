@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
-const NO_ACCESS = { people: [] as string[], groups: [] as string[], prefill: {}, objects: [] as string[] };
+const NO_ACCESS = { people: [] as string[], groups: [] as string[], prefill: {} };
 const GATE = { name: "Rezerwacja", needs_login: false, needs_guest: true, theme: "plain", can_send: true };
 const FORM = { name: "Rezerwacja", needs_login: false, theme: "plain", guest: { email: "anna@firma.test", name: "Anna" }, form: { sections: [{ title: "", columns: 1, fields: [{ key: "opis", label: "Opis", type: "text", required: false, help: "", options: [] }] }] } };
 const NOBODY = () => ({ status: 401, json: { error: { code: "auth.required", message: "Zaloguj się.", issues: [] } } });
@@ -112,25 +112,22 @@ describe("Goście przy usłudze", () => {
     await waitFor(() => expect(calls.find((c) => c.path === "/guests/trigger/s1/invite")?.body).toEqual({ ids: ["g2"] }));
   });
 
-  it("pola formularza wypełnia z rekordu grupy, bez pól poufnych", async () => {
+  it("pola formularza wypełnia danymi gościa z zakładki Goście", async () => {
     const user = userEvent.setup();
-    const access = { people: [], groups: ["gr2"], prefill: {}, objects: ["o1"] };
+    const access = { people: [], groups: ["gr1"], prefill: {} };
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
-      "GET /guests/trigger/s1": () => ({ json: { items: [{ ...ROW, record_id: "r1" }], total: 1, access, mail_ready: false } }),
+      "GET /guests/trigger/s1": () => ({ json: { items: [ROW], total: 1, access, mail_ready: false } }),
       "POST /guests/trigger/s1/sync": () => ({ json: { added: 0, next: null } }),
       "GET /guest-catalog/people": () => ({ json: { items: [], total: 0 } }),
-      "GET /guest-catalog/groups": () => ({ json: { items: [{ ...GROUP, id: "gr2", name: "Pacjenci", kind: "records", count: null }], total: 1 } }),
+      "GET /guest-catalog/groups": () => ({ json: { items: [GROUP], total: 1 } }),
       "GET /trigger-services/s1": () => ({ json: { config: { form: FORM.form } } }),
-      "GET /objects/o1": () => ({ json: { fields: [{ key: "nazwisko", label: "Nazwisko", type: "text" }, { key: "pesel", label: "PESEL", type: "text", confidential: true }] } }),
       "PUT /guests/trigger/s1/access": () => ({ json: access }),
     });
     renderApp(<App />, { route: "/config/triggers/s1/guests" });
-    expect(await screen.findByText("z rekordu")).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Wybierz: Pole rekordu dla: Opis" }));
-    expect(screen.queryByText("PESEL")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Nazwisko" }));
-    await waitFor(() => expect(calls.find((c) => c.path === "/guests/trigger/s1/access")?.body).toEqual({ people: [], groups: ["gr2"], prefill: { opis: "nazwisko" } }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Dana gościa dla: Opis" }));
+    await user.click(screen.getByRole("radio", { name: "Nazwa" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/guests/trigger/s1/access")?.body).toEqual({ people: [], groups: ["gr1"], prefill: { opis: "name" } }));
   });
 });
 
@@ -158,7 +155,7 @@ describe("Konfiguracja, Goście", () => {
     const user = userEvent.setup();
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),
-      "GET /guest-catalog/groups/gr1": () => ({ json: { ...GROUP, source: {}, used_by: [] } }),
+      "GET /guest-catalog/groups/gr1": () => ({ json: { ...GROUP, used_by: [] } }),
       "GET /guest-catalog/groups/gr1/members": () => ({ json: { items: [], total: 0 } }),
       "POST /guest-catalog/people/import": () => ({ json: { added: 1, existing: 0, invalid: [] } }),
     });

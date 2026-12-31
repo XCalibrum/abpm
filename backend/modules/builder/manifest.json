@@ -1,7 +1,7 @@
 {
   "id": "A21",
   "name": "builder",
-  "version": "0.87.1",
+  "version": "0.88.0",
   "status": "IN PROGRESS",
   "source": "nowy (wzór wiązania z MCP: A12 knowledge `builtins`/`tools_for`; plan: todo/narzedziaabpm.md)",
   "provides": [
@@ -11,7 +11,7 @@
     "`tools_for(spec) -> list[str]` — nazwy narzędzi dla agenta wg `ResolvedAgentSpec.builder`, czyli zakresów ze skilli agenta (pusto = brak narzędzi)",
     "`SCHEMA_KINDS`",
     "narzędzia odczytu `builder_list_*` / `builder_get_*` (credentials, services, skills, agents, processes) — bez sekretów, strony ≤ 50; id poświadczenia w odpowiedzi usług jako `auth_id`",
-    "`builder_list_guest_groups` i `builder_set_guest_source` (usługa wyzwalająca): grupy gości i dostęp do usługi (grupa z rekordów, wskazane grupy, pola z rekordu), porty `GUEST_GROUPS` i `GUEST_SOURCE`",
+    "`builder_list_guest_groups` i `builder_set_guest_source` (usługa wyzwalająca): grupy gości i dostęp do usługi (wskazane grupy, pola formularza z danych gościa), porty `GUEST_GROUPS` i `GUEST_SOURCE`",
     "narzędzia zapisu usług: `builder_create_service`, `builder_add_operation`, `builder_update_operation`, `builder_test_service` (tylko operacje read_only)",
     "zakres `objects`: `builder_list_objects`, `builder_get_object`, `builder_create_object`, `builder_update_object`, `builder_list_quick_actions`, `builder_save_quick_action`, `builder_list_record_triggers`, `builder_save_record_trigger`; `builder_get_schema(object)`",
     "zakres `pages`: `builder_list_pages`, `builder_get_page`, `builder_create_page`, `builder_update_page`, `builder_set_page_style`; `builder_get_schema(page)`",

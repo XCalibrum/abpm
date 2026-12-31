@@ -1,13 +1,13 @@
 {
   "id": "A52",
   "name": "guests",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "status": "IN PROGRESS",
   "source": "nowy",
   "provides": [
     "`Guests` (`container.guests`): `request_code`, `login`, `authenticate`, `logout`, `send_due`, `kick`, `loop`, `drain`; `Visitor`",
-    "porty `Subjects`, `Mailer` i `Records` (`Subject`, `Letter`), implementacje w `app/guest_ports.py`",
-    "`forget` (element z gośćmi znika), `reseal` (rotacja klucza), `set_source` i `list_groups` (narzędzia agentów), `GuestSettings`, `RecordSource`, encje `GuestPerson`, `GuestGroup`, `GuestMember`, `GuestGrant`, `Guest`, `GuestAccess`, `GuestSession`",
+    "porty `Subjects` i `Mailer` (`Subject`, `Letter`), implementacje w `app/guest_ports.py`",
+    "`forget` (element z gośćmi znika), `reseal` (rotacja klucza), `set_by_tool` i `list_groups` (narzędzia agentów), `GuestSettings`, encje `GuestPerson`, `GuestGroup`, `GuestMember`, `GuestGrant`, `Guest`, `GuestAccess`, `GuestSession`",
     "API elementu: GET /api/guests/{kind}/{subject_id}, PUT …/access, POST …/sync, POST …/invite, PATCH/DELETE …/{guest_id}, POST …/{guest_id}/code|send|logout",
     "API katalogu: /api/guest-catalog/people (GET, POST, import, {id}), /groups (GET, POST, {id}, members), /settings"
   ],

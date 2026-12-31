@@ -95,7 +95,7 @@ export function PublicFormPage() {
       (def) => {
         if (def.needs_guest) forget();
         setLoad({ state: "ready", def });
-        // gość z rekordu dostaje wskazane pola już wypełnione
+        // gość dostaje wskazane pola już wypełnione swoimi danymi
         if (def.form) setValues((v) => (Object.keys(v).length ? v : { ...initialValues(formOf(def.form as Form)), ...def.values }));
       },
       () => setLoad({ state: "missing" }),

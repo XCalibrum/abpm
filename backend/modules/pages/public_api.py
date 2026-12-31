@@ -204,7 +204,7 @@ async def _enter(
         raise NotFound("strona", "-")
     mine = {}
     if guest is not None:
-        mine = {GUEST_PARAM: guest.record_id or "", GUEST_EMAIL_PARAM: guest.email}
+        mine = {GUEST_PARAM: guest.person_id, GUEST_EMAIL_PARAM: guest.email}
     hidden = await service.hidden_objects(s, page, None)
     objects.records.HIDDEN_OBJECTS.set(hidden)
     return Door(pub, page, public.Visit(s, pages, mine), pages[page_id], actor, hidden)

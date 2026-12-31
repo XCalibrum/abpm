@@ -162,17 +162,28 @@ export function TriggersPage() {
     const timer = setInterval(reconnect, RECONNECT_MS);
     return () => clearInterval(timer);
   }, [manages]);
+  // usługi dodatków rozróżnia dodatek: nazwa i ikona z jego opisu, po odinstalowaniu zwykłe „Dodatek”
+  const locale = useLocale();
+  const addons = useAddons().installed.filter((a) => a.triggers);
+  const addonOf = (id?: string) => addons.find((a) => a.id === id);
+  const addonName = (id?: string) => addonOf(id)?.triggers?.[locale] ?? addonOf(id)?.triggers?.en ?? t("trigger.kind.addon");
+  const kindName = (value: string) => {
+    const [kind, id] = value.split(":") as [TriggerKind, string?];
+    return kind === "addon" && id ? addonName(id) : t(`trigger.kind.${kind}`);
+  };
+  const kindOptions = (values: string[]) => values.map((value) => ({ value, label: kindName(value) }));
+  const allKinds = [...(Object.keys(KIND_ICON) as TriggerKind[]).filter((k) => k !== "addon"), ...addons.map((a) => `addon:${a.id}`)];
   // w filtrze tylko rodzaje, które występują wśród usług (przychodzą z serwera razem ze stroną)
   const kindLabel = t("filters.kind");
   const kindFilter: ListFilter<never> = {
     id: "kind",
     label: kindLabel,
-    summary: (v) => splitValues(v).map((k) => t(`trigger.kind.${k}`)).join(", "),
-    assistant: { multi: true, options: [{ value: "", label: t("filters.kind.all") }, ...(Object.keys(KIND_ICON) as TriggerKind[]).map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))] },
+    summary: (v) => splitValues(v).map(kindName).join(", "),
+    assistant: { multi: true, options: [{ value: "", label: t("filters.kind.all") }, ...kindOptions(allKinds)] },
     control: (value, onChange, meta) => {
-      const present = (meta as { kinds?: TriggerKind[] } | null)?.kinds ?? [];
-      const shown = (Object.keys(KIND_ICON) as TriggerKind[]).filter((k) => splitValues(value).includes(k) || present.includes(k));
-      return <MultiSegmented label={kindLabel} value={value} onChange={onChange} allLabel={t("filters.kind.all")} options={shown.map((k) => ({ value: k as string, label: t(`trigger.kind.${k}`) }))} />;
+      const present = (meta as { kinds?: string[] } | null)?.kinds ?? [];
+      const shown = [...new Set([...allKinds, ...present, ...splitValues(value)])].filter((k) => splitValues(value).includes(k) || present.includes(k));
+      return <MultiSegmented label={kindLabel} value={value} onChange={onChange} allLabel={t("filters.kind.all")} options={kindOptions(shown)} />;
     },
   };
   return (
@@ -186,7 +197,7 @@ export function TriggersPage() {
       searchLabel={t("trigger.search")}
       filters={[kindFilter]}
       newItem={{ to: `${BASE}/new`, label: t("trigger.new") }}
-      fetchPage={(query) => api<PagedItems<TriggerService> & { kinds?: TriggerKind[] }>(`/trigger-services?${query}`)}
+      fetchPage={(query) => api<PagedItems<TriggerService> & { kinds?: string[] }>(`/trigger-services?${query}`)}
       idOf={(s) => s.id}
       nameOf={(s) => s.name}
       folderOf={(s) => s.folder_id}
@@ -194,7 +205,7 @@ export function TriggersPage() {
       renderTile={(s, { dnd, reload, fail }) => (
         <Tile
           to={`${BASE}/${s.id}`}
-          mark={<TileIcon icon={KIND_ICON[s.kind] ?? Radio} of={{ kind: "trigger", id: s.id }} />}
+          mark={<TileIcon icon={s.kind === "addon" ? addonIcon(addonOf(s.config.addon)?.menu?.icon) : (KIND_ICON[s.kind] ?? Radio)} of={{ kind: "trigger", id: s.id }} />}
           title={s.name}
           subtitle={s.kind === "page" ? (s.page?.name ?? "") : scheduled(s.kind) ? t("trigger.schedule.tile", { event: s.event_name, cron: s.config.cron ?? "" }) : isForm(s.kind) ? t("trigger.form.tile", { count: s.config.form?.sections.reduce((n, sec) => n + sec.fields.length, 0) ?? 0 }) : `${t("trigger.event")}: ${s.event_name}`}
           dnd={dnd}
@@ -204,7 +215,7 @@ export function TriggersPage() {
           meta={[
             // rodzaj i stan w jednej linii, reszta każda w swojej
             <span key="head" className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span>{t(`trigger.kind.${s.kind}`)}</span>
+              <span>{s.kind === "addon" ? addonName(s.config.addon) : t(`trigger.kind.${s.kind}`)}</span>
               {scheduled(s.kind) ? (
                 <ScheduleCountdown info={s.schedule} />
               ) : s.listener ? (
@@ -437,7 +448,7 @@ export function TriggerFormPage() {
    *  zapisaną „Stronę” prowadzi osobny ekran z tymi samymi sekcjami. */
   const broker = kind === "rabbitmq" || kind === "kafka";
   const kindSection = (title: string, key: string, content: ReactNode) =>
-    broker || hasAddress(kind) || scheduled(kind) || isForm(kind) || kind === "page" ? (
+    broker || hasAddress(kind) || scheduled(kind) || isForm(kind) || kind === "page" || kind === "addon" ? (
       <Card title={title} collapseKey={`trigger.sections.${key}`}>
         {content}
       </Card>
@@ -597,31 +608,33 @@ export function TriggerFormPage() {
           {!editing && <div><Segmented<string> label={t("trigger.kind")} value={kind === "addon" ? `addon:${picked}` : kind} onChange={pickKind} options={[...(manages ? [{ value: "webhook", label: t("trigger.kind.webhook"), icon: Webhook }, { value: "soap", label: t("trigger.kind.soap"), icon: FileCode2 }, { value: "kafka", label: t("trigger.kind.kafka"), icon: Radio }, { value: "rabbitmq", label: t("trigger.kind.rabbitmq"), icon: Rabbit }, { value: "schedule", label: t("trigger.kind.schedule"), icon: CalendarClock }, { value: "form", label: t("trigger.kind.form"), icon: ClipboardList }, ...sources.map((a) => ({ value: `addon:${a.id}`, label: sourceName(a), icon: addonIcon(a.menu?.icon) }))] : []), ...(can("object.manage") ? [{ value: "page", label: t("trigger.kind.page"), icon: Globe }] : [])]} /></div>}
           <InputField label={t("trigger.name")} translateRef={editing && isForm(kind) ? `trigger:${serviceId}:name` : undefined} value={name} onChange={setName} required error={field("name")} />
           {!isForm(kind) && kind !== "page" && <InputField label={t("trigger.event")} value={eventName} onChange={setEventName} required placeholder={t("trigger.event_placeholder")} info={scheduled(kind) ? undefined : t("trigger.event_hint")} />}
-          {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={KIND_ICON[kind] ?? Radio} />} />}
+          {editing && <IconField owner={{ kind: "trigger", id: serviceId }} fallback={<TileIcon icon={kind === "addon" ? addonIcon(sources.find((a) => a.id === addonId)?.menu?.icon) : (KIND_ICON[kind] ?? Radio)} />} />}
           {isForm(kind) && formTrigger.channels !== "api" && <FormThemeField value={formTrigger} onChange={setFormTrigger} />}
         </>)}
-        {kind === "addon" && audit?.config.addon && (
-          <p className="text-sm">
-            {t("trigger.addon.source")}:{" "}
-            <Link to={`/addons/${audit.config.addon}/${audit.config.path ?? ""}`} className="link">
-              {audit.config.label || audit.config.addon}
-            </Link>
-          </p>
-        )}
-        {addon && (
-          <AddonSlot
-            key={addon.id}
-            addon={addon}
-            part="TriggerForm"
-            props={{ serviceId: editing ? serviceId : undefined, onChange: setDraft }}
-            fallback={
-              <LinkButton to={`/addons/${addon.id}`} variant="ghost">
-                <Cable size={14} aria-hidden />
-                {sourceName(addon)}
-              </LinkButton>
-            }
-          />
-        )}
+        {kind === "addon" && kindSection(t("trigger.section.config"), "config", <>
+          {kind === "addon" && audit?.config.addon && (
+            <p className="text-sm">
+              {t("trigger.addon.source")}:{" "}
+              <Link to={`/addons/${audit.config.addon}/${audit.config.path ?? ""}`} className="link">
+                {audit.config.label || audit.config.addon}
+              </Link>
+            </p>
+          )}
+          {addon && (
+            <AddonSlot
+              key={addon.id}
+              addon={addon}
+              part="TriggerForm"
+              props={{ serviceId: editing ? serviceId : undefined, onChange: setDraft }}
+              fallback={
+                <LinkButton to={`/addons/${addon.id}`} variant="ghost">
+                  <Cable size={14} aria-hidden />
+                  {sourceName(addon)}
+                </LinkButton>
+              }
+            />
+          )}
+        </>)}
         {kind === "page" && !editing && kindSection(t("trigger.section.config"), "config", <PickerChoiceField label={t("trigger.kind.page")} source={PAGE_SOURCE} value={pageId || null} onChange={setPageId} modalOnly />)}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
         {scheduled(kind) && kindSection(t("trigger.section.config"), "config", <>

@@ -745,8 +745,13 @@ async def list_services(s: AsyncSession) -> list[TriggerService]:
 @dataclass
 class ServicePage:
     listed: listing.Listed[TriggerService]
-    #: rodzaje występujące wśród usług zakresu (przed szukaniem i filtrami), do listy filtra
+    #: rodzaje występujące wśród usług zakresu (przed szukaniem i filtrami), do listy filtra. Usługi dodatków
+    #: osobno dla każdego dodatku jako ``addon:<id>``
     kinds: list[str]
+
+
+def _shown_kind(row: Any) -> str:
+    return f"{row.kind}:{row.addon}" if row.kind == "addon" and row.addon else str(row.kind)
 
 
 async def page_services(
@@ -777,6 +782,7 @@ async def page_services(
         TriggerService.created_at,
         TriggerService.updated_at,
         TriggerService.kind,
+        TriggerService.config["addon"].as_string().label("addon"),
     ).order_by(func.lower(TriggerService.name))
     clause = access.visible_clause(TriggerService, actor)
     if clause is not None:
@@ -807,7 +813,8 @@ async def page_services(
         ),
         in_folder=in_folder,
         q=q,
-        match=(lambda r: r.kind in listing.picked(kind)) if kind else None,
+        #: „addon” to usługi wszystkich dodatków, „addon:<id>” tylko jednego
+        match=(lambda r: not {r.kind, _shown_kind(r)}.isdisjoint(listing.picked(kind))) if kind else None,
         letter=letter,
         sort=sort,
         direction=direction,
@@ -821,7 +828,7 @@ async def page_services(
         found.folder_counts,
         found.all_total,
     )
-    return ServicePage(page, sorted({r.kind for r in rows}))
+    return ServicePage(page, sorted({_shown_kind(r) for r in rows}))
 
 
 async def delete_service(s: AsyncSession, service_id: str, actor: Principal | None = None) -> None:

@@ -30,10 +30,29 @@ describe("Usługi wyzwalające", () => {
     mockApi(mocks);
     const first = renderApp(<App />, { route: "/config/triggers/t9" });
     expect(await screen.findByRole("link", { name: "MX Master" })).toHaveAttribute("href", expect.stringContaining("/udm/abc"));
+    for (const title of ["Podstawowe informacje", "Konfiguracja"]) expect(screen.getByRole("region", { name: title })).toBeInTheDocument();
     first.unmount();
     const second = renderApp(<App />, { route: "/config/triggers/t9/test" });
     await waitFor(() => expect((screen.getByRole("textbox", { name: /Treść|JSON/ }) as HTMLTextAreaElement).value).toContain("left"));
     second.unmount();
+    resetAddons();
+  });
+
+  it("usługi dodatków mają w filtrze i na liście nazwę swojego dodatku", async () => {
+    const addon = (id: string, name: string, pl: string) => ({ id, name, version: "1", description: {}, web: "/x.js", triggers: { pl, en: pl } });
+    const service = (id: string, name: string, from: string) => ({ id, name, kind: "addon", event_name: "e", enabled: true, last_error: null, config: { addon: from } });
+    resetAddons();
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /addons": () => ({ json: { installed: [addon("udm", "UDM", "Urządzenie"), addon("talker", "Talker", "Rozmowa")], available: [] } }),
+      "GET /trigger-services": () => ({ json: { items: [service("a", "Umówiona wizyta", "talker"), service("b", "Po usuniętym", "brak")], kinds: ["addon:brak", "addon:talker", "addon:udm"] } }),
+    });
+    renderApp(<App />, { route: "/config/triggers" });
+    const tile = await screen.findByRole("link", { name: /^Umówiona wizyta/ });
+    await waitFor(() => expect(tile).toHaveTextContent("Rozmowa"));
+    expect(screen.getByRole("link", { name: /^Po usuniętym/ })).toHaveTextContent("Dodatek");
+    await userEvent.setup().click(screen.getByRole("button", { name: /Filtr/ }));
+    for (const label of ["Rozmowa", "Urządzenie", "Dodatek"]) expect(await screen.findByRole("button", { name: label })).toBeInTheDocument();
     resetAddons();
   });
 

@@ -1,5 +1,10 @@
 # CHANGELOG — A19 triggers
 
+## 0.40.0 (2026-12-31)
+- Lista usług rozróżnia dodatki: osobny kafelek filtra na każdy dodatek (`addon:<id>`, `kind=addon` nadal obejmuje
+  wszystkie), a na kafelku usługi nazwa i ikona dodatku.
+- Edycja usługi z dodatku ma sekcje „Podstawowe informacje” i „Konfiguracja” jak pozostałe rodzaje.
+
 ## 0.39.0 (2026-12-31)
 - Formularz gościa: `_guest.id` (id w katalogu gości) zamiast `_guest.record_id`.
 

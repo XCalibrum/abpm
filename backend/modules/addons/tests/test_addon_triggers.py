@@ -99,6 +99,23 @@ async def test_event_starts_process_and_update_restarts_the_source(client, conta
     assert (await _payloads(container, 3))[2].method == "TEST"
 
 
+async def test_list_filter_tells_addons_apart(client, service_id):
+    hook = await client.post(
+        "/api/trigger-services", json={"name": "Hook", "kind": "webhook", "event_name": "e"}
+    )
+    assert hook.status_code == 201, hook.text
+
+    async def names(kind: str) -> list[str]:
+        listed = (await client.get("/api/trigger-services", params={"kind": kind})).json()
+        assert listed["kinds"] == ["addon:demo", "webhook"]
+        return [i["name"] for i in listed["items"]]
+
+    assert await names("addon:demo") == ["Przycisk"]
+    assert await names("addon:inny") == []
+    assert await names("addon") == ["Przycisk"]
+    assert await names("addon:demo|webhook") == ["Hook", "Przycisk"]
+
+
 async def test_only_the_addon_changes_the_source(client, service_id):
     body = {"name": "Nowa nazwa", "event_name": "inne", "config": {"source": {"device": "obce"}}}
     changed = await client.put(f"/api/trigger-services/{service_id}", json=body)

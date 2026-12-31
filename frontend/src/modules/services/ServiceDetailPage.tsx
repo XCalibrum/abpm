@@ -152,20 +152,25 @@ export function ServiceDetailPage() {
       )}
 
       <div className="space-y-4">
-        <Card title={t("svc.connection")} icon={Plug} collapseKey="service.connection">
+        <Card title={t("cred.section.basics")} collapseKey="service.basics">
           <TextField label={t("svc.name")} translateRef={`service:${svc.id}:name`} value={svc.name} error={issueAt("name")} onCommit={(name) => void patch({ name })} />
-          {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
           <IconField owner={{ kind: "service", id: serviceId }} fallback={<TileIcon icon={Plug} />} />
-          <Segmented<Mode>
-            label={t("svc.environment.active")}
-            value={mode}
-            onChange={selectMode}
-            options={[
-              ...(advanced || mode === "local" ? [{ value: "local" as const, label: t("svc.environment.local") }] : []),
-              { value: "test", label: t("svc.environment.test") },
-              { value: "production", label: t("svc.environment.production") },
-            ]}
-          />
+        </Card>
+        <Card title={t("cred.section.config")} icon={Plug} collapseKey="service.config">
+          {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
+          <div className="flex flex-col gap-1">
+            <span className="text-sm text-muted">{t("svc.environment.active")}</span>
+            <Segmented<Mode>
+              label={t("svc.environment.active")}
+              value={mode}
+              onChange={selectMode}
+              options={[
+                ...(advanced || mode === "local" ? [{ value: "local" as const, label: t("svc.environment.local") }] : []),
+                { value: "test", label: t("svc.environment.test") },
+                { value: "production", label: t("svc.environment.production") },
+              ]}
+            />
+          </div>
           {mode === "local" && (
             <p className="text-sm text-muted" data-testid="mock-badge">
               {t("svc.mock.hint")}
@@ -200,8 +205,8 @@ export function ServiceDetailPage() {
               </Card>
             );
           })}
-          <Switch checked={svc.settings.external_data === true} onChange={(external_data) => void patch({ settings: { ...svc.settings, external_data } })} label={t("svc.external_data")} info={t("svc.external_data.info")} />
           <AdvancedOnly>
+            <Switch checked={svc.settings.external_data === true} onChange={(external_data) => void patch({ settings: { ...svc.settings, external_data } })} label={t("svc.external_data")} info={t("svc.external_data.info")} />
             <TextField type="number" label={t("svc.timeout")} value={String(svc.timeout_seconds)} error={issueAt("timeout_seconds")} onCommit={(v) => void patch({ timeout_seconds: Number.parseInt(v, 10) })} />
           </AdvancedOnly>
         </Card>

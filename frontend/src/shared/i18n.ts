@@ -2185,7 +2185,6 @@ const PL: Record<string, string> = {
   "svc.timeout": "Limit czasu (s)",
   "svc.operations": "Operacje",
   "svc.open": "Otwórz usługę",
-  "svc.connection": "Połączenie",
   "svc.op_toggle": "Włącz operację {name}",
   "svc.op_count": "{count} operacji",
   "svc.has_credential": "Z poświadczeniem",

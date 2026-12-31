@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.18.4 (2026-12-31)
+- Szczegóły usługi w dwóch sekcjach: „Podstawowe informacje” (nazwa, ikona) i „Konfiguracja”. Przełącznik środowiska ma etykietę „Środowisko”, a „Dane z zewnątrz” są w widoku zaawansowanym.
+
 ## 0.18.3 (2026-12-31)
 - Formularz poświadczenia w dwóch zwijanych sekcjach: „Podstawowe informacje” (nazwa, ikona) i „Konfiguracja” (rodzaj, pola, logowanie). „Używane przez” jest osobną kartą pod formularzem, jak „Informacje”.
 

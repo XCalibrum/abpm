@@ -2110,7 +2110,6 @@ export const EN: Record<string, string> = {
   "svc.timeout": "Timeout (s)",
   "svc.operations": "Operations",
   "svc.open": "Open service",
-  "svc.connection": "Connection",
   "svc.op_toggle": "Enable operation {name}",
   "svc.op_count": "{count} operations",
   "svc.has_credential": "With credential",

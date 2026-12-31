@@ -2223,6 +2223,7 @@ const PL: Record<string, string> = {
   "op.mock.badge": "MOCK: {name}",
   "svc.mock": "MOCK",
   "svc.mock.hint": "Operacje zwracają przykład poprawnej odpowiedzi. API nie jest wywoływane, a poświadczenia są pomijane. Operacja bez przykładu zwróci błąd.",
+  "svc.environments": "Środowiska",
   "svc.environment.active": "Domyślne środowisko",
   "svc.environment.local": "Lokalne",
   "svc.environment.test": "Testowe",

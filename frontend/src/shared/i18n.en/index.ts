@@ -2148,6 +2148,7 @@ export const EN: Record<string, string> = {
   "op.mock.badge": "MOCK: {name}",
   "svc.mock": "MOCK",
   "svc.mock.hint": "Operations return an example of a correct response. The API is not called and credentials are skipped. An operation without an example returns an error.",
+  "svc.environments": "Environments",
   "svc.environment.active": "Default environment",
   "svc.environment.local": "Local",
   "svc.environment.test": "Test",

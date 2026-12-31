@@ -180,70 +180,72 @@ export function ServiceDetailPage() {
         </Card>
         <Card title={t("cred.section.config")} icon={Plug} collapseKey="service.config">
           {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
-          <div className="flex flex-col gap-1">
-            <span className="text-sm text-muted">{t("svc.environment.active")}</span>
-            <Segmented<Mode>
-              label={t("svc.environment.active")}
-              value={mode}
-              onChange={selectMode}
-              options={[
-                ...(advanced || mode === "local" ? [{ value: "local" as const, label: t("svc.environment.local") }] : []),
-                ...ENVIRONMENTS.map((value) => ({ value, label: t(`svc.environment.${value}`) })),
-              ]}
-            />
-          </div>
-          {mode === "local" && (
-            <p className="text-sm text-muted" data-testid="mock-badge">
-              {t("svc.mock.hint")}
-            </p>
-          )}
-          {ENVIRONMENTS.map((environmentName) => {
-            const config = svc.settings.environments[environmentName] ?? { base_url: null, credential_id: null };
-            const label = t(`svc.environment.${environmentName}`);
-            const enabled = !!config.base_url && config.enabled !== false;
-            const isDefault = environmentName === activeEnvironment;
-            return (
-              <Card
-                key={environmentName}
-                title={label}
-                collapseKey={`service.environment.${environmentName}`}
-                summary={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
-                actions={environmentName === mode ? <span className="text-xs text-accent">{t("svc.environment.active_tag")}</span> : !enabled && <span className="text-xs text-muted">{t("svc.environment.off_tag")}</span>}
-                className="bg-bg"
-                invalid={pendingEnv === environmentName && !config.base_url ? [t("svc.environment.url_required")] : undefined}
-              >
-                <Switch
-                  checked={enabled}
-                  disabled={!config.base_url || isDefault}
-                  onChange={(on) => updateEnvironment(environmentName, { enabled: on })}
-                  label={t("svc.environment.enabled", { environment: label })}
-                  info={t("svc.environment.enabled.info")}
-                />
-                <TextField
-                  label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}
-                  value={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
-                  error={issueAt(`settings.environments.${environmentName}.base_url`)}
-                  onCommit={(value) => updateEnvironment(environmentName, { base_url: value.trim() || null })}
-                />
-                <CredentialPicker
-                  label={t("svc.environment.credential", { environment: label })}
-                  value={config.credential_id ?? null}
-                  creds={creds}
-                  error={issueAt(`settings.environments.${environmentName}.credential_id`)}
-                  onChange={(credential_id) => updateEnvironment(environmentName, { credential_id })}
-                />
-                {config.base_url && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button onClick={() => void check(environmentName)} busy={checks[environmentName] === "busy"}>
-                      <RefreshCw size={14} aria-hidden />
-                      {t("svc.environment.check", { environment: label })}
-                    </Button>
-                    <CheckResult result={checks[environmentName]} testId={`test-result-${environmentName}`} />
-                  </div>
-                )}
-              </Card>
-            );
-          })}
+          <Card title={t("svc.environments")} collapseKey="service.environments" summary={t(`svc.environment.${mode}`)}>
+            <div className="flex flex-col gap-1">
+              <span className="text-sm text-muted">{t("svc.environment.active")}</span>
+              <Segmented<Mode>
+                label={t("svc.environment.active")}
+                value={mode}
+                onChange={selectMode}
+                options={[
+                  ...(advanced || mode === "local" ? [{ value: "local" as const, label: t("svc.environment.local") }] : []),
+                  ...ENVIRONMENTS.map((value) => ({ value, label: t(`svc.environment.${value}`) })),
+                ]}
+              />
+            </div>
+            {mode === "local" && (
+              <p className="text-sm text-muted" data-testid="mock-badge">
+                {t("svc.mock.hint")}
+              </p>
+            )}
+            {ENVIRONMENTS.map((environmentName) => {
+              const config = svc.settings.environments[environmentName] ?? { base_url: null, credential_id: null };
+              const label = t(`svc.environment.${environmentName}`);
+              const enabled = !!config.base_url && config.enabled !== false;
+              const isDefault = environmentName === activeEnvironment;
+              return (
+                <Card
+                  key={environmentName}
+                  title={label}
+                  collapseKey={`service.environment.${environmentName}`}
+                  summary={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
+                  actions={environmentName === mode ? <span className="text-xs text-accent">{t("svc.environment.active_tag")}</span> : !enabled && <span className="text-xs text-muted">{t("svc.environment.off_tag")}</span>}
+                  className="bg-bg"
+                  invalid={pendingEnv === environmentName && !config.base_url ? [t("svc.environment.url_required")] : undefined}
+                >
+                  <Switch
+                    checked={enabled}
+                    disabled={!config.base_url || isDefault}
+                    onChange={(on) => updateEnvironment(environmentName, { enabled: on })}
+                    label={t("svc.environment.enabled", { environment: label })}
+                    info={t("svc.environment.enabled.info")}
+                  />
+                  <TextField
+                    label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}
+                    value={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
+                    error={issueAt(`settings.environments.${environmentName}.base_url`)}
+                    onCommit={(value) => updateEnvironment(environmentName, { base_url: value.trim() || null })}
+                  />
+                  <CredentialPicker
+                    label={t("svc.environment.credential", { environment: label })}
+                    value={config.credential_id ?? null}
+                    creds={creds}
+                    error={issueAt(`settings.environments.${environmentName}.credential_id`)}
+                    onChange={(credential_id) => updateEnvironment(environmentName, { credential_id })}
+                  />
+                  {config.base_url && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button onClick={() => void check(environmentName)} busy={checks[environmentName] === "busy"}>
+                        <RefreshCw size={14} aria-hidden />
+                        {t("svc.environment.check", { environment: label })}
+                      </Button>
+                      <CheckResult result={checks[environmentName]} testId={`test-result-${environmentName}`} />
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </Card>
           {!isBroker(svc) && <HeadersField value={svc.settings.headers ?? {}} collapseKey="service.headers" error={issueAt("settings.headers")} onChange={(headers) => void patch({ settings: { ...svc.settings, headers } })} />}
           <AdvancedOnly>
             <Switch checked={svc.settings.external_data === true} onChange={(external_data) => void patch({ settings: { ...svc.settings, external_data } })} label={t("svc.external_data")} info={t("svc.external_data.info")} />

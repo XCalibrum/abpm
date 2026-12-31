@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.18.3 (2026-12-31)
+- Formularz poświadczenia w dwóch zwijanych sekcjach: „Podstawowe informacje” (nazwa, ikona) i „Konfiguracja” (rodzaj, pola, logowanie). „Używane przez” jest osobną kartą pod formularzem, jak „Informacje”.
+
 ## 0.18.2 (2026-12-30)
 - Katalog MCP: poprawiony układ listy kafelków (bez `li` w `li`).
 

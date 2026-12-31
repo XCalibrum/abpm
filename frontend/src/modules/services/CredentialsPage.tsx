@@ -4,7 +4,7 @@ import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { KeyRound, ShieldAlert, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ConfirmDialog, ExportLink, FolderView, FormPage, IconField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, IconField, InputField, RelatedList, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { namesPreview } from "@/shared/namesPreview";
@@ -193,6 +193,18 @@ export function CredentialFormPage() {
       busy={busy}
       errors={errors}
       submitLabel={browser ? (newClient && !needsLogin ? t("cred.oauth.save_reconnect") : !editing || needsLogin ? t("cred.oauth.connect") : undefined) : undefined}
+      below={
+        editing && original && (
+          <RelatedList
+            label={t("library.used_by_names")}
+            empty={t("cred.unused")}
+            items={(original.used_by ?? []).map((u, i) => {
+              const m = /^(.*?)\s*„(.*)”$/.exec(u);
+              return { id: `${i}`, kind: m?.[1] || undefined, name: m?.[2] ?? u, to: original.used_to?.[i] ?? undefined };
+            })}
+          />
+        )
+      }
       extraActions={
         original && (
           <>
@@ -207,29 +219,30 @@ export function CredentialFormPage() {
       {oauth === "connected" && <p role="status" className="text-sm">{t("cred.oauth.connected")}</p>}
       {original?.kind === "oauth2_browser" && original.connected === false && !oauth && <Alert>{t("cred.oauth.disconnected")}</Alert>}
       {oauth && oauth !== "connected" && <Alert>{t(`cred.oauth.${oauth}`)}</Alert>}
-      {(!editing || original) && <CredentialForm draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} onManualChange={setManual} needsLogin={needsLogin} />}
-      {original?.kind === "oauth2_browser" && original.has_secret && !newClient && (
-        <div className="flex flex-col items-start gap-2">
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
-            {original.connected !== false && (
-              <Button variant="ghost" title={t("cred.oauth.disconnect_hint")} onClick={() => void disconnect()}>
-                {t("cred.oauth.disconnect")}
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-      {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}
-      {editing && original && (
-        <RelatedList
-          label={t("library.used_by_names")}
-          empty={t("cred.unused")}
-          items={(original.used_by ?? []).map((u, i) => {
-            const m = /^(.*?)\s*„(.*)”$/.exec(u);
-            return { id: `${i}`, kind: m?.[1] || undefined, name: m?.[2] ?? u };
-          })}
-        />
+      {(!editing || original) && (
+        <>
+          <Card title={t("cred.section.basics")} collapseKey="credential.sections.basics">
+            <div className="space-y-3">
+              <InputField label={t("cred.name")} value={draft.name} onChange={(name) => setDraft({ ...draft, name })} required error={issues.find((i) => i.path === "name")?.message ?? null} />
+              {editing && original && <IconField owner={{ kind: "credential", id: original.id }} fallback={<TileIcon icon={KeyRound} />} />}
+            </div>
+          </Card>
+          <Card title={t("cred.section.config")} collapseKey="credential.sections.config">
+            <div className="space-y-3">
+              <CredentialForm showName={false} draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} onManualChange={setManual} needsLogin={needsLogin} />
+              {original?.kind === "oauth2_browser" && original.has_secret && !newClient && (
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>
+                  {original.connected !== false && (
+                    <Button variant="ghost" title={t("cred.oauth.disconnect_hint")} onClick={() => void disconnect()}>
+                      {t("cred.oauth.disconnect")}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          </Card>
+        </>
       )}
       <ConfirmDialog
         open={deleting}

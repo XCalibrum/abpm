@@ -33,7 +33,7 @@ from app.core.locks import cluster_lock
 from app.core.outbound import HttpFactory
 from app.core.taint import CLEAN
 from modules import audit, credentials, files, forms, pages
-from modules.credentials import CredentialStore
+from modules.credentials import CredentialStore, UsageRef
 from modules.engine import Engine
 from modules.forms import Form
 from modules.identity import Principal, access, folders, new_id
@@ -421,7 +421,11 @@ async def _check_form_process(s: AsyncSession, kind: str, config: dict[str, Any]
 async def credential_usage(s: AsyncSession, cred_id: str) -> list[str]:
     """Port A06 ``UsageCheck``: usługi wyzwalające korzystające z poświadczenia."""
     rows = await s.scalars(select(TriggerService))
-    return [f"usługa wyzwalająca „{r.name}”" for r in rows if cred_id in credential_ids(r.config)]
+    return [
+        UsageRef(f"usługa wyzwalająca „{r.name}”", f"/config/triggers/{r.id}")
+        for r in rows
+        if cred_id in credential_ids(r.config)
+    ]
 
 
 def credential_ids(config: dict[str, Any]) -> list[str]:

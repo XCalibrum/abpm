@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.9.4 (2026-12-31)
+- Obok `used_by` odpowiedź ma `used_to`: adresy widoków, w których poświadczenie jest używane (`UsageRef`).
+
 ## 0.9.3 (2026-12-30)
 - Lista poświadczeń wczytuje się także wtedy, gdy któregoś sekretu nie da się odszyfrować.
 

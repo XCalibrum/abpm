@@ -42,7 +42,12 @@ async def _with_usage(
     if access.can_edit(p, cred.owner_id):
         for check in get_container(request).credential_usage:
             used_by.extend(await check(s, cred.id))
-    return {**service.to_dict(cred), "used_by": sorted(used_by)}
+    used_by.sort()
+    return {
+        **service.to_dict(cred),
+        "used_by": used_by,
+        "used_to": [getattr(u, "to", None) for u in used_by],
+    }
 
 
 class CredentialIn(BaseModel):

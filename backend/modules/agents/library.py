@@ -25,7 +25,7 @@ from modules.agents.spec import (
     capability_permission,
     privileged,
 )
-from modules.credentials import Credential
+from modules.credentials import Credential, UsageRef
 from modules.identity import Permission, Principal, Role, User, UserGroup, access, principal_for
 from modules.identity import library as shared
 from modules.services import Service
@@ -739,7 +739,9 @@ async def _check_knowledge_credential(s: AsyncSession, body: KnowledgeIn) -> Non
 
 async def credential_usage(s: AsyncSession, cred_id: str) -> list[str]:
     """Port A06: zewnętrzne źródła wiedzy korzystające z poświadczenia."""
-    titles = await s.scalars(
-        select(LibraryKnowledge.title).where(LibraryKnowledge.credential_id == cred_id)
+    rows = await s.execute(
+        select(LibraryKnowledge.id, LibraryKnowledge.title).where(
+            LibraryKnowledge.credential_id == cred_id
+        )
     )
-    return [f"źródło wiedzy „{title}”" for title in titles]
+    return [UsageRef(f"źródło wiedzy „{title}”", f"/config/knowledge/{id_}") for id_, title in rows]

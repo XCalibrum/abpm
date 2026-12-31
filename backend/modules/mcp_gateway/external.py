@@ -34,7 +34,7 @@ from app.core.outbound import HttpFactory, OutboundDenied
 from app.core.redaction import mask_url, redact
 from app.version import VERSION
 from modules import audit
-from modules.credentials import Credential
+from modules.credentials import Credential, UsageRef
 from modules.identity import Folder, Permission, Principal, access
 from modules.identity import library as shared
 from modules.mcp_gateway.models import McpServer
@@ -782,8 +782,8 @@ async def client_config(server: McpServer, *, gateway: ServiceGateway) -> dict[s
 
 async def credential_usage(s: AsyncSession, cred_id: str) -> list[str]:
     """Port A06 ``UsageCheck``: serwery MCP korzystające z poświadczenia."""
-    rows = await s.scalars(select(McpServer.name).where(McpServer.credential_id == cred_id))
-    return [f"serwer MCP „{n}”" for n in rows]
+    rows = await s.scalars(select(McpServer).where(McpServer.credential_id == cred_id))
+    return [UsageRef(f"serwer MCP „{r.name}”", f"/config/mcp/{r.id}") for r in rows]
 
 
 async def export_spec(s: AsyncSession, server: McpServer) -> dict[str, Any]:

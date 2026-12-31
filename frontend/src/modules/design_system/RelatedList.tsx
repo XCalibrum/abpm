@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "@/shared/i18n";
@@ -41,7 +41,7 @@ export function RelatedList({ label, items, collapseKey, detailLabel, actions, e
   const visible = items.slice(start, start + RELATED_PAGE);
   const hasKind = items.some((i) => i.kind);
   const hasDetail = items.some((i) => i.detail);
-  const hasRemove = items.some((i) => i.onRemove);
+  const hasActions = items.some((i) => i.to || i.onRemove);
   return (
     <Card title={label} collapseKey={collapseKey ?? `related.${label}`} actions={actions} flush>
       <div className="overflow-hidden">
@@ -61,7 +61,7 @@ export function RelatedList({ label, items, collapseKey, detailLabel, actions, e
                   {detailLabel ?? t("related.detail")}
                 </th>
               )}
-              {hasRemove && <th scope="col" className="w-10 px-3 py-2" aria-label={t("related.actions")} />}
+              {hasActions && <th scope="col" className="w-20 px-3 py-2" aria-label={t("related.actions")} />}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -78,8 +78,13 @@ export function RelatedList({ label, items, collapseKey, detailLabel, actions, e
                 </td>
                 {hasKind && <td className="px-3 py-2 text-muted">{item.kind}</td>}
                 {hasDetail && <td className="break-words px-3 py-2 text-muted">{item.detail}</td>}
-                {hasRemove && (
-                  <td className="px-3 py-2 text-right">
+                {hasActions && (
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    {item.to && (
+                      <Link to={item.to} aria-label={t("related.open", { name: item.name })} title={t("related.open", { name: item.name })} className="inline-block rounded p-0.5 text-muted hover:bg-raised hover:text-text">
+                        <ArrowUpRight size={14} aria-hidden />
+                      </Link>
+                    )}
                     {item.onRemove && (
                       <button
                         type="button"

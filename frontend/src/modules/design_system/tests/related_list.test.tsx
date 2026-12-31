@@ -16,7 +16,9 @@ const show = (n: number) =>
 describe("RelatedList", () => {
   it("do 10 pozycji nie pokazuje stronicowania", () => {
     show(10);
-    expect(within(screen.getByRole("table")).getAllByRole("link")).toHaveLength(10);
+    const table = within(screen.getByRole("table"));
+    expect(table.getAllByRole("link", { name: /^Proces/ })).toHaveLength(10);
+    expect(table.getByRole("link", { name: "Przejdź do: Proces 3" })).toHaveAttribute("href", "/processes/p3");
     expect(screen.queryByRole("button", { name: "Następna strona" })).not.toBeInTheDocument();
   });
 

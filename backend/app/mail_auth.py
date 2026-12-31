@@ -62,4 +62,8 @@ class CredentialMailAuth:
 
 async def credential_usage(s: AsyncSession, credential_id: str) -> list[str]:
     """Blokuje usunięcie poświadczenia, którym loguje się poczta."""
-    return ["Poczta (SMTP)"] if (await mail.load(s)).credential_id == credential_id else []
+    return (
+        [credentials.UsageRef("Poczta (SMTP)", "/settings?tab=mail")]
+        if (await mail.load(s)).credential_id == credential_id
+        else []
+    )

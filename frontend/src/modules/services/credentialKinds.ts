@@ -100,4 +100,6 @@ export interface Credential extends AuditInfo {
   created_at: string;
   rotated_at: string | null;
   used_by?: string[];
+  /** adres widoku dla kolejnych pozycji `used_by` (null = brak widoku) */
+  used_to?: (string | null)[];
 }

@@ -81,6 +81,18 @@ SIGV4_SCOPE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 #: (sekret, meta) → nowy sekret po odświeżeniu tokenu (wstrzykiwane w ``app/wiring.py``)
 Refresher = Callable[[dict[str, str], dict[str, Any]], Awaitable[dict[str, str]]]
 
+
+class UsageRef(str):
+    """Miejsce użycia poświadczenia: napis dla człowieka i adres widoku w UI."""
+
+    to: str
+
+    def __new__(cls, label: str, to: str) -> UsageRef:
+        ref = super().__new__(cls, label)
+        ref.to = to
+        return ref
+
+
 #: sprawdzenie użycia poświadczenia przez inne moduły (wstrzykiwane w ``app/wiring.py``)
 UsageCheck = Callable[[AsyncSession, str], Awaitable[list[str]]]
 

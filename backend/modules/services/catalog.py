@@ -27,7 +27,7 @@ from app.core.outbound import HttpFactory, OutboundDenied
 from app.core.redaction import url_secret_params
 from app.core.text import contains
 from modules import audit, files
-from modules.credentials import Credential, CredentialStore
+from modules.credentials import Credential, CredentialStore, UsageRef
 from modules.identity import Principal, access
 from modules.identity import library as shared
 from modules.services import brokers, client, trace
@@ -842,7 +842,7 @@ async def credential_usage(s: AsyncSession, cred_id: str) -> list[str]:
     """Port A06 ``UsageCheck``: usługi korzystające z poświadczenia."""
     rows = await s.scalars(select(Service))
     return [
-        f"usługa „{svc.name}”"
+        UsageRef(f"usługa „{svc.name}”", f"/config/services/{svc.id}")
         for svc in rows
         if svc.credential_id == cred_id
         or any(

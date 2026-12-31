@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.48.1 (2026-12-31)
+- `RelatedList`: przy pozycji z adresem jest ikonka przejścia do elementu.
+
 ## 0.48.0 (2026-12-31)
 - `FilterBar` pamięta rozwinięcie panelu filtrów dla ekranu: po powrocie jest tak, jak został zostawiony.
 

@@ -123,7 +123,7 @@ export function PortalCatalogPage() {
             <input type="search" aria-label={t("mcpcat.search")} placeholder={t("mcpcat.search")} value={q} onChange={(e) => filter(setQ)(e.target.value)} className="w-full rounded-md border border-border bg-surface py-1.5 pl-8 pr-2 text-sm" />
           </label>
         </div>
-        <AlphaBar letters={Object.entries(data?.letters ?? {})} value={letter} onChange={filter(setLetter)} />
+        <AlphaBar top letters={Object.entries(data?.letters ?? {})} value={letter} onChange={filter(setLetter)} />
         {data && items.length === 0 && <p className="text-sm text-muted">{t("portal.empty")}</p>}
         {view === "tiles" ? (
           <ul aria-label={t("sharing.catalog.title")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

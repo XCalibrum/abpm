@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.53.0 (2026-12-31)
+- Pasek liter listy głównej jest w nagłówku ekranu, wyrównany do lewej, w jednym wierszu ze stronami i akcjami (`AlphaBar top`). Listy w kartach mają go dalej pod szukaniem.
+
 ## 0.52.0 (2026-12-31)
 - `FormPage`: opcja `sections` pokazuje sekcje formularza bez wspólnej karty bez tytułu.
 

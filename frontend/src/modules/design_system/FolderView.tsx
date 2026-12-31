@@ -514,7 +514,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
               </FilterRow>
             ))}
           </FilterBar>
-          <AlphaBar letters={letters} value={letter} onChange={changed(setLetter)} />
+          <AlphaBar top letters={letters} value={letter} onChange={changed(setLetter)} />
         </>
       )}
       {nothing && <EmptyState icon={emptyIcon} text={emptyText} />}

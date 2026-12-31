@@ -5,7 +5,7 @@ import { letterParam, pageParams, savedViewParams, searchParam, type ListParam }
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
-import { HeaderPager } from "./HeaderPager";
+import { HeaderLetters, HeaderPager } from "./HeaderPager";
 import { Popover } from "./Popover";
 import { letterCounts, matchesLetter, pageCount, pageSlice, pageWindow, PAGE_SIZES, usePageSize, type ListKind, useSavedViews, type SavedView } from "./listState";
 import { Segmented } from "./Segmented";
@@ -54,11 +54,11 @@ export function Pagination({ page, size, total, onPage, onSize, label, kind = "t
 }
 
 /** Pasek liter: „Wszystkie” i litery, na które zaczynają się nazwy (z liczbą pozycji w podpowiedzi). */
-export function AlphaBar({ letters, value, onChange }: { letters: [string, number][]; value: string; onChange: (letter: string) => void }) {
+export function AlphaBar({ letters, value, onChange, top = false }: { /** litery listy głównej ekranu: w nagłówku, wyrównane do lewej */ top?: boolean; letters: [string, number][]; value: string; onChange: (letter: string) => void }) {
   const t = useT();
   if (letters.length < 2 && !value) return null;
   const item = "min-w-7 rounded-md px-1.5 py-0.5 text-center text-sm";
-  return (
+  const bar = (
     <div role="group" aria-label={t("list.alpha")} className="flex flex-wrap items-center gap-0.5">
       <button type="button" aria-pressed={value === ""} onClick={() => onChange("")} className={cn(item, "px-2.5", value === "" ? "bg-accent/20 font-medium text-accent" : "text-muted hover:bg-raised hover:text-text")}>
         {t("list.alpha.all")}
@@ -70,6 +70,7 @@ export function AlphaBar({ letters, value, onChange }: { letters: [string, numbe
       ))}
     </div>
   );
+  return top ? <HeaderLetters>{bar}</HeaderLetters> : bar;
 }
 
 /**
@@ -157,7 +158,7 @@ interface SimpleState {
 /**
  * Listy wczytywane w całości (użytkownicy, strony…): filtr alfabetyczny, własne widoki (szukanie + litera) i strony.
  * Szukaniem zarządza wywołujący (`query`), bo bywa po stronie serwera. Zwraca pozycje bieżącej strony, menu widoków
- * (`views`, do `FilterBar extra`), pasek liter (`bar`, pod polem szukania) i stronicowanie (`pager`, w nagłówku ekranu).
+ * (`views`, do `FilterBar extra`), pasek liter (`bar`, w nagłówku ekranu, w karcie pod polem szukania) i stronicowanie (`pager`, w nagłówku ekranu).
  */
 export function useClientList<T>({ key, items, nameOf, query, onQuery, inline = false }: { /** lista w karcie: strony zostają pod nią */ inline?: boolean; key: string; items: T[]; nameOf: (item: T) => string; query: string; onQuery: (q: string) => void }): { shown: T[]; total: number; views: ReactNode; bar: ReactNode; pager: ReactNode; /** ustawienia listy dla czatu na ekranie (`useAssistantList`) */ params: (ListParam | false)[] } {
   const t = useT();
@@ -180,7 +181,7 @@ export function useClientList<T>({ key, items, nameOf, query, onQuery, inline = 
     setViewId(view?.id ?? "");
     setPage(1);
   };
-  const bar = <AlphaBar letters={letters} value={letter} onChange={(l) => (setLetter(l), setPage(1))} />;
+  const bar = <AlphaBar top={!inline} letters={letters} value={letter} onChange={(l) => (setLetter(l), setPage(1))} />;
   const views = (
     <SavedViewsMenu
       views={saved.views}

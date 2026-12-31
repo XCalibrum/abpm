@@ -121,7 +121,7 @@ function UsersTab({ tab }: { tab: ListParam }) {
     <>
       {error && <Alert>{error}</Alert>}
       <FilterBar viewToggle extra={views} search={query} onSearch={search} searchLabel={t("user.search")} label={t("filters.title")} active={[]} />
-      <AlphaBar letters={data?.letters ?? []} value={letter} onChange={(l) => (setLetter(l), setPage(1))} />
+      <AlphaBar top letters={data?.letters ?? []} value={letter} onChange={(l) => (setLetter(l), setPage(1))} />
       {items && items.length === 0 && <EmptyState icon={UserRound} text={t("empty.users")} />}
       {items && items.length > 0 && (
         <TileGrid label={t("nav.users")}>

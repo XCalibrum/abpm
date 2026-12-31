@@ -156,7 +156,7 @@ export function McpCatalogPage() {
           <ChoiceField modal label={t("mcpcat.filter.kind")} buttonLabel={t("mcpcat.filter.kind")} value={kind || null} onChange={filter(setKind)} choices={[{ value: "", label: all }, ...Object.entries(data?.credential_kinds ?? {}).map(([k, label]) => ({ value: k, label }))]} />
           <ChoiceField modal label={t("mcpcat.filter.provider")} buttonLabel={t("mcpcat.filter.provider")} value={provider || null} onChange={filter(setProvider)} choices={[{ value: "", label: all }, ...(data?.providers ?? []).map((p) => ({ value: p, label: p }))]} />
         </div>
-        <AlphaBar letters={letters} value={letter} onChange={filter(setLetter)} />
+        <AlphaBar top letters={letters} value={letter} onChange={filter(setLetter)} />
         {data && items.length === 0 && <p className="text-sm text-muted">{t("mcpcat.empty")}</p>}
         {view === "tiles" ? (
           <ul aria-label={t("mcpcat.title")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

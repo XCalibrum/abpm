@@ -4,7 +4,7 @@ import { useInRouterContext, useLocation } from "react-router-dom";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { CommentsPanel, CommentsToggle, saveCommentsOpen, savedCommentsOpen, type CommentItem, type CommentTarget } from "./Comments";
-import { HeaderPagerSlot } from "./HeaderPager";
+import { HeaderLettersSlot, HeaderPagerSlot } from "./HeaderPager";
 import { PageHeader, type Crumb } from "./PageHeader";
 
 /** Stan stanu nawigacji ustawiany przez przewodnik: kolumna komentarzy ma być widoczna po przejściu do kroku. */
@@ -43,19 +43,26 @@ function useComments(target: CommentTarget | undefined) {
   return { open, toggle, count, setCount };
 }
 
+/** Miejsce w nagłówku, które pojawia się dopiero, gdy coś do niego trafia. */
+function useHeaderSlot() {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [users, setUsers] = useState(0);
+  const register = useCallback(() => {
+    setUsers((n) => n + 1);
+    return () => setUsers((n) => n - 1);
+  }, []);
+  const value = useMemo(() => ({ slot, register }), [slot, register]);
+  return { value, mount: users > 0 ? setSlot : undefined };
+}
+
 /**
  * Szkielet każdego ekranu: pełna szerokość okna, nagłówek z akcjami w prawym górnym rogu,
  * treść jako karty (`Card`) albo siatka kafelków (`TileGrid`).
  */
 export function Page({ title, crumbs, actions, children, className, comments }: { title: string; crumbs?: Crumb[]; actions?: ReactNode; children: ReactNode; className?: string; /** element z komentarzami: ikona w nagłówku i kolumna po prawej (ekrany edycji elementu) */ comments?: CommentTarget }) {
   const c = useComments(comments);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [pagers, setPagers] = useState(0);
-  const register = useCallback(() => {
-    setPagers((n) => n + 1);
-    return () => setPagers((n) => n - 1);
-  }, []);
-  const pagerSlot = useMemo(() => ({ slot, register }), [slot, register]);
+  const pager = useHeaderSlot();
+  const letters = useHeaderSlot();
   const header = comments ? (
     <>
       <CommentsToggle open={c.open} onToggle={c.toggle} count={c.count} />
@@ -66,8 +73,9 @@ export function Page({ title, crumbs, actions, children, className, comments }: 
   );
   return (
     <section className={cn("w-full", className)}>
-      <PageHeader title={title} crumbs={crumbs} actions={header} pagerSlot={pagers > 0 ? setSlot : undefined} />
-      <HeaderPagerSlot.Provider value={pagerSlot}>
+      <PageHeader title={title} crumbs={crumbs} actions={header} pagerSlot={pager.mount} lettersSlot={letters.mount} />
+      <HeaderPagerSlot.Provider value={pager.value}>
+      <HeaderLettersSlot.Provider value={letters.value}>
       {comments && c.open ? (
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="min-w-0 flex-1 space-y-4">{children}</div>
@@ -76,6 +84,7 @@ export function Page({ title, crumbs, actions, children, className, comments }: 
       ) : (
         <div className="space-y-4">{children}</div>
       )}
+      </HeaderLettersSlot.Provider>
       </HeaderPagerSlot.Provider>
     </section>
   );

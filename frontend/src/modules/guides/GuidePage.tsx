@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, Play, Trash2 } from "lucide-react";
+import { Download, IdCard, ListOrdered, Play, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, InputField, LinkButton, Modal, Page, RichTextView, ShareButton, Switch, useAutoSave } from "@/modules/design_system";
@@ -227,27 +227,31 @@ function Editor({ guide }: { guide: Guide | null }) {
       {readOnly && guide ? (
         <>
           {guide.description && <p className="text-sm text-muted">{guide.description}</p>}
-          <ReadOnlySteps guide={guide} />
+          <Card title={t("guides.section.steps")} icon={ListOrdered} collapseKey="guide.steps">
+            <ReadOnlySteps guide={guide} />
+          </Card>
         </>
       ) : (
         <>
-          <Card>
+          <Card title={t("guides.section.basics")} icon={IdCard} collapseKey="guide.basics" invalid={guide && !name.trim() ? [t("guides.gap.name")] : undefined}>
             <InputField label={t("guides.name")} translateRef={guide ? `guide:${guide.id}:name` : undefined} value={name} onChange={setName} required />
             <InputField label={t("guides.description")} translateRef={guide ? `guide:${guide.id}:description` : undefined} value={description} onChange={setDescription} />
             <Switch checked={sharedProgress} onChange={setSharedProgress} label={t("guides.shared_progress")} />
             <p className="text-xs text-muted">{t(sharedProgress ? "guides.shared_progress_on" : "guides.shared_progress_off")}</p>
           </Card>
-          {guide && missing.length > 0 && (
-            <div className="text-sm text-warning">
-              <p>{t("guides.gap.intro")}</p>
-              <ul className="list-disc pl-5">
-                {missing.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <GuideFlow guideId={guide?.id} steps={steps} menus={menus} onChange={setSteps} newUid={blank} />
+          <Card title={t("guides.section.steps")} icon={ListOrdered} collapseKey="guide.steps">
+            {guide && missing.length > 0 && (
+              <div className="text-sm text-warning">
+                <p>{t("guides.gap.intro")}</p>
+                <ul className="list-disc pl-5">
+                  {missing.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <GuideFlow guideId={guide?.id} steps={steps} menus={menus} onChange={setSteps} newUid={blank} />
+          </Card>
         </>
       )}
       {guide && (

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Flag, GripVertical, Plus, Play, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
-import { flowDnd, useFlowDrag, type FlowPayload } from "./flowDnd";
+import { flowDnd, useFlowDrag, type FlowDrag, type FlowPayload } from "./flowDnd";
 import { KIND_ICON, StepFields, type DraftStep } from "./StepEditor";
 import { SCREENS, type MenuOption, type StepKind } from "./model";
 
@@ -35,8 +35,24 @@ function Wire() {
   );
 }
 
-/** Punkt „+” między krokami: klik otwiera wybór rodzaju, przeciągany bloczek wskakuje tu po upuszczeniu. */
-function Slot({ index, active, onAdd }: { index: number; active: boolean; onAdd: (kind: StepKind) => void }) {
+/** Miejsce, które robi się na bloczek z palety. */
+const GAP = 72;
+
+/** O ile przesunąć bloczek `i`, żeby pokazać wynik upuszczenia (upuszczenie z palety: `from` = -1). */
+function offset(drag: FlowDrag | null, from: number, i: number): number {
+  if (!drag || drag.target === null) return 0;
+  const to = drag.target;
+  if (drag.payload.from === "palette") return i >= to ? GAP : 0;
+  const height = (a: number, b: number) => drag.units.slice(a, b).reduce((sum, u) => sum + u.height, 0);
+  if (to > from + 1) return i === from ? height(from + 1, to) : i > from && i < to ? -height(from, from + 1) : 0;
+  if (to < from) return i === from ? -height(to, from) : i >= to && i < from ? height(from, from + 1) : 0;
+  return 0;
+}
+
+const SLIDE = "transition-transform duration-200 ease-out motion-reduce:transition-none";
+
+/** Punkt „+” między krokami: klik otwiera wybór rodzaju. */
+function Slot({ onAdd }: { onAdd: (kind: StepKind) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -51,11 +67,10 @@ function Slot({ index, active, onAdd }: { index: number; active: boolean; onAdd:
       <Wire />
       <button
         type="button"
-        data-slot={index}
         aria-label={t("guides.flow.insert")}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={cn("grid h-6 w-6 place-items-center rounded-full border bg-surface text-muted transition-transform hover:border-accent hover:text-accent", active ? "scale-125 border-accent bg-accent/15 text-accent" : "border-field")}
+        className="grid h-6 w-6 place-items-center rounded-full border border-field bg-surface text-muted hover:border-accent hover:text-accent"
       >
         <Plus size={14} aria-hidden />
       </button>
@@ -88,7 +103,7 @@ function Slot({ index, active, onAdd }: { index: number; active: boolean; onAdd:
 
 /**
  * Schemat przewodnika jak edytor procesu: paleta rodzajów kroków (klik dopisuje, przeciągnięcie wstawia na „+”),
- * bloczki połączone przewodami, zmiana kolejności przeciąganiem, pola kroku rozwijają się pod bloczkiem.
+ * bloczki połączone przewodami, zmiana kolejności przeciąganiem (bloczki rozsuwają się i robią miejsce), pola kroku rozwijają się pod bloczkiem.
  */
 export function GuideFlow({ guideId, steps, menus, onChange, newUid }: { guideId?: string; steps: DraftStep[]; menus: MenuOption[]; onChange: (next: DraftStep[]) => void; newUid: (kind: StepKind) => DraftStep }) {
   const t = useT();
@@ -97,6 +112,7 @@ export function GuideFlow({ guideId, steps, menus, onChange, newUid }: { guideId
   const stepsRef = useRef(steps);
   stepsRef.current = steps;
 
+  const arm = (e: ReactPointerEvent, s: DraftStep) => flowDnd.arm(e, { from: "step", uid: s.uid, kind: s.kind, label: s.title || t(`guides.kind.${s.kind}`) });
   const insert = (kind: StepKind, at: number) => {
     const made = newUid(kind);
     const next = [...stepsRef.current];
@@ -116,6 +132,24 @@ export function GuideFlow({ guideId, steps, menus, onChange, newUid }: { guideId
   useEffect(() => {
     flowDnd.setHandler((payload: FlowPayload, slot: number) => (payload.from === "palette" ? insert(payload.kind, slot) : moveTo(payload.uid, slot)));
   });
+  const dragged = drag?.payload.from === "step" ? drag.payload.uid : null;
+  const from = steps.findIndex((s) => s.uid === dragged);
+  const shifted = (i: number) => {
+    const y = offset(drag, from, i);
+    return y ? { transform: `translateY(${y}px)` } : undefined;
+  };
+  // miejsce na nowy bloczek z palety: tam, gdzie zaczynał się bloczek, który się odsuwa
+  const gapTop = drag?.payload.from === "palette" && drag.target !== null ? (drag.units[drag.target]?.top ?? drag.end) : null;
+  /** numer kroku po upuszczeniu w tym miejscu, żeby numeracja przesuwała się razem z bloczkami */
+  const number = (i: number) => {
+    const to = drag?.target ?? null;
+    if (to === null) return i + 1;
+    if (drag?.payload.from === "palette") return i >= to ? i + 2 : i + 1;
+    const landed = to > from ? to - 1 : to;
+    if (i === from) return landed + 1;
+    const rest = i > from ? i - 1 : i;
+    return (rest >= landed ? rest + 1 : rest) + 1;
+  };
   const shift = (i: number, by: -1 | 1) => {
     const next = [...steps];
     const [item] = next.splice(i, 1);
@@ -151,37 +185,44 @@ export function GuideFlow({ guideId, steps, menus, onChange, newUid }: { guideId
         })}
       </div>
 
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-stretch">
+      <div data-flow className="relative mx-auto flex w-full max-w-3xl flex-col items-stretch" style={gapTop !== null ? { paddingBottom: GAP } : undefined}>
+        {gapTop !== null && (
+          <div className="pointer-events-none absolute inset-x-0 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-accent/10 text-xs font-medium text-accent transition-[top] duration-200 motion-reduce:transition-none" style={{ top: gapTop, height: GAP - 10 }}>
+            {t("guides.flow.drop")}
+          </div>
+        )}
         <div className="mx-auto flex items-center gap-1.5 rounded-full border border-field bg-surface px-3 py-1 text-xs font-medium text-muted">
           <Play size={12} aria-hidden />
           {t("guides.flow.start")}
         </div>
-        <Slot index={0} active={drag?.target === 0} onAdd={(k) => insert(k, 0)} />
+        <Slot onAdd={(k) => insert(k, 0)} />
         {steps.map((s, i) => {
           const Icon = KIND_ICON[s.kind];
-          const expanded = open === s.uid;
+          // na czas przeciągania kroki są zwinięte, żeby łatwo było trafić
+          const expanded = open === s.uid && !drag;
           const bad = incomplete(s);
           return (
-            <div key={s.uid} className="flex flex-col items-stretch">
-              <div className={cn("relative overflow-hidden rounded-lg border bg-surface shadow-sm", expanded ? "border-accent" : bad ? "border-danger/60" : "border-field", drag?.payload.from === "step" && drag.payload.uid === s.uid && "opacity-40")}>
+            <div key={s.uid} data-step className={cn("flex flex-col items-stretch", drag && SLIDE, s.uid === dragged && "relative z-10")} style={shifted(i)}>
+              <div className={cn("relative overflow-hidden rounded-lg border bg-surface shadow-sm", expanded ? "border-accent" : bad ? "border-danger/60" : "border-field", s.uid === dragged && "border-dashed border-accent opacity-60")}>
                 <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1", STRIP[s.kind])} />
                 <div className="flex items-center gap-1 py-2 pl-3 pr-2">
                   <span
                     role="presentation"
                     title={t("guides.flow.drag")}
-                    onPointerDown={(e) => flowDnd.arm(e, { from: "step", uid: s.uid, kind: s.kind, label: s.title || t(`guides.kind.${s.kind}`) })}
+                    onPointerDown={(e) => arm(e, s)}
                     style={{ touchAction: "none" }}
                     className="cursor-grab select-none rounded p-1 text-muted hover:text-text"
                   >
                     <GripVertical size={14} aria-hidden />
                   </span>
-                  <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : s.uid)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                  <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : s.uid)} onPointerDown={(e) => e.pointerType !== "touch" && arm(e, s)} className="flex min-w-0 flex-1 cursor-grab select-none items-center gap-2 text-left">
                     <Icon size={16} aria-hidden className={cn("shrink-0", TEXT[s.kind])} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[11px] font-semibold uppercase tracking-wide text-muted">{`${i + 1}. ${t(`guides.kind.${s.kind}`)}`}</span>
+                      <span className="block truncate text-[11px] font-semibold uppercase tracking-wide text-muted">{`${number(i)}. ${t(`guides.kind.${s.kind}`)}`}</span>
                       <span className="block truncate text-sm font-medium">{s.title || t("guides.flow.untitled")}</span>
                       {summary(s, menus, t) && <span className="block truncate text-xs text-muted">{summary(s, menus, t)}</span>}
                     </span>
+                    {dragged === s.uid && drag?.target !== null && <span className="shrink-0 text-xs text-accent">{t("guides.flow.drop")}</span>}
                     {expanded ? <ChevronDown size={14} aria-hidden className="text-muted" /> : <ChevronRight size={14} aria-hidden className="text-muted" />}
                   </button>
                   <button type="button" className="rounded p-1 text-muted hover:bg-raised hover:text-text disabled:opacity-30" aria-label={t("guides.step.up")} title={t("guides.step.up")} disabled={i === 0} onClick={() => shift(i, -1)}>
@@ -206,20 +247,19 @@ export function GuideFlow({ guideId, steps, menus, onChange, newUid }: { guideId
                   </div>
                 )}
               </div>
-              <Slot index={i + 1} active={drag?.target === i + 1} onAdd={(k) => insert(k, i + 1)} />
+              <Slot onAdd={(k) => insert(k, i + 1)} />
             </div>
           );
         })}
-        <div className="mx-auto flex items-center gap-1.5 rounded-full border border-field bg-surface px-3 py-1 text-xs font-medium text-muted">
+        <div data-flow-end className={cn("mx-auto flex items-center gap-1.5 rounded-full border border-field bg-surface px-3 py-1 text-xs font-medium text-muted", drag && SLIDE)} style={gapTop !== null ? { transform: `translateY(${GAP}px)` } : undefined}>
           <Flag size={12} aria-hidden />
           {t("guides.flow.end")}
         </div>
       </div>
 
       {drag && (
-        <div aria-hidden className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-md border border-accent bg-surface px-3 py-1.5 text-sm font-medium shadow-glow" style={{ left: drag.x, top: drag.y }}>
+        <div aria-hidden className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 -rotate-2 rounded-md border border-accent bg-surface px-3 py-1.5 text-sm font-medium shadow-glow" style={{ left: drag.x, top: drag.y }}>
           {drag.payload.label}
-          {drag.target !== null && <span className="ml-2 text-xs text-accent">{t("guides.flow.drop")}</span>}
         </div>
       )}
     </div>

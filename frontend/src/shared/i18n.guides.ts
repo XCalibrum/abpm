@@ -48,7 +48,7 @@ export const GUIDES_PL: Record<string, string> = {
   "guides.unmark": "Odznacz krok",
   "guides.flow.palette": "Rodzaje kroków",
   "guides.flow.add": "Dodaj krok: {kind}",
-  "guides.flow.hint": "Przeciągnij na „+” albo kliknij, a dopisze się na końcu",
+  "guides.flow.hint": "Przeciągnij na schemat albo kliknij, a dopisze się na końcu",
   "guides.flow.who.create": "użytkownik tworzy",
   "guides.flow.who.verify": "użytkownik sprawdza",
   "guides.flow.who.talk": "użytkownik pyta agenta",

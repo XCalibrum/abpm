@@ -183,25 +183,59 @@ describe("edytor przewodnika", () => {
     expect(screen.getByText("2. Zweryfikuj")).toBeInTheDocument();
   });
 
-  it("przeciągnięcie bloczka z palety wstawia go na wskazany „+”", async () => {
+  /** jsdom nie liczy układu: schemat od (0, 0) 600×400, bloczki po 100 px jeden pod drugim */
+  const fakeLayout = () => {
+    const flow = document.querySelector<HTMLElement>("[data-flow]") as HTMLElement;
+    flow.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
+    flow.querySelectorAll<HTMLElement>("[data-step]").forEach((el, i) => {
+      Object.defineProperty(el, "offsetTop", { configurable: true, value: 60 + i * 100 });
+      Object.defineProperty(el, "offsetHeight", { configurable: true, value: 100 });
+    });
+  };
+  const dragTo = (source: HTMLElement, y: number) => {
+    fireEvent.pointerDown(source, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 100, clientY: y, pointerId: 1 });
+  };
+  const drop = (y: number) => fireEvent.pointerUp(window, { clientX: 100, clientY: y, pointerId: 1 });
+
+  it("przeciągnięcie bloczka z palety wstawia go tam, gdzie się upuści", async () => {
     mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /guides/menus": () => ({ json: { items: [] } }) });
     // jsdom nie ma zdarzeń wskaźnika: MouseEvent niesie współrzędne i przycisk
     vi.stubGlobal("PointerEvent", MouseEvent);
     renderApp(<GuidePage />, { route: "/guides/new" });
     await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Utwórz" }));
     await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Utwórz" }));
-    // jsdom nie liczy układu: „+” przed pierwszym krokiem stoi w (100, 100), reszta daleko
-    const slots = screen.getAllByRole("button", { name: "Wstaw krok tutaj" });
-    slots.forEach((el, i) => {
-      el.getBoundingClientRect = () => ({ left: i === 0 ? 90 : 900, top: i === 0 ? 90 : 900, width: 20, height: 20, right: 0, bottom: 0, x: 0, y: 0, toJSON: () => ({}) });
-    });
-    const palette = screen.getByRole("button", { name: "Dodaj krok: Rozmawiaj" });
-    fireEvent.pointerDown(palette, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
-    fireEvent.pointerMove(window, { clientX: 100, clientY: 100, pointerId: 1 });
+    fakeLayout();
+    // nad górną połową drugiego bloczka: wstawia między nie, a drugi się odsuwa
+    dragTo(screen.getByRole("button", { name: "Dodaj krok: Rozmawiaj" }), 180);
     expect(await screen.findByText("Wstawię tutaj")).toBeInTheDocument();
-    fireEvent.pointerUp(window, { clientX: 100, clientY: 100, pointerId: 1 });
-    expect(await screen.findByText("1. Rozmawiaj")).toBeInTheDocument();
+    const steps = document.querySelectorAll<HTMLElement>("[data-step]");
+    expect(steps[0]?.style.transform).toBe("");
+    expect(steps[1]?.style.transform).toBe("translateY(72px)");
+    drop(180);
+    expect(await screen.findByText("2. Rozmawiaj")).toBeInTheDocument();
     expect(screen.getByText("3. Utwórz")).toBeInTheDocument();
+  });
+
+  it("przeciągany krok zamienia się miejscem z sąsiadem, a poza schematem nic się nie zmienia", async () => {
+    mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /guides/menus": () => ({ json: { items: [] } }) });
+    vi.stubGlobal("PointerEvent", MouseEvent);
+    renderApp(<GuidePage />, { route: "/guides/new" });
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Utwórz" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj krok: Rozmawiaj" }));
+    fakeLayout();
+    const first = () => screen.getByRole("button", { name: /1\. Utwórz/ });
+    dragTo(first(), 900);
+    expect(screen.queryByText("Wstawię tutaj")).toBeNull();
+    drop(900);
+    expect(screen.getByText("2. Rozmawiaj")).toBeInTheDocument();
+    dragTo(first(), 300);
+    const steps = document.querySelectorAll<HTMLElement>("[data-step]");
+    expect(steps[0]?.style.transform).toBe("translateY(100px)");
+    expect(steps[1]?.style.transform).toBe("translateY(-100px)");
+    drop(300);
+    expect(await screen.findByText("1. Rozmawiaj")).toBeInTheDocument();
+    expect(screen.getByText("2. Utwórz")).toBeInTheDocument();
   });
 
   it("dla obiektu można wskazać rekord", async () => {

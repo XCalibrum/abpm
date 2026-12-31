@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.22.0 (2026-12-31)
+- Środowiska mają `enabled`. Wywołanie przyjmuje `environment` (puste = domyślne), pamięta je poczekalnia, dziennik skutków i ślady odczytu.
+
 ## 0.21.0 (2026-12-31)
 - Środowiska `integration` i `preproduction` obok `test` i `production`. Starsze usługi mają je puste.
 

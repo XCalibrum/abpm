@@ -51,6 +51,7 @@ from modules.services.sigv4 import KIND as SIGV4
 from modules.services.sigv4 import SigV4Auth
 from modules.services.spec import (
     BODY_ARG,
+    ENVIRONMENT_LABELS,
     ENVIRONMENTS,
     KEY_ARG,
     OP_NAME,
@@ -217,7 +218,7 @@ def settings_of(svc: Service) -> dict[str, Any]:
             "Konfiguracja środowisk usługi jest nieprawidłowa.",
             status_code=500,
         )
-    normalized: dict[str, dict[str, str | None]] = {}
+    normalized: dict[str, dict[str, Any]] = {}
     for name in ENVIRONMENTS:
         config = environments.get(name, {})
         if not isinstance(config, dict):
@@ -236,7 +237,13 @@ def settings_of(svc: Service) -> dict[str, Any]:
                 "Konfiguracja środowisk usługi jest nieprawidłowa.",
                 status_code=500,
             )
-        normalized[name] = {"base_url": base, "credential_id": credential}
+        enabled = config.get("enabled")
+        normalized[name] = {
+            "base_url": base,
+            "credential_id": credential,
+            # starsze wpisy bez znacznika: aktywne jest to, które ma adres
+            "enabled": bool(base) and enabled is not False,
+        }
     mock = bool(raw.get("mock", False)) if isinstance(raw, dict) else False
     chosen = raw.get("mock_active") if isinstance(raw, dict) else None
     mock_active = (
@@ -297,7 +304,7 @@ async def _normalize_settings(
             [Issue("services.settings", "Wybierz środowisko z listy.", "settings")],
         )
 
-    normalized: dict[str, dict[str, str | None]] = {}
+    normalized: dict[str, dict[str, Any]] = {}
     for name in ENVIRONMENTS:
         config = environments.get(name, {})
         if not isinstance(config, dict):
@@ -354,7 +361,12 @@ async def _normalize_settings(
                     for i in exc.issues
                 ],
             ) from None
-        normalized[name] = {"base_url": base, "credential_id": credential}
+        enabled = config.get("enabled")
+        normalized[name] = {
+            "base_url": base,
+            "credential_id": credential,
+            "enabled": bool(base) and enabled is not False,
+        }
 
     active_config = normalized[active]
     if active_config["base_url"] is None:
@@ -378,6 +390,17 @@ async def _normalize_settings(
             str(exc), [Issue("services.headers", str(exc), "settings.headers")]
         ) from None
 
+    if not active_config["enabled"]:
+        raise ValidationFailed(
+            "Środowisko domyślne musi być aktywne.",
+            [
+                Issue(
+                    "services.active_environment",
+                    "Włącz to środowisko albo wybierz inne jako domyślne.",
+                    "settings.active_environment",
+                )
+            ],
+        )
     out: dict[str, Any] = {
         "environments": normalized,
         "active_environment": active,
@@ -416,6 +439,29 @@ def _message_problem(op: OperationDef, args: dict[str, Any]) -> str | None:
     if args.get(BODY_ARG) is None:
         return "Podaj treść wiadomości (body)."
     return check_message(op.body_schema or {"type": "object"}, args[BODY_ARG])
+
+
+def environment_of(svc: Service, cfg: dict[str, Any], environment: str) -> tuple[str, str | None]:
+    """(adres, poświadczenie) wywołania. Puste ``environment`` to środowisko domyślne usługi."""
+    if not environment:
+        return svc.base_url, svc.credential_id
+    label = ENVIRONMENT_LABELS.get(environment)
+    if label is None:
+        raise DomainError(
+            "service.environment_unknown",
+            f"Nie ma środowiska „{environment}”. Dostępne: {', '.join(ENVIRONMENTS)}.",
+            status_code=422,
+        )
+    if cfg["mock"]:
+        return svc.base_url, svc.credential_id
+    config = cfg["environments"][environment]
+    if not config["enabled"]:
+        raise DomainError(
+            "service.environment_disabled",
+            f"Środowisko „{label}” usługi „{svc.name}” nie jest aktywne.",
+            status_code=409,
+        )
+    return config["base_url"], config["credential_id"]
 
 
 def _sending_scope(
@@ -714,6 +760,17 @@ async def update(
         await _check_name_free(s, clean, svc.id)
         svc.name, changed = clean, [*changed, "name"]
     if settings is not UNSET:
+        previous = settings_of(svc)["environments"]
+        if isinstance(settings, dict) and isinstance(settings.get("environments"), dict):
+            for env_name, config in settings["environments"].items():
+                old = previous.get(env_name)
+                if (
+                    isinstance(config, dict)
+                    and config.get("enabled") is None
+                    and old
+                    and old["base_url"]
+                ):
+                    config["enabled"] = old["enabled"]
         normalized, active_url, active_credential = await _normalize_settings(
             s,
             settings,
@@ -945,6 +1002,7 @@ class ServiceGateway:
         args: dict[str, Any],
         run_id: str | None,
         step_run_id: str | None,
+        environment: str = "",
     ) -> EffectCall | None:
         """Skutek wywołania. Odczyt i próba spoza przebiegu nie są skutkami przebiegu."""
         if run_id is None or op.read_only:
@@ -959,6 +1017,7 @@ class ServiceGateway:
             effect_class=op.effect_class,
             args=args,
             started_at=utcnow(),
+            environment=environment,
         )
 
     @staticmethod
@@ -1067,6 +1126,7 @@ class ServiceGateway:
         run_id: str | None,
         step_run_id: str | None,
         release: Release | None = None,
+        environment: str = "",
     ) -> dict[str, Any]:
         """Publikacja wiadomości (argument ``body``) w temacie albo exchange operacji. Klucz z ``key`` albo z pola
         ``broker.key_field`` wiadomości. Każda wysyłka (także nieudana i MOCK) zostaje w audycie ``service.call``."""
@@ -1095,7 +1155,9 @@ class ServiceGateway:
         effect = (
             None
             if release
-            else self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+            else self._effect_call(
+                svc_id, name, op_name, op, args, run_id, step_run_id, environment
+            )
         )
         effect_id: str | None = None
         try:
@@ -1150,6 +1212,7 @@ class ServiceGateway:
                     data={
                         "service": name,
                         "operation": op_name,
+                        "environment": environment,
                         "status": None,
                         "args": args,
                         "mock": mock,
@@ -1221,6 +1284,7 @@ class ServiceGateway:
         actor_type: str,
         actor_id: str | None,
         run_id: str | None,
+        environment: str = "",
     ) -> dict[str, Any]:
         """Odczyt operacji z czasem ważności dla agenta: ślad (wynik ma wtedy ``trace``) albo zwykłe ``call``."""
         return await trace.read(
@@ -1232,6 +1296,7 @@ class ServiceGateway:
             actor_type=actor_type,
             actor_id=actor_id,
             run_id=run_id,
+            environment=environment,
         )
 
     async def call(
@@ -1246,8 +1311,9 @@ class ServiceGateway:
         step_run_id: str | None = None,
         hold_id: str | None = None,
         release: Release | None = None,
+        environment: str = "",
     ) -> dict[str, Any]:
-        """Wywołuje operację. ``run_id`` to przebieg agenta albo procesu, ``step_run_id`` rekord kroku procesu
+        """Wywołuje operację w wybranym środowisku (puste = domyślne). ``run_id`` to przebieg agenta albo procesu, ``step_run_id`` rekord kroku procesu
         (gdy woła silnik). Każde wywołanie trafia do audytu, a zapis z przebiegu także do dziennika skutków.
 
         Operacja z poczekalnią (``OperationDef.holds``) wywołana z przebiegu nic nie wysyła i zwraca wynik z polem
@@ -1264,8 +1330,9 @@ class ServiceGateway:
                     f"Operacja „{op.title or op_name}” jest wyłączona w konfiguracji usługi.",
                     status_code=409,
                 )
-            base_url, cred_id, timeout = svc.base_url, svc.credential_id, svc.timeout_seconds
+            timeout = svc.timeout_seconds
             cfg = settings_of(svc)
+            base_url, cred_id = environment_of(svc, cfg, environment)
             name, mock, chosen = svc.name, cfg["mock"], cfg["mock_active"].get(op_name)
             fmt, operations = svc.format, svc.operations
         # także w trybie MOCK: przykład odpowiedzi to nie wiedza bliźniaka o usłudze (model usług to etap 2)
@@ -1282,7 +1349,9 @@ class ServiceGateway:
                     f"Usługa „{name}” albo operacja „{op.title or op_name}” zmieniła się w czasie czekania.",
                 )
         elif run_id and op.holds() and not mock:
-            waiting = self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+            waiting = self._effect_call(
+                svc_id, name, op_name, op, args, run_id, step_run_id, environment
+            )
             assert waiting is not None
             held = await self._hold(waiting, base_url, op, scope, hold_id)
             if held is not None:
@@ -1304,6 +1373,7 @@ class ServiceGateway:
                 run_id=run_id,
                 step_run_id=step_run_id,
                 release=release,
+                environment=environment,
             )
         outcome: audit.Outcome = "success"
         status: int | None = None
@@ -1314,7 +1384,9 @@ class ServiceGateway:
         effect = (
             None  # wpis już jest i prowadzi go poczekalnia
             if release
-            else self._effect_call(svc_id, name, op_name, op, args, run_id, step_run_id)
+            else self._effect_call(
+                svc_id, name, op_name, op, args, run_id, step_run_id, environment
+            )
         )
         effect_id: str | None = None
         try:
@@ -1414,6 +1486,7 @@ class ServiceGateway:
                     data={
                         "service": name,
                         "operation": op_name,
+                        "environment": environment or cfg["active_environment"],
                         "status": status,
                         "args": args,
                         "mock": mock,

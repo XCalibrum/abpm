@@ -69,15 +69,18 @@ export function ServiceDetailPage() {
       : null,
   );
 
-  const updateEnvironment = (environment: Environment, changes: { base_url?: string | null; credential_id?: string | null }) => {
+  const updateEnvironment = (environment: Environment, changes: { base_url?: string | null; credential_id?: string | null; enabled?: boolean }) => {
     if (!svc) return;
     const activate = pendingEnv === environment && !!changes.base_url;
+    const current = svc.settings.environments[environment];
+    // nowy adres włącza środowisko, usunięty wyłącza
+    const toggled = "base_url" in changes && (!current?.base_url || !changes.base_url) ? { enabled: !!changes.base_url } : {};
     const settings: ServiceSettings = {
       ...svc.settings,
       ...(activate ? { mock: false, active_environment: environment } : {}),
       environments: {
         ...svc.settings.environments,
-        [environment]: { ...svc.settings.environments[environment], ...changes },
+        [environment]: { ...current, ...toggled, ...changes },
       },
     };
     void patch({ settings }).then(() => {
@@ -97,7 +100,9 @@ export function ServiceDetailPage() {
       void patch({ settings: { ...svc.settings, mock: true } });
       return;
     }
-    void patch({ settings: { ...svc.settings, mock: false, active_environment: mode } });
+    const config = svc.settings.environments[mode];
+    const environments = config.enabled === false ? { ...svc.settings.environments, [mode]: { ...config, enabled: true } } : svc.settings.environments;
+    void patch({ settings: { ...svc.settings, mock: false, active_environment: mode, environments } });
   };
 
   const runTest = async () => {
@@ -178,16 +183,25 @@ export function ServiceDetailPage() {
           {ENVIRONMENTS.map((environmentName) => {
             const config = svc.settings.environments[environmentName] ?? { base_url: null, credential_id: null };
             const label = t(`svc.environment.${environmentName}`);
+            const enabled = !!config.base_url && config.enabled !== false;
+            const isDefault = environmentName === activeEnvironment;
             return (
               <Card
                 key={environmentName}
                 title={label}
                 collapseKey={`service.environment.${environmentName}`}
                 summary={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
-                actions={environmentName === mode && <span className="text-xs text-accent">{t("svc.environment.active_tag")}</span>}
+                actions={environmentName === mode ? <span className="text-xs text-accent">{t("svc.environment.active_tag")}</span> : !enabled && <span className="text-xs text-muted">{t("svc.environment.off_tag")}</span>}
                 className="bg-bg"
                 invalid={pendingEnv === environmentName && !config.base_url ? [t("svc.environment.url_required")] : undefined}
               >
+                <Switch
+                  checked={enabled}
+                  disabled={!config.base_url || isDefault}
+                  onChange={(on) => updateEnvironment(environmentName, { enabled: on })}
+                  label={t("svc.environment.enabled", { environment: label })}
+                  info={t("svc.environment.enabled.info")}
+                />
                 <TextField
                   label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}
                   value={(config.base_url ?? "").replace(/^kafka:\/\//, "")}

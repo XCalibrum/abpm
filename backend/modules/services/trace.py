@@ -100,7 +100,12 @@ def settled(status: int | None, raised: BaseException | None) -> bool:
 
 
 async def _question(
-    gateway: ServiceGateway, svc_id: str, op_name: str, args: dict[str, Any], run_id: str
+    gateway: ServiceGateway,
+    svc_id: str,
+    op_name: str,
+    args: dict[str, Any],
+    run_id: str,
+    environment: str = "",
 ) -> tuple[Question, str] | None:
     """Pytanie i nazwa usługi. ``None``, gdy operacja nie zostawia śladów (wyłączona, MOCK, broker, bez czasu ważności)."""
     async with gateway.sessionmaker() as s:
@@ -111,8 +116,15 @@ async def _question(
         op = OperationDef.model_validate(raw)
         if not op.enabled or not traced(op) or (svc.settings or {}).get("mock"):
             return None
-        name, cred_id, timeout = svc.name, svc.credential_id, svc.timeout_seconds
-        definition = [svc.base_url, raw, svc.updated_at.isoformat(), cred_id]
+        name, timeout = svc.name, svc.timeout_seconds
+        base_url: str | None = svc.base_url
+        cred_id: str | None = svc.credential_id
+        if environment:
+            config = ((svc.settings or {}).get("environments") or {}).get(environment) or {}
+            base_url, cred_id = config.get("base_url"), config.get("credential_id")
+            if not base_url or config.get("enabled") is False:
+                return None  # błąd zgłosi zaraz zwykłe wywołanie
+        definition = [base_url, raw, svc.updated_at.isoformat(), cred_id, environment]
     try:
         version = await gateway.credentials.version(cred_id) if cred_id else None
     except DomainError:
@@ -153,6 +165,7 @@ async def read(
     actor_type: str,
     actor_id: str | None,
     run_id: str | None,
+    environment: str = "",
 ) -> dict[str, Any]:
     """Odczyt dla agenta: ważny ślad albo wywołanie usługi. Trafienie ma w wyniku ``trace`` i własny wpis audytu."""
     store = gateway.traces
@@ -163,7 +176,7 @@ async def read(
         give_up: float | None = None
         while True:
             # po każdym czekaniu od nowa: usługa, operacja albo poświadczenie mogły się zmienić
-            asked = await _question(gateway, svc_id, op_name, args, run_id)
+            asked = await _question(gateway, svc_id, op_name, args, run_id, environment)
             if asked is None:
                 q, found = None, None
                 break
@@ -182,7 +195,13 @@ async def read(
     result: dict[str, Any] | None = None
     try:
         result = await gateway.call(
-            svc_id, op_name, args, actor_type=actor_type, actor_id=actor_id, run_id=run_id
+            svc_id,
+            op_name,
+            args,
+            actor_type=actor_type,
+            actor_id=actor_id,
+            run_id=run_id,
+            environment=environment,
         )
         return result
     finally:

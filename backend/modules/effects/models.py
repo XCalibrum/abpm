@@ -37,6 +37,8 @@ class Effect(Base):
     service_id: Mapped[str] = mapped_column(String(36), nullable=False)
     service_name: Mapped[str] = mapped_column(String(200), nullable=False)
     operation: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: środowisko usługi wskazane przy wywołaniu (puste = domyślne)
+    environment: Mapped[str] = mapped_column(String(16), default="", nullable=False)
     title: Mapped[str] = mapped_column(String(200), default="", nullable=False)
     #: klasa operacji z chwili wywołania (``services.EffectClass``)
     effect_class: Mapped[str] = mapped_column(String(16), nullable=False)

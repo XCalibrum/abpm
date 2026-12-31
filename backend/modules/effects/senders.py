@@ -59,6 +59,7 @@ class ServiceSender:
             run_id=item.run_id,
             step_run_id=item.step_run_id,
             release=services.Release(item.id, item.scope),
+            environment=item.environment,
         )
         return Reply(ok=bool(out.get("ok")), status=out.get("status"), response=out)
 

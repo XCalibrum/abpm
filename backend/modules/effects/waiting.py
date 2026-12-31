@@ -76,6 +76,7 @@ class Item:
     operation: str
     scope: str
     args: dict[str, Any]
+    environment: str = ""
 
 
 @dataclass(frozen=True)
@@ -360,6 +361,7 @@ class WaitingRoom:
             service_id=e.service_id,
             operation=e.operation,
             scope=e.scope,
+            environment=e.environment,
             args=args if isinstance(args, dict) else {},
         )
 

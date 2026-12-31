@@ -242,6 +242,21 @@ describe("Usługa — szczegóły", () => {
     }));
   });
 
+  it("środowisko włącza się znacznikiem, a domyślnego i pustego nie da się przełączyć", async () => {
+    const calls = api({
+      "GET /services/s1": () => ({ json: SERVICE }),
+      "PATCH /services/s1": (body) => ({ json: { ...SERVICE, settings: (body as { settings: typeof SERVICE.settings }).settings } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/services/s1" });
+    expect(await screen.findByRole("switch", { name: "Aktywne (Testowe)" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Aktywne (Integracyjne)" })).toBeDisabled();
+    const production = screen.getByRole("switch", { name: "Aktywne (Produkcyjne)" });
+    expect(production).toHaveAttribute("aria-checked", "true");
+    await user.click(production);
+    await waitFor(() => expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ settings: { environments: { production: { enabled: false } } } }));
+  });
+
   it("błędny adres środowiska podświetla pole adresu z komunikatem", async () => {
     api({
       "GET /services/s1": () => ({ json: SERVICE }),
@@ -279,7 +294,7 @@ describe("Usługa — szczegóły", () => {
     renderApp(<App />, { route: "/config/services/s1" });
     const config = await screen.findByRole("region", { name: "Konfiguracja" });
     expect(within(screen.getByRole("region", { name: "Podstawowe informacje" })).getByLabelText("Nazwa")).toHaveValue("Zadania");
-    expect(within(config).getByText("Środowisko")).toBeInTheDocument();
+    expect(within(config).getByText("Domyślne środowisko")).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Dane z zewnątrz" })).not.toBeInTheDocument();
   });
 

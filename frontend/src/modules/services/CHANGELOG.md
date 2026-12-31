@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.21.0 (2026-12-31)
+- Każde środowisko ma znacznik „Aktywne” (bez adresu wyłączony). Przełącznik u góry wybiera środowisko domyślne.
+
 ## 0.20.0 (2026-12-31)
 - Cztery środowiska usługi: Testowe, Integracyjne, Preprodukcyjne, Produkcyjne.
 

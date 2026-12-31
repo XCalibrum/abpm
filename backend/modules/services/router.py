@@ -52,6 +52,8 @@ class EnvironmentConfigIn(BaseModel):
 
     base_url: str | None = Field(default=None, max_length=2000)
     credential_id: str | None = Field(default=None, max_length=36)
+    #: brak = aktywne, gdy ma adres
+    enabled: bool | None = None
 
 
 class BrokerSettingsIn(BaseModel):
@@ -126,6 +128,8 @@ class OperationCreateIn(BaseModel):
 
 class CallIn(BaseModel):
     args: dict[str, Any] = Field(default_factory=dict)
+    #: puste = środowisko domyślne usługi
+    environment: Environment | None = None
 
 
 class TemplateIn(BaseModel):
@@ -344,5 +348,10 @@ async def call_operation(
         raise Forbidden("Operację zapisującą wywołuje tylko właściciel usługi.")
     await s.close()
     return await get_container(request).services.call(
-        svc_id, op_name, body.args, actor_type="user", actor_id=p.user_id
+        svc_id,
+        op_name,
+        body.args,
+        actor_type="user",
+        actor_id=p.user_id,
+        environment=body.environment or "",
     )

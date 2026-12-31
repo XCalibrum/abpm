@@ -52,6 +52,8 @@ class EffectCall:
     started_at: datetime
     #: ``service`` albo ``mail`` (wiadomość agenta, moduł ``mail``)
     kind: str = "service"
+    #: środowisko, o które prosił wywołujący (puste = domyślne usługi)
+    environment: str = ""
 
 
 @dataclass(frozen=True)

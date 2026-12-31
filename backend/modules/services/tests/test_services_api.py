@@ -122,10 +122,14 @@ async def test_create_defaults_name_and_address_from_definition_and_audits(
         "external_data": False,
         "headers": {},
         "environments": {
-            "test": {"base_url": "https://tasks.example.com/api", "credential_id": None},
-            "integration": {"base_url": None, "credential_id": None},
-            "preproduction": {"base_url": None, "credential_id": None},
-            "production": {"base_url": None, "credential_id": None},
+            "test": {
+                "base_url": "https://tasks.example.com/api",
+                "credential_id": None,
+                "enabled": True,
+            },
+            "integration": {"base_url": None, "credential_id": None, "enabled": False},
+            "preproduction": {"base_url": None, "credential_id": None, "enabled": False},
+            "production": {"base_url": None, "credential_id": None, "enabled": False},
         },
     }
     ops = {o["name"]: o for o in svc["operations"]}
@@ -500,3 +504,40 @@ async def test_service_headers_are_sent_kept_and_checked_and_head_returns_header
         "2",
         "tak",
     )
+
+
+async def test_call_goes_to_the_chosen_environment_only_when_it_is_active(client, remote):
+    svc = await _create(client, name="Środowiska", credential_id=await _credential(client))
+    settings = svc["settings"]
+    assert settings["environments"]["test"]["enabled"] is True
+    assert settings["environments"]["production"]["enabled"] is False
+    settings["environments"]["integration"] = {
+        "base_url": "https://int.example.com/api",
+        "credential_id": svc["credential_id"],
+    }
+    saved = await client.patch(f"/api/services/{svc['id']}", json={"settings": settings})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["settings"]["environments"]["integration"]["enabled"] is True
+
+    url = f"/api/services/{svc['id']}/operations/get_task/call"
+    sent = await client.post(url, json={"args": {"id": "1"}, "environment": "integration"})
+    assert sent.status_code == 200, sent.text
+    assert remote[-1].url.host == "int.example.com"
+    await client.post(url, json={"args": {"id": "1"}})
+    assert remote[-1].url.host == "tasks.example.com"
+
+    off = saved.json()["settings"]
+    off["environments"]["integration"]["enabled"] = False
+    await client.patch(f"/api/services/{svc['id']}", json={"settings": off})
+    refused = await client.post(url, json={"args": {"id": "1"}, "environment": "integration"})
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "service.environment_disabled"
+
+    # zapis bez znacznika nie włącza środowiska z powrotem
+    off["environments"]["integration"].pop("enabled")
+    kept = await client.patch(f"/api/services/{svc['id']}", json={"settings": off})
+    assert kept.json()["settings"]["environments"]["integration"]["enabled"] is False
+
+    off["environments"]["test"]["enabled"] = False
+    default_off = await client.patch(f"/api/services/{svc['id']}", json={"settings": off})
+    assert default_off.status_code == 422

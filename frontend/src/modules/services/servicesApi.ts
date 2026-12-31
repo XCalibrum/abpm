@@ -37,6 +37,8 @@ export type Environment = (typeof ENVIRONMENTS)[number];
 export interface ServiceEnvironment {
   base_url: string | null;
   credential_id: string | null;
+  /** aktywne środowisko da się wywołać, brak = aktywne, gdy ma adres */
+  enabled?: boolean;
 }
 
 export interface MockExample {

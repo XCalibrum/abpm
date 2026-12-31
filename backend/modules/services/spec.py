@@ -22,6 +22,12 @@ HttpMethod = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 #: środowiska usługi w kolejności od pierwszego testu do produkcji
 Environment = Literal["test", "integration", "preproduction", "production"]
 ENVIRONMENTS: tuple[str, ...] = get_args(Environment)
+ENVIRONMENT_LABELS = {
+    "test": "Testowe",
+    "integration": "Integracyjne",
+    "preproduction": "Preprodukcyjne",
+    "production": "Produkcyjne",
+}
 #: metody, które tylko czytają
 READ_METHODS = ("GET", "HEAD", "OPTIONS")
 READ_PREFIXES = ("get", "list", "find", "search", "read", "query", "fetch", "check", "count")

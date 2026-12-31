@@ -274,8 +274,8 @@ describe("Procesy", () => {
     expect(screen.queryByRole("radio", { name: /Developer/ })).not.toBeInTheDocument();
     expect(tester).toHaveAttribute("title", "Sprawdza jakość przed wdrożeniem.");
     await user.click(tester);
+    // po utworzeniu toru formularz sam wraca na proces
     await saveForm(user);
-    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).pools.at(-1)).toEqual({ id: "p3", agent_id: "a3", name: "", error: false });
   });

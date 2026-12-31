@@ -449,6 +449,12 @@
       "date": "2026-12-31",
       "pl": "Usługi zewnętrzne: stałe nagłówki, metody HEAD i OPTIONS, cztery środowiska z osobnymi narzędziami MCP i wybór środowiska w kroku procesu. Edycja zapisuje się sama.",
       "en": "External services: fixed headers, HEAD and OPTIONS methods, four environments with separate MCP tools and an environment choice in a process step. Edits save themselves."
+    },
+    {
+      "commits": 750,
+      "date": "2026-12-31",
+      "pl": "Czat na ekranie: dodatki mogą mu zgłaszać listy i formularze, ośmiornicę można ukryć (czat otwiera Ctrl+.), a publikacje, udostępnienia i inne ważne zmiany czekają na „Wykonaj”. W „Używane przez” nazwy zawsze są linkami.",
+      "en": "On-screen chat: add-ons can report their lists and forms to it, the octopus can be hidden (Ctrl+. opens the chat), and publishing, sharing and other sensitive changes wait for your confirmation. Names in \"Used by\" are always links."
     }
   ]
 }

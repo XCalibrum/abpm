@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,10 @@ def _runnable(entry: os.DirEntry[str]) -> bool:
 
 
 def _roots() -> list[dict[str, Any]]:
-    drives = os.listdrives() if os.name == "nt" else ["/"]
+    # sys.platform, nie os.name: tylko tak mypy na Linuksie pomija funkcję, której tam nie ma
+    drives = ["/"]
+    if sys.platform == "win32":
+        drives = os.listdrives()
     return [{"name": d, "path": d, "dir": True} for d in drives]
 
 

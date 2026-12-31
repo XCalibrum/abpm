@@ -2654,6 +2654,8 @@ const PL: Record<string, string> = {
   "process.flow": "Przebieg",
   "process.start": "Start",
   "process.edit": "Właściwości procesu",
+  "process.section.basics": "Podstawowe informacje",
+  "process.section.config": "Konfiguracja",
   "process.trigger": "Start procesu",
   "process.trigger.kind": "Co uruchamia proces",
   "process.trigger.manual": "Z rozmowy",

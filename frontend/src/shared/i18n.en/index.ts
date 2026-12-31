@@ -2510,6 +2510,8 @@ export const EN: Record<string, string> = {
   "process.flow": "Flow",
   "process.start": "Start",
   "process.edit": "Process properties",
+  "process.section.basics": "Basic information",
+  "process.section.config": "Configuration",
   "process.trigger": "Process start",
   "process.trigger.kind": "What starts the process",
   "process.trigger.manual": "From conversation",

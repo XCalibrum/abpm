@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { PenLine, Workflow, Zap } from "lucide-react";
 import {
   Alert,
+  Card,
   ChoiceList,
   FormPage,
   InputField,
@@ -54,9 +55,12 @@ export function ProcessForm({
   build,
   children,
   showAudit,
+  sections,
 }: {
   title: string;
   showAudit?: boolean;
+  /** dzieci to same karty sekcji */
+  sections?: boolean;
   build: (p: ProcessDetail) => ((spec: ProcessSpec) => ProcessSpec) | null;
   children: (p: ProcessDetail) => ReactNode;
 }) {
@@ -99,6 +103,7 @@ export function ProcessForm({
       busy={busy}
       errors={saveErrors}
       audit={showAudit ? process : undefined}
+      sections={sections}
       extraActions={<PresenceMark kind="process" id={process.id} />}
     >
       <SyncNotice conflict={conflict} stale={stale} onLoad={reload} onOverwrite={() => void force()} />
@@ -221,26 +226,34 @@ function PropertiesFields({
   useAssistantForm({ fields: [textField("name", t("process.name"), draft.name, (name) => set({ name }), { required: true }), textField("description", t("process.description"), draft.description, (description) => set({ description }))] });
   return (
     <>
-      <InputField
-        label={t("process.name")}
-        translateRef={`process:${process.id}:name`}
-        value={draft.name}
-        required
-        onChange={(name) => set({ name })}
-      />
-      <IconField
-        owner={{ kind: "process", id: process.id }}
-        fallback={<TileIcon icon={Workflow} />}
-      />
-      <TextArea
-        label={t("process.description")}
-        translateRef={`process:${process.id}:description`}
-        value={draft.description}
-        rows={4}
-        onChange={(description) => set({ description })}
-      />
-      <ErrorHandlingField process={process} value={draft} onChange={set} />
-      <Switch label={t("process.foreign_shell")} info={t("process.foreign_shell.info")} checked={draft.foreign_shell} onChange={(foreign_shell) => set({ foreign_shell })} />
+      <Card title={t("process.section.basics")} collapseKey="process.sections.basics">
+        <div className="space-y-4">
+          <InputField
+            label={t("process.name")}
+            translateRef={`process:${process.id}:name`}
+            value={draft.name}
+            required
+            onChange={(name) => set({ name })}
+          />
+          <IconField
+            owner={{ kind: "process", id: process.id }}
+            fallback={<TileIcon icon={Workflow} />}
+          />
+          <TextArea
+            label={t("process.description")}
+            translateRef={`process:${process.id}:description`}
+            value={draft.description}
+            rows={4}
+            onChange={(description) => set({ description })}
+          />
+        </div>
+      </Card>
+      <Card title={t("process.section.config")} collapseKey="process.sections.config">
+        <div className="space-y-4">
+          <ErrorHandlingField process={process} value={draft} onChange={set} />
+          <Switch label={t("process.foreign_shell")} info={t("process.foreign_shell.info")} checked={draft.foreign_shell} onChange={(foreign_shell) => set({ foreign_shell })} />
+        </div>
+      </Card>
     </>
   );
 }
@@ -253,6 +266,7 @@ export function ProcessPropertiesPage() {
     <ProcessForm
       title={t("process.edit")}
       showAudit
+      sections
       build={() =>
         draft
           ? (spec) => ({

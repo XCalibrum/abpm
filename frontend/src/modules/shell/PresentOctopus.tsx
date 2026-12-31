@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { X } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { RichTextView } from "@/modules/design_system";
 import { LAYER_TOP } from "@/modules/design_system/modalLayer";
 import { showPresented, usePresented } from "@/modules/guides";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
+import { useSpotlightLeave } from "@/shared/spotlight";
 import { LoginOctopus } from "./LoginOctopus";
 
 /**
@@ -15,6 +17,7 @@ import { LoginOctopus } from "./LoginOctopus";
 export function PresentOctopus({ lifted }: { lifted: boolean }) {
   const t = useT();
   const shown = usePresented();
+  useSpotlightLeave(useLocation().pathname);
   if (!shown) return null;
   const close = () => showPresented(null);
   return (

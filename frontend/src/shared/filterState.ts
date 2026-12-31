@@ -18,6 +18,18 @@ let user = "";
 const memory = new Map<string, string | null>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((cb) => cb());
+/** ekrany z chwilowo zawieszonymi filtrami (ścieżka → wartości wpisane w tym czasie, nigdzie niezapisywane) */
+const suspended = new Map<string, Map<string, string>>();
+
+/** Ekran `path` pokazuje się bez zapamiętanych filtrów. Zmiany z tego czasu przepadają po `resumeFilters`. */
+export function suspendFilters(path: string): void {
+  suspended.set(path, new Map());
+  notify();
+}
+
+export function resumeFilters(path: string): void {
+  if (suspended.delete(path)) notify();
+}
 
 function readStore(): Store {
   try {
@@ -52,11 +64,14 @@ export function setFilterUser(userId: string | undefined): void {
 /** Czyści pamięć i ciasteczko (testy). */
 export function resetFilterState(): void {
   memory.clear();
+  suspended.clear();
   user = "";
   document.cookie = `${COOKIE}=; path=/; max-age=0`;
 }
 
 function snapshot(page: string, name: string): string | null {
+  const temporary = suspended.get(page.slice(page.indexOf("|") + 1));
+  if (temporary) return temporary.get(name) ?? null;
   const key = `${page}\n${name}`;
   if (memory.has(key)) return memory.get(key)!;
   const value = readStore()[page]?.[name];
@@ -64,6 +79,12 @@ function snapshot(page: string, name: string): string | null {
 }
 
 function save(page: string, name: string, json: string | null): void {
+  const temporary = suspended.get(page.slice(page.indexOf("|") + 1));
+  if (temporary) {
+    if (json === null) temporary.delete(name);
+    else temporary.set(name, json);
+    return notify();
+  }
   memory.set(`${page}\n${name}`, json);
   const store = readStore();
   const entry = { ...store[page] };

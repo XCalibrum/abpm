@@ -1,5 +1,8 @@
 # guides — historia zmian
 
+## 0.4.0 (2026-12-31)
+- Krok „Prezentuj” ze wskazanym elementem prowadzi na listę zamiast do szczegółów: filtry listy są chwilowo zawieszone, otwiera się folder i strona z elementem, a element ma obramowanie (do zamknięcia dymka).
+
 ## 0.3.0 (2026-12-17)
 - Krok „Prezentuj” (`present`): ekran (menu z elementem albo `route`) i tekst z edytora, który pokazuje ośmiornica w dymku. Nie zaznacza się sam, tylko przyciskiem „Rozumiem”. Eksport i import po nazwach.
 

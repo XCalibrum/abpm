@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useSyncExternalStore } from "react";
+import { unframeSpotlight } from "@/shared/spotlight";
 
 export type StepKind = "create" | "verify" | "talk" | "present";
 
@@ -162,6 +163,8 @@ const presentListeners = new Set<() => void>();
 
 /** Pokazuje dymek kroku „Prezentuj” (zostaje, aż użytkownik go zamknie). */
 export function showPresented(next: Presented | null) {
+  // zamknięty dymek zabiera też obramowanie elementu na liście
+  if (!next) unframeSpotlight();
   presented = next;
   presentListeners.forEach((l) => l());
 }

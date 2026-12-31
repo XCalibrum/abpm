@@ -183,9 +183,8 @@ async def view_steps(s: AsyncSession, guide: Guide) -> list[dict[str, Any]]:
             if target and st.get("item_id"):
                 name = await targets.name_of(s, st["menu"], st["item_id"])
                 row["item_name"] = name or st.get("item_name", "")
+                # krok prowadzi na listę (route z pozycji menu), a element jest na niej podświetlany
                 row["missing"] = name is None
-                if name is not None:
-                    row["route"] = target.item_route.format(id=st["item_id"])
             elif not target and st.get("route"):
                 row["route"] = st["route"]
         elif st["kind"] == "talk":

@@ -352,7 +352,9 @@ async def test_present_step_points_at_screen_item_or_nothing(client):
     assert made.status_code == 201, made.text
     got = (await client.get(f"/api/guides/{made.json()['id']}")).json()["steps"]
     assert got[0]["route"] == "/settings"
-    assert got[1]["route"] == f"/agents/{agent['id']}" and got[1]["item_name"] == "Pomocnik"
+    # wskazany element: krok prowadzi na listę, a UI podświetla na niej element
+    assert got[1]["route"] == "/agents" and got[1]["item_id"] == agent["id"]
+    assert got[1]["item_name"] == "Pomocnik"
     assert got[2]["route"] == "/agents" and not got[3].get("route")
 
     bad = await client.post(

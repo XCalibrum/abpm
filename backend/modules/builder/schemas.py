@@ -64,7 +64,8 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         ],
         "uwaga": "Krok present (Prezentuj): po wejściu w krok XBPM przechodzi na wskazany ekran, a ośmiornica w lewym "
         "dolnym rogu pokazuje dymek z tekstem (HTML z edytora) i zostaje, aż użytkownik go zamknie. Ekran to menu "
-        "(opcjonalnie z item_id elementu) albo route, np. /settings, /runs, /config/users. text jest obowiązkowy. "
+        "(opcjonalnie z item_id elementu: otwiera się lista bez zapamiętanych filtrów, a element jest na niej "
+        "podświetlony) albo route, np. /settings, /runs, /config/users. text jest obowiązkowy. "
         "menu to klucz pozycji menu: processes, agents, forms, skills, knowledge, services, credentials, mcp, "
         "triggers, pages, objects. Fragmenty w [nawiasach] w prompt użytkownik uzupełnia w czacie.",
     },

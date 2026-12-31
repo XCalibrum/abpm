@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Pencil, PencilLine, type LucideIcon } from "lucide-react";
-import { createContext, Fragment, useCallback, useContext, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/shared/cn";
 import { useLocalized } from "@/shared/fieldTranslations";
@@ -14,6 +14,8 @@ import type { VersionState } from "./VersionKit";
 
 /** Sposób pokazania bieżącej listy; kafelki i ich ikony czytają go z najbliższego `TileGrid`. */
 const ViewContext = createContext<ListView>("tiles");
+/** Element wskazany na liście (krok „Prezentuj”): kafelek albo wiersz pod tym kontekstem dostaje obramowanie. */
+export const SpotlightContext = createContext(false);
 /** Widoczne kolumny tabeli w kolejności (bez nazwy i akcji, te są zawsze). */
 const ColumnsContext = createContext<string[]>([]);
 
@@ -175,6 +177,11 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
   };
   const table = useContext(ViewContext) === "table";
   const columns = useContext(ColumnsContext);
+  const lit = useContext(SpotlightContext);
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (lit) node?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [lit, node]);
   const navigate = useNavigate();
   // `TileActions` z kafelka zgłasza tu edycję: to domyślna główna akcja, także w dodatkach
   const [edit, setEdit] = useState<{ to: string; name: string } | null>(null);
@@ -195,6 +202,8 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
     };
     return (
       <tr
+        ref={setNode}
+        data-spotlight={lit || undefined}
         className={cn("flex cursor-pointer flex-col border-b border-border py-1 last:border-0 hover:bg-raised sm:table-row sm:py-0", folder && "bg-raised/40", publication === "unpublished" && "border-dashed")}
         draggable={!!dnd?.item}
         onDragStart={onDragStart}
@@ -254,7 +263,7 @@ export function Tile({ to, mark, title, subtitle: rawSubtitle, subtitleRef, meta
     );
   }
   return (
-    <li className="relative flex flex-col" draggable={!!dnd?.item} onDragStart={onDragStart} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
+    <li ref={setNode} data-spotlight={lit || undefined} className="relative flex flex-col rounded-xl" draggable={!!dnd?.item} onDragStart={onDragStart} onDragOver={onDragOver} onDragLeave={() => setOver(false)} onDrop={onDrop}>
       <Link to={to} draggable={false} className={cn("relative flex flex-1 flex-col rounded-xl border p-6 transition-colors hover:border-accent/60", variant === "folder" ? "border-dashed bg-raised" : "border-border bg-surface", audit?.created_at ? "min-h-[19.5rem]" : "min-h-[16.5rem]", (action || marked) && "pt-12", publication === "unpublished" && "tile-unpublished border-dashed !border-warning/50", publication === "draft" && "tile-draft", over && "!border-accent bg-accent/5 ring-2 ring-accent/40")}>
         <span className={cn("flex min-w-0 gap-[1.125rem]", markTop ? "flex-col" : "items-start")}>
           {mark}

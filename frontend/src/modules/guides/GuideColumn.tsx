@@ -9,6 +9,7 @@ import { useLocalized } from "@/shared/fieldTranslations";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import { useAssistantOpen } from "@/shared/useAssistantOpen";
+import { showSpotlight } from "@/shared/spotlight";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { KIND_ICON, PromptPreview } from "./StepEditor";
 import { setActiveGuide, showPresented, stepTarget, useActiveGuide, type Guide, type GuideStep, type Progress } from "./model";
@@ -140,6 +141,8 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
               const target = stepTarget(s);
               if (s.kind === "present") showPresented({ guideId: id, stepId: s.id, title: shown.title, text: shown.text });
               if (!target) return;
+              const pointed = s.kind === "present" && !s.missing && s.item_id;
+              showSpotlight(pointed ? { base: target.to, id: s.item_id!, name: s.item_name ?? "" } : null);
               setOpen(false);
               navigate(target.to, target.state ? { state: target.state } : undefined);
             }}

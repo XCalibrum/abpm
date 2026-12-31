@@ -22,8 +22,9 @@ import { Switch } from "./Switch";
 import { ImportButton, type TransferKind } from "./TransferButtons";
 import { PAGE_SIZES, letterCounts, matchesLetter, pageCount, pageSlice, shownColumns, useListColumns, useListSort, useSavedViews, usePageSize, type SavedView } from "./listState";
 import { AlphaBar, Pagination, SavedViewsMenu } from "./ListControls";
-import { Tile, TileGrid, TileIcon, type TableColumn, type TableSort, type DragItem, type TileDnd } from "./Tile";
+import { SpotlightContext, Tile, TileGrid, TileIcon, type TableColumn, type TableSort, type DragItem, type TileDnd } from "./Tile";
 import { useFilterState } from "@/shared/filterState";
+import { useSpotlight } from "@/shared/spotlight";
 import { splitValues } from "@/shared/filterValues";
 
 export type Scope = "all" | "mine" | "public";
@@ -275,6 +276,65 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
+  // wskazany element (krok „Prezentuj”): filtry są zawieszone, więc wystarczy otworzyć jego folder i stronę
+  const spot = useSpotlight();
+  const pointed = spot?.base === base ? spot : null;
+  const [located, setLocated] = useState(0);
+  useEffect(() => {
+    if (!pointed || pointed.nonce === located) return;
+    let off = false;
+    setNeedle("");
+    void locate(pointed.id, pointed.name).then(
+      (at) => {
+        if (off) return;
+        setLocated(pointed.nonce);
+        if (!at) return;
+        const out = new URLSearchParams();
+        if (at.folder) out.set("folder", at.folder);
+        if (at.page > 1) out.set("page", String(at.page));
+        setParams(out, { replace: true });
+      },
+      () => undefined,
+    );
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointed?.nonce]);
+  /** Folder i numer strony, na której przy bieżącym sortowaniu leży element; `null`, gdy go nie ma. */
+  const locate = async (id: string, name: string): Promise<{ folder: string | null; page: number } | null> => {
+    const all = (await api<{ items: FolderItem[] }>(`/folders?scope=${folderScope}`)).items;
+    const ids = new Set(all.map((f) => f.id));
+    const home = (i: T) => {
+      const folder = folderOf(i) ?? null;
+      return folder && ids.has(folder) ? folder : null;
+    };
+    const pageOf = (folder: string | null, index: number) => ({ folder, page: Math.floor((all.filter((f) => (f.parent_id ?? null) === folder).length + index) / size) + 1 });
+    if (!fetchPage) {
+      const list = (await fetchItems?.("all")) ?? [];
+      const item = list.find((i) => idOf(i) === id);
+      if (!item) return null;
+      const folder = home(item);
+      const at = (i: T) => (sort === "name" ? "" : dateOf(sort === "created" ? "created_at" : "updated_at")(i));
+      const order = list.filter((i) => home(i) === folder).sort((a, b) => (dir === "asc" ? 1 : -1) * (sort === "name" ? nameOf(a).localeCompare(nameOf(b), "pl") : at(a).localeCompare(at(b))) || nameOf(a).localeCompare(nameOf(b), "pl"));
+      return pageOf(folder, order.findIndex((i) => idOf(i) === id));
+    }
+    // lista z serwera: przeglądamy jej strony tym samym zapytaniem, jakie robi widok
+    const search = async (extra: Record<string, string>) => {
+      for (let offset = 0; ; offset += 200) {
+        const r = await fetchPage(new URLSearchParams({ scope: "all", sort, dir, limit: "200", offset: String(offset), ...extra }));
+        const index = r.items.findIndex((i) => idOf(i) === id);
+        if (index >= 0) return { item: r.items[index]!, index: offset + index };
+        if (r.items.length === 0 || offset + r.items.length >= r.total) return null;
+      }
+    };
+    const hit = await search(name ? { q: name } : {});
+    if (!hit) return null;
+    const folder = home(hit.item);
+    const placed = await search({ in_folder: folder ?? "root" });
+    return placed && pageOf(folder, placed.index);
+  };
+
   const changedColumns = shownColumns(savedColumns, columns);
   const state: ListState = { query, scope, sort, dir, letter, kind, filters: Object.fromEntries(activeFilters.map((f) => [f.id, filterValues[f.id]!])), columns: changedColumns };
   const activeView = saved.views.find((v) => v.id === viewId);
@@ -459,7 +519,11 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
           {pageEntries.map((entry) => {
             if ("item" in entry) {
               const i = entry.item;
-              return <FragmentKey key={idOf(i)}>{renderTile(i, { dnd: { item: { kind: "item", id: idOf(i) } }, reload: load, fail: setError })}</FragmentKey>;
+              return (
+                <SpotlightContext.Provider key={idOf(i)} value={!!pointed?.framed && pointed.id === idOf(i)}>
+                  {renderTile(i, { dnd: { item: { kind: "item", id: idOf(i) } }, reload: load, fail: setError })}
+                </SpotlightContext.Provider>
+              );
             }
             const f = entry.folder;
             return (
@@ -503,10 +567,6 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       {items && !nothing && !stale && total === 0 && <EmptyState icon={SearchX} text={t("folder.none_found")} />}
     </Page>
   );
-}
-
-function FragmentKey({ children }: { children: ReactNode }) {
-  return <>{children}</>;
 }
 
 /** Folder (podwidok `{base}/folders/new?parent=` i `{base}/folders/:folderId`): nazwa, a przy edycji także usunięcie. */

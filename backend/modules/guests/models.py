@@ -13,10 +13,10 @@ from sqlalchemy import JSON, ForeignKey, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
-from modules.identity import new_id
+from modules.identity import Audited, new_id
 
 
-class GuestPerson(Base):
+class GuestPerson(Audited, Base):
     """Gość w katalogu."""
 
     __tablename__ = "guest_people"
@@ -29,10 +29,9 @@ class GuestPerson(Base):
     #: wyłączony gość nie wchodzi nigdzie
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
 
 
-class GuestGroup(Base):
+class GuestGroup(Audited, Base):
     """Grupa gości: wskazane osoby (``list``) albo rekordy obiektu czytane na żywo (``records``)."""
 
     __tablename__ = "guest_groups"
@@ -43,7 +42,6 @@ class GuestGroup(Base):
     kind: Mapped[str] = mapped_column(String(8), default="list")
     source: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
 
 
 class GuestMember(Base):

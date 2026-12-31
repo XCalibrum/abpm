@@ -67,6 +67,24 @@ def _url(service_id: str, tail: str = "") -> str:
 CATALOG = "/api/guest-catalog"
 
 
+async def test_catalog_shows_who_created_and_changed(client) -> None:
+    group = (await client.post(f"{CATALOG}/groups", json={"name": "Audyt"})).json()
+    person = (await client.post(f"{CATALOG}/people", json={"email": "audyt@example.com"})).json()
+    assert group["created_by"]["name"] and person["updated_by"] == person["created_by"]
+
+    url = f"{CATALOG}/people/{person['id']}"
+    same = (await client.patch(url, json={"groups": []})).json()
+    assert same["updated_at"] == person["updated_at"]
+    moved = (await client.patch(url, json={"groups": [group["id"]]})).json()
+    assert moved["updated_at"] > person["updated_at"]
+
+    listed = (await client.get(f"{CATALOG}/people", params={"q": "audyt@"})).json()["items"][0]
+    assert listed["created_by"] == person["created_by"]
+    await client.delete(f"{CATALOG}/groups/{group['id']}/members/{person['id']}")
+    after = (await client.get(f"{CATALOG}/groups/{group['id']}")).json()
+    assert after["updated_at"] > group["updated_at"]
+
+
 async def _person(client, email: str, **extra: Any) -> str:
     """Gość w katalogu (istniejący albo nowy)."""
     r = await client.post(f"{CATALOG}/people", json={"email": email, **extra})

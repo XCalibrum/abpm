@@ -1,5 +1,8 @@
 # CHANGELOG A52 guests
 
+## 0.9.0 (2026-12-31)
+- Gość i grupa pokazują, kto i kiedy je utworzył oraz zmienił (lista i karta „Informacje”). Migracja 0145.
+
 ## 0.8.0 (2026-12-30)
 - Wspólny katalog gości i grup (lista osób albo rekordy obiektu), API `/api/guest-catalog`.
 - Usługa tylko wskazuje gości i grupy (`PUT …/access`), kod i blokada zostają osobne dla każdej usługi.

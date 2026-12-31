@@ -11,12 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import DomainError
 from app.deps import db_session, get_container
 from modules.guests import catalog, owner, store
+from modules.guests.models import GuestGroup, GuestPerson
 from modules.guests.ports import Subject
-from modules.identity import Permission, Principal
+from modules.identity import Permission, Principal, audited_route
 from modules.identity.deps import current_user, require
 
 router = APIRouter(prefix="/guests/{kind}/{subject_id}", tags=["guests"])
-catalog_router = APIRouter(prefix="/guest-catalog", tags=["guests"])
+catalog_router = APIRouter(
+    prefix="/guest-catalog",
+    tags=["guests"],
+    route_class=audited_route(GuestPerson, GuestGroup),
+)
 #: usługa wyzwalająca albo element dodatku (``x.<dodatek>``)
 KIND = r"^(trigger|x\.[a-z][a-z0-9-]{1,13})$"
 

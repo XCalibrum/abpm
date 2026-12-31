@@ -120,6 +120,7 @@ export function PersonPage() {
         title={person.name || person.email}
         crumbs={[{ label: t("guests.title"), to: BASE }]}
         cancelTo={BASE}
+        audit={person}
         onSubmit={submit}
         busy={busy}
         errors={errors}

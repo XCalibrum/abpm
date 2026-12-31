@@ -10,7 +10,7 @@ export interface NavItem {
   icon: LucideIcon;
   /** uprawnienie potrzebne, by pozycja była w menu (brak = każdy zalogowany); serwer i tak pilnuje dostępu */
   permission?: Requirement;
-  /** pozycja podrzędna (dodatek pod pozycją menu) */
+  /** pozycja podrzędna (pod pozycją menu przed nią) */
   nested?: boolean;
 }
 
@@ -56,10 +56,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: "/config/credentials", labelKey: "nav.credentials", icon: KeyRound, permission: "credential.view" },
       { to: "/config/mcp", labelKey: "nav.mcp", icon: Network, permission: "mcp.view" },
       { to: "/config/triggers", labelKey: "nav.triggers", icon: Zap, permission: ["trigger.view", "object.manage"] },
+      { to: "/config/guests", labelKey: "nav.guests", icon: ContactRound, permission: "guest.manage", nested: true },
       { to: "/config/pages", labelKey: "nav.pages_config", icon: PanelsTopLeft, permission: "object.view" },
       { to: "/config/objects", labelKey: "nav.objects", icon: Database, permission: ["object.view", "record.view"] },
       { to: "/config/sharing", labelKey: "nav.sharing", icon: Package, permission: "sharing.view" },
-      { to: "/config/guests", labelKey: "nav.guests", icon: ContactRound, permission: "guest.manage" },
     ],
   },
   {

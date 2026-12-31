@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import type { PickerSource } from "@/modules/design_system";
+import type { AuditInfo, PickerSource } from "@/modules/design_system";
 
 export const BASE = "/config/guests";
 export const CATALOG = "/guest-catalog";
 
-export interface Person {
+export interface Person extends AuditInfo {
   id: string;
   email: string;
   name: string;
@@ -12,7 +12,7 @@ export interface Person {
   active: boolean;
 }
 
-export interface Group {
+export interface Group extends AuditInfo {
   id: string;
   name: string;
   description: string;

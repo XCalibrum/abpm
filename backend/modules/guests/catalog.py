@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db import utcnow
 from app.core.errors import Conflict, Issue, NotFound, ValidationFailed
 from modules import audit
 from modules.guests import fields, store
@@ -83,6 +84,12 @@ def _audit(s: AsyncSession, actor: Principal, action: str, target: str, **data: 
         target_id=target,
         data=data,
     )
+
+
+def _touch(row: GuestPerson | GuestGroup, actor: Principal) -> None:
+    """Skład grup leży w osobnej tabeli, więc jego zmianę trzeba odnotować na wpisie ręcznie."""
+    row.updated_by = actor.user_id
+    row.updated_at = utcnow()
 
 
 # --- goście -------------------------------------------------------------------------------------------------
@@ -235,9 +242,13 @@ async def change_person(
             await _end_access(s, row.id)
     if body.groups is not None:
         groups = await _list_groups(s, body.groups)
-        await s.execute(delete(GuestMember).where(GuestMember.person_id == person_id))
-        s.add_all(GuestMember(group_id=g, person_id=row.id) for g in groups)
-        changed.append("groups")
+        mine = select(GuestMember.group_id).where(GuestMember.person_id == person_id)
+        # widok zapisuje sam i zawsze wysyła grupy: te same nie są zmianą
+        if set(groups) != set(await s.scalars(mine)):
+            await s.execute(delete(GuestMember).where(GuestMember.person_id == person_id))
+            s.add_all(GuestMember(group_id=g, person_id=row.id) for g in groups)
+            changed.append("groups")
+            _touch(row, actor)
     await s.flush()
     _audit(s, actor, "guest.update", row.id, email=row.email, fields=changed)
 
@@ -461,12 +472,14 @@ async def add_members(s: AsyncSession, actor: Principal, group_id: str, body: Me
     await _list_groups(s, [group_id])
     found = list(await s.scalars(select(GuestPerson.id).where(GuestPerson.id.in_(body.ids))))
     added = await _join(s, group_id, found)
+    if added:
+        _touch(await get_group(s, group_id), actor)
     _audit(s, actor, "guest.group_members", group_id, added=added)
     return added
 
 
 async def remove_member(s: AsyncSession, actor: Principal, group_id: str, person_id: str) -> None:
-    await get_group(s, group_id)
+    _touch(await get_group(s, group_id), actor)
     await s.execute(
         delete(GuestMember).where(
             GuestMember.group_id == group_id, GuestMember.person_id == person_id

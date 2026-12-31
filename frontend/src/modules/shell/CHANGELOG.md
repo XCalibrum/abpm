@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.33.0 (2026-12-31)
+- Menu: „Goście” jako pozycja pod „Usługami wyzwalającymi”.
+
 ## 0.32.0 (2026-12-30)
 - Menu Konfiguracja: „Goście” (`guest.manage`).
 

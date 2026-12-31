@@ -182,6 +182,7 @@ export function GuestGroupPage() {
         title={creating ? t("guests.groups.new") : group.name}
         crumbs={[{ label: t("guests.title"), to: LIST }]}
         cancelTo={LIST}
+        audit={group}
         onSubmit={submit}
         busy={busy}
         errors={errors}

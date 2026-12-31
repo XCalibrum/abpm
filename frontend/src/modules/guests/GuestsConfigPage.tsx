@@ -79,9 +79,9 @@ function CatalogTab({ kind, tab }: { kind: "people" | "groups"; tab: ListParam }
         <TileGrid label={t(`guests.${kind}`)}>
           {items.map((x) =>
             "email" in x ? (
-              <Tile key={x.id} to={`${BASE}/people/${x.id}`} mark={<TileIcon icon={UserRound} />} title={x.name || x.email} subtitle={x.name ? x.email : undefined} meta={x.active ? [] : [t("guests.off")]} />
+              <Tile key={x.id} to={`${BASE}/people/${x.id}`} mark={<TileIcon icon={UserRound} />} audit={x} title={x.name || x.email} subtitle={x.name ? x.email : undefined} meta={x.active ? [] : [t("guests.off")]} />
             ) : (
-              <Tile key={x.id} to={`${BASE}/groups/${x.id}`} mark={<TileIcon icon={UsersRound} />} title={x.name} subtitle={x.description || undefined} meta={[x.kind === "records" ? t("guests.group.records") : t("guests.group.count", { count: x.count ?? 0 })]} />
+              <Tile key={x.id} to={`${BASE}/groups/${x.id}`} mark={<TileIcon icon={UsersRound} />} audit={x} title={x.name} subtitle={x.description || undefined} meta={[x.kind === "records" ? t("guests.group.records") : t("guests.group.count", { count: x.count ?? 0 })]} />
             ),
           )}
         </TileGrid>

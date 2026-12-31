@@ -1,5 +1,11 @@
 # Changelog: pages (F12)
 
+## 0.33.0 (2026-12-31)
+- Edytor strony ma zwijane sekcje „Podstawowe informacje” i „Układ strony”.
+- Paleta komponentów stoi z prawej i zostaje na ekranie przy przewijaniu. Gdy czat z agentem albo przewodnik zwężają edytor, wraca nad płótno.
+- Komponenty w palecie i w oknie dodawania są podzielone na zwijane grupy: Układ, Dane, Widoki, Działania, Treść, Strona WWW.
+- Z edytora znika wybór strony nadrzędnej i „Pokazuj w menu”. Zapisane wcześniej powiązania działają i nie giną przy zapisie.
+
 ## 0.32.0 (2026-12-31)
 - Klocki dodatków w palecie (np. „Rozmowa z agentem” z Talkera), wybór elementu w oknie z szukaniem, rysuje je `web/public.js` dodatku.
 

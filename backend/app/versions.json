@@ -461,6 +461,12 @@
       "date": "2026-12-31",
       "pl": "Edytor obiektu bez karty Rezerwacje. Nakładanie terminów ustawia się w kalendarzu na stronie.",
       "en": "The object editor no longer has the Bookings card. Overlapping is set in the calendar on a page."
+    },
+    {
+      "commits": 770,
+      "date": "2026-12-31",
+      "pl": "Edytor strony: sekcje „Podstawowe informacje” i „Układ strony”, komponenty w grupach w kolumnie po prawej, która zostaje na ekranie przy przewijaniu. Bez wyboru strony nadrzędnej.",
+      "en": "Page editor: \"Basic information\" and \"Page layout\" sections, components grouped in a right column that stays on screen while you scroll. No parent page picker."
     }
   ]
 }

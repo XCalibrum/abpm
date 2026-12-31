@@ -105,11 +105,13 @@ describe("Strony: nawigacja i przyciski", () => {
     await user.dblClick(screen.getByRole("button", { name: "Dodaj: Przycisk" }));
     await choose((await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body, "Strona");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await choose(document.body, "Strona nadrzędna");
+    // podstron nie ustawia się w edytorze
+    expect(screen.queryByRole("button", { name: "Wybierz: Strona nadrzędna" })).toBeNull();
+    for (const section of ["Podstawowe informacje", "Układ strony"]) expect(screen.getByRole("region", { name: section })).toBeInTheDocument();
     await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body;
-      expect(body).toMatchObject({ parent_id: "p2", in_menu: true, components: [{ type: "button", action: "page", open_page_id: "p2", pass_params: true }] });
+      expect(body).toMatchObject({ parent_id: null, in_menu: true, components: [{ type: "button", action: "page", open_page_id: "p2", pass_params: true }] });
     });
   });
 

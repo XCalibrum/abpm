@@ -210,6 +210,24 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   footer: PanelBottom,
 };
 
+/** Grupy palety. Klocki dodatków mają typ `addon`, więc stoją w „Działaniach” za czatem. */
+const CATEGORIES: [string, ComponentType[]][] = [
+  ["layout", ["section", "style"]],
+  ["data", ["filter", "kpi", "chart", "table", "record"]],
+  ["views", ["timeline", "calendar", "kanban", "gallery"]],
+  ["actions", ["form", "button", "chat", "addon"]],
+  ["content", ["markdown", "image", "clock"]],
+  ["site", ["navbar", "hero", "cards", "faq", "footer"]],
+];
+
+interface PaletteEntry {
+  key: string;
+  type: ComponentType;
+  label: string;
+  hint: string;
+  preset: Partial<Component>;
+}
+
 /** Jednowierszowy opis konfiguracji komponentu na kanwie (obiekt, miara, pola). */
 function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<string, string | number>) => string): string {
   const obj = objects.find((o) => o.id === c.object_id)?.name ?? "";
@@ -459,8 +477,8 @@ function Sketch({ c }: { c: Component }) {
 }
 
 /**
- * Builder stron w Konfiguracji (`/config/pages/new`, `/config/pages/:id`), jak Lightning App Builder: z lewej paleta
- * komponentów, na środku kanwa z sekcjami. Sekcja to box z kolumnami, a każda kolumna to stos komponentów z własnym
+ * Builder stron w Konfiguracji (`/config/pages/new`, `/config/pages/:id`), jak Lightning App Builder: na środku kanwa z sekcjami,
+ * z prawej paleta komponentów, która zostaje na ekranie przy przewijaniu. Sekcja to box z kolumnami, a każda kolumna to stos komponentów z własnym
  * polem do upuszczania (także w pustej kolumnie, np. od razu w prawej). Właściwości komponentu to podwidok (`?element=`).
  */
 export function PageEditorPage() {
@@ -473,6 +491,7 @@ export function PageEditorPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [components, setComponents] = useState<Component[]>([]);
+  /** strony nadrzędnej nie wybiera się w edytorze, ale zapis nie może jej zgubić */
   const [parentId, setParentId] = useState("");
   const [inMenu, setInMenu] = useState(true);
   /** historia zmian układu do cofania i ponawiania (Ctrl+Z, Ctrl+Y); zmiany w podwidoku właściwości to jeden krok */
@@ -496,9 +515,7 @@ export function PageEditorPage() {
   const addonBlocks = useAddonBlocks();
   const own = COMPONENT_TYPES.map((type) => ({ key: type as string, type, label: t(`pages.type.${type}`), hint: t(`pages.type_hint.${type}`), preset: {} as Partial<Component> }));
   const added = addonBlocks.map((b) => ({ key: `${b.addon_id}.${b.block}`, type: "addon" as ComponentType, label: inLocale(b.label, locale), hint: inLocale(b.hint, locale), preset: { addon_id: b.addon_id, block: b.block } as Partial<Component> }));
-  // klocki dodatków stoją za czatem, razem z tym, z czego oglądający korzysta, a nie na końcu za klockami WWW
-  const afterChat = COMPONENT_TYPES.indexOf("chat") + 1;
-  const palette = [...own.slice(0, afterChat), ...added, ...own.slice(afterChat)];
+  const palette: PaletteEntry[] = [...own, ...added];
   const typeName = (c: Component) => palette.find((p) => p.type === c.type && (c.type !== "addon" || p.key === `${c.addon_id}.${c.block}`))?.label ?? t(`pages.type.${c.type}`);
 
   useEffect(() => {
@@ -930,6 +947,39 @@ export function PageEditorPage() {
     );
   };
 
+  const categories = CATEGORIES.map(([category, types]) => ({ category, items: types.flatMap((type) => palette.filter((p) => p.type === type)) }));
+
+  const paletteItem = ({ key, type, label, hint, preset }: PaletteEntry) => {
+    const Icon = TYPE_ICONS[type];
+    return (
+      <li key={key}>
+        <button
+          type="button"
+          draggable
+          aria-label={t("pages.add_type", { type: label })}
+          title={`${hint}. ${t("pages.palette_hint")}`}
+          onDoubleClick={() => addFromPalette(type, preset)}
+          onDragStart={(e) => {
+            e.dataTransfer.setData("text/plain", type);
+            e.dataTransfer.effectAllowed = "copy";
+            dragNew.current = type;
+            dragPreset.current = preset;
+          }}
+          onDragEnd={resetDrag}
+          className="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-left text-sm hover:border-accent/60 hover:shadow-glow"
+        >
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
+            <Icon size={16} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{label}</span>
+            <span className="page-builder-hint truncate text-[11px] text-muted">{hint}</span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+
   /** Pomocnik stoi w tym samym miejscu drzewa w każdym widoku, więc rozmowa nie znika. */
   const withHelper = (view: ReactNode) => (
     <>
@@ -1037,7 +1087,7 @@ export function PageEditorPage() {
     <>
       <div {...touched.props}>
       <FormPage
-
+        sections
         title={editing ? name || "…" : t("pages.new")}
         audit={audit ?? undefined}
         crumbs={[{ label: t("nav.pages_config"), to: CONFIG }]}
@@ -1077,72 +1127,16 @@ export function PageEditorPage() {
         <div {...locked} className="space-y-4">
         <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
         {audit && <VersionStatus state={audit} />}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <InputField label={t("pages.name")} translateRef={editing ? `page:${pageId}:name` : undefined} value={name} onChange={setName} required />
-          <InputField label={t("pages.description")} translateRef={editing ? `page:${pageId}:description` : undefined} value={description} onChange={setDescription} />
-        </div>
-        {editing && <IconField owner={{ kind: "page", id: pageId }} fallback={<TileIcon icon={LayoutDashboard} />} />}
-        <Card title={t("pages.c.nav_section")} collapseKey="page.nav">
-          <div className="flex flex-wrap items-end gap-4">
-            <PageField
-              label={t("pages.c.parent")}
-              value={parentId}
-              exclude={editing ? pageId : undefined}
-              onChange={setParentId}
-            />
-            {parentId && (
-              <Switch checked={inMenu} onChange={setInMenu} label={t("pages.c.in_menu")} />
-            )}
+        <Card title={t("pages.section.basics")} collapseKey="page.basics">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <InputField label={t("pages.name")} translateRef={editing ? `page:${pageId}:name` : undefined} value={name} onChange={setName} required />
+            <InputField label={t("pages.description")} translateRef={editing ? `page:${pageId}:description` : undefined} value={description} onChange={setDescription} />
           </div>
+          {editing && <IconField owner={{ kind: "page", id: pageId }} fallback={<TileIcon icon={LayoutDashboard} />} />}
         </Card>
-        <div className="flex flex-col gap-4 lg:flex-row">
-          <aside aria-label={t("pages.palette")} className="shrink-0 space-y-1.5 lg:w-56">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("pages.palette")}</p>
-              <span className="flex gap-0.5">
-                <Button variant="ghost" aria-label={t("pages.undo")} title={`${t("pages.undo")} (Ctrl+Z)`} disabled={past.length === 0} onClick={undo}>
-                  <Undo2 size={14} aria-hidden />
-                </Button>
-                <Button variant="ghost" aria-label={t("pages.redo")} title={`${t("pages.redo")} (Ctrl+Y)`} disabled={future.length === 0} onClick={redo}>
-                  <Redo2 size={14} aria-hidden />
-                </Button>
-              </span>
-            </div>
-            <ul className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
-              {palette.map(({ key, type, label, hint, preset }) => {
-                const Icon = TYPE_ICONS[type];
-                return (
-                  <li key={key}>
-                    <button
-                      type="button"
-                      draggable
-                      aria-label={t("pages.add_type", { type: label })}
-                      title={t("pages.palette_hint")}
-                      onDoubleClick={() => addFromPalette(type, preset)}
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData("text/plain", type);
-                        e.dataTransfer.effectAllowed = "copy";
-                        dragNew.current = type;
-                        dragPreset.current = preset;
-                      }}
-                      onDragEnd={resetDrag}
-                      className="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60 hover:shadow-glow"
-                    >
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
-                        <Icon size={16} aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{label}</span>
-                        <span className="block truncate text-[11px] text-muted">{hint}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {objects.length === 0 && <p className="text-xs text-muted">{t("pages.no_objects")}</p>}
-          </aside>
-
+        <Card title={t("pages.section.layout")} collapseKey="page.layout">
+        <div className="page-builder">
+          <div className="page-builder-grid">
           <div role="group" aria-label={t("pages.canvas")} className="min-w-0 flex-1 space-y-4">
             {groups.map((g) => (
               <Fragment key={g.headerIndex}>
@@ -1253,38 +1247,69 @@ export function PageEditorPage() {
               </div>
             )}
           </div>
+          <aside aria-label={t("pages.palette")} className="page-builder-palette space-y-1.5">
+            <div className="page-builder-head flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t("pages.palette")}</p>
+              <span className="flex gap-0.5">
+                <Button variant="ghost" aria-label={t("pages.undo")} title={`${t("pages.undo")} (Ctrl+Z)`} disabled={past.length === 0} onClick={undo}>
+                  <Undo2 size={14} aria-hidden />
+                </Button>
+                <Button variant="ghost" aria-label={t("pages.redo")} title={`${t("pages.redo")} (Ctrl+Y)`} disabled={future.length === 0} onClick={redo}>
+                  <Redo2 size={14} aria-hidden />
+                </Button>
+              </span>
+            </div>
+            {categories.map(({ category, items }) => (
+              <Card key={category} title={t(`pages.cat.${category}`)} collapseKey={`page.palette.${category}`} flush>
+                <ul className="page-builder-types gap-1.5 p-1.5">{items.map(paletteItem)}</ul>
+              </Card>
+            ))}
+            {objects.length === 0 && <p className="text-xs text-muted">{t("pages.no_objects")}</p>}
+          </aside>
+          </div>
         </div>
+        </Card>
         </div>
       </FormPage>
       </div>
       {pickAt !== null && (
         <Modal open onOpenChange={(o) => !o && setPickAt(null)} title={t("pages.pick_component")}>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {palette.filter(({ type }) => type !== "section").map(({ key, type, label, hint, preset }) => {
-              const Icon = TYPE_ICONS[type];
+          <div className="space-y-3">
+            {categories.map(({ category, items }) => {
+              const shown = items.filter(({ type }) => type !== "section");
               return (
-                <li key={key}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const at = pickAt;
-                      setPickAt(null);
-                      insertAt(at.index, at.column, type, preset);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60"
-                  >
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
-                      <Icon size={16} aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{label}</span>
-                      <span className="block truncate text-[11px] text-muted">{hint}</span>
-                    </span>
-                  </button>
-                </li>
+                <section key={category} aria-label={t(`pages.cat.${category}`)} className="space-y-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{t(`pages.cat.${category}`)}</h3>
+                  <ul className="grid gap-2 sm:grid-cols-2">
+                    {shown.map(({ key, type, label, hint, preset }) => {
+                      const Icon = TYPE_ICONS[type];
+                      return (
+                        <li key={key}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const at = pickAt;
+                              setPickAt(null);
+                              insertAt(at.index, at.column, type, preset);
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60"
+                          >
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-accent/10 text-accent">
+                              <Icon size={16} aria-hidden />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium">{label}</span>
+                              <span className="block truncate text-[11px] text-muted">{hint}</span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               );
             })}
-          </ul>
+          </div>
         </Modal>
       )}
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("pages.delete_title")} message={t("pages.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />

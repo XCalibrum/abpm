@@ -327,6 +327,19 @@ body:has(> [data-screen-octopus]) main { padding-bottom: 8.5rem; }
 /* panel asystenta zadania nie zasłania formularza na szerokich ekranach */
 main { transition: padding-right 0.3s ease-out; }
 @media (min-width: 1024px) { body[data-assistant="open"] main { padding-right: 27.5rem; } }
+/* Edytor strony: paleta komponentów z prawej i zostaje na ekranie. O układzie decyduje szerokość samego edytora, bo
+   czat z agentem i przewodnik zwężają środek niezależnie od szerokości okna. */
+.page-builder { container-type: inline-size; }
+.page-builder-grid { display: flex; flex-direction: column-reverse; gap: 1rem; }
+.page-builder-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.page-builder-hint { display: block; }
+@container (min-width: 34rem) {
+  .page-builder-grid { flex-direction: row; align-items: flex-start; }
+  .page-builder-palette { width: 13rem; flex-shrink: 0; position: sticky; top: 0; max-height: calc(100vh - 10rem); overflow-y: auto; }
+  .page-builder-head { position: sticky; top: 0; z-index: 1; background: rgb(var(--surface)); }
+  .page-builder-types { grid-template-columns: minmax(0, 1fr); }
+  .page-builder-hint { display: none; }
+}
 /* z przewodnikiem: kolumna sama ustępuje czatowi (main bez drugiego marginesu), a gdy się nie mieści, stoi nad nim */
 @media (min-width: 1024px) { body[data-assistant="open"]:has([data-guide-dock="side"]) main { padding-right: 1.5rem; } }
 body:has([data-guide-dock="top"]) [data-assistant-panel] { top: 40vh; }

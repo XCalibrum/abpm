@@ -1,5 +1,9 @@
 # addons
 
+## 0.8.0 (2026-12-31)
+
+- `panels.FieldLayout` dla dodatków: układ gotowych pól w sekcjach i kolumnach, tym samym kreatorem co układ rekordu.
+
 ## 0.7.1 (2026-12-31)
 
 - Publiczna strona dodatku bierze motyw z ustawień systemu, także gdy gość nie był wcześniej w XBPM.

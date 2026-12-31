@@ -16,6 +16,7 @@ import { letterParam, pageParams, searchParam, useAssistantList } from "@/shared
 import { cn } from "@/shared/cn";
 import { t, useLocale } from "@/shared/i18n";
 import { refreshAddons } from "./api";
+import { FieldLayout } from "./FieldLayout";
 import { ProcessInputs } from "./ProcessInputs";
 import { AgentActivity, RunActivity } from "./RunActivity";
 
@@ -45,7 +46,7 @@ export interface AddonModule {
 }
 
 /** Gotowe widoki platformy dla dodatków. */
-const panels = { RunActivity, AgentActivity, ProcessInputs, Guests: GuestsPanel };
+const panels = { RunActivity, AgentActivity, ProcessInputs, Guests: GuestsPanel, FieldLayout };
 
 /** Ekran dodatku zgłasza czatowi listę (`useAssistantList`) albo formularz (`useAssistantForm`), tak jak ekrany
  *  platformy. Bez zgłoszenia agent zna tylko adres i tytuł. Treść ekranów dodatków liczy się jako obca. */

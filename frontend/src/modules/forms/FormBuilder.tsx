@@ -102,6 +102,8 @@ export interface LayoutMode {
   preview: () => ReactNode;
   /** ustawienia pola w układzie (np. własna etykieta): wtedy pole ma ołówek */
   settings?: (field: FormField, patch: (p: Partial<FormField>) => void) => ReactNode;
+  /** tylko sekcje, kolumny i pola: bez grafiki i wyrównania (układ, który rysuje ktoś inny, np. dodatek) */
+  plain?: boolean;
 }
 
 /** od tylu wolnych pól paleta układu dostaje szukanie */
@@ -644,7 +646,7 @@ function FormBuilderInner({
     <Card title={t("form.palette")}>
       <nav aria-label={t("form.palette")} className="space-y-4">
         <section aria-label={t("obj.layout.palette_fields")}>
-          <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("obj.layout.palette_fields")}</h4>
+          {!layout.plain && <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("obj.layout.palette_fields")}</h4>}
           {unplaced.length >= SEARCH_FROM && <input type="search" aria-label={t("filter.search_field")} placeholder={t("filter.search_field")} value={fieldQuery} onChange={(e) => setFieldQuery(e.target.value)} className="mb-1.5 w-full rounded-md border border-field bg-surface px-2 py-1 text-sm" />}
           {unplaced.length === 0 && <p className="text-xs text-muted">{t("obj.layout.all_placed")}</p>}
           <ul className="space-y-1.5">
@@ -668,12 +670,12 @@ function FormBuilderInner({
           <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t("form.group.layout")}</h4>
           <ul className="space-y-1.5">
             {sectionItem}
-            <li draggable data-palette="image" onDragStart={() => setDrag({ kind: "new", type: "image" })} onDragEnd={() => setDrag(null)} className="cursor-grab rounded-lg border border-border bg-raised active:cursor-grabbing">
+            {!layout.plain && <li draggable data-palette="image" onDragStart={() => setDrag({ kind: "new", type: "image" })} onDragEnd={() => setDrag(null)} className="cursor-grab rounded-lg border border-border bg-raised active:cursor-grabbing">
               <button type="button" aria-label={t("form.add", { type: t("form.type.image") })} onClick={() => addFromPalette("image")} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface">
                 <ImageIcon size={15} aria-hidden className="shrink-0 text-accent" />
                 {t("form.type.image")}
               </button>
-            </li>
+            </li>}
           </ul>
         </section>
       </nav>
@@ -873,6 +875,7 @@ function FormBuilderInner({
   const sectionSettings = (s: number, section: { title: string; halign?: HAlign; valign?: VAlign; fields: FormField[] }) => (
     <div className="mb-2 flex flex-wrap items-end gap-3 rounded-lg border border-accent/40 bg-raised/40 p-3">
       <InputField className="min-w-48 flex-1" label={t("form.section.title")} value={section.title} translateRef={scope ? sectionRef(scope, s) : undefined} onChange={(title) => onChange(updateSection(form, s, { title }))} />
+      {!layout?.plain && <>
       <div className="flex flex-col gap-1">
         <span className="text-sm text-muted">{t("form.section.halign")}</span>
       <Segmented<HAlign>
@@ -899,6 +902,7 @@ function FormBuilderInner({
         ]}
       />
       </div>
+      </>}
       <Button
         variant="ghost"
         aria-label={t("form.section.delete")}

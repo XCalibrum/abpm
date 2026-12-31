@@ -1,5 +1,8 @@
 # CHANGELOG A52 guests
 
+## 0.9.1 (2026-12-31)
+- Gość i grupa: „Informacje” są ostatnią sekcją, sekcje pod formularzem nie stykają się z nią.
+
 ## 0.9.0 (2026-12-31)
 - Gość i grupa pokazują, kto i kiedy je utworzył oraz zmienił (lista i karta „Informacje”). Migracja 0145.
 

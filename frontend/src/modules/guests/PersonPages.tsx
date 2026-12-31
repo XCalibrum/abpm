@@ -121,6 +121,7 @@ export function PersonPage() {
         crumbs={[{ label: t("guests.title"), to: BASE }]}
         cancelTo={BASE}
         audit={person}
+        below={<UsedByList items={person.used_by} id={person.id} field="people" onChanged={() => void load()} onError={(e) => setErrors([humanMessage(e)])} />}
         onSubmit={submit}
         busy={busy}
         errors={errors}
@@ -137,7 +138,6 @@ export function PersonPage() {
         <TextField label={t("guests.language")} value={person.language} placeholder="pl" onCommit={(language) => setPerson({ ...person, language })} />
         <PickerField label={t("guests.groups")} source={groups} value={picked} onChange={setPicked} empty={null} addLabel={t("guests.groups.pick")} modalOnly />
       </FormPage>
-      <UsedByList items={person.used_by} id={person.id} field="people" onChanged={() => void load()} onError={(e) => setErrors([humanMessage(e)])} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("guests.people.delete_title")} message={t("guests.delete_confirm", { email: person.email })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>
   );

@@ -183,6 +183,12 @@ export function GuestGroupPage() {
         crumbs={[{ label: t("guests.title"), to: LIST }]}
         cancelTo={LIST}
         audit={group}
+        below={
+          <>
+            {!creating && group.kind === "list" && <Members groupId={group.id} />}
+            {!creating && <UsedByList items={group.used_by} id={group.id} field="groups" onChanged={() => void load()} onError={(e) => setErrors([humanMessage(e)])} />}
+          </>
+        }
         onSubmit={submit}
         busy={busy}
         errors={errors}
@@ -200,8 +206,6 @@ export function GuestGroupPage() {
         {creating && <Segmented<Group["kind"]> label={t("guests.group.kind")} value={group.kind} onChange={(kind) => setGroup({ ...group, kind })} options={(["list", "records"] as const).map((v) => ({ value: v, label: t(`guests.group.${v}`) }))} />}
         {group.kind === "records" && <GuestSource value={group.source} onChange={(source) => setGroup({ ...group, source })} />}
       </FormPage>
-      {!creating && group.kind === "list" && <Members groupId={group.id} />}
-      {!creating && <UsedByList items={group.used_by} id={group.id} field="groups" onChanged={() => void load()} onError={(e) => setErrors([humanMessage(e)])} />}
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("guests.groups.delete_title")} message={t("guests.groups.delete_confirm", { name: group.name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>
   );

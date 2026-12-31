@@ -18,6 +18,7 @@ Ogólny host dodatków. Dodatek to osobne repozytorium (np. `XCalibrum/xbpm-udm`
   dane (A46) i dziennik skutków (A41) należą do przebiegów: proces je ma, samo wywołanie narzędzia z dodatku nie, zostaje
   w audycie.
 - Serwery MCP obsługiwane wewnątrz XBPM: `router.mcp_servers` (kontrakt w `agent_servers.py`). Dodatek zakłada wpis `Host.save_agent_server` (wymaga `mcp.manage`), po zmianie elementu woła `refresh_agent_server`. Stronę elementu daje pod `/addons/<id>/<item_id>`. Narzędzia dostają prawa osoby, która uruchomiła agenta, bez niej nie działają.
+- Nowa wersja: `GET /api/addons/updates` czyta numer z przekierowania `releases/latest` (znacznik wydania `vX.Y.Z` musi odpowiadać `version` w `addon.json`). Tylko dodatki z `CATALOG`.
 - Wyłączenie (`POST /api/addons/{id}/disable`) niczego nie usuwa: znacznik `addons/.disabled-<id>` zatrzymuje trasy,
   interfejs, narzędzia agentów, słuchaczy wyzwalaczy i serwery MCP, których argumenty wskazują katalog dodatku.
 - Pliki: `Host.read_file(s, actor, odnośnik, run_id)` (id, `{"$file": …}` albo `attachments/…` przebiegu, z prawami osoby) i `Host.save_file`. Dodatek z samymi narzędziami ustawia `router.agent_server = "Nazwa"`, a XBPM przy instalacji zakłada jeden wspólny serwer MCP.

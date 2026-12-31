@@ -147,3 +147,32 @@ def test_mcp_server_of_a_disabled_addon_is_blocked(tmp_path: Path):
     (addons.root / ".disabled-demo").touch()
     assert "wyłączony" in (addons.blocked_server(own) or "")
     assert addons.blocked_server(other) is None
+
+
+async def test_updates_shows_newer_release_of_catalog_addon(data_dir):
+    asked: list[str] = []
+    releases: dict[str, str | None] = {"version": "1.10.0"}
+
+    async def latest(homepage: str) -> str | None:
+        asked.append(homepage)
+        return releases["version"]
+
+    addons = Addons(data_dir, lambda: SimpleNamespace(), latest=latest)
+    for addon_id, version in (("udm", "1.9"), ("demo", "1")):
+        folder = addons.folder(addon_id)
+        folder.mkdir(parents=True)
+        manifest = {"id": addon_id, "module": "demo_addon", "api_version": 1, "version": version}
+        (folder / "addon.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    assert await addons.updates() == {"udm": {"latest": "1.10.0", "newer": True}}
+    await addons.updates()
+    assert asked == [
+        "https://github.com/XCalibrum/xbpm-udm"
+    ]  # zapamiętane, spoza katalogu bez pytania
+
+    addons._releases.clear()
+    releases["version"] = "1.9.0"
+    assert (await addons.updates())["udm"]["newer"] is False
+    addons._releases.clear()
+    releases["version"] = None
+    assert await addons.updates() == {}

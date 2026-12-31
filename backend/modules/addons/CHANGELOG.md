@@ -1,5 +1,9 @@
 # addons
 
+## 0.15.0 (2026-12-31)
+- `GET /api/addons/updates`: numer najnowszego wydania zainstalowanych dodatków z katalogu i znacznik, czy jest nowszy. Wynik pamiętany 6 godzin.
+- Lista dodatków podaje `catalog` (czy dodatek da się zaktualizować z GitHuba).
+
 ## 0.14.1 (2026-12-30)
 - Dodatek bez interfejsu (X-Office, X-Reader) nie pokazuje w Ustawieniach błędu wczytywania.
 

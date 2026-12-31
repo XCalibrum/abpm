@@ -38,6 +38,23 @@ describe("dodatki", () => {
     expect(screen.queryByRole("button", { name: "Zainstaluj z pliku ZIP" })).toBeNull();
   });
 
+  it("pokazuje, że jest nowsza wersja, a przy najnowszej chowa aktualizację", async () => {
+    const VOICE = { ...UDM, id: "voice", name: "Voice", menu: null, web: "" };
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /addons": () => ({ json: { installed: [UDM, VOICE], available: [] } }),
+      "GET /addons/updates": () => ({ json: { items: { udm: { latest: "1.1.0", newer: true }, voice: { latest: "1.0.0", newer: false } } } }),
+      "GET /settings": () => ({ json: { items: [] } }),
+    });
+    renderApp(<App />, { route: "/settings?tab=addons" });
+    const udm = await screen.findByRole("region", { name: "UDM" });
+    expect(await within(udm).findByRole("button", { name: "Aktualizuj do 1.1.0" })).toBeInTheDocument();
+    expect(within(udm).getByText("Dostępna wersja 1.1.0")).toBeInTheDocument();
+    const voice = screen.getByRole("region", { name: "Voice" });
+    expect(within(voice).getByText(/najnowsza/)).toBeInTheDocument();
+    expect(within(voice).queryByRole("button", { name: /^Aktualizuj( do .*)?$/ })).toBeNull();
+  });
+
   it("podczas aktualizacji pokazuje loader z opisem", async () => {
     let finish = () => {};
     mockApi({

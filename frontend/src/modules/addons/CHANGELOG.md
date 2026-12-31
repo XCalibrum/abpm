@@ -1,5 +1,8 @@
 # addons
 
+## 0.6.0 (2026-12-31)
+- Karta dodatku w Ustawieniach pokazuje, że jest nowsza wersja („Aktualizuj do X”). Przy najnowszej i przy dodatku spoza katalogu nie ma przycisku aktualizacji z GitHuba.
+
 ## 0.5.0 (2026-12-29)
 - `PublicAddonPage`: publiczna strona dodatku `/public/x/:addonId/:token`.
 

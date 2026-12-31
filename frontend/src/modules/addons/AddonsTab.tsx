@@ -6,7 +6,7 @@ import { useCurrentUser } from "@/modules/shell";
 import { humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
 import { AddonSlot } from "./AddonSlot";
-import { refreshAddons, useAddons, type Addon, type Texts } from "./api";
+import { fetchAddonUpdates, refreshAddons, useAddons, type Addon, type AddonUpdates, type Texts } from "./api";
 
 async function send(path: string, method: string, body?: Blob): Promise<void> {
   // plik idzie surowo (nie JSON), więc poza `api()`
@@ -31,6 +31,8 @@ export function AddonsTab() {
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Addon | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const [updates, setUpdates] = useState<AddonUpdates>({});
+  const [checking, setChecking] = useState(false);
   /** dodatek aktualizowany z pliku, "" = instalacja nowego */
   const target = useRef("");
   const text = (v: Texts) => v[locale] ?? v.en ?? v.pl ?? "";
@@ -38,6 +40,19 @@ export function AddonsTab() {
   useEffect(() => {
     refreshAddons().catch((e: unknown) => setError(humanMessage(e)));
   }, []);
+
+  // po każdej instalacji i usunięciu od nowa; brak odpowiedzi (np. bez Internetu) to nie błąd
+  const versions = all.map((a) => `${a.id}@${a.version}`).join();
+  useEffect(() => {
+    if (!admin || !versions) return;
+    let current = true;
+    setChecking(true);
+    fetchAddonUpdates()
+      .then((found) => current && setUpdates(found))
+      .catch(() => undefined)
+      .finally(() => current && setChecking(false));
+    return () => void (current = false);
+  }, [admin, versions]);
 
   const run = async (key: string, step: string, action: () => Promise<void>) => {
     setWork({ key, step });
@@ -68,7 +83,10 @@ export function AddonsTab() {
   return (
     <>
       {error && <Alert>{error}</Alert>}
-      {all.map((a) => (
+      <ProgressIndicator active={checking} step={t("addons.checking")} />
+      {all.map((a) => {
+        const update = updates[a.id];
+        return (
         <div key={a.id} className="space-y-2">
           <Card
             title={a.name}
@@ -89,10 +107,12 @@ export function AddonsTab() {
                     {a.enabled === false ? <Power size={14} aria-hidden /> : <PowerOff size={14} aria-hidden />}
                     {t(a.enabled === false ? "addons.enable" : "addons.disable")}
                   </Button>
-                  <Button variant="ghost" busy={busy === a.id} disabled={!!work} onClick={() => void run(a.id, t("addons.updating", { name: a.name }), () => send(`/${a.id}/install`, "POST"))}>
-                    <RefreshCw size={14} aria-hidden />
-                    {t("addons.update")}
-                  </Button>
+                  {a.catalog !== false && (!update || update.newer) && (
+                    <Button variant={update ? "primary" : "ghost"} busy={busy === a.id} disabled={!!work} onClick={() => void run(a.id, t("addons.updating", { name: a.name }), () => send(`/${a.id}/install`, "POST"))}>
+                      <RefreshCw size={14} aria-hidden />
+                      {update ? t("addons.update_to", { version: update.latest }) : t("addons.update")}
+                    </Button>
+                  )}
                   <Button variant="ghost" busy={busy === `file-${a.id}`} disabled={!!work} onClick={() => pick(a.id)}>
                     <Upload size={14} aria-hidden />
                     {t("addons.update_file")}
@@ -105,12 +125,17 @@ export function AddonsTab() {
             }
           >
             <p className="text-sm">{text(a.description)}</p>
-            <p className="text-xs text-muted">{t("addons.version", { version: a.version })}</p>
+            <p className="text-xs text-muted">
+              {t("addons.version", { version: a.version })}
+              {update && !update.newer && `, ${t("addons.current")}`}
+            </p>
+            {update?.newer && <p className="text-sm font-medium text-accent">{t("addons.newer", { version: update.latest })}</p>}
             {a.enabled === false ? <p className="text-sm text-muted">{t("addons.disabled_text")}</p> : <AddonSlot addon={a} part="Settings" />}
           </Card>
           <ProgressIndicator active={[a.id, `file-${a.id}`, `switch-${a.id}`].includes(busy)} step={work?.step} />
         </div>
-      ))}
+        );
+      })}
       {available.map((a, index) => (
         <Card key={a.id} title={a.name} icon={Puzzle} collapseKey={`settings-addon-${a.id}`}>
           <p className="text-sm">{text(a.description)}</p>

@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 import zipfile
 from collections.abc import AsyncGenerator, Callable
@@ -38,6 +39,10 @@ MODULE = re.compile(r"^[a-z][a-z0-9_]{1,60}$")
 MAX_ZIP_BYTES = 30 * 1024 * 1024
 MAX_UNPACKED_BYTES = 100 * 1024 * 1024
 MAX_FILES = 2000
+#: jak długo pamiętamy numer najnowszego wydania, a jak długo to, że nie dało się go sprawdzić
+LATEST_TTL = 6 * 3600
+LATEST_RETRY = 600
+TAG = re.compile(r"/releases/tag/v?(\d+(?:\.\d+)*)$")
 
 #: dodatki wydawane przez Calibrum, instalowane jednym przyciskiem (plik z najnowszego wydania na GitHubie)
 CATALOG: dict[str, dict[str, Any]] = {
@@ -200,6 +205,28 @@ async def _download(url: str) -> bytes:
     return bytes(data)
 
 
+async def _latest(homepage: str) -> str | None:
+    """Numer najnowszego wydania: GitHub przekierowuje ``releases/latest`` na adres ze znacznikiem, więc
+    nie trzeba ani tokenu, ani pobierania paczki. ``None``, gdy nie da się sprawdzić."""
+    try:
+        async with httpx.AsyncClient(follow_redirects=False, timeout=5) as client:
+            response = await client.head(f"{homepage}/releases/latest")
+    except httpx.HTTPError:
+        return None
+    found = TAG.search(response.headers.get("location", ""))
+    return found[1] if found else None
+
+
+def _newer(latest: str, installed: str) -> bool:
+    def key(version: str) -> list[int]:
+        parts = [int(n) for n in re.findall(r"\d+", version)]
+        while parts and not parts[-1]:  # 1.0 to to samo co 1.0.0
+            parts.pop()
+        return parts
+
+    return key(latest) > key(installed)
+
+
 @dataclass
 class Loaded:
     manifest: dict[str, Any]
@@ -216,12 +243,16 @@ class Addons:
         *,
         pip: Callable[[Path, Path], None] = _pip_install,
         download: Callable[[str], Any] = _download,
+        latest: Callable[[str], Any] = _latest,
     ) -> None:
         self.root = data_dir / "addons"
         self.data_root = data_dir / "addons-data"
         self._container = container
         self._pip = pip
         self._download = download
+        self._latest = latest
+        #: id dodatku -> (kiedy sprawdzone, numer najnowszego wydania albo None)
+        self._releases: dict[str, tuple[float, str | None]] = {}
         self._loaded: dict[str, Loaded] = {}
         self._client_apps: dict[str, tuple[APIRouter, FastAPI]] = {}
         self._lock = asyncio.Lock()
@@ -533,7 +564,28 @@ class Addons:
         entry = CATALOG.get(addon_id)
         if entry is None:
             raise NotFound("dodatek", addon_id)
-        return await self.install_zip(await self._download(str(entry["url"])), addon_id)
+        manifest = await self.install_zip(await self._download(str(entry["url"])), addon_id)
+        self._releases.pop(addon_id, None)  # mogło wyjść wydanie nowsze niż zapamiętane
+        return manifest
+
+    async def _release(self, addon_id: str) -> str | None:
+        cached = self._releases.get(addon_id)
+        if cached and time.monotonic() - cached[0] < (LATEST_TTL if cached[1] else LATEST_RETRY):
+            return cached[1]
+        found: str | None = await self._latest(str(CATALOG[addon_id]["homepage"]))
+        self._releases[addon_id] = (time.monotonic(), found)
+        return found
+
+    async def updates(self) -> dict[str, dict[str, Any]]:
+        """Najnowsze wydania zainstalowanych dodatków z katalogu. Bez wpisu: nie udało się sprawdzić."""
+        have = {str(m["id"]): str(m.get("version", "")) for m in self.installed()}
+        ids = [i for i in have if i in CATALOG]
+        found = await asyncio.gather(*(self._release(i) for i in ids))
+        return {
+            i: {"latest": v, "newer": _newer(v, have[i])}
+            for i, v in zip(ids, found, strict=True)
+            if v
+        }
 
     async def remove(self, addon_id: str) -> None:
         folder = self.folder(addon_id)

@@ -55,6 +55,8 @@ def _public(addons: Addons, manifest: dict[str, Any], enabled: bool = True) -> d
     return {
         "id": addon_id,
         "enabled": enabled,
+        #: ma wydania na GitHubie, więc da się go stamtąd zaktualizować
+        "catalog": addon_id in CATALOG,
         "name": manifest.get("name", addon_id),
         "version": manifest.get("version", ""),
         "description": manifest.get("description", {}),
@@ -82,6 +84,14 @@ async def listing(
         if k not in have
     ]
     return {"installed": installed, "available": available}
+
+
+@router.get("/updates")
+async def updates(
+    addons: Addons = Depends(get_addons), _: Principal = Depends(admin)
+) -> dict[str, Any]:
+    """Czy są nowsze wydania. Osobno od listy, bo pyta GitHuba i nie może wstrzymywać menu."""
+    return {"items": await addons.updates()}
 
 
 async def _register(s: AsyncSession, actor: Principal, addons: Addons, addon_id: str) -> None:

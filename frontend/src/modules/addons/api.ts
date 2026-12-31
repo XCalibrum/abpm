@@ -22,6 +22,8 @@ export interface Addon {
   version: string;
   /** wyłączony dodatek jest zainstalowany, ale nie działa i nie ma go w `installed` */
   enabled?: boolean;
+  /** `false`: wgrany z pliku spoza katalogu, nie ma skąd pobrać nowszej wersji */
+  catalog?: boolean;
   description: Texts;
   menu?: AddonMenu | null;
   web: string;
@@ -42,6 +44,14 @@ export interface AddonList {
   installed: Addon[];
   disabled: Addon[];
   available: AvailableAddon[];
+}
+
+/** najnowsze wydania według id; brak wpisu = nie udało się sprawdzić */
+export type AddonUpdates = Record<string, { latest: string; newer: boolean }>;
+
+export async function fetchAddonUpdates(): Promise<AddonUpdates> {
+  const data = await api<{ items?: AddonUpdates }>("/addons/updates");
+  return data.items ?? {};
 }
 
 const EMPTY: AddonList = { installed: [], disabled: [], available: [] };

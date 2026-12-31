@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { cn } from "../cn";
 import { Mascot, Shapes } from "./Mascot";
-import { METEOR, SHOTS, TASKS, type Shape, type WorldId } from "./mascots";
+import { METEOR, SHOTS, TASKS, type Shape, VARIANTS, type WorldId } from "./mascots";
 
 /**
  * Tła stylów `volcano`, `space`, `dungeon` i `elves` (logowanie, formularze publiczne). Tylko ozdoba: nie łapią
@@ -21,6 +21,9 @@ const FLOCK = [
   { left: 14, bottom: 1, width: 5, color: "#3f8a6c", delay: -1.2 },
   { left: 78, bottom: 2, width: 7.5, color: "#2f6f9f", delay: -0.6 },
   { left: 89, bottom: 6, width: 4.5, color: "#c9822f", delay: -1.8 },
+  // dalsze miejsca zajmuje tylko kompania krasnoludów (więcej odmian)
+  { left: 22, bottom: 4, width: 5.5, color: "#7a4fa0", delay: -2.4 },
+  { left: 68, bottom: 1, width: 6, color: "#2f8a86", delay: -0.3 },
 ] as const;
 
 function Frame({ world, flock = true, className, sparks, children }: SceneProps & { world: WorldId; sparks?: string; children: ReactNode }) {
@@ -30,7 +33,7 @@ function Frame({ world, flock = true, className, sparks, children }: SceneProps 
         {children}
       </svg>
       {flock &&
-        FLOCK.map((p, i) => (
+        FLOCK.slice(0, Math.max(4, VARIANTS[world].length)).map((p, i) => (
           <div key={p.left} className="wld-hop absolute" style={{ left: `${p.left}%`, bottom: `${p.bottom}%`, width: `${p.width}%`, maxWidth: 96, minWidth: 34, animationDelay: `${p.delay}s` }}>
             <Mascot world={world} variant={i} color={p.color} still viewBox="0 -24 160 206" className="h-auto w-full" />
           </div>

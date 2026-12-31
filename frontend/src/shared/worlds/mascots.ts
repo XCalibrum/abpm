@@ -485,11 +485,191 @@ const herbalist: Mascot = {
   shy: elfShy(ELF_SKIN, ELF_EDGE, ROBE, ROBE_EDGE),
 };
 
+/* Pozostała kompania: grubas z chochlą, chudzielec z latarnią, siwobrody, wąsacz z młotem i łysy z warkoczami. */
+
+const BOOTS = "#4a3020";
+
+/** Tułów o połówkowej szerokości `half` (chudy 26, zwykły 44, gruby 62), pas i buty. */
+const dwarfBody = (half: number, tunic: string): readonly Shape[] => [
+  [`M 80 90 C ${80 + half * 0.7} 90, ${80 + half} 108, ${80 + half} 132 L ${80 + half * 0.9} 156 L ${80 - half * 0.9} 156 L ${80 - half} 132 C ${80 - half} 108, ${80 - half * 0.7} 90, 80 90 Z`, tunic, "#00000055", 1.4],
+  [`M ${80 - half + 2} 138 h ${half * 2 - 4} v 11 h ${4 - half * 2} Z`, LEATHER, "#402812", 1.2],
+  ["M 71 135 h 18 v 17 h -18 Z", "#e0b04a", "#8d6a1f", 1.4],
+  ["M 76 140 h 8 v 7 h -8 Z", LEATHER],
+  ["M 52 156 h 20 v 10 q 0 9 -14 9 h -12 q -4 -10 6 -12 Z M 88 156 h 20 v 7 q 10 2 6 12 h -12 q -14 0 -14 -9 Z", BOOTS, "#2b1a0e", 1.4],
+];
+
+/** Ręka od barku (przy `half`) do dłoni w (x, y). */
+const dwarfArm = (side: -1 | 1, half: number, x: number, y: number, sleeve: string): readonly Shape[] => [
+  [`M ${80 + side * (half - 12)} 108 C ${80 + side * (half + 6)} 114, ${x + side * 6} ${y - 16}, ${x + side * 5} ${y - 4} L ${x - side * 8} ${y + 3} C ${x - side * 6} ${y - 12}, ${80 + side * (half - 8)} 126, ${80 + side * (half - 14)} 122 Z`, sleeve, "#00000055", 1.4],
+  [ellipse(x, y, 8.5), SKIN, SKIN_EDGE, 1.4],
+];
+
+const dwarfEars: Shape = [`${ellipse(45, 62, 7, 9)} ${ellipse(115, 62, 7, 9)}`, SKIN, SKIN_EDGE, 1.4];
+const dwarfFace: Shape = ["M 80 24 C 102 24, 114 40, 114 62 C 114 86, 100 98, 80 98 C 60 98, 46 86, 46 62 C 46 40, 58 24, 80 24 Z", SKIN, SKIN_EDGE, 1.4];
+
+const dwarfShy = (sleeve: string): readonly Shape[] => [
+  ["M 40 112 C 34 84, 46 58, 58 52 L 70 62 C 60 70, 56 92, 58 112 Z M 120 112 C 126 84, 114 58, 102 52 L 90 62 C 100 70, 104 92, 102 112 Z", sleeve, "#00000055", 1.4],
+  [`${ellipse(66, 56, 13, 11)} ${ellipse(94, 56, 13, 11)}`, SKIN, SKIN_EDGE, 1.4],
+  ["M 60 50 v 11 M 66 48 v 13 M 100 50 v 11 M 94 48 v 13", null, SKIN_EDGE, 1.6],
+];
+
+const dwarfMouth = (y: number): { mouth: readonly Shape[]; mouthOpen: readonly Shape[] } => ({
+  mouth: [[`M 72 ${y} Q 80 ${y + 5}, 88 ${y}`, null, "#5a1f10", 2.4]],
+  mouthOpen: [[`M 70 ${y - 2} Q 80 ${y + 14}, 90 ${y - 2} Q 80 ${y + 2}, 70 ${y - 2} Z`, "#5a1f10"]],
+});
+
+const CHESTNUT = "#8a4b22";
+const CHESTNUT_EDGE = "#572a0e";
+
+const fatDwarf: Mascot = {
+  back: [],
+  body: dwarfBody(62, "#7a9a3c"),
+  armL: dwarfArm(-1, 62, 16, 140, "#7a9a3c"),
+  armR: [
+    ["M 140 150 L 148 92", null, "#8a5a30", 5],
+    ["M 137 90 C 137 74, 161 74, 161 90 C 156 100, 142 100, 137 90 Z", IRON, IRON_EDGE, 1.4],
+    ...dwarfArm(1, 62, 143, 138, "#7a9a3c"),
+  ],
+  head: [
+    dwarfEars,
+    ["M 80 16 C 108 16, 120 38, 120 62 C 122 90, 104 104, 80 104 C 56 104, 38 90, 40 62 C 40 38, 52 16, 80 16 Z", SKIN, SKIN_EDGE, 1.4],
+    ["M 41 56 C 36 34, 46 26, 50 30 C 50 42, 46 48, 45 60 Z M 119 56 C 124 34, 114 26, 110 30 C 110 42, 114 48, 115 60 Z M 74 18 C 72 4, 82 2, 84 12 C 88 6, 94 10, 88 18 Z", CHESTNUT, CHESTNUT_EDGE, 1.2],
+    [`${ellipse(54, 74, 8, 5.5)} ${ellipse(106, 74, 8, 5.5)}`, "#f08a70", null, 0, 0.65],
+  ],
+  eyeRim: SKIN_EDGE,
+  brows: [["M 58 45 q 9 -5 17 0 M 102 45 q -9 -5 -17 0", null, CHESTNUT_EDGE, 3.4]],
+  ...dwarfMouth(87),
+  front: [
+    ["M 42 72 C 30 112, 50 132, 68 130 C 72 140, 88 140, 92 130 C 110 132, 130 112, 118 72 C 112 92, 100 100, 80 101 C 60 100, 48 92, 42 72 Z", CHESTNUT, CHESTNUT_EDGE, 1.6],
+    [`${ellipse(52, 126, 7, 9)} ${ellipse(52, 141, 6, 8)} ${ellipse(108, 126, 7, 9)} ${ellipse(108, 141, 6, 8)}`, CHESTNUT, CHESTNUT_EDGE, 1.4],
+    [`${ellipse(52, 152, 4.5, 3.5)} ${ellipse(108, 152, 4.5, 3.5)}`, "AGENT", "#fff", 1.2],
+    ["M 80 78 C 70 88, 54 90, 46 82 C 54 82, 62 72, 80 72 C 98 72, 106 82, 114 82 C 106 90, 90 88, 80 78 Z", CHESTNUT, CHESTNUT_EDGE, 1.4],
+    [ellipse(80, 68, 11.5, 9.5), "#e89a78", SKIN_EDGE, 1.4],
+  ],
+  shy: dwarfShy("#7a9a3c"),
+};
+
+const thinDwarf: Mascot = {
+  back: [["M 70 6 C 104 -26, 140 -4, 142 40 C 130 24, 122 22, 112 28 Z", "#7b4b94", "#4c2a5e", 1.4], [ellipse(142, 42, 6), "AGENT", "#fff", 1.2]],
+  body: dwarfBody(27, "#7b4b94"),
+  armL: dwarfArm(-1, 27, 34, 140, "#7b4b94"),
+  armR: [
+    ...dwarfArm(1, 27, 128, 118, "#7b4b94"),
+    ["M 128 118 v 10", null, IRON_EDGE, 2],
+    [ellipse(128, 142, 17), "#ffd96a", null, 0, 0.35],
+    ["M 120 132 h 16 l 2 20 h -20 Z", "#ffe9a0", IRON_EDGE, 1.8],
+    ["M 117 128 h 22 v 5 h -22 Z M 116 151 h 24 v 5 h -24 Z", IRON, IRON_EDGE, 1.2],
+  ],
+  head: [
+    dwarfEars,
+    ["M 80 22 C 98 22, 108 38, 108 60 C 108 84, 94 102, 80 102 C 66 102, 52 84, 52 60 C 52 38, 62 22, 80 22 Z", SKIN, SKIN_EDGE, 1.4],
+    ["M 48 40 C 48 16, 62 2, 82 2 C 102 2, 114 18, 112 40 Q 80 26, 48 40 Z", "#7b4b94", "#4c2a5e", 1.6],
+    ["M 48 40 Q 80 26, 112 40 L 112 46 Q 80 33, 48 46 Z", "AGENT", "#4c2a5e", 1],
+  ],
+  eyeRim: SKIN_EDGE,
+  brows: [["M 59 46 q 8 -9 17 -3 M 101 46 q -8 -9 -17 -3", null, "#3a2a1a", 2.4]],
+  ...dwarfMouth(85),
+  front: [
+    ["M 72 96 Q 80 100, 88 96 L 82 134 L 78 134 Z", "#3a2a1a", "#1f140a", 1.2],
+    ["M 80 76 C 70 80, 60 80, 54 86 C 46 96, 44 112, 30 120 C 40 118, 50 108, 54 96 C 60 84, 72 84, 80 82 C 88 84, 100 84, 106 96 C 110 108, 120 118, 130 120 C 116 112, 114 96, 106 86 C 100 80, 90 80, 80 76 Z", "#3a2a1a", "#1f140a", 1.2],
+    ["M 74 60 C 74 70, 70 76, 80 78 C 90 76, 86 70, 86 60", "#e9a67e", SKIN_EDGE, 1.4],
+  ],
+  shy: dwarfShy("#7b4b94"),
+};
+
+const WHITE_BEARD = "#eef0f3";
+const WHITE_EDGE = "#a9b0bd";
+const CRIMSON = "#a83c34";
+
+const oldDwarf: Mascot = {
+  back: [["M 80 6 C 116 8, 130 44, 128 92 L 112 100 L 48 100 L 32 92 C 30 44, 44 8, 80 6 Z", CRIMSON, "#6d211c", 1.6]],
+  body: dwarfBody(46, "#8c5a3c"),
+  armL: [["M 24 176 L 26 96", null, "#8a5a30", 5], [ellipse(26, 92, 8), "AGENT", "#fff", 1.6], ...dwarfArm(-1, 46, 26, 138, "#8c5a3c")],
+  armR: dwarfArm(1, 46, 134, 140, "#8c5a3c"),
+  head: [
+    dwarfEars,
+    dwarfFace,
+    ["M 44 50 C 40 20, 60 8, 80 8 C 100 8, 120 20, 116 50 C 108 36, 96 30, 80 30 C 64 30, 52 36, 44 50 Z", CRIMSON, "#6d211c", 1.6],
+    ["M 66 36 h 28 M 68 41 h 24", null, "#c98a68", 1.4],
+    [`${ellipse(58, 72, 6, 4)} ${ellipse(102, 72, 6, 4)}`, "#f0a58c", null, 0, 0.55],
+  ],
+  eyeRim: SKIN_EDGE,
+  brows: [["M 54 50 C 58 40, 70 40, 77 47 M 106 50 C 102 40, 90 40, 83 47", null, WHITE_BEARD, 5.5]],
+  ...dwarfMouth(86),
+  front: [
+    ["M 46 70 C 36 100, 40 130, 56 152 C 60 142, 66 140, 70 144 C 72 158, 78 166, 80 170 C 82 166, 88 158, 90 144 C 94 140, 100 142, 104 152 C 120 130, 124 100, 114 70 C 108 82, 98 82, 94 78 C 96 90, 90 99, 80 99 C 70 99, 64 90, 66 78 C 62 82, 52 82, 46 70 Z", WHITE_BEARD, WHITE_EDGE, 1.6],
+    ["M 58 112 q 4 18 10 28 M 102 112 q -4 18 -10 28 M 80 112 v 36", null, WHITE_EDGE, 1.6],
+    ["M 80 76 C 72 86, 56 88, 40 100 C 46 84, 62 72, 80 72 C 98 72, 114 84, 120 100 C 104 88, 88 86, 80 76 Z", WHITE_BEARD, WHITE_EDGE, 1.4],
+    [ellipse(80, 68, 8.5, 8), "#e9a67e", SKIN_EDGE, 1.4],
+  ],
+  shy: dwarfShy("#8c5a3c"),
+};
+
+const BLACK_HAIR = "#2e2624";
+
+const whiskerDwarf: Mascot = {
+  back: [],
+  body: dwarfBody(52, "#4a6a8a"),
+  armL: dwarfArm(-1, 52, 22, 144, "#4a6a8a"),
+  armR: [
+    ["M 140 162 L 146 84", null, "#8a5a30", 6],
+    ["M 128 66 h 36 v 24 h -36 Z", IRON, IRON_EDGE, 1.6],
+    ...dwarfArm(1, 52, 141, 132, "#4a6a8a"),
+  ],
+  head: [
+    dwarfEars,
+    dwarfFace,
+    ["M 45 52 C 36 22, 58 6, 74 16 C 76 0, 100 2, 100 14 C 118 10, 124 34, 115 52 C 106 34, 94 32, 80 34 C 66 32, 52 36, 45 52 Z", BLACK_HAIR, "#14100f", 1.4],
+    ["M 46 70 C 48 90, 62 100, 80 100 C 98 100, 112 90, 114 70 C 108 80, 100 84, 92 82 C 88 90, 72 90, 68 82 C 60 84, 52 80, 46 70 Z", "#6b5a52", null, 0, 0.45],
+    ["M 48 30 Q 80 20, 112 30", null, "AGENT", 5],
+  ],
+  eyeRim: SKIN_EDGE,
+  brows: [["M 57 46 L 76 50 M 103 46 L 84 50", null, BLACK_HAIR, 4.5]],
+  ...dwarfMouth(87),
+  front: [
+    ["M 80 76 C 70 86, 54 90, 44 82 C 36 74, 40 64, 48 66 C 42 70, 46 78, 54 77 C 64 76, 68 71, 80 72 C 92 71, 96 76, 106 77 C 114 78, 118 70, 112 66 C 120 64, 124 74, 116 82 C 106 90, 90 86, 80 76 Z", BLACK_HAIR, "#14100f", 1.4],
+    [ellipse(80, 67, 8, 6.5), "#e9a67e", SKIN_EDGE, 1.4],
+  ],
+  shy: dwarfShy("#4a6a8a"),
+};
+
+const SAND_BEARD = "#d9b25c";
+const SAND_EDGE = "#9c7a2c";
+
+const baldDwarf: Mascot = {
+  back: [],
+  body: dwarfBody(36, "#5f7d6e"),
+  armL: [
+    ["M 28 146 C 10 140, 8 118, 20 108 C 32 116, 36 134, 28 146 Z", IRON, IRON_EDGE, 1.4],
+    ...dwarfArm(-1, 36, 30, 144, "#5f7d6e"),
+  ],
+  armR: [["M 130 160 L 134 104", null, "#8a5a30", 5], ["M 112 108 C 124 92, 146 92, 158 108 C 144 102, 126 102, 112 108 Z", IRON, IRON_EDGE, 1.6], ...dwarfArm(1, 36, 132, 136, "#5f7d6e")],
+  head: [
+    dwarfEars,
+    ["M 80 14 C 104 14, 116 34, 114 62 C 114 86, 100 98, 80 98 C 60 98, 46 86, 46 62 C 44 34, 56 14, 80 14 Z", SKIN, SKIN_EDGE, 1.4],
+    ["M 62 26 q 8 -7 18 -6", null, "#fbe0cc", 4],
+    ["M 66 15 l 8 9 l -5 4 l 9 8", null, "AGENT", 3],
+    ["M 46 66 C 40 58, 42 48, 48 46 L 50 68 Z M 114 66 C 120 58, 118 48, 112 46 L 110 68 Z", SAND_BEARD, SAND_EDGE, 1.2],
+    ["M 39 68 a 6 6 0 1 0 1 8 M 121 68 a 6 6 0 1 1 -1 8", null, "#e0b04a", 2.2],
+  ],
+  eyeRim: SKIN_EDGE,
+  brows: [["M 58 47 q 9 -6 18 -2 M 102 47 q -9 -6 -18 -2", null, SAND_EDGE, 3.6]],
+  ...dwarfMouth(86),
+  front: [
+    ["M 62 94 C 66 106, 72 110, 80 110 C 88 110, 94 106, 98 94 C 92 100, 86 100, 80 100 C 74 100, 68 100, 62 94 Z", SAND_BEARD, SAND_EDGE, 1.4],
+    [`${ellipse(52, 90, 5, 8)} ${ellipse(49, 104, 4.5, 7.5)} ${ellipse(46, 117, 4, 7)} ${ellipse(108, 90, 5, 8)} ${ellipse(111, 104, 4.5, 7.5)} ${ellipse(114, 117, 4, 7)}`, SAND_BEARD, SAND_EDGE, 1.4],
+    [`${ellipse(44, 126, 3.6, 3)} ${ellipse(116, 126, 3.6, 3)}`, "AGENT", "#fff", 1],
+    ["M 80 76 C 72 84, 60 86, 52 82 C 60 78, 68 72, 80 72 C 92 72, 100 78, 108 82 C 100 86, 88 84, 80 76 Z", SAND_BEARD, SAND_EDGE, 1.4],
+    [ellipse(80, 68, 8, 7), "#e9a67e", SKIN_EDGE, 1.4],
+  ],
+  shy: dwarfShy("#5f7d6e"),
+};
+
 /** Odmiany postaci w stylu: agent dostaje jedną z nich po swoim kolorze. */
 export const VARIANTS: Record<WorldId, readonly Mascot[]> = {
   volcano: [dino, triceratops, stegosaurus, pterodactyl],
   space: [rocket],
-  dungeon: [dwarf],
+  dungeon: [dwarf, fatDwarf, thinDwarf, oldDwarf, whiskerDwarf, baldDwarf],
   elves: [elf, gatherer, scout, herbalist],
 };
 

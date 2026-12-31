@@ -1,7 +1,7 @@
 # CHANGELOG — live
 
 ## 0.19.0 (2026-12-31)
-- Style „Wulkan” (dinozaury, meteoryty), „Kosmos” (rakiety, asteroidy, UFO), „Podziemia” (krasnoludy, ogniste potwory) i „Kraina elfów” (łuki, leśne zbiory). Dinozaury (cztery gatunki) i elfy (łuczniczka, zbieraczka, zwiadowca, zielarz) mają odmiany dobierane po kolorze agenta. Style z postacią rysuje rejestr `scene/worlds.ts`.
+- Style „Wulkan” (dinozaury, meteoryty), „Kosmos” (rakiety, asteroidy, UFO), „Podziemia” (krasnoludy, ogniste potwory) i „Kraina elfów” (łuki, leśne zbiory). Dinozaury (cztery gatunki) i elfy (łuczniczka, zbieraczka, zwiadowca, zielarz) i krasnoludy (sześciu: grubas, chudzielec, siwobrody i inni) mają odmiany dobierane po kolorze agenta. Style z postacią rysuje rejestr `scene/worlds.ts`.
 
 ## 0.18.0 (2026-12-31)
 - Styl „Egipt” (`egypt`): wielbłądy na kamiennych blokach, zadania jako skarabeusze, kule piasku, pustynia z piramidami i Sfinksem (`scene/desert.ts`).

@@ -22,6 +22,8 @@ export interface Critter {
   ledge: string;
   /** kolor ramy sceny (widoczny, zanim canvas się narysuje) */
   frame: string;
+  /** tło ciemne także w jasnym motywie: napisy na nim muszą być jasne */
+  night?: boolean;
 }
 
 const mascot = (world: WorldId): ComponentType<PenguinProps> => {
@@ -32,8 +34,8 @@ const mascot = (world: WorldId): ComponentType<PenguinProps> => {
 export const CRITTERS: Record<CritterLook, Critter> = {
   penguins: { Character: Penguin, Scene: AntarcticScene, strike: "#dff1ff", ledge: "inset-x-[-8%] h-[16%] rounded-[50%] bg-[#dceefb] shadow-[0_6px_0_#8fb4d6]", frame: "bg-[#0a1b36]" },
   egypt: { Character: Camel, Scene: EgyptScene, strike: "#e0b04a", ledge: "inset-x-[2%] h-[12%] rounded-sm bg-[#d9b477] shadow-[0_6px_0_#96693a]", frame: "bg-[#3d2a18]" },
-  volcano: { Character: mascot("volcano"), Scene: VolcanoScene, strike: "#ff8a2a", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#4a2f30] shadow-[0_6px_0_#ff6a1f]", frame: "bg-[#2a1520]" },
-  space: { Character: mascot("space"), Scene: SpaceScene, strike: "#4ff0ff", ledge: "inset-x-[4%] h-[8%] rounded-full bg-[#8795ac] shadow-[0_5px_0_#4a5472]", frame: "bg-[#0a0d22]" },
-  dungeon: { Character: mascot("dungeon"), Scene: DungeonScene, strike: "#ffc53d", ledge: "inset-x-[0%] h-[13%] rounded-md bg-[#6b5c66] shadow-[0_6px_0_#3d313a]", frame: "bg-[#1c1620]" },
-  elves: { Character: mascot("elves"), Scene: ForestScene, strike: "#e8ff9a", ledge: "inset-x-[2%] h-[13%] rounded-[40%] bg-[#a8743c] shadow-[0_6px_0_#6a4528]", frame: "bg-[#1d3d30]" },
+  volcano: { Character: mascot("volcano"), Scene: VolcanoScene, strike: "#ff8a2a", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#4a2f30] shadow-[0_6px_0_#ff6a1f]", frame: "bg-[#2a1520]", night: true },
+  space: { Character: mascot("space"), Scene: SpaceScene, strike: "#4ff0ff", ledge: "inset-x-[4%] h-[8%] rounded-full bg-[#8795ac] shadow-[0_5px_0_#4a5472]", frame: "bg-[#0a0d22]", night: true },
+  dungeon: { Character: mascot("dungeon"), Scene: DungeonScene, strike: "#ffc53d", ledge: "inset-x-[0%] h-[13%] rounded-md bg-[#6b5c66] shadow-[0_6px_0_#3d313a]", frame: "bg-[#1c1620]", night: true },
+  elves: { Character: mascot("elves"), Scene: ForestScene, strike: "#e8ff9a", ledge: "inset-x-[2%] h-[13%] rounded-[40%] bg-[#a8743c] shadow-[0_6px_0_#6a4528]", frame: "bg-[#1d3d30]", night: true },
 };

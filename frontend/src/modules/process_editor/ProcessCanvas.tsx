@@ -64,7 +64,7 @@ interface Props {
   /** wybór źródła wartości: klikalne tylko kroki poprzedzające, reszta wygaszona, edytowany i wybrany krok wyróżnione */
   pick?: { selectable: ReadonlySet<string>; current: string; selected?: string | null };
   /** podgląd przebiegu: kroki i przewody, którymi przeszedł przebieg do bieżącego miejsca, reszta wygaszona (bez ręcznego wygaszania) */
-  trail?: { steps: ReadonlySet<string>; edges: ReadonlySet<string>; current: string | null; /** kroki trwające jednocześnie (gałęzie) */ active?: ReadonlySet<string> };
+  trail?: { steps: ReadonlySet<string>; edges: ReadonlySet<string>; current: string | null; /** kroki trwające jednocześnie (gałęzie) */ active?: ReadonlySet<string>; /** przewody, którymi biegnie smuga wybranej chwili */ flight?: ReadonlySet<string> };
   /** kroki zmienione przez agenta z czatu: wyróżnione na schemacie */
   changed?: ReadonlySet<string>;
   /** czat z agentem otwarty: widok sam pokazuje zmienione kroki (bez zmian cały proces) */
@@ -766,6 +766,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
       const gap = timing?.edges[w.id];
       if (gap) w.time = timing.waited(gap);
     }
+    for (const w of wires) if (trail?.flight?.has(w.id)) w.flying = true;
     if (style === "neutral") for (const w of wires) w.path = sharpen(w.path);
     const points = layout.points.map((p) => ({
       ...p,
@@ -922,7 +923,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
             proOptions={{ hideAttribution: true }}
           >
             <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} />
-            {wide && <MiniMap nodeBorderRadius={style === "neutral" ? 0 : undefined} ariaLabel={t("process.minimap")} pannable zoomable nodeColor={(n) => (n.type === "step" ? "rgb(var(--muted) / 0.6)" : "transparent")} />}
+            {wide && !trail && <MiniMap nodeBorderRadius={style === "neutral" ? 0 : undefined} ariaLabel={t("process.minimap")} pannable zoomable nodeColor={(n) => (n.type === "step" ? "rgb(var(--muted) / 0.6)" : "transparent")} />}
             {horizontal && <CanvasScrollbars controls={boxId} width={layout.width} height={layout.height} />}
             <ViewControls spec={spec} view={mute} focused={focusKinds.length > 0} onClearFocus={() => setFocus(null)}
               onNotice={setNotice}

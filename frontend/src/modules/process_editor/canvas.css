@@ -52,6 +52,31 @@
   }
 }
 
+/* Podgląd przebiegu: smuga biegnie przewodem do tego, co dzieje się w wybranej chwili. */
+.abpm-canvas .abpm-wire-flight {
+  stroke: rgb(var(--accent));
+  stroke-width: 6px;
+  stroke-linecap: round;
+  stroke-dasharray: 40 200;
+  filter: drop-shadow(0 0 5px rgb(var(--accent)));
+  animation: abpm-wire-flight 900ms linear infinite;
+}
+@keyframes abpm-wire-flight {
+  from {
+    stroke-dashoffset: 40;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+/* bez ruchu: cały przewód po prostu świeci */
+@media (prefers-reduced-motion: reduce) {
+  .abpm-canvas .abpm-wire-flight {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+
 /* Przeciąganie wskaźnikiem: bez zaznaczania tekstu, kursor „chwytam” na całej stronie. */
 html.abpm-dragging,
 html.abpm-dragging * {

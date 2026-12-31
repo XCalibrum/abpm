@@ -311,13 +311,8 @@ export function RunPage() {
         <RunMetricsCard metrics={run.metrics} />
       </AdvancedOnly>
       {run.input && (
-        <Card title={t("run.input")}>
-          <details>
-            <summary className="cursor-pointer text-xs text-muted hover:text-text">{t("run.show_input")}</summary>
-            <div className="mt-2">
-              <RunInput text={run.input} />
-            </div>
-          </details>
+        <Card title={t("run.input")} collapseKey="run.input">
+          <RunInput text={run.input} />
         </Card>
       )}
     </Page>

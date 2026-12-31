@@ -1285,7 +1285,6 @@ const PL: Record<string, string> = {
   "run.input_label": "Dane wejściowe",
   "run.input_placeholder": "Opcjonalnie: o czym jest zlecenie, jakie dane dostają agenci",
   "run.input": "Dane wejściowe",
-  "run.show_input": "Pokaż",
   "run.you": "Ja",
   "run.agent": "Agent",
   "run.cancel": "Przerwij",

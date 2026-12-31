@@ -82,8 +82,18 @@ describe("Przebieg w czasie", () => {
     const times = () => within(view).queryAllByTestId("step-time").map((x) => x.textContent);
     expect(times()).toEqual(["4,0 s · ×2", "6,0 s · ×2"]);
     expect(within(view).getByTestId("pool-model")).toHaveTextContent("sonnet");
+    const flying = () => within(view).queryAllByTestId("wire-flight").map((x) => x.getAttribute("data-wire"));
+    expect(flying()).toEqual(["e1"]);
     fireEvent.keyDown(axis, { key: "Home" });
     expect(times()).toEqual(["0 ms"]);
+    expect(flying()).toEqual(["start"]);
+    // klik w bloczek wybiera jego ostatnią rundę w drodze przebiegu, następny wcześniejszą
+    const box = () => within(view).getByRole("button", { name: /Recenzja/ });
+    fireEvent.click(box());
+    expect(screen.getByText("Krok 4 z 4")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Droga przebiegu" }).querySelector("[aria-current]")).toHaveTextContent("Recenzja");
+    fireEvent.click(box());
+    expect(screen.getByText("Krok 2 z 4")).toBeInTheDocument();
   });
 
   it("przy gałęziach równoległych widać wszystko, co trwa jednocześnie", async () => {

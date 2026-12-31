@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.64.0 (2026-12-31)
+- Podgląd przebiegu: smuga biegnąca po przewodzie do kroków z wybranej chwili, bez minimapy.
+
 ## 0.63.0 (2026-12-31)
 - Krok „Wywołaj usługę”: wybór środowiska (domyślne, wskazane albo ze zmiennej).
 

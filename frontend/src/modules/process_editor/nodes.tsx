@@ -589,6 +589,8 @@ export interface Wire {
   between?: string;
   /** podgląd przebiegu: przerwa między krokami („czekanie …”) */
   time?: string;
+  /** podgląd przebiegu: tędy właśnie „leci” wybrana chwila */
+  flying?: boolean;
 }
 export type WiresNodeData = { width: number; height: number; wires: Wire[]; points: (InsertPoint & { aria: string })[] };
 export type WiresCanvasNode = Node<WiresNodeData, "wires">;
@@ -629,6 +631,8 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
             style={{ d: `path("${w.path}")`, opacity: w.dim ? canvas.dimLevel : undefined }}
           />
         ))}
+        {/* podgląd przebiegu: świetlista smuga biegnie przewodem do kroków z wybranej chwili */}
+        {data.wires.map((w) => w.flying && <path key={`flight-${w.id}`} data-testid="wire-flight" data-wire={w.id} d={w.path} pathLength={100} fill="none" className="abpm-wire-flight" style={{ d: `path("${w.path}")` }} />)}
         {/* neurolink: impulsy płynące od źródła do celu */}
         {canvas.style === "neurolink" &&
           data.wires.map((w) => !w.dim && <path key={`spark-${w.id}`} d={w.path} fill="none" className="abpm-wire-line abpm-wire-spark" stroke="#e8fbff" strokeWidth={2.5} style={{ d: `path("${w.path}")` }} />)}

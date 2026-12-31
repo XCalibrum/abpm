@@ -94,14 +94,14 @@ const TICK_MS = 50;
 const playMs = (steps: number) => Math.max(6000, Math.min(40_000, steps * 1200));
 
 /** Droga przebiegu jako lista (stronami), do czytania bez osi. */
-function PathList({ events, selected, onPick }: { events: TimelineEvent[]; selected: number; onPick: (i: number) => void }) {
+function PathList({ events, selected, onPick, open, onOpen, reveal }: { events: TimelineEvent[]; selected: number; onPick: (i: number) => void; open: boolean; onOpen: (open: boolean) => void; /** rośnie po kliknięciu bloczka: lista wraca na stronę wybranego */ reveal: number }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
   const [page, setPage] = useState<number | null>(null);
+  useEffect(() => setPage(null), [reveal]);
   const shown = page ?? Math.floor(selected / PAGE);
   const pages = Math.ceil(events.length / PAGE);
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details open={open} onToggle={(e) => onOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer text-xs text-muted hover:text-text">{t("run.player.path")}</summary>
       {open && (
         <div className="mt-2 space-y-1">
@@ -111,7 +111,7 @@ function PathList({ events, selected, onPick }: { events: TimelineEvent[]; selec
               const label = edgeLabelKey(e);
               return (
                 <li key={eventKey(e)} aria-current={i === selected ? "step" : undefined}>
-                  <button type="button" onClick={() => onPick(i)} className={cn("flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-1.5 text-left text-sm hover:border-accent/60", i === selected && "shadow-glow")}>
+                  <button type="button" onClick={() => onPick(i)} className={cn("flex w-full items-center gap-3 rounded-lg border border-border bg-surface px-3 py-1.5 text-left text-sm hover:border-accent/60", i === selected && "border-accent bg-accent/10 shadow-glow")}>
                     <span className={cn("h-2 w-2 shrink-0 rounded-full", DOT[e.status] ?? "bg-muted")} />
                     <span className="min-w-0 flex-1 truncate">{e.title}</span>
                     {e.branch && <span className="max-w-[40%] shrink-0 truncate rounded-full bg-accent/10 px-2 text-xs text-accent">{e.branch}</span>}
@@ -156,6 +156,8 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
   const poll = open || isOpen(status);
 
   const [playing, setPlaying] = useState(false);
+  const [pathOpen, setPathOpen] = useState(false);
+  const [reveal, setReveal] = useState(0);
   useEffect(() => {
     setMoment(null);
     setPlaying(false);
@@ -236,15 +238,23 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
   const stepIds = [...new Set(reached.map((i) => events[i]!.step_id))];
   const activeIds = [...new Set(running.map((i) => events[i]!.step_id))];
   const current = events[index];
+  // smuga leci przewodem, którym przebieg wszedł w kroki tej chwili (bez trwających: w wybrany krok)
+  const flight = (running.length ? running : current ? [index] : []).flatMap((i) => {
+    const step = events[i]!.step_id;
+    for (let k = i - 1; k >= 0; k--) if (events[k]!.finished_at && events[k]!.edge?.target === step) return [events[k]!.edge!.id];
+    if (data?.spec?.start === step) return ["start"];
+    // wejście do gałęzi i do „Połącz” nie ma zdarzenia
+    return (data?.spec?.edges ?? []).filter((e) => e.target === step && reached.some((k) => events[k]!.step_id === e.source)).map((e) => e.id);
+  });
   // schemat przelicza się tylko, gdy zmienił się obraz, a nie co sekundę zegara
-  const trailKey = JSON.stringify([stepIds, walked.map((e) => e.id), current?.step_id ?? null, activeIds]);
+  const trailKey = JSON.stringify([stepIds, walked.map((e) => e.id), current?.step_id ?? null, activeIds, [...new Set(flight)]]);
   const trail = useMemo(() => {
-    const [steps, edges, at, active] = JSON.parse(trailKey) as [string[], string[], string | null, string[]];
+    const [steps, edges, at, active, flying] = JSON.parse(trailKey) as [string[], string[], string | null, string[], string[]];
     const done = new Set(steps);
     const kindOf = new Map((data?.spec?.steps ?? []).map((s) => [s.id, s.kind]));
     // wejścia do gałęzi i do „Połącz” łączą różne przebiegi, więc nie ma ich w zdarzeniach
     const split = (data?.spec?.edges ?? []).filter((e) => (kindOf.get(e.source) === "fork" || kindOf.get(e.target) === "join") && done.has(e.source) && done.has(e.target)).map((e) => e.id);
-    return { steps: done, edges: new Set(["start", ...split, ...edges]), current: at, active: new Set(active) };
+    return { steps: done, edges: new Set(["start", ...split, ...edges]), current: at, active: new Set(active), flight: new Set(flying) };
   }, [trailKey, data]);
 
   // linie punktów kontrolnych w wybranej chwili: ostatnie sprawdzenie, a na żywo także czekanie na gałęzie
@@ -265,6 +275,15 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
     setPlaying(false);
     setMoment({ key: bars[i]!.key, time: bars[i]!.start });
   }, [bars]);
+  /** klik w bloczek: jego ostatnie miejsce w drodze, a kolejne kliki przechodzą po wcześniejszych rundach */
+  const pickStep = (stepId: string) => {
+    const at = events.map((_, i) => i).filter((i) => events[i]!.step_id === stepId);
+    if (!at.length) return;
+    const before = events[index]?.step_id === stepId ? at.filter((i) => i < index).pop() : undefined;
+    goTo(before ?? at[at.length - 1]!);
+    setPathOpen(true);
+    setReveal((n) => n + 1);
+  };
   const onStep = (delta: number) => {
     setPlaying(false);
     if (delta > 0 && (index === last || delta === Infinity)) return setMoment(null);
@@ -313,6 +332,13 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
     setMoment({ key: bars[barAt(from)]!.key, time: from });
     setPlaying(true);
   };
+
+  // inny krok: kolumna z tekstem wraca na górę, żeby było widać jego początek
+  const side = useRef<HTMLDivElement>(null);
+  const shownKey = current ? eventKey(current) : null;
+  useEffect(() => {
+    if (side.current) side.current.scrollTop = 0;
+  }, [shownKey]);
 
   if (error && !data) return <Alert>{error}</Alert>;
   if (!data || !current) return null;
@@ -365,38 +391,45 @@ export function RunPlayer({ runId, processId, status }: { runId: string; process
           </div>
         )}
 
-        {data.spec && (
-          <div className="h-[70dvh] min-h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">
-            <ProcessCanvas readOnly follow={open || moment !== null} heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} marks={marks} timing={timing} onChange={() => undefined} onOpenStep={() => undefined} onOpenPool={() => undefined} onOpenStart={() => undefined} />
+        {/* na szerszym ekranie schemat po lewej, a tekst po prawej, w wysokości schematu i z własnym przewijaniem */}
+        <div className={cn("grid grid-cols-1 gap-3", data.spec && "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
+          {data.spec && (
+            <div className="h-[70dvh] min-h-[420px] overflow-hidden rounded-lg border border-border" data-testid="run-process-view">
+              <ProcessCanvas readOnly follow={open || moment !== null} heightClass="h-full" processId={processId ?? runId} spec={data.spec} pools={pools} issues={[]} trail={trail} marks={marks} timing={timing} onChange={() => undefined} onOpenStep={pickStep} onOpenPool={() => undefined} onOpenStart={() => undefined} />
+            </div>
+          )}
+
+          <div className={cn("min-w-0", data.spec && "lg:relative")}>
+            <div ref={side} data-testid="run-step-side" className={cn("space-y-3", data.spec && "lg:absolute lg:inset-0 lg:overflow-y-auto")}>
+              <section aria-label={t("run.player.step_panel")} className="space-y-2 rounded-lg border border-border bg-raised p-3 text-sm">
+                <h3 className="font-semibold">{current.title}</h3>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs 2xl:grid-cols-4">
+                  <div><dt className="text-muted">{t("run.player.duration")}</dt><dd>{formatDuration(took)}</dd></div>
+                  <div><dt className="text-muted">{t("run.player.status")}</dt><dd>{t(`run.player.status.${current.status}`)}</dd></div>
+                  <div><dt className="text-muted">{t("run.player.round_label")}</dt><dd>{current.round}</dd></div>
+                  {current.branch && <div className="min-w-0"><dt className="text-muted">{t("run.player.branch")}</dt><dd className="truncate">{current.branch}</dd></div>}
+                </dl>
+                {current.note && <p className="text-warning">{current.note}</p>}
+                {current.output ? <Markdown text={current.output} /> : <p className="text-xs text-muted">{t("run.player.no_output")}</p>}
+              </section>
+
+              <PathList events={events} selected={index} onPick={goTo} open={pathOpen} onOpen={setPathOpen} reveal={reveal} />
+
+              {finished && (
+                <section aria-label={t("run.player.summary")} className="space-y-1 rounded-lg border border-border p-3 text-sm">
+                  <h3 className="font-semibold">{t("run.player.summary")}</h3>
+                  <ul className="space-y-0.5 text-xs">
+                    {sum.total > 0 && <li>{t("run.player.sum_total", { time: formatDuration(sum.total) })}</li>}
+                    {sum.longest && sum.longest.duration_ms !== null && <li>{t("run.player.sum_longest", { title: sum.longest.title, time: formatDuration(sum.longest.duration_ms) })}</li>}
+                    <li>{t("run.player.sum_reworks", { n: sum.reworks })}</li>
+                    <li>{t("run.player.sum_rejected", { n: sum.rejected })}</li>
+                    {sum.errors.length > 0 && <li className="text-danger">{t("run.player.sum_errors", { steps: sum.errors.map((e) => e.title).join(", ") })}</li>}
+                  </ul>
+                </section>
+              )}
+            </div>
           </div>
-        )}
-
-        <section aria-label={t("run.player.step_panel")} className="space-y-2 rounded-lg border border-border bg-raised p-3 text-sm">
-          <h3 className="font-semibold">{current.title}</h3>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
-            <div><dt className="text-muted">{t("run.player.duration")}</dt><dd>{formatDuration(took)}</dd></div>
-            <div><dt className="text-muted">{t("run.player.status")}</dt><dd>{t(`run.player.status.${current.status}`)}</dd></div>
-            <div><dt className="text-muted">{t("run.player.round_label")}</dt><dd>{current.round}</dd></div>
-            {current.branch && <div className="min-w-0"><dt className="text-muted">{t("run.player.branch")}</dt><dd className="truncate">{current.branch}</dd></div>}
-          </dl>
-          {current.note && <p className="text-warning">{current.note}</p>}
-          {current.output ? <Markdown text={current.output} /> : <p className="text-xs text-muted">{t("run.player.no_output")}</p>}
-        </section>
-
-        <PathList events={events} selected={index} onPick={goTo} />
-
-        {finished && (
-          <section aria-label={t("run.player.summary")} className="space-y-1 rounded-lg border border-border p-3 text-sm">
-            <h3 className="font-semibold">{t("run.player.summary")}</h3>
-            <ul className="space-y-0.5 text-xs">
-              {sum.total > 0 && <li>{t("run.player.sum_total", { time: formatDuration(sum.total) })}</li>}
-              {sum.longest && sum.longest.duration_ms !== null && <li>{t("run.player.sum_longest", { title: sum.longest.title, time: formatDuration(sum.longest.duration_ms) })}</li>}
-              <li>{t("run.player.sum_reworks", { n: sum.reworks })}</li>
-              <li>{t("run.player.sum_rejected", { n: sum.rejected })}</li>
-              {sum.errors.length > 0 && <li className="text-danger">{t("run.player.sum_errors", { steps: sum.errors.map((e) => e.title).join(", ") })}</li>}
-            </ul>
-          </section>
-        )}
+        </div>
       </div>
     </Card>
   );

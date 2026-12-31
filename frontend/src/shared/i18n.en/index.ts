@@ -1246,7 +1246,6 @@ export const EN: Record<string, string> = {
   "run.input_label": "Input data",
   "run.input_placeholder": "Optional: what the order is about, what data the agents get",
   "run.input": "Input data",
-  "run.show_input": "Show",
   "run.you": "Me",
   "run.agent": "Agent",
   "run.cancel": "Cancel",

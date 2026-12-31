@@ -8,7 +8,7 @@ MCP z argumentami JSON — dlatego operacja niesie gotowy JSON Schema wejścia (
 from __future__ import annotations
 
 import re
-from typing import Any, Literal, Self
+from typing import Any, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -19,6 +19,9 @@ FORBIDDEN_HEADERS = {"host", "content-length", "transfer-encoding", "connection"
 SECRET_HEADERS = {"proxy-authorization", "cookie"}
 MAX_HEADERS = 20
 HttpMethod = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+#: środowiska usługi w kolejności od pierwszego testu do produkcji
+Environment = Literal["test", "integration", "preproduction", "production"]
+ENVIRONMENTS: tuple[str, ...] = get_args(Environment)
 #: metody, które tylko czytają
 READ_METHODS = ("GET", "HEAD", "OPTIONS")
 READ_PREFIXES = ("get", "list", "find", "search", "read", "query", "fetch", "check", "count")

@@ -226,6 +226,22 @@ describe("Usługa — szczegóły", () => {
     expect(await screen.findByRole("button", { name: "Sprawdź połączenie · Produkcyjne" })).toBeInTheDocument();
   });
 
+  it("środowisko bez adresu włącza się dopiero po jego wpisaniu", async () => {
+    const calls = api({
+      "GET /services/s1": () => ({ json: SERVICE }),
+      "PATCH /services/s1": (body) => ({ json: { ...SERVICE, settings: (body as { settings: typeof SERVICE.settings }).settings } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/services/s1" });
+    await user.click(await screen.findByRole("radio", { name: "Preprodukcyjne" }));
+    expect(screen.getByRole("radio", { name: "Integracyjne" })).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === "PATCH")).toHaveLength(0);
+    await user.type(screen.getByLabelText("Adres (Preprodukcyjne)"), "https://preprod.example.com{Enter}");
+    await waitFor(() => expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({
+      settings: { active_environment: "preproduction", environments: { preproduction: { base_url: "https://preprod.example.com" } } },
+    }));
+  });
+
   it("błędny adres środowiska podświetla pole adresu z komunikatem", async () => {
     api({
       "GET /services/s1": () => ({ json: SERVICE }),

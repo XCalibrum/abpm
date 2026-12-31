@@ -21,6 +21,7 @@ from modules.identity import (
 from modules.identity.deps import require, resource_guard
 from modules.services import OperationDef, catalog, templates
 from modules.services.models import Service
+from modules.services.spec import Environment
 
 router = APIRouter(
     prefix="/services",
@@ -73,7 +74,7 @@ class BrokerCreateIn(BrokerSettingsIn):
 class ServiceSettingsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    active_environment: Literal["test", "production"] = "test"
+    active_environment: Environment = "test"
     #: MOCK: operacje zwracają przykład poprawnej odpowiedzi, bez wywołania API i uwierzytelniania
     mock: bool = False
     #: wybrany przykład MOCK per operacja (``{"operacja": "nazwa przykładu"}``), ma pierwszeństwo przed regułą
@@ -82,7 +83,7 @@ class ServiceSettingsIn(BaseModel):
     external_data: bool | None = None
     #: stałe nagłówki każdego żądania usługi (bez sekretów). Brak = bez zmian
     headers: dict[str, str] | None = Field(default=None, max_length=20)
-    environments: dict[Literal["test", "production"], EnvironmentConfigIn]
+    environments: dict[Environment, EnvironmentConfigIn]
     #: tylko usługa brokera (Kafka, RabbitMQ)
     broker: BrokerSettingsIn | None = None
 

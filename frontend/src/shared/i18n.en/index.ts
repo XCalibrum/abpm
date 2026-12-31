@@ -2144,6 +2144,8 @@ export const EN: Record<string, string> = {
   "svc.environment.active": "Environment",
   "svc.environment.local": "Local",
   "svc.environment.test": "Test",
+  "svc.environment.integration": "Integration",
+  "svc.environment.preproduction": "Pre-production",
   "svc.environment.production": "Production",
   "svc.environment.active_tag": "active",
   "svc.environment.base_url": "Address ({environment})",

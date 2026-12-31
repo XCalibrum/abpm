@@ -30,6 +30,10 @@ export interface BrokerTarget {
   headers: Record<string, string>;
 }
 
+/** Środowiska usługi w kolejności od pierwszego testu do produkcji. */
+export const ENVIRONMENTS = ["test", "integration", "preproduction", "production"] as const;
+export type Environment = (typeof ENVIRONMENTS)[number];
+
 export interface ServiceEnvironment {
   base_url: string | null;
   credential_id: string | null;
@@ -44,7 +48,7 @@ export interface MockExample {
 }
 
 export interface ServiceSettings {
-  active_environment: "test" | "production";
+  active_environment: Environment;
   mock?: boolean;
   /** Wybrany przykład MOCK per operacja (pusty = wg reguły albo pierwszy). */
   mock_active?: Record<string, string>;
@@ -52,7 +56,7 @@ export interface ServiceSettings {
   external_data?: boolean;
   /** stałe nagłówki każdego żądania usługi */
   headers?: Record<string, string>;
-  environments: Record<"test" | "production", ServiceEnvironment>;
+  environments: Record<Environment, ServiceEnvironment>;
   /** tylko usługa brokera (format `kafka` albo `rabbitmq`) */
   broker?: BrokerSettings;
 }

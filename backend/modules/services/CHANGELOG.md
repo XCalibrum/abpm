@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.21.0 (2026-12-31)
+- Środowiska `integration` i `preproduction` obok `test` i `production`. Starsze usługi mają je puste.
+
 ## 0.20.0 (2026-12-31)
 - Stałe nagłówki: `settings.headers` usługi i `headers` operacji (operacja wygrywa, bez sekretów i nagłówków połączenia).
 - Metody HEAD i OPTIONS (tylko czytają). Ich wynikiem są nagłówki odpowiedzi.

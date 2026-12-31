@@ -2219,6 +2219,8 @@ const PL: Record<string, string> = {
   "svc.environment.active": "Środowisko",
   "svc.environment.local": "Lokalne",
   "svc.environment.test": "Testowe",
+  "svc.environment.integration": "Integracyjne",
+  "svc.environment.preproduction": "Preprodukcyjne",
   "svc.environment.production": "Produkcyjne",
   "svc.environment.active_tag": "aktywne",
   "svc.environment.base_url": "Adres ({environment})",

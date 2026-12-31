@@ -13,10 +13,9 @@ import { BrokerDestinationField, BrokerSettingsCard, isBroker } from "./BrokerPa
 import { CredentialPicker } from "./CredentialPicker";
 import { HeadersField } from "./HeadersField";
 import type { Credential } from "./credentialKinds";
-import type { ServiceItem, ServiceSettings, TestResult } from "./servicesApi";
+import { ENVIRONMENTS, type Environment, type ServiceItem, type ServiceSettings, type TestResult } from "./servicesApi";
 
-const ENVIRONMENTS = ["test", "production"] as const;
-type Mode = "local" | "test" | "production";
+type Mode = "local" | Environment;
 
 export function ServiceDetailPage() {
   const t = useT();
@@ -33,7 +32,7 @@ export function ServiceDetailPage() {
   const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // środowisko wybrane w przełączniku, któremu brakuje adresu: widok przełącza się od razu, włączenie po wpisaniu adresu
-  const [pendingEnv, setPendingEnv] = useState<"test" | "production" | null>(null);
+  const [pendingEnv, setPendingEnv] = useState<Environment | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -70,7 +69,7 @@ export function ServiceDetailPage() {
       : null,
   );
 
-  const updateEnvironment = (environment: "test" | "production", changes: { base_url?: string | null; credential_id?: string | null }) => {
+  const updateEnvironment = (environment: Environment, changes: { base_url?: string | null; credential_id?: string | null }) => {
     if (!svc) return;
     const activate = pendingEnv === environment && !!changes.base_url;
     const settings: ServiceSettings = {
@@ -88,7 +87,7 @@ export function ServiceDetailPage() {
 
   const selectMode = (mode: Mode) => {
     if (!svc) return;
-    if (mode !== "local" && !svc.settings.environments[mode].base_url) {
+    if (mode !== "local" && !svc.settings.environments[mode]?.base_url) {
       setPendingEnv(mode);
       setError(null);
       return;
@@ -167,8 +166,7 @@ export function ServiceDetailPage() {
               onChange={selectMode}
               options={[
                 ...(advanced || mode === "local" ? [{ value: "local" as const, label: t("svc.environment.local") }] : []),
-                { value: "test", label: t("svc.environment.test") },
-                { value: "production", label: t("svc.environment.production") },
+                ...ENVIRONMENTS.map((value) => ({ value, label: t(`svc.environment.${value}`) })),
               ]}
             />
           </div>
@@ -178,7 +176,7 @@ export function ServiceDetailPage() {
             </p>
           )}
           {ENVIRONMENTS.map((environmentName) => {
-            const config = svc.settings.environments[environmentName];
+            const config = svc.settings.environments[environmentName] ?? { base_url: null, credential_id: null };
             const label = t(`svc.environment.${environmentName}`);
             return (
               <Card

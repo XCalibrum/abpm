@@ -4,7 +4,7 @@ import { FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system
 import { api, type Page } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { LocalizedText } from "@/shared/LocalizedText";
-import { hostOf, type ServiceItem } from "./servicesApi";
+import { hostOf, type Environment, type ServiceItem } from "./servicesApi";
 
 export const SERVICES = "/config/services";
 
@@ -73,10 +73,12 @@ export function ServicesPage() {
 const BADGE = {
   local: "border-border bg-raised text-muted",
   test: "border-warning/50 bg-warning/10 text-warning",
+  integration: "border-warning/50 bg-warning/10 text-warning",
+  preproduction: "border-danger/50 bg-danger/10 text-danger",
   production: "border-danger bg-danger text-bg",
 };
 
-function EnvironmentBadge({ environment }: { environment: "local" | "test" | "production" }) {
+function EnvironmentBadge({ environment }: { environment: "local" | Environment }) {
   const t = useT();
   return (
     <span data-environment={environment} className={`rounded border px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide ${BADGE[environment]}`}>

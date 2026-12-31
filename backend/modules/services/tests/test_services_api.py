@@ -123,6 +123,8 @@ async def test_create_defaults_name_and_address_from_definition_and_audits(
         "headers": {},
         "environments": {
             "test": {"base_url": "https://tasks.example.com/api", "credential_id": None},
+            "integration": {"base_url": None, "credential_id": None},
+            "preproduction": {"base_url": None, "credential_id": None},
             "production": {"base_url": None, "credential_id": None},
         },
     }

@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.20.0 (2026-12-31)
+- Cztery środowiska usługi: Testowe, Integracyjne, Preprodukcyjne, Produkcyjne.
+
 ## 0.19.0 (2026-12-31)
 - Stałe nagłówki żądań w usłudze i w operacji (lista z dodawaniem i usuwaniem, podpowiedzi popularnych nazw). Metody HEAD i OPTIONS. Przełączniki w formularzu operacji mają widoczne podpisy.
 

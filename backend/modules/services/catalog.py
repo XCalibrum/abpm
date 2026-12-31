@@ -51,6 +51,7 @@ from modules.services.sigv4 import KIND as SIGV4
 from modules.services.sigv4 import SigV4Auth
 from modules.services.spec import (
     BODY_ARG,
+    ENVIRONMENTS,
     KEY_ARG,
     OP_NAME,
     MockExample,
@@ -64,7 +65,6 @@ log = logging.getLogger(__name__)
 MAX_NAME = 120
 FETCH_TIMEOUT = 20.0
 TEST_TIMEOUT = 15.0
-ENVIRONMENTS = ("test", "production")
 
 
 # ---------------------------------------------------------------- definicja
@@ -294,7 +294,7 @@ async def _normalize_settings(
     if not isinstance(environments, dict) or active not in ENVIRONMENTS:
         raise ValidationFailed(
             "Popraw konfigurację środowisk.",
-            [Issue("services.settings", "Wybierz środowisko testowe lub produkcyjne.", "settings")],
+            [Issue("services.settings", "Wybierz środowisko z listy.", "settings")],
         )
 
     normalized: dict[str, dict[str, str | None]] = {}

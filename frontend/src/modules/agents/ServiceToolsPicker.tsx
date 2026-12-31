@@ -6,7 +6,7 @@ import { Button, PickerDialog, ToggleList, useProbe, type PickerSource } from "@
 import type { CatalogTool } from "@/modules/services/McpPage";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { sameRef, type ToolRef } from "./agentsApi";
+import { refOf, sameRef, type ToolRef } from "./agentsApi";
 
 interface ToolService {
   id: string;
@@ -42,6 +42,7 @@ function ServiceRow({ service, value, onToggle, badge }: { service: ToolService;
   const t = useT();
   const [open, setOpen] = useState(false);
   const tools = useServiceTools(open ? [service.id] : [])[service.id];
+  // operacja w dwóch środowiskach to dwa narzędzia, więc liczba wszystkich bierze się z wczytanej listy
   const picked = value.filter((r) => r.service_id === service.id).length;
   return (
     <li>
@@ -51,7 +52,7 @@ function ServiceRow({ service, value, onToggle, badge }: { service: ToolService;
           <span className="truncate">{service.name}</span>
         </button>
         <span className="shrink-0 text-xs tabular-nums text-muted">
-          {picked}/{service.tool_count}
+          {picked}/{tools?.length ?? service.tool_count}
         </span>
         <Link to={`/config/services/${service.id}`} aria-label={t("svc.open")} className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-text">
           <ExternalLink size={14} aria-hidden />
@@ -61,7 +62,7 @@ function ServiceRow({ service, value, onToggle, badge }: { service: ToolService;
         <div className="ml-5 border-l border-border pl-3">
           <ToggleList
             label={service.name}
-            items={tools.map((tool) => ({ key: tool.name, label: tool.title, to: `/config/services/${tool.service_id}/operations/${tool.operation}`, checked: value.some((r) => sameRef(r, tool)), badge: badge(tool) }))}
+            items={tools.map((tool) => ({ key: tool.name, label: tool.environment ? `${tool.title} · ${t(`svc.environment.${tool.environment}`)}` : tool.title, to: `/config/services/${tool.service_id}/operations/${tool.operation}`, checked: value.some((r) => sameRef(r, tool)), badge: badge(tool) }))}
             onToggle={(name, on) => {
               const tool = tools.find((x) => x.name === name);
               if (tool) onToggle(tool, on);
@@ -91,7 +92,7 @@ export function ServiceToolsPicker({ value, onChange, small, badge, label, addLa
   if (!many) return <>{catalog ? small(catalog) : null}</>;
 
   const toggle = (tool: CatalogTool, on: boolean) => {
-    const ref = { service_id: tool.service_id, operation: tool.operation };
+    const ref = refOf(tool);
     onChange(on ? [...value.filter((r) => !sameRef(r, ref)), ref] : value.filter((r) => !sameRef(r, ref)));
   };
   const title = (ref: ToolRef) => {
@@ -110,7 +111,7 @@ export function ServiceToolsPicker({ value, onChange, small, badge, label, addLa
       {value.length > 0 && (
         <ul aria-label={label} className="divide-y divide-border">
           {value.map((ref) => (
-            <li key={`${ref.service_id}:${ref.operation}`} className="flex items-center gap-2 py-1.5 text-sm">
+            <li key={`${ref.service_id}:${ref.operation}:${ref.environment ?? ""}`} className="flex items-center gap-2 py-1.5 text-sm">
               <Link to={`/config/services/${ref.service_id}/operations/${ref.operation}`} className="min-w-0 flex-1 truncate link">
                 {title(ref)}
               </Link>

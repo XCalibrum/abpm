@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, InputField, Modal, Switch } from "@/modules/design_system";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { refOf } from "@/modules/agents/agentsApi";
 import type { ToolScope } from "./processApi";
 
 const PAGE = 50;
 
 interface Options {
-  services: { service_id: string; operation: string; service_name: string; name: string; description: string }[];
+  services: { service_id: string; operation: string; environment?: string; service_name: string; name: string; description: string }[];
   servers: { server_id: string; name: string; tools: { name: string; description: string }[] }[];
 }
 
@@ -22,17 +23,17 @@ interface Row {
 }
 
 const serverKey = (id: string, tool: string) => `m|${id}|${tool}`;
-const serviceKey = (id: string, op: string) => `s|${id}|${op}`;
+const serviceKey = (x: { service_id: string; operation: string; environment?: string }) => `s|${x.service_id}|${x.operation}|${x.environment ?? ""}`;
 
 function rowsOf(o: Options): Row[] {
   return [
     ...o.servers.flatMap((s) => s.tools.map((x) => ({ key: serverKey(s.server_id, x.name), groupKey: s.server_id, group: s.name, name: x.name, description: x.description }))),
-    ...o.services.map((x) => ({ key: serviceKey(x.service_id, x.operation), groupKey: x.service_id, group: x.service_name, name: x.name, description: x.description })),
+    ...o.services.map((x) => ({ key: serviceKey(x), groupKey: `${x.service_id}|${x.environment ?? ""}`, group: x.service_name, name: x.name, description: x.description })),
   ];
 }
 
 function selectionOf(scope: ToolScope, o: Options): Set<string> {
-  const out = new Set(scope.tools.map((x) => serviceKey(x.service_id, x.operation)));
+  const out = new Set(scope.tools.map(serviceKey));
   for (const picked of scope.servers) {
     const names = picked.tools ?? o.servers.find((s) => s.server_id === picked.server_id)?.tools.map((x) => x.name) ?? [];
     for (const n of names) out.add(serverKey(picked.server_id, n));
@@ -43,7 +44,7 @@ function selectionOf(scope: ToolScope, o: Options): Set<string> {
 /** Serwer zaznaczony w całości dostaje `tools: null`, więc obejmie też narzędzia dodane później. */
 export function scopeOf(selected: Set<string>, o: Options): ToolScope {
   return {
-    tools: o.services.filter((x) => selected.has(serviceKey(x.service_id, x.operation))).map((x) => ({ service_id: x.service_id, operation: x.operation })),
+    tools: o.services.filter((x) => selected.has(serviceKey(x))).map(refOf),
     servers: o.servers.flatMap((s) => {
       const names = s.tools.filter((x) => selected.has(serverKey(s.server_id, x.name))).map((x) => x.name);
       if (!names.length) return [];

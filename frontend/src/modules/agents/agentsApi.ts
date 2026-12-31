@@ -35,7 +35,12 @@ export type KnowledgeKind = "dir" | "url" | "repo" | "text" | "files";
 export interface ToolRef {
   service_id: string;
   operation: string;
+  /** środowisko usługi, brak = domyślne */
+  environment?: string;
 }
+
+/** Odwołanie zapisywane w skillu i w zakresie kroku (bez pustego środowiska). */
+export const refOf = ({ service_id, operation, environment }: ToolRef): ToolRef => ({ service_id, operation, ...(environment ? { environment } : {}) });
 
 export interface McpRef {
   server_id: string;
@@ -204,7 +209,7 @@ export interface AgentDetail extends AgentSummary {
   resolved_skills: { id: string; name: string | null; missing: boolean }[];
 }
 
-export const sameRef = (a: ToolRef, b: ToolRef) => a.service_id === b.service_id && a.operation === b.operation;
+export const sameRef = (a: ToolRef, b: ToolRef) => a.service_id === b.service_id && a.operation === b.operation && (a.environment ?? "") === (b.environment ?? "");
 
 /** Zasady jednego rodzaju jako lista punktów do edytora (podpunkty zostają w treści zasady). */
 export const rulesToMarkdown = (texts: string[]) => texts.map((t) => `- ${t}`).join("\n");

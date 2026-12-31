@@ -670,14 +670,15 @@ async def detail(s: AsyncSession, agent: Agent, viewer: Principal | None = None)
     index = await library.tool_index(s)
     servers = await _servers(s)
     skills = await library.skills_by_id(s, spec.skills)
-    via_tool: dict[tuple[str, str], list[str]] = {}
+    via_tool: dict[tuple[str, str, str], list[str]] = {}
     via_server: dict[str, list[str]] = {}
     for sid in spec.skills:
         skill = skills.get(sid)
         if skill is None:
             continue
         for t in skill.tools:
-            via_tool.setdefault((t["service_id"], t["operation"]), []).append(skill.name)
+            key = (t["service_id"], t["operation"], t.get("environment", ""))
+            via_tool.setdefault(key, []).append(skill.name)
         for server_id in skill.mcp_servers:
             via_server.setdefault(server_id, []).append(skill.name)
     mcp = [
@@ -704,7 +705,7 @@ async def detail(s: AsyncSession, agent: Agent, viewer: Principal | None = None)
         "effective_tools": [
             {
                 **library.resolve_tool(ref, index),
-                "via": via_tool.get((ref.service_id, ref.operation), []),
+                "via": via_tool.get(ref.key, []),
             }
             for ref in await effective_tools(s, spec)
         ],
@@ -809,10 +810,10 @@ async def effective_tools(s: AsyncSession, spec: AgentSpec) -> list[ToolRefIn]:
     for sid in spec.skills:
         if sid in skills:
             refs += [ToolRefIn.model_validate(t) for t in skills[sid].tools]
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
     out = []
     for ref in refs:
-        if (key := (ref.service_id, ref.operation)) not in seen:
+        if (key := ref.key) not in seen:
             seen.add(key)
             out.append(ref)
     return out
@@ -841,11 +842,12 @@ async def effective_mcp_servers(s: AsyncSession, spec: AgentSpec) -> list[McpSer
 
 async def scope_options(s: AsyncSession, spec: AgentSpec) -> dict[str, Any]:
     """Narzędzia usług i serwerów MCP, które agent ma ze skilli: z nich wybiera się zakres kroku procesu."""
-    refs = [mcp_gateway.ToolRef(t.service_id, t.operation) for t in await effective_tools(s, spec)]
+    refs = [mcp_gateway.ToolRef(*t.key) for t in await effective_tools(s, spec)]
     services = [
         {
             "service_id": t.ref.service_id,
             "operation": t.ref.operation,
+            **({"environment": t.ref.environment} if t.ref.environment else {}),
             "service_name": t.service_name,
             "name": t.title,
             "description": t.description.split("\n")[0][:300],
@@ -908,11 +910,13 @@ async def capability_counts(s: AsyncSession, agents: list[Agent]) -> dict[str, t
     out: dict[str, tuple[int, int]] = {}
     for a in agents:
         knowledge: set[str] = set()
-        tools: set[tuple[str, str] | str] = set()
+        tools: set[tuple[str, ...] | str] = set()
         for sid in a.spec.get("skills") or []:
             if skill := skills.get(sid):
                 knowledge |= set(skill.knowledge or [])
-                tools |= {(t["service_id"], t["operation"]) for t in skill.tools}
+                tools |= {
+                    (t["service_id"], t["operation"], t.get("environment", "")) for t in skill.tools
+                }
                 tools |= set(skill.mcp_servers or [])
                 tools |= {("builtin", g) for g in skill.builtin_tools or []}
         out[a.id] = (len(knowledge), len(tools))

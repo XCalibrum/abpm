@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.26.0 (2026-12-31)
+- Skille i zakres kroku przyjmują `environment` w odwołaniu do operacji usługi.
+
 ## 0.25.2 (2026-12-30)
 - Opis grupy `view` obejmuje formularze, ekrany szczegółów, strony i ustawienia.
 

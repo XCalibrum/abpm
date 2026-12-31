@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.17.0 (2026-12-31)
+- Narzędzia operacji usługi także osobno na każde aktywne środowisko (`ToolRef.environment`).
+
 ## 0.16.0 (2026-12-30)
 - `BuiltinTool.destructive` i `describe`, `DECIDED_GRANT`. Brama przekazuje barierze wywołania usuwające (także operacje DELETE usług).
 

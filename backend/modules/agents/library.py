@@ -30,20 +30,21 @@ from modules.identity import Permission, Principal, Role, User, UserGroup, acces
 from modules.identity import library as shared
 from modules.services import Service
 
-ToolIndex = dict[tuple[str, str], mcp_gateway.ToolInfo]
+ToolIndex = dict[tuple[str, str, str], mcp_gateway.ToolInfo]
 
 
 async def tool_index(s: AsyncSession) -> ToolIndex:
     tools = await mcp_gateway.list_tools(s, include_disabled=True)
-    return {(t.ref.service_id, t.ref.operation): t for t in tools}
+    return {(t.ref.service_id, t.ref.operation, t.ref.environment): t for t in tools}
 
 
 def resolve_tool(ref: ToolRefIn, index: ToolIndex) -> dict[str, Any]:
     """Odwołanie do operacji usługi → dane do pokazania (brakująca usługa = ``missing``)."""
-    info = index.get((ref.service_id, ref.operation))
+    info = index.get(ref.key)
     return {
         "service_id": ref.service_id,
         "operation": ref.operation,
+        **({"environment": ref.environment} if ref.environment else {}),
         "name": info.name if info else None,
         "title": info.title if info else ref.operation,
         "service_name": info.service_name if info else None,
@@ -146,7 +147,7 @@ async def _check_skill(s: AsyncSession, body: SkillIn, except_id: str | None = N
             f"tools.{i}",
         )
         for i, t in enumerate(body.tools)
-        if (t.service_id, t.operation) not in index
+        if t.key not in index
     ]
     servers = {server.id: server for server in await s.scalars(select(mcp_gateway.McpServer))}
     issues.extend(

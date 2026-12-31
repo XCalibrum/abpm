@@ -484,7 +484,8 @@ def write_resource_tools(
     skill_props = {
         "name": text,
         "instructions": {"type": "string", "description": "Markdown"},
-        "tools": {"type": "array", "description": "[{service_id, operation}]"},
+        "tools": {"type": "array", "description": "[{service_id, operation, environment?}] (environment: test, integration, preproduction "
+                "albo production, pominięte = domyślne)"},
         "mcp_servers": {"type": "array", "items": text},
         "mcp_tool_filter": {
             "type": "object",

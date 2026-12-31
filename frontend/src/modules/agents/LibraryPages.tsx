@@ -16,7 +16,7 @@ import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { EmptyLibrary, McpServersPicker } from "./AgentPage";
 import { SkillAbpmDataCard } from "./SkillAbpmDataCard";
 import { ServiceToolsPicker } from "./ServiceToolsPicker";
-import { BUILDER_SCOPES, BUILTIN_GROUPS, COMMAND_PREFIX, isGuideMode, sameRef, type BuilderScope, type BuiltinEntry, type KnowledgeInput, type KnowledgeKind, type LibraryKnowledge, type LibrarySkill, type SkillInput } from "./agentsApi";
+import { BUILDER_SCOPES, BUILTIN_GROUPS, COMMAND_PREFIX, isGuideMode, refOf, sameRef, type BuilderScope, type BuiltinEntry, type KnowledgeInput, type KnowledgeKind, type LibraryKnowledge, type LibrarySkill, type SkillInput } from "./agentsApi";
 import { LocalizedText } from "@/shared/LocalizedText";
 
 const SKILLS = "/config/skills";
@@ -258,7 +258,7 @@ export function SkillFormPage() {
                       onToggle={(name, on) => {
                         const tool = tools.find((x) => x.name === name);
                         if (!tool) return;
-                        const ref = { service_id: tool.service_id, operation: tool.operation };
+                        const ref = refOf(tool);
                         setDraft({ ...draft, tools: on ? [...draft.tools, ref] : draft.tools.filter((r) => !sameRef(r, ref)) });
                       }}
                     />

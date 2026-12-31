@@ -21,20 +21,34 @@ MAX_NAME = 64
 SEP = "__"
 
 
+#: przyrostek nazwy narzędzia dla wskazanego środowiska
+ENV_SUFFIX = {
+    "test": "test",
+    "integration": "int",
+    "preproduction": "preprod",
+    "production": "prod",
+}
+
+
 @dataclass(frozen=True)
 class ToolRef:
     service_id: str
     operation: str
+    #: puste = środowisko domyślne usługi
+    environment: str = ""
 
     def to_dict(self) -> dict[str, str]:
-        return {"service_id": self.service_id, "operation": self.operation}
+        out = {"service_id": self.service_id, "operation": self.operation}
+        if self.environment:
+            out["environment"] = self.environment
+        return out
 
     @classmethod
     def parse(cls, raw: Any) -> ToolRef | None:
         if isinstance(raw, dict) and isinstance(raw.get("service_id"), str):
-            op = raw.get("operation")
-            if isinstance(op, str):
-                return cls(raw["service_id"], op)
+            op, environment = raw.get("operation"), raw.get("environment") or ""
+            if isinstance(op, str) and isinstance(environment, str):
+                return cls(raw["service_id"], op, environment)
         return None
 
 
@@ -60,6 +74,7 @@ class ToolInfo:
             "service_id": self.ref.service_id,
             "service_name": self.service_name,
             "operation": self.ref.operation,
+            **({"environment": self.ref.environment} if self.ref.environment else {}),
         }
 
     def mcp(self) -> dict[str, Any]:
@@ -126,31 +141,56 @@ def _tool_schema(op: services.OperationDef) -> dict[str, Any]:
     return schema
 
 
-async def list_tools(s: AsyncSession, *, include_disabled: bool = False) -> list[ToolInfo]:
+def _environments(svc: services.Service, wanted: set[str], include_disabled: bool) -> list[str]:
+    """Środowiska, które dostają własne narzędzia obok domyślnego. Gdy aktywne jest tylko jedno, wystarczy
+    domyślne, chyba że ktoś ma już odwołanie do konkretnego. Nieaktywne widać tylko w spisie do podglądu."""
+    if include_disabled:
+        return list(services.ENVIRONMENTS)
+    cfg = services.settings_of(svc)
+    active = [e for e in services.ENVIRONMENTS if cfg["environments"][e]["enabled"]]
+    several = len(active) > 1 and not cfg["mock"]
+    return [
+        e
+        for e in services.ENVIRONMENTS
+        if (e in active and (several or e in wanted)) or (cfg["mock"] and e in wanted)
+    ]
+
+
+async def list_tools(
+    s: AsyncSession, *, include_disabled: bool = False, wanted: frozenset[ToolRef] = frozenset()
+) -> list[ToolInfo]:
+    """Narzędzie środowiska domyślnego każdej operacji oraz osobne na każde aktywne środowisko, gdy jest ich
+    kilka. ``wanted`` to odwołania, które muszą się znaleźć także przy jednym aktywnym."""
     rows, _ = await services.search(s, limit=1000)
     prefixes = _names(rows)
     out: list[ToolInfo] = []
     for svc in rows:
+        asked = {r.environment for r in wanted if r.service_id == svc.id and r.environment}
+        environments = ["", *_environments(svc, asked, include_disabled)]
         for op_name, op in services.operations_of(svc).items():
             if not op.enabled and not include_disabled:
                 continue
-            name = f"{prefixes[svc.id]}{SEP}{op_name}"[:MAX_NAME]
-            out.append(
-                ToolInfo(
-                    name=name,
-                    title=op.title or op_name,
-                    description=_operation_description(op),
-                    input_schema=_tool_schema(op),
-                    read_only=op.read_only,
-                    ref=ToolRef(svc.id, op_name),
-                    service_name=svc.name,
-                    fresh_arg=op.fresh_arg(),
+            for environment in environments:
+                prefix, service_name = prefixes[svc.id], svc.name
+                if environment:
+                    prefix = f"{prefix}_{ENV_SUFFIX[environment]}"
+                    service_name = f"{svc.name} · {services.ENVIRONMENT_LABELS[environment]}"
+                out.append(
+                    ToolInfo(
+                        name=f"{prefix}{SEP}{op_name}"[:MAX_NAME],
+                        title=op.title or op_name,
+                        description=_operation_description(op),
+                        input_schema=_tool_schema(op),
+                        read_only=op.read_only,
+                        ref=ToolRef(svc.id, op_name, environment),
+                        service_name=service_name,
+                        fresh_arg=op.fresh_arg(),
+                    )
                 )
-            )
     return out
 
 
 async def tools_for(s: AsyncSession, refs: list[ToolRef]) -> list[ToolInfo]:
     """Narzędzia z listy odwołań (pomija usunięte i wyłączone operacje)."""
-    wanted = set(refs)
-    return [t for t in await list_tools(s) if t.ref in wanted]
+    wanted = frozenset(refs)
+    return [t for t in await list_tools(s, wanted=wanted) if t.ref in wanted]

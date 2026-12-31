@@ -22,7 +22,7 @@ def compose(
     spec: AgentSpec,
     *,
     skills: Sequence[SkillIn] = (),
-    tool_names: dict[tuple[str, str], str] | None = None,
+    tool_names: dict[tuple[str, str, str], str] | None = None,
 ) -> str:
     names = tool_names or {}
     parts: list[str] = []
@@ -47,7 +47,7 @@ def compose(
             lines.append(f"## {skill.name}")
             if skill.instructions:
                 lines.append(skill.instructions)
-            used = [names.get((t.service_id, t.operation), t.operation) for t in skill.tools]
+            used = [names.get(t.key, t.operation) for t in skill.tools]
             if used:
                 lines.append("Narzędzia: " + ", ".join(used))
             if skill.output_template:

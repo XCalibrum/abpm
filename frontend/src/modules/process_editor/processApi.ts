@@ -43,7 +43,7 @@ export interface Assignees {
 export const NO_ASSIGNEES: Assignees = { user_ids: [], group_ids: [], only: false };
 
 export interface ToolScope {
-  tools: { service_id: string; operation: string }[];
+  tools: { service_id: string; operation: string; environment?: string }[];
   /** `tools: null` = wszystkie narzędzia serwera, które agent ma */
   servers: { server_id: string; tools: string[] | null }[];
 }

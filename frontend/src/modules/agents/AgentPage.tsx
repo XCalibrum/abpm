@@ -529,7 +529,7 @@ function ToolsCard({ agent, spec }: { agent: AgentDetail; spec: AgentSpec }) {
         <ToolSection title={t("agent.tools.services")} chosen={tools.length}>
           <ul aria-label={t("agent.tools.services")} className="divide-y divide-border">
             {tools.map((tool) => (
-              <li key={`${tool.service_id}.${tool.operation}`} className="flex items-center gap-2 py-1.5 text-sm">
+              <li key={`${tool.service_id}.${tool.operation}.${tool.environment ?? ""}`} className="flex items-center gap-2 py-1.5 text-sm">
                 {tool.missing ? (
                   <span className="min-w-0 flex-1 truncate">{`${tool.service_id}.${tool.operation}`}</span>
                 ) : (
@@ -537,6 +537,7 @@ function ToolsCard({ agent, spec }: { agent: AgentDetail; spec: AgentSpec }) {
                     {tool.title}
                   </Link>
                 )}
+                {tool.environment && <Badge tone="warning">{t(`svc.environment.${tool.environment}`)}</Badge>}
                 {tool.read_only ? <Badge tone="success">{t("svc.read_only")}</Badge> : <Badge tone="warning">{t("agent.tools.writes")}</Badge>}
                 <span className="shrink-0 text-xs text-muted">{t("agent.from_skill", { name: tool.via.join(", ") })}</span>
               </li>

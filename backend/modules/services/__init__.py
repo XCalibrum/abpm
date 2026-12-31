@@ -19,6 +19,7 @@ from modules.services.catalog import (
     may_write,
     operations_of,
     search,
+    settings_of,
     to_dict,
     update_operation,
 )
@@ -56,12 +57,21 @@ from modules.services.importer import import_definition
 from modules.services.models import Service
 from modules.services.sigv4 import KIND as SIGV4
 from modules.services.sigv4 import SigV4Auth
-from modules.services.spec import EffectClass, HttpMethod, OperationDef, ParamDef
+from modules.services.spec import (
+    ENVIRONMENT_LABELS,
+    ENVIRONMENTS,
+    EffectClass,
+    HttpMethod,
+    OperationDef,
+    ParamDef,
+)
 from modules.services.trace import BUSY, Found, Question, Seen, Ticket, TraceStore
 
 __all__ = [
     "BROKER_FORMATS",
     "BUSY",
+    "ENVIRONMENTS",
+    "ENVIRONMENT_LABELS",
     "PLAINTEXT_REFUSED",
     "SIGV4",
     "CallResult",
@@ -115,6 +125,7 @@ __all__ = [
     "response_mark",
     "schema_controls",
     "search",
+    "settings_of",
     "to_dict",
     "update_operation",
 ]

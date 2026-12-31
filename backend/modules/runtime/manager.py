@@ -1093,7 +1093,7 @@ class RunManager:
                     closed = closed or "guard"
             if shell == "removed":
                 builtin = [x for x in builtin if x != "Bash"]
-        refs = [mcp_gateway.ToolRef(t.service_id, t.operation) for t in service_refs]
+        refs = [mcp_gateway.ToolRef(*t.key) for t in service_refs]
         tools = await mcp_gateway.tools_for(s, refs)
         mcp_builtins = list(dict.fromkeys(n for p in self.builtin_providers for n in p(spec)))
         if limit is not None:

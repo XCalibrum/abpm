@@ -40,10 +40,8 @@ class ServiceSender:
         if effect.agent_run_id:
             spec = await agent_of(s, effect)
             allowed = await agents.effective_tools(s, spec)
-            if not any(
-                (t.service_id, t.operation) == (effect.service_id, effect.operation)
-                for t in allowed
-            ):
+            wanted = (effect.service_id, effect.operation, effect.environment)
+            if not any(t.key == wanted for t in allowed):
                 raise DomainError("effects.no_tool", "Agent nie ma już dostępu do tej operacji.")
         run = await s.get(ProcessRun, effect.process_run_id) if effect.process_run_id else None
         if run is not None and not effect.agent_run_id:

@@ -19,6 +19,8 @@ export interface CatalogTool {
   description: string;
   read_only: boolean;
   service_id: string;
+  /** brak = środowisko domyślne usługi */
+  environment?: string;
   service_name: string;
   operation: string;
   input_schema: Record<string, unknown>;

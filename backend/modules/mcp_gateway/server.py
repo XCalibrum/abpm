@@ -138,7 +138,8 @@ def _text_result(value: Any, *, is_error: bool) -> dict[str, Any]:
 
 async def _service_tools(ctx: Context) -> list[ToolInfo]:
     return await tools_for(
-        ctx.session, sorted(ctx.grant.tools, key=lambda r: (r.service_id, r.operation))
+        ctx.session,
+        sorted(ctx.grant.tools, key=lambda r: (r.service_id, r.operation, r.environment)),
     )
 
 
@@ -186,12 +187,19 @@ async def call_tool(ctx: Context, name: str, arguments: Any) -> dict[str, Any]:
         return _text_result(refusal, is_error=True)
     try:
         if tool.fresh_arg is None:
-            result = await ctx.services.call(ref.service_id, ref.operation, args, **who)
+            result = await ctx.services.call(
+                ref.service_id, ref.operation, args, environment=ref.environment, **who
+            )
         else:  # operacja z czasem ważności (A44)
             args = dict(args)
             fresh = is_truthy_flag(args.pop(tool.fresh_arg, None))
             result = await ctx.services.read(
-                ref.service_id, ref.operation, args, fresh=fresh, **who
+                ref.service_id,
+                ref.operation,
+                args,
+                fresh=fresh,
+                environment=ref.environment,
+                **who,
             )
     except DomainError as exc:
         # komunikat ludzki trafia do agenta, by mógł poprawić argumenty albo zgłosić problem

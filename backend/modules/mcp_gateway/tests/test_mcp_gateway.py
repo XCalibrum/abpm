@@ -476,3 +476,34 @@ async def test_key_in_mcp_url_is_masked_and_kept_on_save(client, container, remo
     assert saved.status_code == 200, saved.text
     async with container.db.sessionmaker() as s:
         assert (await s.get(McpServer, made.json()["id"])).url == url
+
+
+async def test_each_active_environment_gets_its_own_tool(client, container, remote):
+    svc = await _service(client, disabled=["delete_client"])
+    settings = svc["settings"]
+    settings["environments"]["production"] = {
+        "base_url": "https://prod.example.com",
+        "credential_id": None,
+        "enabled": True,
+    }
+    saved = await client.patch(f"/api/services/{svc['id']}", json={"settings": settings})
+    assert saved.status_code == 200, saved.text
+
+    items = (await client.get("/api/mcp/tools")).json()["items"]
+    assert [(t["name"], t.get("environment"), t["service_name"]) for t in items] == [
+        ("crm_glowny__get_client", None, "CRM Główny"),
+        ("crm_glowny_test__get_client", "test", "CRM Główny · Testowe"),
+        ("crm_glowny_prod__get_client", "production", "CRM Główny · Produkcyjne"),
+    ]
+
+    ref = ToolRef(svc["id"], "get_client", "production")
+    headers = await _grant(container, [ref])
+    listed = await client.post("/api/mcp", json=rpc("tools/list"), headers=headers)
+    names = [t["name"] for t in listed.json()["result"]["tools"]]
+    assert names == ["crm_glowny_prod__get_client"]
+    await client.post(
+        "/api/mcp",
+        json=rpc("tools/call", {"name": names[0], "arguments": {"id": "7"}}),
+        headers=headers,
+    )
+    assert remote[-1].url.host == "prod.example.com"

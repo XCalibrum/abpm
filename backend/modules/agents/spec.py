@@ -6,7 +6,16 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 COLORS = ("blue", "teal", "green", "amber", "orange", "red", "pink", "violet")
 VARIANTS = 6
@@ -124,6 +133,19 @@ class Avatar(_Strict):
 class ToolRefIn(_Strict):
     service_id: str = Field(min_length=1, max_length=36)
     operation: str = Field(min_length=1, max_length=64)
+    #: puste = środowisko domyślne usługi
+    environment: Literal["", "test", "integration", "preproduction", "production"] = ""
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return (self.service_id, self.operation, self.environment)
+
+    @model_serializer(mode="wrap")
+    def _without_default(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if not data.get("environment"):
+            data.pop("environment", None)
+        return data
 
 
 class McpServerRef(_Strict):
@@ -155,7 +177,7 @@ class ToolScope(_Strict):
     def narrow(
         self, tools: list[ToolRefIn], servers: list[McpServerRef]
     ) -> tuple[list[ToolRefIn], list[McpServerRef]]:
-        wanted = {(t.service_id, t.operation) for t in self.tools}
+        wanted = {t.key for t in self.tools}
         by_id = {x.server_id: x for x in self.servers}
         out: list[McpServerRef] = []
         for ref in servers:
@@ -173,7 +195,7 @@ class ToolScope(_Strict):
             if names:
                 # bez walidacji modelu: serwer może mieć więcej narzędzi niż limit zawężenia w skillu
                 out.append(McpServerRef.model_construct(server_id=ref.server_id, tools=names))
-        return [t for t in tools if (t.service_id, t.operation) in wanted], out
+        return [t for t in tools if t.key in wanted], out
 
 
 class AbpmData(_Strict):
@@ -224,7 +246,7 @@ class SkillIn(_Strict):
             raise ValueError("Zakres budowania powtórzony")
         if len(set(self.knowledge)) != len(self.knowledge):
             raise ValueError("Źródło wiedzy dodano do skilla dwa razy")
-        keys = [(t.service_id, t.operation) for t in self.tools]
+        keys = [t.key for t in self.tools]
         if len(keys) != len(set(keys)):
             raise ValueError("Narzędzie dodano do skilla dwa razy")
         if len(set(self.mcp_servers)) != len(self.mcp_servers):

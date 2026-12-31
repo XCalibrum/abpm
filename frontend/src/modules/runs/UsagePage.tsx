@@ -137,7 +137,7 @@ export function UsagePage() {
   const tab: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "process";
   const [period, setPeriod] = useFilterState<Period>("period", "month");
   const [filters, setFilters] = useFilterState<Filters>("filters", NO_FILTERS);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFilterState("filtersOpen", false);
   const [models, setModels] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [metric, setMetric] = useState<Metric>("cost");

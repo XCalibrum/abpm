@@ -3,6 +3,9 @@
 ## 0.47.1 (2026-12-31)
 - `FolderView` odświeża listę po zmianie zrobionej przez czat na ekranie.
 
+## 0.48.0 (2026-12-31)
+- `FilterBar` pamięta rozwinięcie panelu filtrów dla ekranu: po powrocie jest tak, jak został zostawiony.
+
 ## 0.47.0 (2026-12-30)
 - Filtry list: można wybrać kilka wartości naraz (`MultiSegmented`, `MultiChoiceField`, `EntitiesFilter`). Wspólny układ panelu (`FilterRow`), opcje jako osobne, rozsunięte przyciski (`Segmented chips`).
 

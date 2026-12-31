@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.45.0 (2026-12-31)
+- Rozwinięte filtry w uruchomieniach, aktywności, zużyciu i kolejce zadań zostają po powrocie na ekran.
+
 ## 0.44.0 (2026-12-30)
 - Zadania oceny i zapoznania się mają czat z agentem.
 

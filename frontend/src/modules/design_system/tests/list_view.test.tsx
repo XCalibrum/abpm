@@ -41,6 +41,30 @@ describe("przełącznik kafelki / tabela", () => {
   });
 });
 
+describe("rozwinięcie filtrów", () => {
+  it("zostaje po wyjściu z listy i powrocie, także po zwinięciu", () => {
+    const bar = (
+      <MemoryRouter>
+        <FilterBar search="" onSearch={() => undefined} searchLabel="Szukaj" label="Filtry" active={[]}>
+          <span>Kontrolki</span>
+        </FilterBar>
+      </MemoryRouter>
+    );
+    const first = render(bar);
+    expect(screen.queryByText("Kontrolki")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filtry" }));
+    first.unmount();
+
+    const again = render(bar);
+    expect(screen.getByText("Kontrolki")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Filtry" }));
+    again.unmount();
+
+    render(bar);
+    expect(screen.queryByText("Kontrolki")).toBeNull();
+  });
+});
+
 describe("sortowanie z nagłówków tabeli", () => {
   it("klikalne są tylko wskazane kolumny, aria-sort pokazuje kierunek", () => {
     document.cookie = "abpm_list_views=%7B%7D; path=/";

@@ -102,7 +102,7 @@ export function RunsPage() {
   const [keptProcess, setKeptProcess] = useFilterState("process", "");
   const processId = params.get("process") ?? keptProcess;
   const [period, setPeriod] = useFilterState<Period>("period", "all");
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useFilterState("filtersOpen", false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
 

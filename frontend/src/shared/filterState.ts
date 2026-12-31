@@ -89,9 +89,10 @@ function parse<T>(json: string | null, initial: T): T {
   }
 }
 
-/** Jak `useState`, ale wartość filtra `name` na tym ekranie zostaje po wyjściu i powrocie. */
-export function useFilterState<T>(name: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
-  const path = useLocation().pathname;
+/** Jak `useState`, ale wartość filtra `name` na tym ekranie zostaje po wyjściu i powrocie. `screen` zastępuje ścieżkę, gdy ta zmienia się w obrębie jednego ekranu. */
+export function useFilterState<T>(name: string, initial: T, screen?: string): [T, Dispatch<SetStateAction<T>>] {
+  const location = useLocation().pathname;
+  const path = screen ?? location;
   const fallback = useRef(initial);
   fallback.current = initial;
   const json = useSyncExternalStore(

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { LayoutGrid, Search, SlidersHorizontal, Table2 } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "@/shared/cn";
+import { useFilterState } from "@/shared/filterState";
 import { useT } from "@/shared/i18n";
 import { ColumnsMenu } from "./ColumnsMenu";
 import { useListView } from "./listState";
@@ -11,11 +12,12 @@ import type { TableColumn } from "./Tile";
 /**
  * Pasek filtrów w jednej linii: szukanie + przycisk „Filtry”. Aktywne filtry (`active`) są podsumowane na przycisku
  * (np. „Filtry: Moje, Singleton”); szczegółowe kontrolki (`children`) rozwijają się dopiero po kliknięciu.
+ * Rozwinięcie jest zapamiętane dla ekranu (ciasteczko filtrów), więc po powrocie panel jest taki sam.
  */
 export function FilterBar({ search, onSearch, searchLabel, label, active, children, viewToggle, extra, columns, without }: { without?: string[]; /** przełącznik kafelki / tabela (lista z kafelkami) */ viewToggle?: boolean; /** dodatkowe przyciski w tym samym wierszu (menu widoków) */ extra?: ReactNode; /** dodatkowe kolumny tabeli tej listy (wybór w „Kolumny”) */ columns?: TableColumn[]; search: string; onSearch: (v: string) => void; searchLabel: string; label: string; active: string[]; children?: ReactNode }) {
   const t = useT();
   const [view, setView] = useListView();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFilterState("filtersOpen", false);
   const panel = useId();
   return (
     <div className="space-y-2">

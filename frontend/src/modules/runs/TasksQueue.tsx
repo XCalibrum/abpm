@@ -2,6 +2,7 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Filter, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Modal, Segmented } from "@/modules/design_system";
+import { useFilterState } from "@/shared/filterState";
 import { useT } from "@/shared/i18n";
 import { formatTime } from "./runsFormat";
 import type { HumanTask } from "./runsApi";
@@ -55,7 +56,7 @@ export function TasksQueue({
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [picking, setPicking] = useState(false);
-  const [tools, setTools] = useState(false);
+  const [tools, setTools] = useFilterState("filtersOpen", false, "tasks.queue");
   const pages = Math.max(1, Math.ceil(found / PAGE));
   const shown = Math.min(page, pages - 1);
   // strona listy: ta z otwartym zadaniem jest już pobrana, inne dociągamy bez zmiany zadania

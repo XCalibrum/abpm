@@ -239,7 +239,7 @@ export function ActivityPage() {
   const [group, setGroup] = useFilterState<Group>("group", "all");
   const [outcome, setOutcome] = useFilterState<Outcome>("outcome", "all");
   const [runtime, setRuntime] = useFilterState("runtime", "");
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useFilterState("filtersOpen", false);
   const [offset, setOffset] = useState(0);
   const [size, setSize] = usePageSize("rows");
   const activeFilters = Number(outcome !== "all") + Number(runtime !== "");

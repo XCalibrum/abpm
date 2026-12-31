@@ -187,6 +187,8 @@ export const ROUTES: readonly RouteEntry[] = [
   ...folderRoutes("config/credentials", "poswiadczen", "credential"),
   r("config/mcp", "przegladam/serwery-mcp", "browsing/mcp-servers"),
   r("config/mcp/new", "dodaje/serwer-mcp", "adding/mcp-server"),
+  r("config/mcp/abpm", "przegladam/narzedzia-xbpm", "browsing/xbpm-tools"),
+  r("config/mcp/abpm/:toolsetId", "podgladam/narzedzia-xbpm/:toolsetId", "viewing/xbpm-tools/:toolsetId"),
   r("config/mcp/import", "importuje/serwery-mcp", "importing/mcp-servers"),
   r("config/mcp/catalog", "przegladam/katalog-mcp", "browsing/mcp-catalog"),
   r("config/mcp/catalog/:slug", "podgladam/pakiet-mcp/:slug", "viewing/mcp-package/:slug"),

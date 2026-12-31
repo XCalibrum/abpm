@@ -34,14 +34,16 @@ export function folderChain(folders: FolderItem[], id: string | null | undefined
 }
 
 /** Foldery jednego rodzaju zasobów (każdy rodzaj ma własne drzewo): agents | processes | skills | knowledge. */
-export function useFolders(scope: string) {
+export function useFolders(scope: string | null) {
   const [folders, setFolders] = useState<FolderItem[]>([]);
   const reload = useCallback(
-    () =>
-      api<{ items: FolderItem[] }>(`/folders?scope=${scope}`).then(
+    async () => {
+      if (scope === null) return;
+      await api<{ items: FolderItem[] }>(`/folders?scope=${scope}`).then(
         (r) => setFolders(r.items),
         () => setFolders([]),
-      ),
+      );
+    },
     [scope],
   );
   useEffect(() => {

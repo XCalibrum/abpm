@@ -1,12 +1,13 @@
 {
   "id": "F03",
   "name": "services",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/integrations (CredentialsPage — uproszczony UX)",
   "provides": [
     "ServicesPage, ServiceDetailPage, ServiceWizard (import OpenAPI lub ręczne API), ServiceOperationFormPage",
     "CredentialsPage",
+    "McpPage, McpServerFormPage, AbpmToolsPage, AbpmToolsetPage (Narzędzia XBPM tylko do odczytu)",
     "CredentialForm, emptyDraft, toPayload (do kreatora usługi)",
     "Użycie poświadczeń na liście i w szczegółach; MCP wybiera tylko istniejące poświadczenia",
     "Szczegóły MCP pokazują agentów używających serwera bezpośrednio lub przez skill jako osobną kartę pod formularzem",

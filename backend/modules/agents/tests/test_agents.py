@@ -406,3 +406,17 @@ async def test_remote_knowledge_can_reference_a_credential(client):
     )
     assert missing.status_code == 422
     assert missing.json()["error"]["issues"][0]["path"] == "credential_id"
+
+
+async def test_toolset_usage_lists_skills_and_agents_of_a_service(client):
+    svc_id = await _service(client)
+    skill_id = await _tool_skill(client, svc_id)
+    await client.post("/api/agents", json=_agent(skills=[skill_id]))
+
+    usage = (await client.get(f"/api/agents/toolsets/{svc_id}/usage")).json()
+    assert [k["id"] for k in usage["used_by_skills"]] == [skill_id]
+    assert [a["name"] for a in usage["used_by_agents"]] == ["Analityk"]
+    assert usage["used_by_knowledge"] == []
+
+    empty = (await client.get("/api/agents/toolsets/builder/usage")).json()
+    assert empty == {"used_by_agents": [], "used_by_skills": [], "used_by_knowledge": []}

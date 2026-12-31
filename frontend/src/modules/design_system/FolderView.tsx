@@ -88,6 +88,10 @@ export interface FolderViewProps<T> {
   title: string;
   /** filtr „Moje / Publiczne” — tylko zasoby, które mają widoczność (domyślnie tak) */
   visibility?: boolean;
+  /** zawartość nad listą, np. zakładki ekranu */
+  header?: ReactNode;
+  /** lista bez katalogów (zasoby wyliczane, których nie da się przenosić) */
+  folders?: boolean;
   /** dodatkowa zawartość pod kafelkami w katalogu głównym */
   footer?: ReactNode;
   emptyIcon: LucideIcon;
@@ -135,7 +139,7 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, header, folders: withFolders = true, footer, transfer, extraActions, emptyIcon, emptyText, searchLabel, newItem, readOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
   const t = useT();
   const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -161,7 +165,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       },
       { replace: true },
     );
-  const { folders, reload: reloadFolders } = useFolders(folderScope);
+  const { folders, reload: reloadFolders } = useFolders(withFolders ? folderScope : null);
   const current = params.get("folder");
   const [filterValues, setFilterValues] = useFilterState<Record<string, string>>("filters", {});
   const [savedColumns, setColumns] = useListColumns();
@@ -469,6 +473,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
 
   return (
     <Page title={here?.name ?? title} crumbs={crumbs} actions={actions}>
+      {header}
       {error && <Alert>{error}</Alert>}
       {items && !nothing && (
         <>

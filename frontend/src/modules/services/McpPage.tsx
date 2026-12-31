@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
-import { ChevronDown, ChevronRight, Download, Globe, KeyRound, Network, Plug, Puzzle, RefreshCw, Terminal, Trash2, Upload, Wrench } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Download, Globe, KeyRound, Plug, Puzzle, RefreshCw, Terminal, Trash2, Upload, Wrench } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, Segmented, TextArea, Tile, TileActions, TileIcon, type TileDnd, IconField, Page } from "@/modules/design_system";
-import { AdvancedOnly } from "@/modules/shell";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as Paged } from "@/shared/api";
 import { useT } from "@/shared/i18n";
-import { isBroker } from "./BrokerPages";
+import { McpTabs } from "./McpTabs";
 import { CredentialPicker } from "./CredentialPicker";
 import type { Credential } from "./credentialKinds";
-import type { ServiceItem } from "./servicesApi";
 
 export interface CatalogTool {
   name: string;
@@ -26,7 +24,7 @@ export interface CatalogTool {
   input_schema: Record<string, unknown>;
 }
 
-interface Catalog {
+export interface Catalog {
   items: CatalogTool[];
   builtins: { name: string; description: string; read_only: boolean }[];
   server_url: string;
@@ -51,7 +49,7 @@ export interface McpServerItem extends AuditInfo {
 
 type Transport = "stdio" | "http";
 
-function ReadOnly() {
+export function ReadOnly() {
   const t = useT();
   return <span className="shrink-0 rounded bg-success/10 px-1.5 py-0.5 text-[10px] text-success">{t("svc.read_only")}</span>;
 }
@@ -366,138 +364,8 @@ function ServerTile({ server, dnd, reload, fail }: { server: McpServerItem; dnd:
   );
 }
 
-const GROUPS_PER_PAGE = 10;
-
-/** Grupa narzędzi zwinięta domyślnie; nagłówek rozwija listę, a odnośnik (gdy jest) prowadzi do źródła narzędzi. */
-function ToolGroup({ title, count, to, testId, children }: { title: string; count?: number; to?: string; testId?: string; children: ReactNode }) {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="space-y-1" data-testid={testId}>
-      <div className="flex items-center gap-1.5">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs font-medium text-muted hover:text-text">
-          {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
-          <Plug size={12} aria-hidden />
-          <span className="truncate">{title}</span>
-          {count !== undefined && <span className="tabular-nums">({count})</span>}
-        </button>
-        {to && (
-          <Link to={to} className="text-xs link">
-            {t("mcp.open_service")}
-          </Link>
-        )}
-      </div>
-      {open && <ul className="divide-y divide-border">{children}</ul>}
-    </div>
-  );
-}
-
 export function McpPage() {
   const t = useT();
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [idle, setIdle] = useState<ServiceItem[]>([]);
-
-  useEffect(() => {
-    api<Catalog>("/mcp/tools").then(
-      (c) => {
-        setCatalog(c);
-        // usługi bez włączonych operacji nie dają narzędzi — pokazujemy je z podpowiedzią (best effort)
-        api<Paged<ServiceItem>>("/services?limit=100").then(
-          (p) => setIdle(p.items.filter((x) => x.enabled_count === 0)),
-          () => setIdle([]),
-        );
-      },
-      (e: unknown) => setError(humanMessage(e)),
-    );
-  }, []);
-
-  const groups = useMemo(() => {
-    const out = new Map<string, CatalogTool[]>();
-    for (const tool of catalog?.items ?? []) out.set(tool.service_name, [...(out.get(tool.service_name) ?? []), tool]);
-    return [...out.entries()];
-  }, [catalog]);
-
-  const [groupPage, setGroupPage] = useState(0);
-  const pagedGroups = groups.slice(groupPage * GROUPS_PER_PAGE, (groupPage + 1) * GROUPS_PER_PAGE);
-  const builtins = catalog?.builtins ?? [];
-  const builtinGroups = [
-    { key: "builder", testId: "mcp-builder-tools", title: t("mcp.builder_tools"), items: builtins.filter((b) => b.name.startsWith("builder_")) },
-    { key: "memory", testId: "mcp-memory-tools", title: t("mcp.memory_tools"), items: builtins.filter((b) => !b.name.startsWith("builder_")) },
-  ].filter((g) => g.items.length > 0);
-
-  const abpmTools = (
-    <div className="space-y-4">
-      {error && <Alert>{error}</Alert>}
-      <Card title={t("mcp.abpm_tools")} icon={Network}>
-        <AdvancedOnly>
-          {catalog && <p className="break-all font-mono text-xs text-muted" data-testid="mcp-url">{catalog.server_url}</p>}
-        </AdvancedOnly>
-        {idle.length > 0 && (
-          <ul className="space-y-1" data-testid="mcp-idle-services">
-            {idle.map((svc) => (
-              <li key={svc.id} className="text-sm text-muted">
-                <Plug size={12} aria-hidden className="mr-1 inline" />
-                {t("mcp.service_no_ops", { name: svc.name })}{" "}
-                <Link to={svc.operation_count === 0 ? `/config/services/${svc.id}/operations/new` : `/config/services/${svc.id}`} className="link">
-                  {svc.operation_count === 0 ? t(isBroker(svc) ? "svc.broker.operation_add" : "svc.operation.add") : t("svc.operations")}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {catalog && groups.length === 0 && (
-          <p className="text-sm text-muted">
-            {t("mcp.no_tools")}{" "}
-            <Link to="/config/services" className="link">
-              {t("svc.add")}
-            </Link>
-          </p>
-        )}
-        {catalog &&
-          builtinGroups.map((g) => (
-            <ToolGroup key={g.key} testId={g.testId} title={g.title}>
-              {g.items.map((b) => (
-                <li key={b.name} className="flex items-start gap-2 py-1.5 text-sm">
-                  <span className="min-w-0 flex-1 break-words">{b.description}</span>
-                  <AdvancedOnly inline>
-                    <span className="hidden shrink-0 font-mono text-xs text-muted sm:inline">{b.name}</span>
-                  </AdvancedOnly>
-                  <span className="shrink-0 text-xs text-muted">{b.read_only ? t("mcp.read_only") : t("mcp.write")}</span>
-                </li>
-              ))}
-            </ToolGroup>
-          ))}
-        {pagedGroups.map(([service, tools]) => (
-          <ToolGroup key={service} title={service} count={tools.length} to={`/config/services/${tools[0]!.service_id}`}>
-            {tools.map((tool) => (
-              <li key={tool.name} className="flex items-start gap-2 py-1.5 text-sm">
-                <Link to={`/config/services/${tool.service_id}/operations/${tool.operation}`} className="min-w-0 flex-1 break-words link">
-                  {tool.title}
-                </Link>
-                <AdvancedOnly inline>
-                  <span className="hidden shrink-0 font-mono text-xs text-muted sm:inline">{tool.name}</span>
-                </AdvancedOnly>
-                {tool.read_only && <ReadOnly />}
-              </li>
-            ))}
-          </ToolGroup>
-        ))}
-        {groups.length > GROUPS_PER_PAGE && (
-          <div className="flex items-center justify-between gap-2 pt-1 text-xs text-muted">
-            <Button variant="ghost" disabled={groupPage === 0} onClick={() => setGroupPage(groupPage - 1)}>
-              {t("mcp.prev_page")}
-            </Button>
-            <span>{t("picker.range", { from: groupPage * GROUPS_PER_PAGE + 1, to: groupPage * GROUPS_PER_PAGE + pagedGroups.length, total: groups.length })}</span>
-            <Button variant="ghost" disabled={(groupPage + 1) * GROUPS_PER_PAGE >= groups.length} onClick={() => setGroupPage(groupPage + 1)}>
-              {t("mcp.next_page")}
-            </Button>
-          </div>
-        )}
-      </Card>
-    </div>
-  );
-
   return (
     <FolderView<McpServerItem>
       base="/config/mcp"
@@ -528,7 +396,7 @@ export function McpPage() {
           </a>
         </>
       )}
-      footer={abpmTools}
+      header={<McpTabs value="servers" />}
       renderTile={(x, ctx) => <ServerTile server={x} {...ctx} />}
     />
   );

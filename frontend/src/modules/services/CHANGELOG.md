@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.24.0 (2026-12-31)
+- MCP ma dwie zakładki: serwery i Narzędzia XBPM. Narzędzia to kafelki z szukaniem i filtrami oraz podgląd tylko do odczytu (nazwa, konfiguracja usługi, narzędzia, użycie, informacje).
+
 ## 0.23.0 (2026-12-31)
 - Sprawdzenie połączenia przy każdym środowisku i wybór środowiska w „Wypróbuj”.
 

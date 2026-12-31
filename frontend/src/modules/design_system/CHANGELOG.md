@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.51.0 (2026-12-31)
+- `FolderView`: `header` (np. zakładki nad listą) i `folders={false}` dla list bez katalogów.
+
 ## 0.50.0 (2026-12-31)
 - `FolderView` potrafi pokazać wskazany element (`shared/spotlight`): zawiesza zapamiętane filtry, otwiera jego folder i stronę, a `Tile` dostaje obramowanie.
 

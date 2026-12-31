@@ -32,6 +32,7 @@ import { McpImportPage } from "@/modules/services/McpImportPage";
 import { McpPackagePage } from "@/modules/services/McpPackagePage";
 import { PortalCatalogPage, PortalPackPage } from "@/modules/services/McpPortalPage";
 import { McpPage, McpServerFormPage } from "@/modules/services/McpPage";
+import { AbpmToolsPage, AbpmToolsetPage } from "@/modules/services/AbpmToolsPages";
 import { PackageBuilderPage } from "@/modules/sharing/PackageBuilderPage";
 import { PackageEditPage } from "@/modules/sharing/PackageEditPage";
 import { PackagePage } from "@/modules/sharing/PackagePage";
@@ -260,6 +261,8 @@ export function App() {
           <Route path="config/triggers/:serviceId/events" element={<TriggerEventsPage />} />
           <Route path="config/triggers/:serviceId/test" element={<TriggerTestPage />} />
           <Route path="config/mcp" element={<McpPage />} />
+          <Route path="config/mcp/abpm" element={<AbpmToolsPage />} />
+          <Route path="config/mcp/abpm/:toolsetId" element={<AbpmToolsetPage />} />
           <Route path="config/mcp/import" element={<McpImportPage />} />
           <Route path="config/mcp/catalog" element={<McpCatalogPage />} />
           <Route path="config/mcp/catalog/:slug" element={<McpPackagePage />} />

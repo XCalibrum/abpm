@@ -9,7 +9,7 @@ import { hostOf, type Environment, type ServiceItem } from "./servicesApi";
 export const SERVICES = "/config/services";
 
 /** Rodzaj usługi do filtra: import OpenAPI/Swagger i ręczna definicja to REST, WSDL to SOAP, reszta to brokery. */
-const serviceKind = (format: string) => (format === "wsdl" ? "soap" : format === "kafka" || format === "rabbitmq" ? format : "rest");
+export const serviceKind = (format: string) => (format === "wsdl" ? "soap" : format === "kafka" || format === "rabbitmq" ? format : "rest");
 
 export function ServicesPage() {
   const t = useT();
@@ -78,7 +78,7 @@ const BADGE = {
   production: "border-danger bg-danger text-bg",
 };
 
-function EnvironmentBadge({ environment }: { environment: "local" | Environment }) {
+export function EnvironmentBadge({ environment }: { environment: "local" | Environment }) {
   const t = useT();
   return (
     <span data-environment={environment} className={`rounded border px-1.5 py-px text-[11px] font-semibold uppercase tracking-wide ${BADGE[environment]}`}>

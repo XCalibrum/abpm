@@ -1,5 +1,8 @@
 # CHANGELOG — A10 agents
 
+## 0.27.0 (2026-12-31)
+- GET /api/agents/toolsets/{id}/usage: skille, agenci i źródła wiedzy używające usługi albo Budowniczego.
+
 ## 0.26.0 (2026-12-31)
 - Skille i zakres kroku przyjmują `environment` w odwołaniu do operacji usługi.
 

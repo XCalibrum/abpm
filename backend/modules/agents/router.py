@@ -107,6 +107,13 @@ async def mcp_server_usage(
     }
 
 
+@router.get("/agents/toolsets/{toolset_id}/usage")
+async def toolset_usage(
+    toolset_id: str, p: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    return await library.toolset_usage(s, toolset_id, p)
+
+
 @router.delete("/agents/{agent_id}/links/{field}/{item_id}", status_code=204)
 async def detach_link(
     agent_id: str,

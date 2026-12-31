@@ -130,6 +130,33 @@ async def mcp_server_usage(
     return used_by
 
 
+async def toolset_usage(
+    s: AsyncSession, toolset_id: str, viewer: Principal | None = None
+) -> dict[str, list[dict[str, str]]]:
+    """Kto używa zestawu Narzędzi XBPM (usługa albo ``builder``): skille, ich agenci i źródła wiedzy."""
+    rows = list(await s.scalars(select(LibrarySkill).order_by(func.lower(LibrarySkill.name))))
+    if toolset_id == "builder":
+        skills = [k for k in rows if k.builder]
+    else:
+        skills = [k for k in rows if any(t.get("service_id") == toolset_id for t in k.tools or [])]
+    skill_ids = {k.id for k in skills}
+    agents = [
+        {"id": a.id, "name": a.name}
+        for a in await s.scalars(select(Agent).order_by(func.lower(Agent.name)))
+        if skill_ids & set(AgentSpec.model_validate(a.spec).skills) and _seen(viewer, a)
+    ]
+    knowledge = await s.scalars(select(LibraryKnowledge).order_by(func.lower(LibraryKnowledge.title)))
+    return {
+        "used_by_agents": agents,
+        "used_by_skills": [{"id": k.id, "name": k.name} for k in skills if _seen(viewer, k)],
+        "used_by_knowledge": [
+            {"id": k.id, "name": k.title}
+            for k in knowledge
+            if (k.config or {}).get("mcp_server_id") == toolset_id and _seen(viewer, k)
+        ],
+    }
+
+
 # --- skille -----------------------------------------------------------------------------------
 
 

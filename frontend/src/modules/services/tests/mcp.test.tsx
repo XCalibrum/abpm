@@ -14,6 +14,7 @@ const CATALOG = {
   builtins: [],
   server_url: "http://localhost:8100/api/mcp",
 };
+const CRM = { id: "s1", name: "CRM", base_url: "https://crm.example.com/api", format: "manual", source_url: null, credential_id: null, settings: { active_environment: "production", environments: {} }, timeout_seconds: 30, operation_count: 2, enabled_count: 2, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z" };
 const SERVER = { id: "m1", name: "Przeglądarka", transport: "stdio", command: "npx", args: ["@playwright/mcp@latest"], env_names: [], url: null, credential_id: null, tools: [{ name: "browser_navigate", description: "Otwórz stronę", read_only: false }], discovered_at: "2026-11-22T10:00:00Z", last_error: null };
 
 function api(extra: Record<string, Handler> = {}) {
@@ -27,7 +28,21 @@ function api(extra: Record<string, Handler> = {}) {
 }
 
 describe("MCP", () => {
-  it("narzędzia Budowniczego są w osobnej grupie od pamięci, z oznaczeniem odczyt/zapis", async () => {
+  it("zakładki rozdzielają serwery MCP od Narzędzi XBPM", async () => {
+    api({ "GET /mcp/servers": () => ({ json: { items: [SERVER] } }), "GET /services": () => ({ json: { items: [CRM], total: 1 } }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/mcp" });
+    expect(await screen.findByRole("tab", { name: "Serwery MCP" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("link", { name: /^Przeglądarka/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^CRM/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Narzędzia XBPM" }));
+    expect(await screen.findByRole("link", { name: /^CRM/ })).toHaveAttribute("href", "/config/mcp/abpm/s1");
+    expect(screen.queryByRole("link", { name: /^Przeglądarka/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Nowy folder" })).not.toBeInTheDocument();
+  });
+
+  it("Budowniczy i narzędzia wbudowane mają osobne kafelki, a w środku narzędzia z oznaczeniem odczyt/zapis", async () => {
     api({
       "GET /mcp/tools": () => ({
         json: {
@@ -35,52 +50,48 @@ describe("MCP", () => {
           server_url: "x",
           builtins: [
             { name: "memory_search", description: "Szukaj w pamięci", read_only: true },
-            { name: "builder_list_agents", description: "Lista agentów", read_only: true },
             { name: "builder_create_agent", description: "Tworzy agenta", read_only: false },
           ],
         },
       }),
+      "GET /services": () => ({ json: { items: [], total: 0 } }),
+      "GET /agents/toolsets/builder/usage": () => ({ json: { used_by_agents: [{ id: "a1", name: "Analityk" }], used_by_skills: [], used_by_knowledge: [] } }),
     });
-    renderApp(<App />, { route: "/config/mcp" });
-    const builder = await screen.findByTestId("mcp-builder-tools");
-    expect(within(builder).queryByText("Tworzy agenta")).not.toBeInTheDocument();
-    await userEvent.setup().click(within(builder).getByRole("button", { name: /Budowniczy XBPM/ }));
-    expect(within(builder).getByText("Tworzy agenta")).toBeInTheDocument();
-    expect(within(builder).getByText("zapis")).toBeInTheDocument();
-    expect(within(builder).queryByText("Szukaj w pamięci")).not.toBeInTheDocument();
-    await userEvent.setup().click(within(screen.getByTestId("mcp-memory-tools")).getByRole("button", { name: /Pamięć/ }));
-    expect(within(screen.getByTestId("mcp-memory-tools")).getByText("Szukaj w pamięci")).toBeInTheDocument();
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/mcp/abpm" });
+    expect(await screen.findByRole("link", { name: /^Narzędzia wbudowane/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: /^Budowniczy XBPM/ }));
+    expect(await screen.findByText("Tworzy agenta")).toBeInTheDocument();
+    expect(screen.getByText("zapis")).toBeInTheDocument();
+    expect(screen.queryByText("Szukaj w pamięci")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Używane przez" })).getByRole("link", { name: "Analityk" })).toBeInTheDocument();
   });
 
-  it("podpowiada, że usługa bez operacji nie daje narzędzi, i linkuje do dodania operacji", async () => {
+  it("usługa bez włączonych operacji ma kafelek z tą informacją", async () => {
     api({
       "GET /mcp/tools": () => ({ json: { items: [], builtins: [], server_url: "x" } }),
-      "GET /services?limit=100": () => ({ json: { items: [{ id: "s9", name: "Rest", operation_count: 0, enabled_count: 0 }], total: 1 } }),
+      "GET /services": () => ({ json: { items: [{ ...CRM, enabled_count: 0 }], total: 1 } }),
     });
-    renderApp(<App />, { route: "/config/mcp" });
-    const hint = await screen.findByTestId("mcp-idle-services");
-    expect(within(hint).getByText(/Usługa „Rest” nie ma włączonych operacji/)).toBeInTheDocument();
-    expect(within(hint).getByRole("link", { name: "Dodaj operację REST" })).toHaveAttribute("href", "/config/services/s9/operations/new");
+    renderApp(<App />, { route: "/config/mcp/abpm" });
+    expect(await screen.findByRole("link", { name: /^CRM.*Brak włączonych operacji/ })).toBeInTheDocument();
   });
 
-  it("pokazuje najpierw zewnętrzne serwery jako kafelki, a narzędzia XBPM pod spodem", async () => {
-    api({ "GET /mcp/servers": () => ({ json: { items: [SERVER] } }) });
-    renderApp(<App />, { route: "/config/mcp" });
-    const external = await screen.findByRole("list", { name: "MCP" });
-    expect(within(external).getByText("Przeglądarka")).toBeInTheDocument();
-    const abpm = screen.getByRole("region", { name: "Narzędzia XBPM" });
-    expect(external.compareDocumentPosition(abpm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    const toggle = await within(abpm).findByRole("button", { name: /CRM/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(within(abpm).queryByText("Klient")).not.toBeInTheDocument();
-    await userEvent.setup().click(toggle);
-    const list = toggle.closest("div")!.parentElement as HTMLElement;
-    // kliknięcie narzędzia usługi przenosi do tej usługi
-    expect(within(list).getByRole("link", { name: "Klient" })).toHaveAttribute("href", "/config/services/s1/operations/get_client");
-    expect(within(list).getByRole("link", { name: "Otwórz usługę" })).toHaveAttribute("href", "/config/services/s1");
-    expect(within(list).getAllByText("tylko odczyt")).toHaveLength(1);
-    expect(screen.queryByTestId("mcp-url")).not.toBeInTheDocument();
+  it("podgląd usługi: nazwa, konfiguracja, narzędzia i użycie, bez edycji i odpinania", async () => {
+    api({
+      "GET /mcp/tools": () => ({ json: CATALOG }),
+      "GET /services/s1": () => ({ json: CRM }),
+      "GET /agents/toolsets/s1/usage": () => ({ json: { used_by_agents: [{ id: "a1", name: "Analityk" }], used_by_skills: [{ id: "k1", name: "Zgłoszenia" }], used_by_knowledge: [] } }),
+    });
+    renderApp(<App />, { route: "/config/mcp/abpm/s1" });
+    const config = await screen.findByRole("region", { name: "Konfiguracja" });
+    expect(within(config).getByText("https://crm.example.com/api")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Klient" })).toHaveAttribute("href", "/config/services/s1/operations/get_client");
+    expect(screen.getAllByText("tylko odczyt")).toHaveLength(1);
+    const used = screen.getByRole("region", { name: "Używane przez" });
+    expect(within(used).getByRole("link", { name: "Zgłoszenia" })).toHaveAttribute("href", "/config/skills/k1");
+    expect(within(used).queryByRole("button", { name: /Odepnij|Usuń/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Otwórz usługę" })).toHaveAttribute("href", "/config/services/s1");
   });
 
   it("dodaje serwer stdio: polecenie, argumenty w wierszach, zmienne środowiskowe", async () => {
@@ -161,21 +172,5 @@ describe("MCP", () => {
 
   it("parseEnv: wartość może zawierać znak =, puste wiersze pomijane", () => {
     expect(parseEnv("A=1\n\nB=x=y\nzły")).toEqual({ A: "1", B: "x=y" });
-  });
-});
-
-describe("MCP, stronicowanie grup", () => {
-  it("przy wielu usługach pokazuje 10 grup na stronę", async () => {
-    const items = Array.from({ length: 12 }, (_, i) => ({ name: `s${i}__op`, title: `Op ${i}`, description: "", read_only: true, service_id: `s${i}`, service_name: `Usługa ${String(i).padStart(2, "0")}`, operation: "op", input_schema: {} }));
-    mockApi({
-      "GET /me": () => ({ json: ADMIN }),
-      "GET /mcp/tools": () => ({ json: { items, builtins: [], server_url: "x" } }),
-      "GET /mcp/servers": () => ({ json: { items: [] } }),
-    });
-    renderApp(<App />, { route: "/config/mcp" });
-    expect(await screen.findByRole("button", { name: /Usługa 09/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Usługa 10/ })).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Następne" }));
-    expect(await screen.findByRole("button", { name: /Usługa 10/ })).toBeInTheDocument();
   });
 });

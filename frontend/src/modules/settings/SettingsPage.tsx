@@ -3,10 +3,10 @@ import { useAssistantList } from "@/shared/assistantList";
 import { outline } from "@/shared/outline";
 import { readChatSea, readEffects, saveChatSea, saveEffects } from "@/modules/live";
 import { readOctopusVariant, saveOctopusVariant } from "@/modules/agents/useAgentActivity";
-import { Bot, Cloud, Puzzle, Library, ShieldQuestion, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal, Zap } from "lucide-react";
+import { Bot, Cloud, Puzzle, SlidersHorizontal, Workflow, Cpu, Globe, Languages, LogIn, Mail, Monitor, MousePointer2, Moon, Palette, Server, Sun, Terminal, Zap } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
+import { Alert, Card, ChoiceField, InfoTip, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
 import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, setCanvasDirection, setCanvasStyle, setLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
@@ -35,27 +35,20 @@ import { isTemplate, MailDesignCards, MailTemplatePage, MailTemplatesCard } from
 import { PacksCard } from "./PacksCard";
 import { AddonsTab } from "@/modules/addons";
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, info, children }: { label: string; info?: string; children: ReactNode }) {
+  const t = useT();
   return (
     <div className="flex flex-col items-start gap-1">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="flex items-center gap-1 text-sm font-medium">
+        {label}
+        {info && <InfoTip text={info} label={`${t("info.more")}: ${label}`} />}
+      </span>
       {children}
     </div>
   );
 }
 
 const PROCESS_SOURCE = processSource();
-
-/** Domyślny proces obsługi błędów: uruchamia się jako nowy przebieg, gdy krok zawiedzie bez własnej drogi błędu. */
-function ErrorProcessCard({ value, error, onChange }: { value: string; error?: string | null; onChange: (id: string) => void }) {
-  const t = useT();
-  return (
-    <Card title={t("settings.error_process")} icon={Workflow}>
-      <EntityFilter label={t("settings.error_process")} source={PROCESS_SOURCE} value={value} onChange={onChange} noneLabel={t("settings.error_process.none")} />
-      {error && <p className="text-xs text-danger">{error}</p>}
-    </Card>
-  );
-}
 
 interface Health {
   status: string;
@@ -171,7 +164,7 @@ export function SettingsPage() {
               {(errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]) && <p className="text-xs text-danger">{errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]}</p>}
             </div>
           </Card>
-          <Card title={t("settings.agents")} icon={Bot}>
+          <Card title={t("settings.agents")} icon={Bot} collapseKey="settings-agents">
             <Switch checked={items[KEYS.liveAgentLog]?.value !== false} onChange={(v) => void save(KEYS.liveAgentLog, v)} label={t("settings.live_agent_log")} />
             <Switch checked={octopus === "ships"} onChange={(on) => { const v = on ? "ships" : "arms"; saveOctopusVariant(v); setOctopus(v); }} label={t("settings.octopus_ships")} />
             <Switch checked={chatSea} onChange={(on) => { saveChatSea(on, userId); setChatSea(on); }} label={t("settings.chat_sea")} />
@@ -179,8 +172,7 @@ export function SettingsPage() {
             {errors[KEYS.liveAgentLog] && <p className="text-xs text-danger">{errors[KEYS.liveAgentLog]}</p>}
             <Switch checked={items[KEYS.resultsAiDigest]?.value !== false} onChange={(v) => void save(KEYS.resultsAiDigest, v)} label={t("settings.results_ai_digest")} />
             {errors[KEYS.resultsAiDigest] && <p className="text-xs text-danger">{errors[KEYS.resultsAiDigest]}</p>}
-            <RichTextField minRows={4} label={t("settings.graphics_style")} value={String(items[KEYS.graphicsStyle]?.value ?? "")} onCommit={(v) => void save(KEYS.graphicsStyle, v.trim())} error={errors[KEYS.graphicsStyle]} />
-            <p className="text-xs text-muted">{t("settings.graphics_style.hint")}</p>
+            <RichTextField minRows={4} label={t("settings.graphics_style")} value={String(items[KEYS.graphicsStyle]?.value ?? "")} onCommit={(v) => void save(KEYS.graphicsStyle, v.trim())} error={errors[KEYS.graphicsStyle]} info={t("settings.graphics_style.hint")} />
             <AdvancedOnly>
               <div className="grid gap-3 sm:grid-cols-2">
                 <TextField type="number" label={t("settings.max_parallel")} value={num(KEYS.maxParallel)} onCommit={saveInt(KEYS.maxParallel)} error={errors[KEYS.maxParallel]} />
@@ -190,23 +182,26 @@ export function SettingsPage() {
             </AdvancedOnly>
           </Card>
           <KnowledgeAgentCard {...pane} history={can("settings.manage")} />
-          <Card title={t("immunity.barrier")} icon={ShieldQuestion} info={t("immunity.barrier.info")}>
-            <Segmented
-              label={t("immunity.barrier")}
-              value={String(items[KEYS.barrier]?.value ?? "off")}
-              onChange={(v) => void save(KEYS.barrier, v)}
-              options={["off", "warn", "block"].map((value) => ({ value, label: t(`immunity.barrier.${value}`) }))}
-            />
-            {errors[KEYS.barrier] && <p className="text-xs text-danger">{errors[KEYS.barrier]}</p>}
-          </Card>
-          <Card title={t("settings.library")} icon={Library}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField type="number" label={t("settings.library_max_mb")} value={num(KEYS.libraryMaxMb)} onCommit={saveInt(KEYS.libraryMaxMb)} error={errors[KEYS.libraryMaxMb]} />
+          <Card title={t("process.section.config")} icon={SlidersHorizontal} collapseKey="settings-process-config">
+            <Row label={t("immunity.barrier")} info={t("immunity.barrier.info")}>
+              <Segmented
+                label={t("immunity.barrier")}
+                value={String(items[KEYS.barrier]?.value ?? "off")}
+                onChange={(v) => void save(KEYS.barrier, v)}
+                options={["off", "warn", "block"].map((value) => ({ value, label: t(`immunity.barrier.${value}`) }))}
+              />
+              {errors[KEYS.barrier] && <p className="text-xs text-danger">{errors[KEYS.barrier]}</p>}
+            </Row>
+            <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+              <TextField type="number" label={t("settings.library_max_mb")} value={num(KEYS.libraryMaxMb)} onCommit={saveInt(KEYS.libraryMaxMb)} error={errors[KEYS.libraryMaxMb]} info={t("settings.library.hint")} />
               <TextField type="number" label={t("settings.library_days")} value={num(KEYS.libraryDays)} onCommit={saveInt(KEYS.libraryDays)} error={errors[KEYS.libraryDays]} />
             </div>
-            <p className="text-xs text-muted">{t("settings.library.hint")}</p>
+            {/* domyślny proces obsługi błędów: uruchamia się jako nowy przebieg, gdy krok zawiedzie bez własnej drogi błędu */}
+            <Row label={t("settings.error_process")}>
+              <EntityFilter label={t("settings.error_process")} source={PROCESS_SOURCE} value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} noneLabel={t("settings.error_process.none")} />
+              {errors[KEYS.defaultErrorProcess] && <p className="text-xs text-danger">{errors[KEYS.defaultErrorProcess]}</p>}
+            </Row>
           </Card>
-          <ErrorProcessCard value={String(items[KEYS.defaultErrorProcess]?.value ?? "")} error={errors[KEYS.defaultErrorProcess]} onChange={(id) => void save(KEYS.defaultErrorProcess, id)} />
         </>
       )}
 

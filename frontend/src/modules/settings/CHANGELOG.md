@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.32.0 (2026-12-31)
+- „Procesy / Przebiegi”: karta „Agenci” zwijana, opis stylu grafik pod (i), a bariera na obcych danych, limity biblioteki plików i domyślny proces obsługi błędów w jednej karcie „Konfiguracja”.
+
 ## 0.31.1 (2026-12-31)
 - „Wygląd” i „Płótno”: etykiety nad polami zamiast po przeciwnej stronie ekranu.
 

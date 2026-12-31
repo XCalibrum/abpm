@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, PickerField, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
+import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, PickerField, ProgressIndicator, Segmented, ToggleList, type PickerSource } from "@/modules/design_system";
 import { useRoleLabels, useRoleSource } from "@/modules/users/roles";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -12,20 +12,58 @@ type Change = (patch: Partial<KnowledgeConfig>) => void;
 
 const MCP_SOURCE: PickerSource<McpServerInfo> = { path: "/mcp/servers", toItem: (s) => ({ id: s.id, label: s.name }) };
 
+const SERVICE_SOURCE: PickerSource<ServiceRow> = { path: "/mcp/tools/services", folderScope: "services", toItem: (s) => ({ id: s.id, label: s.name, folder_id: s.folder_id }) };
+
+interface ServiceRow {
+  id: string;
+  name: string;
+  folder_id?: string | null;
+}
+
+/** Operacje usługi w kształcie narzędzi serwera MCP (nazwa narzędzia = operacja, bez wariantów środowisk). */
+async function serviceServer(id: string): Promise<McpServerInfo | null> {
+  const [found, tools] = await Promise.all([
+    api<{ items: ServiceRow[] }>(`/mcp/tools/services?ids=${encodeURIComponent(id)}`),
+    api<{ items: { operation: string; title: string; read_only: boolean; environment?: string }[] }>(`/mcp/tools?service_id=${encodeURIComponent(id)}`),
+  ]);
+  const row = found.items.find((s) => s.id === id);
+  return row ? { id, name: row.name, tools: tools.items.filter((x) => !x.environment).map((x) => ({ name: x.operation, description: x.title, read_only: x.read_only })) } : null;
+}
+
+type Access = "credential" | "mcp" | "service";
+
 const toggled = (list: string[], key: string, on: boolean) => (on ? [...list.filter((x) => x !== key), key] : list.filter((x) => x !== key));
 
 /**
- * Dostęp do adresu: poświadczenie (pole przekazane przez formularz) albo serwer MCP z wyborem narzędzi odczytu.
- * Przez MCP nie zakładamy, jaki system jest po drugiej stronie.
+ * Dostęp do adresu: poświadczenie (pole przekazane przez formularz), serwer MCP albo usługa zewnętrzna z wyborem
+ * narzędzi odczytu (identyfikator usługi trafia w to samo pole co serwer). Przez MCP nie zakładamy, jaki system jest po drugiej stronie.
  */
 export function AddressAccessFields({ config, onChange, credential, onUseMcp }: { config: KnowledgeConfig; onChange: Change; credential: ReactNode; onUseMcp: () => void }) {
   const t = useT();
-  const [mode, setMode] = useState<"credential" | "mcp">(config.mcp_server_id ? "mcp" : "credential");
+  const [mode, setMode] = useState<Access>(config.mcp_server_id ? "mcp" : "credential");
   const [servers, setServers] = useState<McpServerInfo[] | null>(null);
+  const [service, setService] = useState<McpServerInfo | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
   useEffect(() => {
-    if (config.mcp_server_id) setMode("mcp");
+    const id = config.mcp_server_id;
+    if (!id) return;
+    let live = true;
+    setLoading(true);
+    // identyfikator, który nie jest serwerem MCP, to usługa
+    api<{ items: McpServerInfo[] }>(`/mcp/servers?ids=${encodeURIComponent(id)}`)
+      .then(async (page) => {
+        const found = page.items.some((s) => s.id === id) ? null : await serviceServer(id);
+        if (!live) return;
+        setService(found);
+        setMode(found ? "service" : "mcp");
+      })
+      .catch((e: unknown) => live && setError(humanMessage(e)))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
   }, [config.mcp_server_id]);
   useEffect(() => {
     if (mode !== "mcp") return;
@@ -34,21 +72,35 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
       (e: unknown) => setError(humanMessage(e)),
     );
   }, [mode]);
-  const server = servers?.find((s) => s.id === config.mcp_server_id);
+  const server = mode === "service" ? (service?.id === config.mcp_server_id ? service : undefined) : servers?.find((s) => s.id === config.mcp_server_id);
+  const choose = (mcp_server_id: string) => {
+    if (mcp_server_id !== config.mcp_server_id) onChange({ mcp_server_id, mcp_tools: [], recipe: null });
+    setPicking(false);
+  };
+  const picker = (label: string, pick: string) => (
+    <div className="space-y-1">
+      <p className="text-sm font-medium">{label}</p>
+      <Button aria-label={`${t("choice.choose")}: ${label}`} onClick={() => setPicking(true)} className="h-auto max-w-full justify-start text-left">
+        <span className="min-w-0 whitespace-normal break-words">{server?.name ?? pick}</span>
+      </Button>
+    </div>
+  );
   return (
     <>
-      <Segmented<"credential" | "mcp">
+      <Segmented<Access>
         label={t("src.access")}
         value={mode}
         onChange={(next) => {
           setMode(next);
-          if (next === "mcp") {
-            onUseMcp();
-          } else onChange({ mcp_server_id: "", mcp_tools: [], recipe: null });
+          setError("");
+          // wybrany serwer nie jest usługą i odwrotnie, więc zmiana rodzaju czyści wybór
+          if (config.mcp_server_id) onChange({ mcp_server_id: "", mcp_tools: [], recipe: null });
+          if (next !== "credential") onUseMcp();
         }}
         options={[
           { value: "credential", label: t("src.access.credential") },
           { value: "mcp", label: t("src.access.mcp") },
+          { value: "service", label: t("src.access.service") },
         ]}
       />
       {mode === "credential" ? (
@@ -56,31 +108,31 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
       ) : (
         <>
           {error && <p className="text-sm text-danger">{error}</p>}
-          {servers?.length === 0 && <p className="text-sm text-muted">{t("src.mcp.none")}</p>}
-          {servers && servers.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-sm font-medium">{t("src.mcp.server")}</p>
-              <Button aria-label={`${t("choice.choose")}: ${t("src.mcp.server")}`} onClick={() => setPicking(true)} className="h-auto max-w-full justify-start text-left">
-                <span className="min-w-0 whitespace-normal break-words">{server?.name ?? t("src.mcp.pick")}</span>
-              </Button>
+          {loading && <ProgressIndicator active />}
+          {mode === "mcp" && servers?.length === 0 && <p className="text-sm text-muted">{t("src.mcp.none")}</p>}
+          {mode === "mcp" && servers && servers.length > 0 && (
+            <>
+              {picker(t("src.mcp.server"), t("src.mcp.pick"))}
               <PickerDialog
                 open={picking}
                 onOpenChange={setPicking}
                 title={t("src.mcp.server")}
                 source={MCP_SOURCE}
-                render={(rows) => (
-                  <ChoiceList
-                    label={t("src.mcp.server")}
-                    value={config.mcp_server_id}
-                    choices={rows.map((s) => ({ value: s.id, label: s.name }))}
-                    onChange={(mcp_server_id) => {
-                      if (mcp_server_id !== config.mcp_server_id) onChange({ mcp_server_id, mcp_tools: [], recipe: null });
-                      setPicking(false);
-                    }}
-                  />
-                )}
+                render={(rows) => <ChoiceList label={t("src.mcp.server")} value={config.mcp_server_id} choices={rows.map((s) => ({ value: s.id, label: s.name }))} onChange={choose} />}
               />
-            </div>
+            </>
+          )}
+          {mode === "service" && (
+            <>
+              {picker(t("src.service"), t("src.service.pick"))}
+              <PickerDialog
+                open={picking}
+                onOpenChange={setPicking}
+                title={t("src.service")}
+                source={SERVICE_SOURCE}
+                render={(rows) => <ChoiceList label={t("src.service")} value={config.mcp_server_id} choices={rows.map((s) => ({ value: s.id, label: s.name }))} onChange={choose} />}
+              />
+            </>
           )}
           {server && (
             <Card title={t("src.mcp.tools")} info={t("src.mcp.tools_info")} collapseKey="src.mcp_tools" summary={config.mcp_tools.join(", ")}>
@@ -96,7 +148,7 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
               />
             </Card>
           )}
-          <p className="text-sm text-muted">{t("src.mcp.restrictions")}</p>
+          <p className="text-sm text-muted">{t(mode === "service" ? "src.service.restrictions" : "src.mcp.restrictions")}</p>
         </>
       )}
     </>

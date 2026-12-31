@@ -109,6 +109,26 @@ describe("wiedza z linków", () => {
     expect(body.config.mcp_tools).toEqual(["get_page"]);
   });
 
+  it("dostęp przez usługę zewnętrzną: wybór usługi i jej operacji", async () => {
+    const calls = api({
+      "GET /mcp/servers": () => ({ json: { items: [], total: 0 } }),
+      "GET /mcp/tools/services": () => ({ json: { items: [{ id: "s1", name: "Wiki", folder_id: null, tool_count: 1 }], total: 1 } }),
+      "GET /mcp/tools": () => ({ json: { items: [{ operation: "get_page", title: "Strona", read_only: true }, { operation: "get_page", title: "Strona", read_only: true, environment: "test" }] } }),
+      "PUT /knowledge/w1": () => ({ json: SOURCE }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/knowledge/w1" });
+    await user.click(await screen.findByRole("radio", { name: "Usługa zewnętrzna" }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Usługa zewnętrzna" }));
+    await user.click(await screen.findByRole("radio", { name: "Wiki" }));
+    await user.click(await screen.findByRole("switch", { name: "get_page" }));
+    await saveForm(user);
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = calls.find((c) => c.method === "PUT")!.body as { config: typeof DEFAULT_CONFIG };
+    expect(body.config.mcp_server_id).toBe("s1");
+    expect(body.config.mcp_tools).toEqual(["get_page"]);
+  });
+
   it("zapis bez zmiany ustawień nie wysyła konfiguracji", async () => {
     const calls = api({ "PUT /knowledge/w1": () => ({ json: SOURCE }) });
     const user = userEvent.setup();

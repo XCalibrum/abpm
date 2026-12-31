@@ -1,6 +1,7 @@
 # CHANGELOG: A27 sources
 
 ## Niewydane
+- 0.17.0: w miejscu serwera MCP można wskazać usługę zewnętrzną (identyfikator usługi w `mcp_server_id`, narzędzia = włączone operacje). Ta sama lista serwerów dla dodatków (`Host.mcp_servers`) zawiera też usługi (`kind=service`). Bez migracji.
 - 0.16.1: poprawka indeksu wyszukiwania: powstaje ponownie, gdy transakcja z jego pierwszym użyciem się nie udała.
 - 0.16.0: powiązania z elementami XBPM (`process_run`, `conversation`, `library_file`, `record`), port `relations.ELEMENTS`, `GET /api/knowledge-elements` (wybór) i `GET /api/knowledge-work/{run_id}` (wiedza przy wyniku). Nazwę elementu widzi tylko osoba z dostępem do niego. Bez migracji.
 - 0.15.0: zapis użycia wiedzy przez przebieg (`KnowledgeUse`, migracja `0131`). Wpis agenta w tle (`origin=system`) widzi tylko osoba, której praca to była; właściciel źródła widzi go bez treści i może usunąć.

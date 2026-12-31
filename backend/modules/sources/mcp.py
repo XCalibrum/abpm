@@ -602,16 +602,25 @@ class McpConnector:
 def gateway_ports(
     sessionmaker: async_sessionmaker[AsyncSession], gateway: ServiceGateway
 ) -> tuple[McpTools, McpCall]:
-    """Porty ``Env`` nad bramą MCP XBPM (serwery zdefiniowane w aplikacji)."""
+    """Porty ``Env`` nad bramą MCP XBPM (serwery i usługi zdefiniowane w aplikacji)."""
 
     async def tools(server_id: str) -> list[dict[str, Any]]:
         async with sessionmaker() as s:
-            return list((await mcp_gateway.get_server(s, server_id)).tools)
+            return list((await mcp_gateway.get_any(s, server_id)).tools)
 
     async def call(server_id: str, name: str, arguments: dict[str, Any]) -> str:
         async with sessionmaker() as s:
-            server = await mcp_gateway.get_server(s, server_id)
+            server = await mcp_gateway.get_any(s, server_id)
         try:
+            if isinstance(server, mcp_gateway.ServiceServer):
+                return await mcp_gateway.call_service_tool(
+                    server,
+                    name,
+                    arguments,
+                    gateway=gateway,
+                    actor_type="system",
+                    actor_id=None,
+                )
             return await mcp_gateway.call_tool(server, name, arguments, gateway=gateway)
         except mcp_gateway.McpClientError as exc:
             raise SourceError(exc.message) from exc

@@ -48,12 +48,16 @@ from modules.mcp_gateway.packages import import_preview as preview_packages
 from modules.mcp_gateway.packages import install as install_package
 from modules.mcp_gateway.packages import uninstall as uninstall_package
 from modules.mcp_gateway.server import RESULT_KEEPERS, BuiltinTool, RichResult
+from modules.mcp_gateway.service_servers import SERVICE, ServiceServer, get_any, may_call
+from modules.mcp_gateway.service_servers import call as call_service_tool
+from modules.mcp_gateway.service_servers import of_service as get_service_server
 
 __all__ = [
     "ADDON",
     "ADDON_MANAGED",
     "DECIDED_GRANT",
     "RESULT_KEEPERS",
+    "SERVICE",
     "BuiltinTool",
     "Grant",
     "McpClientError",
@@ -61,11 +65,13 @@ __all__ = [
     "McpPackage",
     "McpServer",
     "RichResult",
+    "ServiceServer",
     "ToolInfo",
     "ToolRef",
     "agent_package_plan",
     "agent_package_view",
     "agent_packages",
+    "call_service_tool",
     "call_tool",
     "client_config",
     "create_server",
@@ -76,8 +82,10 @@ __all__ = [
     "export_package_doc",
     "export_servers",
     "export_spec",
+    "get_any",
     "get_package",
     "get_server",
+    "get_service_server",
     "import_packages",
     "import_servers",
     "import_spec",
@@ -86,6 +94,7 @@ __all__ = [
     "list_packages",
     "list_tools",
     "load_servers_file",
+    "may_call",
     "needs_relay",
     "portal",
     "preview_import",

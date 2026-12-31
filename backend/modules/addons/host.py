@@ -19,7 +19,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import crypto, world
-from app.core.errors import DomainError, NotFound
+from app.core.errors import DomainError, Forbidden, NotFound
 from app.core.outbound import OutboundDenied
 from app.core.ratelimit import RateLimiter
 from app.core.redaction import redact, redact_text
@@ -39,6 +39,7 @@ from modules import (
     pages,
     processes,
     runtime,
+    services,
     translations,
     triggers,
 )
@@ -713,18 +714,23 @@ class Host:
         rows, total = await mcp_gateway.search_servers(
             s, q=q, limit=limit, offset=offset, actor=actor, external_only=True
         )
-        return {
-            "items": [{"id": r.id, "name": r.name, "tools": len(r.tools)} for r in rows],
-            "total": total,
-        }
+        items = [{"id": r.id, "name": r.name, "tools": len(r.tools)} for r in rows]
+        # za serwerami MCP idą usługi zewnętrzne: jedna lista, wspólne strony
+        found, more = await services.search(
+            s, q, max(1, limit - len(items)), max(0, offset - total), actor=actor
+        )
+        for svc in found[: max(0, limit - len(items))]:
+            count = len(mcp_gateway.get_service_server(svc).tools)
+            items.append({"id": svc.id, "name": svc.name, "tools": count, "kind": "service"})
+        return {"items": items, "total": total + more}
 
     async def mcp_tools(
         self, s: AsyncSession, actor: Principal, server_id: str
     ) -> dict[str, Any] | None:
         """Serwer z narzędziami (nazwa, opis, schemat). ``None``, gdy osoba nie ma do niego dostępu."""
         try:
-            server = await mcp_gateway.get_server(s, server_id)
-            access.ensure_view(actor, server, "serwer MCP")
+            server = await mcp_gateway.get_any(s, server_id)
+            access.ensure_view(actor, getattr(server, "service", server), "serwer MCP")
         except NotFound:
             return None
         if server.transport == mcp_gateway.ADDON:
@@ -743,17 +749,29 @@ class Host:
         zawsze zostaje w audycie (sam zatwierdza transakcję). To nie jest przebieg agenta, więc argumenty
         muszą pochodzić od człowieka: nie wolno tu podawać treści z zewnątrz."""
         actor.require(Permission.PROCESS_RUN)
-        server = await mcp_gateway.get_server(s, server_id)
-        access.ensure_view(actor, server, "serwer MCP")
+        server = await mcp_gateway.get_any(s, server_id)
+        access.ensure_view(actor, getattr(server, "service", server), "serwer MCP")
         if tool not in {t.get("name") for t in server.tools}:
             raise NotFound("narzędzie serwera MCP", tool)
+        if not mcp_gateway.may_call(actor, server, tool):
+            raise Forbidden("Operację zapisującą wywołuje tylko właściciel usługi.")
+        kind = "service" if isinstance(server, mcp_gateway.ServiceServer) else "mcp_server"
         await s.commit()  # bez otwartej transakcji na czas wywołania
         noted(foreign("mcp", server.name))  # także komunikat błędu niesie treść z zewnątrz
         ok = False
         try:
-            result = await mcp_gateway.call_tool(
-                server, tool, arguments, gateway=self._container().services
-            )
+            gateway = self._container().services
+            if isinstance(server, mcp_gateway.ServiceServer):
+                result = await mcp_gateway.call_service_tool(
+                    server,
+                    tool,
+                    arguments,
+                    gateway=gateway,
+                    actor_type="user",
+                    actor_id=actor.user_id,
+                )
+            else:
+                result = await mcp_gateway.call_tool(server, tool, arguments, gateway=gateway)
             ok = True
             return result
         finally:
@@ -764,7 +782,7 @@ class Host:
                 actor_type=audit.ActorType.USER,
                 actor_id=actor.user_id,
                 outcome="success" if ok else "failure",
-                target_type="mcp_server",
+                target_type=kind,
                 target_id=server.id,
                 data={
                     "name": server.name,

@@ -567,14 +567,30 @@ async def _check_knowledge_access(
         "credential_id",
         [before.credential_id] if before is not None and same_place else [],
     )
+    server_id = body.config.mcp_server_id if body.config else ""
+    old = (before.config or {}) if before else {}
+    # w miejscu serwera MCP może stać usługa zewnętrzna
+    is_service = bool(server_id) and await s.get(Service, server_id) is not None
     await access.ensure_usable(
         s,
         actor,
-        mcp_gateway.McpServer,
-        [body.config.mcp_server_id if body.config else None],
+        Service if is_service else mcp_gateway.McpServer,
+        [server_id or None],
         "config.mcp_server_id",
-        [(before.config or {}).get("mcp_server_id")] if before else [],
+        [old.get("mcp_server_id")],
     )
+    if is_service and body.config:
+        kept = set(old.get("mcp_tools") or []) if old.get("mcp_server_id") == server_id else set()
+        server = await mcp_gateway.get_any(s, server_id)
+        if any(
+            not mcp_gateway.may_call(actor, server, t)
+            for t in body.config.mcp_tools
+            if t not in kept
+        ):
+            reason = "Operację zapisującą cudzej usługi podpina tylko jej właściciel."
+            raise ValidationFailed(
+                reason, [Issue("knowledge.mcp_write", reason, "config.mcp_tools")]
+            )
 
 
 async def create_knowledge(
@@ -720,9 +736,13 @@ async def _check_knowledge_credential(s: AsyncSession, body: KnowledgeIn) -> Non
     if body.config:
         await _check_audience(s, body.config.audience)
     server_id = body.config.mcp_server_id if body.config else ""
-    if server_id and await s.get(mcp_gateway.McpServer, server_id) is None:
+    if (
+        server_id
+        and await s.get(mcp_gateway.McpServer, server_id) is None
+        and await s.get(Service, server_id) is None
+    ):
         raise ValidationFailed(
-            "Wybrany serwer MCP nie istnieje.",
+            "Wybrany serwer MCP albo usługa nie istnieje.",
             [Issue("knowledge.mcp", "Wybierz serwer MCP z listy.", "config.mcp_server_id")],
         )
     if body.credential_id and await s.get(Credential, body.credential_id) is None:

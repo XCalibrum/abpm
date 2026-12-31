@@ -299,7 +299,11 @@ class KnowledgeConfig(_Strict):
     check_minutes: int = Field(default=60, ge=5, le=10_080)
     audience: Audience = Field(default_factory=Audience)
     #: dostęp przez serwer MCP zamiast poświadczenia
-    mcp_server_id: str = Field(default="", max_length=36)
+    mcp_server_id: str = Field(
+        default="",
+        max_length=36,
+        description="Identyfikator serwera MCP albo usługi zewnętrznej (wtedy mcp_tools to nazwy jej operacji).",
+    )
     #: narzędzia serwera MCP służące do odczytu (puste = oznaczone przez serwer jako tylko do odczytu)
     mcp_tools: list[str] = Field(default_factory=list, max_length=50)
     #: przepis na pobieranie przez MCP (układa go agent systemowy)

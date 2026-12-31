@@ -583,42 +583,46 @@ export function KnowledgeFormPage() {
       }
     >
       <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
-      {editing ? (
-        saved && (
-          <p className="flex flex-wrap items-center gap-2 text-sm">
-            <KindIcon size={16} className="shrink-0 text-accent" aria-hidden />
-            <span className="text-muted">{t("agent.knowledge.kind")}:</span>
-            <span className="font-medium">{sourceKind(saved.kind, saved.config)}</span>
-          </p>
-        )
-      ) : (
-        <Segmented<KnowledgeKind>
-          label={t("agent.knowledge.kind")}
-          value={draft.kind}
-          onChange={(kind) => {
-            if (config.mcp_server_id && kind !== "url") setConfig({ mcp_server_id: "", mcp_tools: [], recipe: null });
-            if (config.writable && kind !== "dir") setConfig({ writable: false });
-            setDraft((d) => ({ ...d, kind, credential_id: kind === "url" || kind === "repo" ? d.credential_id : null }));
-          }}
-          options={KINDS.map((k) => ({ value: k, label: t(`agent.knowledge.${k}`), icon: KIND_ICONS[k] }))}
-        />
-      )}
-      <InputField label={t("agent.knowledge.title")} value={draft.title} onChange={(title) => setDraft({ ...draft, title })} required error={issue("title")} />
-      {editing && <IconField owner={{ kind: "knowledge", id: itemId }} fallback={<TileIcon icon={KIND_ICONS[draft.kind]} />} />}
-      {draft.kind === "files" ? null : draft.kind === "text" ? (
-        <TextArea label={t("agent.knowledge.text")} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} rows={8} error={issue("value")} />
-      ) : (
-        <InputField label={t(`agent.knowledge.value.${draft.kind}`)} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} required error={issue("value")} />
-      )}
-      {draft.kind === "dir" && (
-        <Switch checked={Boolean(config.writable)} onChange={(writable) => setConfig({ writable })} label={t("agent.knowledge.writable")} info={t("agent.knowledge.writable.info")} />
-      )}
-      {draft.kind === "repo" && credentialPicker}
-      {draft.kind === "url" && (
-        <AddressAccessFields config={config} onChange={setConfig} credential={credentialPicker} onUseMcp={() => setDraft((d) => ({ ...d, credential_id: null }))} />
-      )}
-      {draft.kind === "files" && <FileLimitsFields config={config} onChange={setConfig} />}
-      {indexed && <IndexSettingsFields config={config} onChange={setConfig} checks={draft.kind !== "files"} />}
+      <Card title={t("knowledge.section.basics")} collapseKey="knowledge.sections.basics">
+        {editing ? (
+          saved && (
+            <p className="flex flex-wrap items-center gap-2 text-sm">
+              <KindIcon size={16} className="shrink-0 text-accent" aria-hidden />
+              <span className="text-muted">{t("agent.knowledge.kind")}:</span>
+              <span className="font-medium">{sourceKind(saved.kind, saved.config)}</span>
+            </p>
+          )
+        ) : (
+          <Segmented<KnowledgeKind>
+            label={t("agent.knowledge.kind")}
+            value={draft.kind}
+            onChange={(kind) => {
+              if (config.mcp_server_id && kind !== "url") setConfig({ mcp_server_id: "", mcp_tools: [], recipe: null });
+              if (config.writable && kind !== "dir") setConfig({ writable: false });
+              setDraft((d) => ({ ...d, kind, credential_id: kind === "url" || kind === "repo" ? d.credential_id : null }));
+            }}
+            options={KINDS.map((k) => ({ value: k, label: t(`agent.knowledge.${k}`), icon: KIND_ICONS[k] }))}
+          />
+        )}
+        <InputField label={t("agent.knowledge.title")} value={draft.title} onChange={(title) => setDraft({ ...draft, title })} required error={issue("title")} />
+        {editing && <IconField owner={{ kind: "knowledge", id: itemId }} fallback={<TileIcon icon={KIND_ICONS[draft.kind]} />} />}
+      </Card>
+      <Card title={t("knowledge.section.config")} collapseKey="knowledge.sections.config">
+        {draft.kind === "files" ? null : draft.kind === "text" ? (
+          <TextArea label={t("agent.knowledge.text")} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} rows={8} error={issue("value")} />
+        ) : (
+          <InputField label={t(`agent.knowledge.value.${draft.kind}`)} value={draft.value} onChange={(value) => setDraft({ ...draft, value })} required error={issue("value")} />
+        )}
+        {draft.kind === "dir" && (
+          <Switch checked={Boolean(config.writable)} onChange={(writable) => setConfig({ writable })} label={t("agent.knowledge.writable")} info={t("agent.knowledge.writable.info")} />
+        )}
+        {draft.kind === "repo" && credentialPicker}
+        {draft.kind === "url" && (
+          <AddressAccessFields config={config} onChange={setConfig} credential={credentialPicker} onUseMcp={() => setDraft((d) => ({ ...d, credential_id: null }))} />
+        )}
+        {draft.kind === "files" && <FileLimitsFields config={config} onChange={setConfig} />}
+        {indexed && <IndexSettingsFields config={config} onChange={setConfig} checks={draft.kind !== "files"} />}
+      </Card>
     </FormPage>
     </div>
   );

@@ -1597,6 +1597,8 @@ const PL: Record<string, string> = {
   "process.search": "Szukaj procesu",
   "skill.search": "Szukaj skilla",
   "knowledge.search": "Szukaj źródła wiedzy",
+  "knowledge.section.basics": "Podstawowe informacje",
+  "knowledge.section.config": "Konfiguracja",
   "folder.new": "Nowy folder",
   "folder.edit": "Folder",
   "folder.name": "Nazwa folderu",

@@ -1558,6 +1558,8 @@ export const EN: Record<string, string> = {
   "process.search": "Search processes",
   "skill.search": "Search skills",
   "knowledge.search": "Search knowledge sources",
+  "knowledge.section.basics": "Basic information",
+  "knowledge.section.config": "Configuration",
   "folder.new": "New folder",
   "folder.edit": "Folder",
   "folder.name": "Folder name",

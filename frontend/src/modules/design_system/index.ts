@@ -29,6 +29,7 @@ export { matchesFilter } from "./filterExpr";
 export { FolderFormPage, FolderView, type FolderViewProps, type ListFilter, type ListToggle, type PagedItems, type Scope } from "./FolderView";
 export { folderChain, folderPath, useFolders, type FolderItem } from "./folders";
 export { EmptyState } from "./EmptyState";
+export { EntryActions, EntryList, KeyValueField, onEnter, StringListField, type KeyValue } from "./EntryList";
 export { ErrorBoundary } from "./ErrorBoundary";
 export { FormErrorSummary } from "./FormErrorSummary";
 export { FormPage, type FormPageProps } from "./FormPage";

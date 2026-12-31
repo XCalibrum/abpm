@@ -3,7 +3,7 @@ import type { AuditInfo } from "@/modules/design_system";
 import { Download, Globe, KeyRound, Plug, Puzzle, RefreshCw, Terminal, Trash2, Upload, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, Segmented, TextArea, Tile, TileActions, TileIcon, type TileDnd, IconField, Page, Editing } from "@/modules/design_system";
+import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, KeyValueField, LinkButton, RelatedList, Segmented, StringListField, type KeyValue, Tile, TileActions, TileIcon, type TileDnd, IconField, Page, Editing } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as Paged } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -54,17 +54,6 @@ export function ReadOnly() {
   return <span className="shrink-0 rounded bg-success/10 px-1.5 py-0.5 text-[10px] text-success">{t("svc.read_only")}</span>;
 }
 
-/** `KLUCZ=wartość` w osobnych wierszach → obiekt; puste wiersze pomijane. */
-export function parseEnv(text: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const line of text.split(/\r?\n/)) {
-    const i = line.indexOf("=");
-    if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1);
-  }
-  return out;
-}
-
-
 function ToolTiles({ tools }: { tools: McpServerItem["tools"] }) {
   const t = useT();
   return (
@@ -102,8 +91,8 @@ export function McpServerFormPage() {
   const mayStdio = can("server.execute");
   const [transport, setTransport] = useState<Transport>(mayStdio ? "stdio" : "http");
   const [command, setCommand] = useState("");
-  const [args, setArgs] = useState("");
-  const [env, setEnv] = useState("");
+  const [args, setArgs] = useState<string[]>([]);
+  const [env, setEnv] = useState<KeyValue[]>([]);
   const [url, setUrl] = useState("");
   const [credId, setCredId] = useState("");
   const [creds, setCreds] = useState<Credential[]>([]);
@@ -130,7 +119,8 @@ export function McpServerFormPage() {
         setName(srv.name);
         if (srv.transport !== "addon") setTransport(srv.transport);
         setCommand(srv.command ?? "");
-        setArgs(srv.args.join("\n"));
+        setArgs(srv.args);
+        setEnv(srv.env_names.map((key) => ({ key })));
         setUrl(srv.url ?? "");
         setCredId(srv.credential_id ?? "");
       },
@@ -164,10 +154,16 @@ export function McpServerFormPage() {
     setIssues([]);
     try {
       const credential = credId || null;
-      const lines = args.split(/\r?\n/).map((a) => a.trim()).filter(Boolean);
+      // zapisanych wartości UI nie zna: bez zmian nie wysyłamy nic, a nietknięte nazwy idą w `env_keep`
+      const stored = loaded?.env_names ?? [];
+      const untouched = editing && env.length === stored.length && env.every((e) => e.value === undefined && stored.includes(e.key));
+      const variables = {
+        env: Object.fromEntries(env.filter((e) => e.value !== undefined).map((e) => [e.key, e.value])),
+        ...(editing ? { env_keep: env.filter((e) => e.value === undefined).map((e) => e.key) } : {}),
+      };
       const body =
         transport === "stdio"
-          ? { name, transport, command, args: lines, ...(editing && !env.trim() ? {} : { env: parseEnv(env) }) }
+          ? { name, transport, command, args, ...(untouched ? {} : variables) }
           : { name, transport, url, credential_id: credential };
       let saved: McpServerItem;
       if (editing) saved = await api<McpServerItem>(`/mcp/servers/${serverId}`, { method: "PUT", body });
@@ -299,16 +295,10 @@ export function McpServerFormPage() {
           <>
             {!mayStdio && <p className="text-sm text-muted">{t("mcp.stdio_admin")}</p>}
             <InputField label={t("mcp.command")} value={command} onChange={setCommand} placeholder="npx" required error={issue("command")} />
-            <TextArea label={t("mcp.args")} value={args} onChange={setArgs} rows={3} mono placeholder={"@playwright/mcp@latest"} error={issue("args")} />
-            <TextArea
-              label={t("mcp.env")}
-              value={env}
-              onChange={setEnv}
-              rows={2}
-              mono
-              placeholder={loaded?.env_names.length ? t("mcp.env_keep", { names: loaded.env_names.join(", ") }) : "API_KEY=…"}
-              error={issue("env")}
-            />
+            <StringListField label={t("mcp.args")} showLabel items={args} onChange={setArgs} addLabel={t("mcp.args.add")} valueLabel={t("mcp.args.value")} placeholder="@playwright/mcp@latest" max={40} />
+            {issue("args") && <p className="text-xs text-danger">{issue("args")}</p>}
+            <KeyValueField label={t("mcp.env")} items={env} onChange={setEnv} addLabel={t("mcp.env.add")} secret max={40} />
+            {issue("env") && <p className="text-xs text-danger">{issue("env")}</p>}
           </>
         ) : (
           <>

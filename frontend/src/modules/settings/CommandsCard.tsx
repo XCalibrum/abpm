@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { FolderOpen, Plus, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, KeyValueField, StringListField, Switch, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { CommandParams } from "./CommandParams";
 import { ProgramBrowser } from "./ProgramBrowser";
 
 export interface CommandParam {
@@ -39,18 +40,6 @@ interface TestResult {
 
 const BASE = "/settings?tab=system";
 const EMPTY: LocalCommand = { id: "", name: "", description: "", executable: "", args: [], params: [], cwd: "", timeout_s: 60, max_output_kb: 64, env: {}, enabled: true };
-
-const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
-const envText = (env: Record<string, string>) => Object.entries(env).map(([k, v]) => `${k}=${v}`).join("\n");
-const parseEnv = (text: string) => Object.fromEntries(lines(text).map((l) => [l.slice(0, Math.max(l.indexOf("="), 0)).trim(), l.slice(l.indexOf("=") + 1)]));
-/** parametr w jednej linii: nazwa | opis | wzorzec albo wartości po przecinku (choices:a,b) | opcjonalny */
-const paramLine = (p: CommandParam) => [p.name, p.description, p.choices.length ? `choices:${p.choices.join(",")}` : p.pattern, p.required ? "" : "optional"].join(" | ").replace(/( \| )+$/, "");
-const parseParams = (text: string): CommandParam[] =>
-  lines(text).map((line) => {
-    const [name = "", description = "", rule = "", flag = ""] = line.split("|").map((x) => x.trim());
-    const choices = rule.startsWith("choices:") ? rule.slice(8).split(",").map((c) => c.trim()).filter(Boolean) : [];
-    return { name, description, pattern: choices.length ? "" : rule, choices, required: flag !== "optional", default: "" };
-  });
 
 /** Lista komend lokalnych w Ustawienia → System (tylko administrator). Edycja to podwidok z breadcrumbem. */
 export function CommandsCard({ onOpen }: { onOpen: (id: string) => void }) {
@@ -93,9 +82,6 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
   const t = useT();
   const creating = commandId === "new";
   const [draft, setDraft] = useState<LocalCommand>(EMPTY);
-  const [argsText, setArgsText] = useState("");
-  const [paramsText, setParamsText] = useState("");
-  const [envTextValue, setEnvText] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -111,9 +97,6 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
       const c = r.items[0];
       if (!c) return setErrors([t("commands.missing")]);
       setDraft(c);
-      setArgsText(c.args.join("\n"));
-      setParamsText(c.params.map(paramLine).join("\n"));
-      setEnvText(envText(c.env));
     } catch (e) {
       setErrors([humanMessage(e)]);
     }
@@ -122,12 +105,11 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
     void load();
   }, [load]);
 
-  const body = () => ({ ...draft, args: lines(argsText), params: parseParams(paramsText), env: parseEnv(envTextValue) });
   const save = async () => {
     setBusy(true);
     setErrors([]);
     try {
-      await api(creating ? "/local-commands" : `/local-commands/${commandId}`, { method: creating ? "POST" : "PUT", body: body() });
+      await api(creating ? "/local-commands" : `/local-commands/${commandId}`, { method: creating ? "POST" : "PUT", body: draft });
       if (creating) onDone();
       return true;
     } catch (e) {
@@ -166,7 +148,7 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
       crumbs={[{ label: t("nav.settings"), to: BASE }]}
       cancelTo={BASE}
       onSubmit={save}
-      autoSave={creating ? undefined : draft.id === commandId ? [draft, argsText, paramsText, envTextValue] : null}
+      autoSave={creating ? undefined : draft.id === commandId ? draft : null}
       submitLabel={creating ? t("agent.create") : undefined}
       busy={busy}
       errors={errors}
@@ -211,10 +193,24 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
           <FolderOpen className="h-4 w-4" aria-hidden /> {t("commands.browse")}
         </Button>
       </div>
-      <TextArea label={t("commands.args")} value={argsText} onChange={setArgsText} rows={3} mono placeholder={"org\nlist"} />
-      <Card title={t("commands.params")} collapseKey="command-params">
-        <TextArea label={t("commands.params")} value={paramsText} onChange={setParamsText} rows={3} mono placeholder="alias | Alias organizacji | [a-zA-Z0-9_-]{1,40} | optional" />
-        <p className="text-xs text-muted">{t("commands.params.hint")}</p>
+      <Card title={t("commands.args")} info={t("commands.args.hint")} collapseKey="command-args">
+        <StringListField
+          label={t("commands.args")}
+          items={draft.args}
+          onChange={(args) => setDraft((d) => ({ ...d, args }))}
+          addLabel={t("commands.arg.add")}
+          valueLabel={t("commands.arg.value")}
+          placeholder="--json"
+          chips={{ label: t("commands.arg.insert"), items: draft.params.map((p) => `{${p.name}}`) }}
+          max={40}
+        />
+      </Card>
+      <Card title={t("commands.params")} info={t("commands.params.hint")} collapseKey="command-params">
+        <CommandParams
+          params={draft.params}
+          args={draft.args}
+          onChange={(params, renamed) => setDraft((d) => ({ ...d, params, args: renamed ? d.args.map((a) => a.replaceAll(`{${renamed.from}}`, `{${renamed.to}}`)) : d.args }))}
+        />
       </Card>
       <Card title={t("commands.run_settings")} collapseKey="command-run">
         <InputField label={t("commands.cwd")} value={draft.cwd} onChange={(v) => set("cwd", v)} />
@@ -222,7 +218,13 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
           <InputField type="number" label={t("commands.timeout")} value={String(draft.timeout_s)} onChange={(v) => set("timeout_s", Number.parseInt(v, 10) || 60)} min={1} max={600} />
           <InputField type="number" label={t("commands.max_output")} value={String(draft.max_output_kb)} onChange={(v) => set("max_output_kb", Number.parseInt(v, 10) || 64)} min={1} max={1024} />
         </div>
-        <TextArea label={t("commands.env")} value={envTextValue} onChange={setEnvText} rows={2} mono placeholder="SF_USE_PROGRESS_BAR=false" />
+        <KeyValueField
+          label={t("commands.env")}
+          items={Object.entries(draft.env).map(([key, value]) => ({ key, value }))}
+          onChange={(pairs) => setDraft((d) => ({ ...d, env: Object.fromEntries(pairs.map((p) => [p.key, p.value ?? ""])) }))}
+          addLabel={t("commands.env.add")}
+          max={20}
+        />
         <p className="text-xs text-muted">{t("commands.env.hint")}</p>
       </Card>
       <ProgramBrowser open={browsing} onOpenChange={setBrowsing} current={draft.executable} onPick={(path) => setDraft((d) => ({ ...d, executable: path }))} />

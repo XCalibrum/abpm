@@ -218,6 +218,8 @@ async def create_server(
 class ServerUpdate(ServerIn):
     #: ``None`` = zostaw zapisane zmienne środowiskowe (ich wartości nie wychodzą z API)
     env: dict[str, str] | None = Field(default=None, max_length=40)  # type: ignore[assignment]
+    #: nazwy zapisanych zmiennych, które zostają obok tych z ``env``
+    env_keep: list[str] = Field(default_factory=list, max_length=40)
 
 
 @router.put("/mcp/servers/{server_id}")

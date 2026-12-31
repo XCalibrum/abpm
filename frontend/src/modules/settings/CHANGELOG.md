@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.33.0 (2026-12-31)
+- Komendy lokalne: argumenty, parametry i zmienne środowiska jako listy z oknem dodawania i edycji. Parametr ma gotowe rodzaje wartości (liczba, identyfikator, z listy), zmiana jego nazwy poprawia argumenty.
+
 ## 0.32.0 (2026-12-31)
 - „Procesy / Przebiegi”: karta „Agenci” zwijana, opis stylu grafik pod (i), a bariera na obcych danych, limity biblioteki plików i domyślny proces obsługi błędów w jednej karcie „Konfiguracja”.
 

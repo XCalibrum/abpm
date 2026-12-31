@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.55.0 (2026-12-31)
+- `StringListField`, `KeyValueField`, `EntryList`: listy zamiast pól „po linii”, dodawanie i zmiana w oknie, usuwanie, kolejność przeciąganiem albo strzałkami.
+
 ## 0.54.0 (2026-12-31)
 - Ekran tylko do oglądania (`ReadOnlyProvider`, `useReadOnly`, `Editing`): bez uprawnienia do zmiany lista, kafelki, formularz, import, eksport, udostępnianie, ikona, wybór z biblioteki i odpięcia nie pokazują przycisków, a pola formularza są zablokowane. `FolderView.viewActions`: akcje widoczne także przy samym podglądzie.
 

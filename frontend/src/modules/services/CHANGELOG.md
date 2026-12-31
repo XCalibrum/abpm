@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.27.0 (2026-12-31)
+- Serwer MCP: argumenty i zmienne środowiskowe jako listy z oknem. Jedną zmienną da się zmienić albo dodać bez wpisywania pozostałych.
+
 ## 0.26.0 (2026-12-31)
 - Poświadczenia i MCP: „Podstawowe informacje” i „Konfiguracja” to osobne karty, bez wspólnej nadrzędnej.
 

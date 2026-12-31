@@ -369,6 +369,13 @@ async def test_server_update_assigns_credential_keeps_env_and_rediscovers(
     body = {"name": "Przeglądarka 2", "transport": "stdio", "command": sys.executable}
     r = await client.put(f"/api/mcp/servers/{stdio['id']}", json={**body, "args": [str(FAKE)]})
     assert r.status_code == 200 and r.json()["env_names"] == ["FAKE_TOKEN"]
+    # nowa zmienna obok zachowanej, potem sama zachowana (druga znika)
+    kept = {**body, "args": [str(FAKE)], "env": {"DRUGA": "2"}, "env_keep": ["FAKE_TOKEN"]}
+    r = await client.put(f"/api/mcp/servers/{stdio['id']}", json=kept)
+    assert r.json()["env_names"] == ["DRUGA", "FAKE_TOKEN"], r.text
+    only = {**body, "args": [str(FAKE)], "env": {}, "env_keep": ["FAKE_TOKEN"]}
+    r = await client.put(f"/api/mcp/servers/{stdio['id']}", json=only)
+    assert r.json()["env_names"] == ["FAKE_TOKEN"] and r.json()["last_error"] is None
     r = await client.put(f"/api/mcp/servers/{stdio['id']}", json={**body, "name": "Z tokenem"})
     assert r.status_code == 409
 

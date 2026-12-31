@@ -1,5 +1,8 @@
 # CHANGELOG — A08 mcp_gateway
 
+## 0.18.0 (2026-12-31)
+- Zmiana serwera MCP przyjmuje `env_keep`: nazwy zapisanych zmiennych, które zostają obok nowych z `env`.
+
 ## 0.17.0 (2026-12-31)
 - Narzędzia operacji usługi także osobno na każde aktywne środowisko (`ToolRef.environment`).
 

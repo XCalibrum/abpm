@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
-import { parseEnv } from "../McpPage";
 
 const CATALOG = {
   items: [
@@ -94,7 +93,7 @@ describe("MCP", () => {
     expect(screen.getByRole("link", { name: "Otwórz usługę" })).toHaveAttribute("href", "/config/services/s1");
   });
 
-  it("dodaje serwer stdio: polecenie, argumenty w wierszach, zmienne środowiskowe", async () => {
+  it("dodaje serwer stdio: polecenie, argumenty i zmienne środowiskowe z okien", async () => {
     let servers: unknown[] = [];
     const calls = api({
       "GET /mcp/servers": () => ({ json: { items: servers } }),
@@ -109,8 +108,15 @@ describe("MCP", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Dodaj serwer MCP" })).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Nazwa/), "Przeglądarka");
     await user.type(screen.getByLabelText(/^Polecenie/), "npx");
-    await user.type(screen.getByLabelText(/Argumenty/), "@playwright/mcp@latest{Enter}--headless");
-    await user.type(screen.getByLabelText(/Zmienne/), "TOKEN=a=b");
+    await user.click(screen.getByRole("button", { name: "Dodaj argument" }));
+    let dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Argument"), "@playwright/mcp@latest{Enter}--headless{Enter}");
+    await user.click(within(dialog).getByRole("button", { name: "Gotowe" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj zmienną" }));
+    dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Nazwa"), "TOKEN");
+    await user.type(within(dialog).getByLabelText("Wartość"), "a=b{Enter}");
+    await user.click(within(dialog).getByRole("button", { name: "Gotowe" }));
     await user.click(screen.getByRole("button", { name: "Zapisz i wczytaj narzędzia" }));
     await screen.findByText("Przeglądarka");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Przeglądarka", transport: "stdio", command: "npx", args: ["@playwright/mcp@latest", "--headless"], env: { TOKEN: "a=b" } });
@@ -170,7 +176,22 @@ describe("MCP", () => {
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ name: "Trailhead", transport: "http", url: "https://mcp.example.com/mcp", credential_id: "c9" });
   });
 
-  it("parseEnv: wartość może zawierać znak =, puste wiersze pomijane", () => {
-    expect(parseEnv("A=1\n\nB=x=y\nzły")).toEqual({ A: "1", B: "x=y" });
+  it("zmiana serwera: nietknięte zmienne zostają, nowa dochodzi obok zapisanej", async () => {
+    const saved = { ...SERVER, env_names: ["TOKEN"] };
+    const calls = api({
+      "GET /mcp/servers": () => ({ json: { items: [saved] } }),
+      "GET /agents/mcp-servers/m1/usage": () => ({ json: { used_by: [], used_by_agents: [] } }),
+      "PUT /mcp/servers/m1": () => ({ json: saved }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/mcp/m1" });
+    await user.click(await screen.findByRole("button", { name: "Dodaj zmienną" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Nazwa"), "DRUGA");
+    await user.type(within(dialog).getByLabelText("Wartość"), "2{Enter}");
+    await user.click(within(dialog).getByRole("button", { name: "Gotowe" }));
+    await user.click(screen.getByRole("button", { name: "Zapisz i wczytaj narzędzia" }));
+    await screen.findByRole("link", { name: /^Przeglądarka/ });
+    expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ env: { DRUGA: "2" }, env_keep: ["TOKEN"] });
   });
 });

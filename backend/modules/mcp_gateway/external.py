@@ -546,10 +546,14 @@ async def update(
     command: str | None = None,
     args: list[str] | None = None,
     env: dict[str, str] | None = None,
+    env_keep: list[str] | None = None,
     url: str | None = None,
     credential_id: str | None = None,
 ) -> McpServer:
-    """Zmiana serwera. ``env=None`` zostawia zapisane zmienne (wartości nie wracają do UI)."""
+    """Zmiana serwera (wartości zmiennych nie wracają do UI).
+
+    ``env=None`` zostawia zapisane zmienne, inaczej ``env`` je zastępuje poza nazwami z ``env_keep``.
+    """
     server = await get(s, server_id)
     if server.transport == ADDON:
         raise Conflict("mcp.addon_managed", ADDON_MANAGED)
@@ -598,7 +602,8 @@ async def update(
     if transport != "stdio":
         server.env_sealed = {}
     elif env is not None:
-        server.env_sealed = _seal_env(server.id, env)
+        kept = {k: v for k, v in server.env_sealed.items() if k in (env_keep or [])}
+        server.env_sealed = kept | _seal_env(server.id, env)
     audit.record(
         s,
         action="mcp_server.update",

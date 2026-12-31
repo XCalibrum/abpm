@@ -30,10 +30,43 @@ describe("Komendy lokalne w ustawieniach", () => {
     await user.type(await screen.findByLabelText("Identyfikator"), "sf_org_list");
     await user.type(screen.getByLabelText("Nazwa"), "Lista organizacji");
     await user.type(screen.getByLabelText("Program"), "sf");
-    await user.type(screen.getByLabelText("Argumenty (jeden w wierszu)"), "org{Enter}list");
+    await user.click(screen.getByRole("button", { name: "Dodaj argument" }));
+    const argument = await screen.findByRole("dialog");
+    await user.type(within(argument).getByLabelText("Argument"), "org{Enter}list{Enter}");
+    await user.click(within(argument).getByRole("button", { name: "Gotowe" }));
     await saveForm(user);
     const post = mock.find((c) => c.method === "POST" && c.path === "/local-commands");
     expect(post?.body).toMatchObject({ id: "sf_org_list", executable: "sf", args: ["org", "list"], params: [], enabled: true });
+  });
+
+  it("parametry i zmienne dodaje się i zmienia w oknie, zmiana nazwy poprawia argumenty", async () => {
+    localStorage.setItem("abpm.advanced", "1");
+    const user = userEvent.setup();
+    const saved = { ...CMD, args: ["list", "--alias={alias}"], params: [{ name: "alias", description: "", pattern: "", choices: [], required: true, default: "" }], env: { A: "1" } };
+    const mock = api({
+      "GET /local-commands?ids=sf_org_list": () => ({ json: { items: [saved] } }),
+      "PUT /local-commands/sf_org_list": () => ({ json: saved }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system&command=sf_org_list" });
+    await user.click(await screen.findByRole("button", { name: "Zmień: alias" }));
+    let dialog = await screen.findByRole("dialog");
+    await user.clear(within(dialog).getByLabelText("Nazwa parametru"));
+    await user.type(within(dialog).getByLabelText("Nazwa parametru"), "org");
+    await user.click(within(dialog).getByRole("radio", { name: "Z listy" }));
+    await user.type(within(dialog).getByLabelText("Wartość z listy"), "dev{Enter}prod");
+    await user.click(within(dialog).getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj zmienną" }));
+    dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Nazwa"), "B");
+    await user.type(within(dialog).getByLabelText("Wartość"), "x=y{Enter}");
+    await user.click(within(dialog).getByRole("button", { name: "Gotowe" }));
+    await saveForm(user);
+    const put = mock.filter((c) => c.method === "PUT").at(-1);
+    expect(put?.body).toMatchObject({
+      args: ["list", "--alias={org}"],
+      params: [{ name: "org", choices: ["dev", "prod"], pattern: "" }],
+      env: { A: "1", B: "x=y" },
+    });
   });
 
   it("program można wybrać z dysku serwera", async () => {

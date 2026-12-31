@@ -94,6 +94,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
 
 ## 7. UX
 
+- **Bez uprawnienia nie ma przycisku.** Odmowa po kliknięciu to błąd. Nowy ekran dopisuje regułę w `shell/access.ts` (`writeRequiredFor`, to samo uprawnienie co na serwerze). Wspólne kontrolki same się chowają, własne przyciski owija się w `Editing` z `design_system`.
 - **Jeden układ każdego ekranu** (`design_system`): `Page` — ta sama szerokość i nagłówek o stałej
   wysokości; **akcje ekranu zawsze w prawym górnym rogu**, główna (primary) najbardziej z prawej, usuń jako
   ikona po lewej od nich. Listy = `TileGrid` (kafelki równe w wierszu, treść kafelka nigdy nie jest ucinana, przycisk „Dodaj…” w nagłówku

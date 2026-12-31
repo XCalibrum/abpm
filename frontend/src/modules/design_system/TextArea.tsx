@@ -61,7 +61,7 @@ function TextAreaBase({
  * Asystent AI: domyślnie włączony w polach tekstowych, wyłączony w `mono` (nie wysyłamy ich do AI);
  * `assist` nadpisuje domyślne.
  */
-export function TextArea({ assist, className, translateRef, translateFrom, tools, ...props }: Parameters<typeof TextAreaBase>[0] & { assist?: boolean; /** odnośnik pola dla wartości w innych językach (tylko pola tekstowe, nie `mono`) */ translateRef?: string; /** język, w którym jest wartość, gdy to nie język interfejsu */ translateFrom?: string; /** przyciski w wierszu etykiety (tylko pola tekstowe) */ tools?: ReactNode }) {
+export function TextArea({ assist, className, translateRef, translateFrom, tools, info, ...props }: Parameters<typeof TextAreaBase>[0] & { assist?: boolean; /** odnośnik pola dla wartości w innych językach (tylko pola tekstowe, nie `mono`) */ translateRef?: string; /** język, w którym jest wartość, gdy to nie język interfejsu */ translateFrom?: string; /** przyciski w wierszu etykiety (tylko pola tekstowe) */ tools?: ReactNode; /** podpowiedź przy etykiecie (tylko pola tekstowe) */ info?: string }) {
   if (props.mono) {
     if (!(assist ?? false)) return <TextAreaBase {...props} className={className} />;
     return (
@@ -76,6 +76,7 @@ export function TextArea({ assist, className, translateRef, translateFrom, tools
       translateRef={translateRef}
       translateFrom={translateFrom}
       tools={tools}
+      info={info}
       className={className}
       label={props.label}
       value={props.value}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, PickerDialog, PickerField, ProgressIndicator, Segmented, TextArea, ToggleList, type PickerSource } from "@/modules/design_system";
+import { Button, Card, ChoiceList, InputField, GROUP_SOURCE, InfoTip, PickerDialog, PickerField, ProgressIndicator, Segmented, TextArea, ToggleList, type PickerSource } from "@/modules/design_system";
 import { useRoleLabels, useRoleSource } from "@/modules/users/roles";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -77,9 +77,12 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
     if (mcp_server_id !== config.mcp_server_id) onChange({ mcp_server_id, mcp_tools: [], recipe: null });
     setPicking(false);
   };
-  const picker = (label: string, pick: string) => (
+  const picker = (label: string, pick: string, info: string) => (
     <div className="space-y-1">
-      <p className="text-sm font-medium">{label}</p>
+      <div className="flex items-center gap-1">
+        <p className="text-sm font-medium">{label}</p>
+        <InfoTip text={info} label={`${t("info.more")}: ${label}`} />
+      </div>
       <Button aria-label={`${t("choice.choose")}: ${label}`} onClick={() => setPicking(true)} className="h-auto max-w-full justify-start text-left">
         <span className="min-w-0 whitespace-normal break-words">{server?.name ?? pick}</span>
       </Button>
@@ -113,7 +116,7 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
           {mode === "mcp" && servers?.length === 0 && <p className="text-sm text-muted">{t("src.mcp.none")}</p>}
           {mode === "mcp" && servers && servers.length > 0 && (
             <>
-              {picker(t("src.mcp.server"), t("src.mcp.pick"))}
+              {picker(t("src.mcp.server"), t("src.mcp.pick"), t("src.mcp.restrictions"))}
               <PickerDialog
                 open={picking}
                 onOpenChange={setPicking}
@@ -125,7 +128,7 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
           )}
           {mode === "service" && (
             <>
-              {picker(t("src.service"), t("src.service.pick"))}
+              {picker(t("src.service"), t("src.service.pick"), t("src.service.restrictions"))}
               <PickerDialog
                 open={picking}
                 onOpenChange={setPicking}
@@ -150,12 +153,8 @@ export function AddressAccessFields({ config, onChange, credential, onUseMcp }: 
             </Card>
           )}
           {config.mcp_server_id && (
-            <>
-              <TextArea label={t("src.hint")} rows={4} value={config.agent_hint ?? ""} placeholder={t("src.hint.placeholder")} onChange={(agent_hint) => onChange({ agent_hint, recipe: null })} />
-              <p className="text-xs text-muted">{t("src.hint.info")}</p>
-            </>
+            <TextArea label={t("src.hint")} info={t("src.hint.info")} rows={4} value={config.agent_hint ?? ""} placeholder={t("src.hint.placeholder")} onChange={(agent_hint) => onChange({ agent_hint, recipe: null })} />
           )}
-          <p className="text-sm text-muted">{t(mode === "service" ? "src.service.restrictions" : "src.mcp.restrictions")}</p>
         </>
       )}
     </>

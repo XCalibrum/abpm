@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { InfoTip } from "./InfoTip";
 import { AiAssist, type AiSuggestion } from "./AiAssist";
 import { FieldTranslations } from "./FieldTranslations";
 import { Markdown } from "@tiptap/markdown";
@@ -150,7 +151,10 @@ function RichTextFieldBase({
   translateRef,
   translateFrom,
   inserts,
+  info,
 }: {
+  /** podpowiedź przy etykiecie (ikona informacji zamiast przypisu pod polem) */
+  info?: string;
   /** wstawki (np. `{link}`) do wybrania z listy, trafiają w miejsce kursora */
   inserts?: string[];
   /** odnośnik pola dla wartości w innych językach, pokazuje ikonę języków w wierszu etykiety */
@@ -251,8 +255,11 @@ function RichTextFieldBase({
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       <div className={cn("flex flex-wrap items-center gap-2", labelHidden ? "justify-end" : "justify-between")}>
-        <span id={labelId} className={labelHidden ? "sr-only" : "text-sm text-muted"}>
-          {label}
+        <span className="flex items-center gap-1">
+          <span id={labelId} className={labelHidden ? "sr-only" : "text-sm text-muted"}>
+            {label}
+          </span>
+          {info && <InfoTip text={info} label={`${t("info.more")}: ${label}`} />}
         </span>
         <div className="ml-auto flex items-center gap-1">
           {tools}

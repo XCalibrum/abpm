@@ -1,5 +1,8 @@
 # sources (frontend)
 
+## 0.12.2 (2026-12-31)
+- Opis wskazówek dla agenta i uwaga o ograniczeniach dostępu (serwer MCP, usługa) są w podpowiedzi (i) przy etykiecie.
+
 ## 0.12.1 (2026-12-31)
 - Pusta gałąź w drzewie źródła mówi, że nie ma kolejnych elementów, wcięta pod swoim elementem.
 

@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.31.1 (2026-12-31)
+- Pierwsza sekcja widoku skilla ma tytuł „Podstawowe informacje” i się zwija, jak w innych widokach.
+
 ## 0.31.0 (2026-12-30)
 - Styl „morze”: ośmiornica agenta płaska, w przygaszonym kolorze agenta, bez filtra ołówka (`shared/calm.ts`).
 

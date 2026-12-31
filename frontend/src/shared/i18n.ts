@@ -1623,6 +1623,7 @@ const PL: Record<string, string> = {
   "meta.tags": "Tagi",
   "meta.add_tag": "Dodaj tag",
   "meta.remove_tag": "Usuń tag: {tag}",
+  "skill.section.basics": "Podstawowe informacje",
   "skill.knowledge": "Wiedza",
   "skill.prune": "Usuń nieistniejące",
   "agent.knowledge.skill_required": "Wymagane przez skill: {name}",

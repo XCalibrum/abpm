@@ -229,6 +229,8 @@ export function SkillFormPage() {
       onSubmit={submit}
       busy={busy}
       errors={errors}
+      cardTitle={t("skill.section.basics")}
+      collapseKey="skill.basics"
       below={
         <>
       <Card title={t("skill.tools")} icon={Wrench} collapseKey="skill.tools" invalid={invalidAt("tools")} actions={pruneAction("tools")}>

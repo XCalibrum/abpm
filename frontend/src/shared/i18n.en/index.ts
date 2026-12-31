@@ -2035,6 +2035,7 @@ export const EN: Record<string, string> = {
   "skill.commands.empty": "The administrator has not defined any local commands yet (Settings, System).",
   "settings.graphics_style": "Image and chart style",
   "settings.graphics_style.hint": "A description that every agent with the “Drawing images and charts” tool group follows: palette, font, layout. It keeps all graphics looking the same.",
+  "skill.section.basics": "Basic information",
   "skill.prune": "Remove missing",
   "chat.new": "New conversation",
   "chat.conversations": "Conversations",

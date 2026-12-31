@@ -6,6 +6,7 @@
  * w pełni, nadmiar trafia na horyzont jako odległe bitwy, bez pojedynczych pocisków (tylko natężenie).
  */
 
+import { isCritterLook } from "@/shared/look";
 import type { LiveAvatar, LiveEvent, LiveMessage, LiveRunSummary } from "@/shared/live";
 
 export interface SeaConfig {
@@ -23,7 +24,7 @@ export interface SeaConfig {
   /** tryb kompaktowy czatu: tylko ta rozmowa, jedna ośmiornica, bez horyzontu */
   conversationId?: string;
   /** styl graficzny (Ustawienia, System): `neuro` to siatka zamiast morza, `drones` to wieże i drony */
-  look?: "sea" | "neuro" | "drones" | "penguins";
+  look?: "sea" | "neuro" | "drones" | "penguins" | "egypt";
 }
 
 export const DEFAULT_CONFIG: SeaConfig = {
@@ -186,7 +187,7 @@ const HORIZON_ROWS = 4;
 const QUEUE_PER_ROW = 24;
 const SPEAK_GAP = 0.4;
 const STRIKE_S = 0.37;
-/** Styl `penguins`: pingwin dopada rybę (`EAT_GRAB_S`), wraca z nią na krę i połyka. Te same proporcje ma `peng-lunge` w CSS. */
+/** Style `penguins` i `egypt`: pingwin dopada rybę (ibis skarabeusza) (`EAT_GRAB_S`), wraca z nią na krę i połyka. Te same proporcje ma `peng-lunge` w CSS. */
 export const EAT_S = 0.75;
 const EAT_GRAB_S = 0.4;
 const SINK_S = 1.8;
@@ -253,13 +254,13 @@ export class SeaModel {
   private lastSpeak = new Map<string, number>();
   private lastBeat = 0;
   /** styl `drones`: to wieża strzela do drona, nie statek do ośmiornicy */
-  private get penguins(): boolean {
-    return this.cfg.look === "penguins";
+  private get critters(): boolean {
+    return isCritterLook(this.cfg.look);
   }
 
-  /** `drones` i `penguins`: atakuje wykonawca (wieża, pingwin), a nie zadanie. */
+  /** `drones`, `penguins` i `egypt`: atakuje wykonawca (wieża, pingwin, ibis), a nie zadanie. */
   private get attacks(): boolean {
-    return this.drones || this.penguins;
+    return this.drones || this.critters;
   }
 
   private get drones(): boolean {
@@ -580,7 +581,7 @@ export class SeaModel {
       return;
     }
     ship.t = 0;
-    if (this.penguins && status !== "cancelled") {
+    if (this.critters && status !== "cancelled") {
       const o = this.octopi.get(ship.agentId)!;
       if (status === "succeeded") {
         ship.phase = "eaten";
@@ -605,7 +606,7 @@ export class SeaModel {
 
   /** Czy to koniec ostatniego zadania agenta: wtedy walkę przegrywa ośmiornica, a nie statek. */
   private loses(ship: Ship, a: Agent, status: string): boolean {
-    if (this.penguins || this.cfg.reduced || this.cfg.conversationId || a.id === ASSISTANT_ID) return false;
+    if (this.critters || this.cfg.reduced || this.cfg.conversationId || a.id === ASSISTANT_ID) return false;
     if (status === "cancelled" || ship.phase === "queued") return false;
     const o = this.octopi.get(a.id);
     return !!o && o.dying === null && a.runs.size === 1 && a.runs.has(ship.runId);

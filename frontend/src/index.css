@@ -448,6 +448,76 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
   .peng-snow, .peng-swim, .peng-swim-back { display: none; }
 }
 
+/* Styl „egypt”: scena Egiptu (shared/Egypt.tsx); ibis (shared/Ibis.tsx) rusza się jak pingwin (`peng-*`). */
+.egy-scene { position: relative; background: #f3d9a4; }
+.egy-sky-top { stop-color: #8fc3dd; }
+.egy-sky-bottom { stop-color: #f6dfae; }
+.egy-night { display: none; }
+.egy-sun { fill: #ffe29a; }
+.egy-pyr-light { fill: #dcae66; }
+.egy-pyr-shade { fill: #ac7c43; }
+.egy-dune-far { fill: #e6c181; }
+.egy-sand { fill: #d3a45f; }
+.egy-sphinx { fill: #c99753; }
+.egy-sphinx-shade { fill: #9d6f39; }
+.egy-sphinx-line { fill: none; stroke: #7a5329; stroke-width: 3; stroke-linecap: round; }
+.egy-water { fill: #4f93a6; }
+.egy-wave { fill: none; stroke: rgb(255 255 255 / 0.5); stroke-width: 3; animation: peng-wave 6s linear infinite; }
+.egy-camel { fill: #8a5a2e; }
+.egy-camel-leg { fill: none; stroke: #8a5a2e; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.egy-saddle { fill: #9c3f34; }
+.egy-flamingo { fill: #e58a8a; }
+.egy-flamingo-neck, .egy-flamingo-leg { fill: none; stroke: #e58a8a; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.egy-flamingo-leg { stroke-width: 2.6; }
+.egy-ostrich-leg { fill: none; stroke: #c99a78; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.egy-ostrich-head { fill: #c99a78; }
+.egy-trunk { fill: #7c5630; }
+.egy-leaf { fill: #4d7a43; }
+.egy-bird { fill: #3c2e2a; }
+.egy-grain { position: absolute; left: -12px; border-radius: 9999px; background: #fff0c8; opacity: 0.6; animation: egy-grain linear infinite; }
+:root.dark .egy-scene { background: #1a1230; }
+:root.dark .egy-sky-top { stop-color: #0b0c24; }
+:root.dark .egy-sky-bottom { stop-color: #5b3350; }
+:root.dark .egy-night { display: inline; }
+:root.dark .egy-sun { fill: #f0e8cc; }
+:root.dark .egy-pyr-light { fill: #8a6840; }
+:root.dark .egy-pyr-shade { fill: #574029; }
+:root.dark .egy-dune-far { fill: #6b4d30; }
+:root.dark .egy-sand { fill: #4a331f; }
+:root.dark .egy-sphinx { fill: #7d5c36; }
+:root.dark .egy-sphinx-shade { fill: #533b23; }
+:root.dark .egy-sphinx-line { stroke: #33220f; }
+:root.dark .egy-water { fill: #1d3f57; }
+:root.dark .egy-wave { stroke: rgb(160 200 255 / 0.25); }
+:root.dark .egy-camel { fill: #3d2817; }
+:root.dark .egy-camel-leg { stroke: #3d2817; }
+:root.dark .egy-flamingo { fill: #a25a68; }
+:root.dark .egy-flamingo-neck, :root.dark .egy-flamingo-leg { stroke: #a25a68; }
+:root.dark .egy-leaf { fill: #2c4a30; }
+:root.dark .egy-trunk { fill: #46301c; }
+:root.dark .egy-bird { fill: #0d0a14; }
+:root.dark .egy-grain { opacity: 0.25; }
+.egy-fly { animation: peng-swim linear infinite; }
+.egy-wing { transform-box: fill-box; transform-origin: center; animation: egy-wing 0.9s ease-in-out infinite; }
+.egy-bob { animation: egy-bob 5s ease-in-out infinite; }
+.egy-step { animation: egy-step 1.6s ease-in-out infinite; }
+.egy-caravan { animation: egy-caravan 40s ease-in-out infinite alternate; }
+.egy-peck { transform-box: fill-box; transform-origin: 100% 100%; animation: egy-peck 7s ease-in-out infinite; }
+.egy-palm { transform-origin: 28px -170px; animation: egy-palm 5.5s ease-in-out infinite; }
+.egy-hop { animation: egy-hop 3.2s ease-in-out infinite; }
+@keyframes egy-wing { 50% { transform: scaleY(0.35); } }
+@keyframes egy-bob { 50% { transform: translateY(4px) rotate(-3deg); } }
+@keyframes egy-step { 50% { transform: translateY(-3px); } }
+@keyframes egy-caravan { to { transform: translateX(-130px); } }
+@keyframes egy-peck { 0%, 62%, 100% { transform: none; } 72%, 82% { transform: rotate(-48deg); } }
+@keyframes egy-palm { 50% { transform: rotate(3deg); } }
+@keyframes egy-hop { 0%, 80%, 100% { transform: none; } 90% { transform: translateY(-9px); } }
+@keyframes egy-grain { to { transform: translate(110vw, -30px); } }
+@media (prefers-reduced-motion: reduce) {
+  .egy-scene * { animation: none !important; }
+  .egy-grain, .egy-fly { display: none; }
+}
+
 /* Styl „drony”: ruch wieży (radar, przeczesywanie, odrzut, przegrana) i wirników drona (shared/drones.tsx). */
 .tower-dish { animation: tower-dish 2.4s linear infinite; transform-origin: 30px 30px; }
 .tower-scan { animation: tower-scan 7s ease-in-out infinite; transform-origin: 50px 52px; }

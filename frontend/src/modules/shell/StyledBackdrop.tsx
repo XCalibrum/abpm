@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { AntarcticScene } from "@/shared/Antarctic";
 import { DroneBattle } from "@/shared/drones";
+import { EgyptScene } from "@/shared/Egypt";
 import { useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { OceanBackdrop } from "./OceanBackdrop";
 
 /**
  * Tło ekranów poza aplikacją (hasło, zgoda aplikacji, formularz publiczny, przerwa techniczna) według stylu
- * graficznego: morze, sieć neuronowa, obrona powietrzna albo Antarktyda z pingwinami. Rodzic musi mieć `relative` (albo `fixed`).
+ * graficznego: morze, sieć neuronowa, obrona powietrzna, Antarktyda z pingwinami albo Egipt. Rodzic musi mieć `relative` (albo `fixed`).
  */
 export function StyledBackdrop({ dusk = false, error = false }: { dusk?: boolean; error?: boolean }) {
   const look = useLook();
   if (look === "sea") return <OceanBackdrop dusk={dusk} ships={false} />;
   if (look === "penguins") return <AntarcticScene className="!absolute inset-0" />;
+  if (look === "egypt") return <EgyptScene className="!absolute inset-0" />;
   if (look === "drones") return <DroneBattle className="pointer-events-none absolute inset-0" />;
   return (
     <div aria-hidden data-testid="neuro-backdrop" className="pointer-events-none absolute inset-0 overflow-hidden">

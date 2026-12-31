@@ -8,7 +8,7 @@ import { LocaleSwitcher } from "@/modules/shell/LocaleSwitcher";
 import { LoginPage } from "@/modules/shell/LoginPage";
 import { CompanyLogo } from "@/modules/shell/CompanyLogo";
 import { LogoMark } from "@/modules/shell/Logo";
-import { useLogo, useLook } from "@/shared/look";
+import { isCritterLook, useLogo, useLook } from "@/shared/look";
 import { LoginOctopus, StyledBackdrop, useCurrentUser, type OctoMood } from "@/modules/shell";
 import { api, apiUrl, ApiError, humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
@@ -376,7 +376,7 @@ function Shell({ children, theme, mood }: { children: React.ReactNode; theme: "o
         <LocaleSwitcher inline />
       </header>
       <main className="relative z-10 mx-auto w-full max-w-2xl px-4 pb-6 pt-[8vh] sm:px-8 [&>section]:shadow-2xl [&>section]:shadow-black/40">{children}</main>
-      <footer className={`relative z-10 pb-6 text-center text-xs ${look === "neuro" ? "text-muted" : look === "penguins" ? "mx-auto w-fit rounded-full bg-white/80 px-3 py-1 !pb-1 text-slate-800" : "text-white/75"}`}>{t("pubform.powered", { name })}</footer>
+      <footer className={`relative z-10 pb-6 text-center text-xs ${look === "neuro" ? "text-muted" : isCritterLook(look) ? "mx-auto w-fit rounded-full bg-white/80 px-3 py-1 !pb-1 text-slate-800" : "text-white/75"}`}>{t("pubform.powered", { name })}</footer>
       <div aria-hidden className="fixed bottom-2 right-4 z-0 hidden w-36 md:block lg:w-44">
         <LoginOctopus mood={mood} className={look === "sea" ? "w-full" : "h-32 w-full"} />
       </div>

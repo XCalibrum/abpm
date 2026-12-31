@@ -82,7 +82,7 @@ export function SettingsPage() {
   const season: Season = isSeason(items[SEASON_KEY]?.value) ? (items[SEASON_KEY]?.value as Season) : "none";
   const theme: ThemePreference = ["light", "dark", "system"].includes(String(items[THEME_KEY]?.value)) ? (items[THEME_KEY]?.value as ThemePreference) : "light";
   const lookValue = items[LOOK_KEY]?.value;
-  const look: Look = lookValue === "neuro" || lookValue === "drones" || lookValue === "penguins" ? lookValue : "sea";
+  const look: Look = lookValue === "neuro" || lookValue === "drones" || lookValue === "penguins" || lookValue === "egypt" ? lookValue : "sea";
   const canvasValue = items[CANVAS_KEY]?.value;
   const canvasStyle: CanvasStyle = isCanvasStyle(canvasValue) ? canvasValue : "standard";
   const directionValue = items[DIRECTION_KEY]?.value;
@@ -292,6 +292,7 @@ export function SettingsPage() {
                   { value: "neuro", label: t("settings.look.style.neuro") },
                   { value: "drones", label: t("settings.look.style.drones") },
                   { value: "penguins", label: t("settings.look.style.penguins") },
+                  { value: "egypt", label: t("settings.look.style.egypt") },
                 ]}
               />
             </Row>

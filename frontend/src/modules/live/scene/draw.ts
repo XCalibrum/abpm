@@ -5,7 +5,9 @@ import { AVATAR_HEX } from "@/modules/agents/AgentAvatar";
 import type { AvatarColor } from "@/modules/agents/agentsApi";
 import type { LiveAvatar } from "@/shared/live";
 import { calmColor } from "@/shared/calm";
+import { isCritterLook } from "@/shared/look";
 import { drawBoat, drawCalmSea, drawFarOctopus, drawInk } from "./calm";
+import { drawDesert, drawFarIbis, drawSandball, drawScarab } from "./desert";
 import { drawBeam, drawDrone, drawDroneFar, drawDroneField, drawMissile } from "./drones";
 import { drawFarPenguin, drawFish, drawIceSea, drawSnowball } from "./ice";
 import { HORIZON_Y, type Projectile, type SeaModel, type Ship } from "./model";
@@ -47,7 +49,7 @@ export function inFront(model: SeaModel, s: Ship, w: number, h: number, octoW: n
 function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, compact: boolean, color: string, time: number, dir: 1 | -1, wave: { lift: number; roll: number }, look: SeaModel["cfg"]["look"]): void {
   // niska i szeroka scena czatu: bez ograniczenia wysokością maszt wystawałby ponad górną krawędź
   const size = shipSize(s, w, h, compact);
-  // połykana ryba maleje w drodze do dzioba
+  // połykana ryba (skarabeusz) maleje w drodze do dzioba
   const eaten = s.phase === "eaten" ? 1 - 0.7 * Math.min(1, Math.max(0, (s.t - 0.4) / 0.35)) : 1;
   const L = size * eaten * (look === "drones" && s.phase === "queued" ? 0.62 : 0.95);
   ctx.save();
@@ -55,6 +57,7 @@ function drawShip(ctx: CanvasRenderingContext2D, s: Ship, w: number, h: number, 
   ctx.translate(s.x * w, s.y * h + size * 0.06 + wave.lift);
   ctx.rotate(s.tilt + wave.roll);
   if (look === "drones") drawDrone(ctx, L, color, time + s.bornAt, s.phase !== "queued", time < s.aimUntil, s.runId.slice(-4).toUpperCase(), s.small || s.phase === "sink" || s.phase === "burn");
+  else if (look === "egypt") drawScarab(ctx, L, dir, color, time + s.bornAt, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
   else if (look === "penguins") drawFish(ctx, L, dir, color, time + s.bornAt, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
   else if (look === "neuro") drawNeuroShip(ctx, L, dir, glowRgb(color), time, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
   else drawBoat(ctx, L, dir, color, time + s.bornAt, s.phase === "sail" || s.phase === "leave", time < s.aimUntil);
@@ -116,7 +119,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
     const k2 = Math.max(0, k - 0.06);
     const tx = (p.sx + (p.ex - p.sx) * k2) * w;
     const ty = (p.sy + (p.ey - p.sy) * k2 - Math.sin(k2 * Math.PI) * p.arc) * h;
-    ctx.strokeStyle = look === "penguins" ? "#dff1ff" : drones ? "#5eead4" : neuro ? "rgba(140,220,255,0.9)" : "#f4ead0";
+    ctx.strokeStyle = look === "penguins" ? "#dff1ff" : look === "egypt" ? "#f0cd72" : drones ? "#5eead4" : neuro ? "rgba(140,220,255,0.9)" : "#f4ead0";
     ctx.lineWidth = drones ? 2.2 : 1.6;
     ctx.beginPath();
     ctx.moveTo(tx, ty);
@@ -128,12 +131,13 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
   if (p.state !== "pending") {
     if (drones) drawMissile(ctx, x, y, p.sx * w, p.sy * h, r);
     else if (look === "penguins") drawSnowball(ctx, x, y, r);
+    else if (look === "egypt") drawSandball(ctx, x, y, r);
     else drawBall(ctx, x, y, r, neuro);
     return;
   }
   const waited = p.t - p.dur;
   // w stylu `drones` pocisk krąży ciaśniej, wokół drona
-  const ring = drones || look === "penguins" ? octoW * 0.5 : octoW;
+  const ring = drones || isCritterLook(look) ? octoW * 0.5 : octoW;
   const at = orbit(p, waited, w, h, ring);
   if (drones) {
     const past = orbit(p, waited - 0.12, w, h, ring);
@@ -142,7 +146,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
   }
   const size = r * (0.85 + 0.2 * at.depth); // z tyłu mniejsza i bledsza
   const alpha = 0.8 + 0.2 * at.depth;
-  ctx.fillStyle = "#eef6ff";
+  ctx.fillStyle = look === "egypt" ? "#f2d493" : "#eef6ff";
   for (let i = 3; i >= 1; i -= 1) {
     const past = orbit(p, waited - i * 0.07, w, h, ring);
     ctx.globalAlpha = alpha * (0.4 - i * 0.1);
@@ -152,6 +156,7 @@ function drawProjectile(ctx: CanvasRenderingContext2D, p: Projectile, w: number,
   }
   ctx.globalAlpha = alpha;
   if (look === "penguins") drawSnowball(ctx, at.x, at.y, size);
+  else if (look === "egypt") drawSandball(ctx, at.x, at.y, size);
   else drawBall(ctx, at.x, at.y, size, neuro);
   ctx.globalAlpha = 1;
 }
@@ -186,6 +191,11 @@ function drawFar(ctx: CanvasRenderingContext2D, model: SeaModel, w: number, h: n
     }
     if (model.cfg.look === "penguins") {
       drawFarPenguin(ctx, x, y, r, agentColor(a.avatar), Math.round(a.shown), time);
+      drawFarLabel(ctx, a, x, y - r * 1.8, k, time);
+      continue;
+    }
+    if (model.cfg.look === "egypt") {
+      drawFarIbis(ctx, x, y, r, agentColor(a.avatar), Math.round(a.shown), time);
       drawFarLabel(ctx, a, x, y - r * 1.8, k, time);
       continue;
     }
@@ -232,6 +242,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, model: SeaModel, w: num
   if (look === "neuro") drawNeuroSea(ctx, w, h, time, !!model.cfg.conversationId);
   else if (look === "drones") drawDroneField(ctx, w, h, time, !!model.cfg.conversationId);
   else if (look === "penguins") drawIceSea(ctx, w, h, time, !!model.cfg.conversationId);
+  else if (look === "egypt") drawDesert(ctx, w, h, time, !!model.cfg.conversationId);
   else drawCalmSea(ctx, w, h, time, !!model.cfg.conversationId);
   if (!model.cfg.conversationId) drawFar(ctx, model, w, h, time);
   if (look === "sea") drawRipples(ctx, model, w, h, false);
@@ -253,6 +264,14 @@ export function drawFront(ctx: CanvasRenderingContext2D, model: SeaModel, w: num
     const y = (b.sy + (b.ey - b.sy) * k) * h + Math.sin(time * 6) * 1.5;
     if (neuro) {
       drawNeuroBall(ctx, x, y, w * 0.004);
+      continue;
+    }
+    if (look === "egypt") {
+      // zlecenie dla innego agenta: mały skarabeusz
+      ctx.save();
+      ctx.translate(x, y);
+      drawScarab(ctx, w * 0.022, b.ex >= b.sx ? 1 : -1, "#3fa58a", time + b.id, true, false);
+      ctx.restore();
       continue;
     }
     if (look === "penguins") {

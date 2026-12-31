@@ -4,8 +4,9 @@ import type { ComponentProps } from "react";
 import { calmColor } from "@/shared/calm";
 import { cn } from "@/shared/cn";
 import { TowerIcon } from "@/shared/drones";
-import { useLook } from "@/shared/look";
+import { isCritterLook, useLook } from "@/shared/look";
 import { Penguin } from "@/shared/Penguin";
+import { Ibis } from "@/shared/Ibis";
 import { glowRgb, NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type Season, useSeason } from "@/shared/season";
 import { useTheme } from "@/shared/theme";
@@ -381,11 +382,30 @@ function Fishes({ count }: { count: number }) {
   );
 }
 
+/** Zadania jako skarabeusze idące od krawędzi do ibisa (do sześciu naraz). */
+function Scarabs({ count }: { count: number }) {
+  const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
+  return (
+    <g aria-hidden data-testid="octo-ships">
+      {from.slice(0, Math.min(6, Math.max(0, count))).map(([x, y], i) => (
+        <g key={i} className="octo-ship" style={{ ["--sx" as string]: `${x - 80}px`, ["--sy" as string]: `${y - 80}px`, animationDelay: `${i * 0.6}s` }}>
+          <path d="M 74 75 L 71 71 M 80 74 L 80 70 M 86 75 L 89 71 M 74 85 L 71 89 M 80 86 L 80 90 M 86 85 L 89 89" stroke="#2b2118" strokeWidth={1.6} strokeLinecap="round" />
+          <circle cx={90} cy={80} r={4} fill="#2b2118" />
+          <ellipse cx={80} cy={80} rx={9} ry={7} fill="#2f8f78" stroke="#c99a35" strokeWidth={1.2} />
+          <path d="M 71 80 L 89 80" stroke="#c99a35" strokeWidth={1} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 /**
- * Styl `penguins`: pingwin pokazuje to samo co ośmiornica. Skille, narzędzia i wiedza to plakietki przy skrzydłach,
+ * Styl `penguins` (i `egypt`, z ibisem): pingwin pokazuje to samo co ośmiornica. Skille, narzędzia i wiedza to plakietki przy skrzydłach,
  * model to korona, nutka albo błyskawica, praca to szybsze machanie, zadania to ryby.
  */
-function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memory = "remember", anonymize = false, accessory = "none", eyes = "normal", load, tasks = 0, variant = "arms", strike, state = "idle", className }: ComponentProps<typeof SvgOctopus>) {
+function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memory = "remember", anonymize = false, accessory = "none", eyes = "normal", load, tasks = 0, variant = "arms", strike, state = "idle", className, egypt = false }: ComponentProps<typeof SvgOctopus> & { egypt?: boolean }) {
+  const Critter = egypt ? Ibis : Penguin;
+  const Tasks = egypt ? Scarabs : Fishes;
   const busy = load !== undefined;
   const level = Math.max(0, Math.min(1, load ?? 0));
   const fill = AVATAR_HEX[color];
@@ -395,7 +415,7 @@ function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memor
     <svg viewBox="-5 -30 170 215" aria-hidden className={cn("pointer-events-none select-none overflow-visible", className)} data-model={model} data-memory={memory} data-accessory={accessory === "none" ? undefined : accessory} data-eyes={eyes === "normal" ? undefined : eyes} data-load={busy ? level.toFixed(2) : undefined} data-variant={busy ? variant : undefined} data-state={state === "idle" ? undefined : state}>
       <g transform={`translate(80 96) scale(${scale}) translate(-80 -96)`}>
         <g className={state === "hit" ? "octo-shake" : state === "aiming" ? "octo-aim" : undefined}>
-          <Penguin color={fill} viewBox="0 -30 160 210" box={{ x: 0, y: -30, width: 160, height: 210 }} flapSec={busy && level > 0 ? 1.4 - level : undefined} eyes={<EyeStyle eyes={eyes} fill="#141b2b" />} hidePupils={eyes === "star"}>
+          <Critter color={fill} viewBox="0 -30 160 210" box={{ x: 0, y: -30, width: 160, height: 210 }} flapSec={busy && level > 0 ? 1.4 - level : undefined} eyes={<EyeStyle eyes={eyes} fill="#141b2b" />} hidePupils={eyes === "star"}>
             {knowledge > 0 && <Brain />}
             {model === "opus" && <Crown />}
             {model === "haiku" && <Bolt />}
@@ -403,7 +423,7 @@ function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memor
             {anonymize && <Mask />}
             <WornAccessory kind={accessory} />
             {skills > 0 && <Sparks count={skills} />}
-          </Penguin>
+          </Critter>
         </g>
         {held.map((Icon, i) => {
           const [x, y] = BADGES[i] ?? BADGES[0];
@@ -414,9 +434,9 @@ function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memor
             </g>
           );
         })}
-        {strike && <Strike key={strike.key} x={strike.x} y={strike.y} color="#dff1ff" />}
+        {strike && <Strike key={strike.key} x={strike.x} y={strike.y} color={egypt ? "#e0b04a" : "#dff1ff"} />}
         {memory === "forget" && <Forgetful />}
-        {busy && variant === "ships" && <Fishes count={tasks} />}
+        {busy && variant === "ships" && <Tasks count={tasks} />}
       </g>
     </svg>
   );
@@ -427,7 +447,7 @@ export function Octopus(props: ComponentProps<typeof SvgOctopus>) {
   const look = useLook();
   const { resolved } = useTheme();
   if (look === "sea") return <SvgOctopus {...props} />;
-  if (look === "penguins") return <PenguinAgent {...props} />;
+  if (isCritterLook(look)) return <PenguinAgent {...props} egypt={look === "egypt"} />;
   const { color, load, state = "idle", strike, accessory = "none", eyes = "normal", className } = props;
   const energy = state === "aiming" ? 0.7 : state === "hit" ? 0.9 : load === undefined ? 0.14 : 0.14 + Math.max(0, Math.min(1, load)) * 0.6;
   if (look === "drones") return <TowerIcon className={cn("aspect-[17/22]", className)} color={AVATAR_HEX[color]} state={state === "hit" ? "hit" : state === "aiming" ? "aiming" : "idle"} energy={energy} shot={strike?.key ?? 0} />;

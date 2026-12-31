@@ -3,7 +3,8 @@ import { useId } from "react";
 import { hueRgb, octopusPalette } from "@/modules/shell/LoginOctopus";
 import { cn } from "@/shared/cn";
 import { DroneIcon } from "@/shared/drones";
-import { useLook } from "@/shared/look";
+import { Ibis } from "@/shared/Ibis";
+import { isCritterLook, useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { Penguin } from "@/shared/Penguin";
 import { useTheme } from "@/shared/theme";
@@ -30,10 +31,11 @@ export function ClipOctopus({ busy = false, className }: { busy?: boolean; class
       </span>
     );
   }
-  if (look === "penguins") {
+  if (isCritterLook(look)) {
+    const Critter = look === "egypt" ? Ibis : Penguin;
     return (
       <span className={cn("clip flex items-end", busy && "clip-busy", className)}>
-        <Penguin color={`rgb(${hueRgb(200, dark)})`} mood={busy ? "busy" : "idle"} viewBox="0 0 160 178" className="clip-body h-full w-full" />
+        <Critter color={`rgb(${hueRgb(200, dark)})`} mood={busy ? "busy" : "idle"} viewBox="0 0 160 178" className="clip-body h-full w-full" />
       </span>
     );
   }

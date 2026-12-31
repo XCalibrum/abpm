@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.27.0 (2026-12-31)
+- `ui.look` przyjmuje `egypt`.
+
 ## 0.26.0 (2026-12-30)
 - `immunity.barrier` domyślnie `warn`: bariera na obce dane zapisuje, co by zatrzymała, i nie blokuje.
 

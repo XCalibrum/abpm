@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { cn } from "@/shared/cn";
 import { DroneIcon } from "@/shared/drones";
 import { Penguin } from "@/shared/Penguin";
-import { useLook } from "@/shared/look";
+import { Ibis } from "@/shared/Ibis";
+import { isCritterLook, useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useTheme } from "@/shared/theme";
 
@@ -88,12 +89,12 @@ function useGaze(ref: RefObject<Element | null>, active: boolean): { x: number; 
 }
 
 /** Pingwin w miejscu małej ośmiornicy systemu (logowanie, zapis, przewodnik, formularz publiczny). */
-function LoginPenguin({ mood, color, className }: { mood: OctoMood; color: string; className?: string }) {
+function LoginPenguin({ Critter, mood, color, className }: { Critter: typeof Penguin; mood: OctoMood; color: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const gaze = useGaze(ref, true);
   return (
     <span ref={ref} aria-hidden className={cn("flex items-end justify-center", className)}>
-      <Penguin color={color} mood={mood} gaze={gaze} viewBox="0 -4 160 184" className="pointer-events-none h-full w-full" />
+      <Critter color={color} mood={mood} gaze={gaze} viewBox="0 -4 160 184" className="pointer-events-none h-full w-full" />
     </span>
   );
 }
@@ -266,7 +267,7 @@ export function LoginOctopus(props: LoginOctopusProps) {
   const look = useLook();
   const { resolved } = useTheme();
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
-  if (look === "penguins") return <LoginPenguin mood={props.mood} color={`rgb(${hueRgb(props.hue ?? randomHue, resolved === "dark")})`} className={props.className} />;
+  if (isCritterLook(look)) return <LoginPenguin Critter={look === "egypt" ? Ibis : Penguin} mood={props.mood} color={`rgb(${hueRgb(props.hue ?? randomHue, resolved === "dark")})`} className={props.className} />;
   if (look === "sea") return <SeaLoginOctopus {...props} />;
   const { mood, hue = randomHue, className } = props;
   if (look === "drones") return <DroneIcon className={cn("pointer-events-none", className)} color={mood === "happy" ? "#22c55e" : `rgb(${hueRgb(hue, resolved === "dark")})`} busy={mood === "busy"} alert={mood === "oops"} />;

@@ -1,12 +1,12 @@
 {
   "id": "F37",
   "name": "library",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "status": "IN PROGRESS",
   "source": "nowy",
   "provides": [
     "LibraryPage (/library: kafelki albo tabela, foldery, szukanie, filtr źródła i dat, strony po stronie serwera)",
-    "LibraryFilePage (/library/:id: podgląd obrazu i tekstu, pobranie, przeniesienie, udostępnienie, usunięcie)",
+    "LibraryFilePage (/library/:id: podgląd obrazu i tekstu, pobranie, udostępnienie, usunięcie)",
     "listUrl, formatSize"
   ],
   "requires": ["design_system", "shell (useAccess)", "A37 (API)"],

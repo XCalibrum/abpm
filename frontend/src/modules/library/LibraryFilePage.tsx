@@ -1,27 +1,24 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Download, FolderInput, Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, folderChain, folderPath, Modal, Page, ShareButton, useFolders, type FolderItem } from "@/modules/design_system";
+import { Alert, Button, buttonClass, Card, ConfirmDialog, folderChain, folderPath, Page, ShareButton, useFolders } from "@/modules/design_system";
 import { useAccess } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { downloadHref, formatSize, previewHref, type LibraryFile } from "./model";
 
-const PAGE = 20;
-
-/** Plik biblioteki: podgląd (obraz albo początek tekstu), dane o pochodzeniu, pobranie, przeniesienie, udostępnienie, usunięcie. */
+/** Plik biblioteki: podgląd (obraz albo początek tekstu), dane o pochodzeniu, pobranie, udostępnienie, usunięcie (przenosi się przeciąganiem na liście). */
 export function LibraryFilePage() {
   const t = useT();
   const navigate = useNavigate();
   const { fileId = "" } = useParams();
   const { allows } = useAccess();
   const canManage = allows("library.manage");
-  const { folders, reload: reloadFolders } = useFolders("library");
+  const { folders } = useFolders("library");
   const [file, setFile] = useState<LibraryFile | null>(null);
   const [text, setText] = useState<{ text: string; truncated: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [moving, setMoving] = useState(false);
   const [removing, setRemoving] = useState(false);
 
   const load = useCallback(
@@ -44,16 +41,6 @@ export function LibraryFilePage() {
     void api<{ text: string; truncated: boolean }>(`/library/files/${file.id}/text`).then(setText, () => setText(null));
   }, [file?.id, file?.text]);
 
-  const place = async (folder: string | null) => {
-    try {
-      await api(`/library/files/${fileId}`, { method: "PATCH", body: folder ? { folder_id: folder } : { clear_folder: true } });
-      setMoving(false);
-      await Promise.all([load(), reloadFolders()]);
-    } catch (e) {
-      setMoving(false);
-      setError(humanMessage(e));
-    }
-  };
   const remove = async () => {
     try {
       await api(`/library/files/${fileId}`, { method: "DELETE" });
@@ -71,16 +58,12 @@ export function LibraryFilePage() {
   const own = file.mine && canManage;
   const actions = (
     <>
-      <a href={downloadHref(file.id)} className="inline-flex items-center justify-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90">
+      <a href={downloadHref(file.id)} className={buttonClass("primary")}>
         <Download size={14} aria-hidden />
         {t("library.download")}
       </a>
       {own && (
         <>
-          <Button variant="secondary" onClick={() => setMoving(true)}>
-            <FolderInput size={14} aria-hidden />
-            {t("library.move")}
-          </Button>
           <ShareButton kind="library_file" id={file.id} name={file.name} visibility={file.visibility} onChanged={load} />
           <Button variant="ghost" aria-label={`${t("common.delete")}: ${file.name}`} title={t("common.delete")} onClick={() => setRemoving(true)}>
             <Trash2 size={14} aria-hidden />
@@ -124,55 +107,7 @@ export function LibraryFilePage() {
           ))}
         </dl>
       </Card>
-      <FolderPicker open={moving} onOpenChange={setMoving} folders={folders} current={file.folder_id} onPick={place} />
       <ConfirmDialog open={removing} onOpenChange={setRemoving} title={t("library.delete_title")} message={t("library.delete_confirm", { name: file.name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </Page>
-  );
-}
-
-/** Wybór folderu: okno z szukaniem i stronami, ścieżki w pełnej postaci. */
-function FolderPicker({ open, onOpenChange, folders, current, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; folders: FolderItem[]; current: string | null; onPick: (id: string | null) => void }) {
-  const t = useT();
-  const [q, setQ] = useState("");
-  const [page, setPage] = useState(0);
-  useEffect(() => {
-    if (open) {
-      setQ("");
-      setPage(0);
-    }
-  }, [open]);
-  const needle = q.trim().toLocaleLowerCase("pl");
-  const all = folders
-    .map((f) => ({ f, path: folderPath(folders, f.id) }))
-    .filter((x) => x.f.id !== current && (!needle || x.path.toLocaleLowerCase("pl").includes(needle)))
-    .sort((a, b) => a.path.localeCompare(b.path, "pl"));
-  const pages = Math.max(1, Math.ceil(all.length / PAGE));
-  const rows = all.slice(page * PAGE, (page + 1) * PAGE);
-  return (
-    <Modal open={open} onOpenChange={onOpenChange} title={t("library.move_title")}>
-      <div className="space-y-3">
-        <input type="search" aria-label={t("library.move_search")} placeholder={t("library.move_search")} value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} className="w-full rounded-md border border-field bg-surface px-2.5 py-1.5 text-sm" />
-        <ul className="space-y-1">
-          {current && !needle && (
-            <li>
-              <Button variant="ghost" className="w-full justify-start" onClick={() => onPick(null)}>{t("library.move_root")}</Button>
-            </li>
-          )}
-          {rows.map(({ f, path }) => (
-            <li key={f.id}>
-              <Button variant="ghost" className="w-full justify-start" onClick={() => onPick(f.id)}>{path}</Button>
-            </li>
-          ))}
-        </ul>
-        {all.length === 0 && !current && <p className="text-sm text-muted">{t("library.move_none")}</p>}
-        {pages > 1 && (
-          <div className="flex items-center justify-between text-sm">
-            <Button variant="ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>{t("list.page.prev")}</Button>
-            <span className="text-muted">{page + 1} / {pages}</span>
-            <Button variant="ghost" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t("list.page.next")}</Button>
-          </div>
-        )}
-      </div>
-    </Modal>
   );
 }

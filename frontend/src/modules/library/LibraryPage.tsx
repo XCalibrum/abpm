@@ -84,7 +84,7 @@ export function LibraryPage() {
     return () => ctrl.abort();
   }, [load]);
 
-  const subfolders = scope === "mine" && !filtering && page === 1 ? folders.filter((f) => (f.parent_id ?? null) === hereId).sort((a, b) => a.name.localeCompare(b.name, "pl")) : [];
+  const subfolders = scope === "mine" && !filtering ? folders.filter((f) => (f.parent_id ?? null) === hereId).sort((a, b) => a.name.localeCompare(b.name, "pl")) : [];
   const changed = <V,>(set: (v: V) => void) => (v: V) => {
     set(v);
     setPage(1);

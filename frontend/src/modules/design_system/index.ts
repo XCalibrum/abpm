@@ -2,7 +2,7 @@
 export { AutoSaveStatus, useAutoSave, type AutoSave, type AutoSaveState } from "./autoSave";
 export { AuditCard, AuthorLine, type AuditInfo } from "./AuthorLine";
 export { HistoryPage, PublishPage, ResourceVersionPage, VersionActions, VersionStatus, type VersionState } from "./VersionKit";
-export { Button, LinkButton, type ButtonProps } from "./Button";
+export { Button, buttonClass, LinkButton, type ButtonProps } from "./Button";
 export { Card } from "./Card";
 export { ChoiceList, type Choice } from "./ChoiceList";
 export { ChoiceField } from "./ChoiceField";

@@ -12,6 +12,11 @@ const VARIANTS: Record<Variant, string> = {
   danger: "bg-danger text-bg hover:bg-danger/90",
 };
 
+/** Wygląd przycisku dla elementów, które nie są `<button>` (np. `<a href>` do pobrania pliku). */
+export function buttonClass(variant: Variant = "secondary", className?: string) {
+  return cn("inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors", VARIANTS[variant], className);
+}
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   busy?: boolean;
@@ -45,7 +50,7 @@ export function LinkButton({ to, variant = "secondary", className, children, ...
   return (
     <Link
       to={to}
-      className={cn("inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors", VARIANTS[variant], className)}
+      className={buttonClass(variant, className)}
       {...rest}
     >
       {children}

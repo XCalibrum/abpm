@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -111,6 +111,30 @@ describe("lista Biblioteki", () => {
     expect(await screen.findByText("Pliki, które przygotują agenci, pojawią się tutaj.")).toBeInTheDocument();
   });
 
+  it.each(["cards", "table"])("plik przeciągnięty na folder trafia do niego (%s), także na drugiej stronie", async (view) => {
+    if (view === "table") document.cookie = `abpm_list_views=${encodeURIComponent(JSON.stringify({ "/library": "table" }))}; path=/`;
+    const fetch = listFetch([file("p1", "raport.md")]);
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <MemoryRouter initialEntries={["/library?page=2"]}>
+        <LibraryPage />
+      </MemoryRouter>,
+    );
+    const data = new Map<string, string>();
+    const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? "", effectAllowed: "" };
+    const row = (text: string) => screen.getByText(text).closest(view === "table" ? "tr" : "li")!;
+    await screen.findByText("raport.md");
+    fireEvent.dragStart(row("raport.md"), { dataTransfer });
+    fireEvent.drop(row("Raporty"), { dataTransfer });
+    await waitFor(() => {
+      const patch = (fetch.mock.calls as unknown as [string, RequestInit?][]).find(([, i]) => i?.method === "PATCH");
+      expect(patch?.[0]).toBe("/api/library/files/p1");
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ folder_id: "f1" });
+    });
+    expect(!!screen.queryByRole("table")).toBe(view === "table");
+    document.cookie = "abpm_list_views=; path=/; max-age=0";
+  });
+
   it("usuwa plik po potwierdzeniu", async () => {
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes("/folders")) return reply({ items: [] });
@@ -168,23 +192,9 @@ describe("plik Biblioteki", () => {
     expect(await screen.findByText("Ten typ pliku nie ma podglądu. Pobierz go, żeby go otworzyć.")).toBeInTheDocument();
   });
 
-  it("przenosi do wybranego folderu z okna z szukaniem", async () => {
-    const fetch = open(file("p1", "raport.md"), (_url, init) => (init?.method === "PATCH" ? reply(file("p1", "raport.md", { folder_id: "f2" })) : undefined));
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Przenieś do folderu" }));
-    await user.type(screen.getByRole("searchbox", { name: "Szukaj folderu" }), "2026");
-    expect(screen.queryByRole("button", { name: "Raporty" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Raporty / 2026" }));
-    await waitFor(() => {
-      const patch = (fetch.mock.calls as unknown as [string, RequestInit?][]).find(([, i]) => i?.method === "PATCH");
-      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ folder_id: "f2" });
-    });
-  });
-
   it("cudzy plik można tylko oglądać i pobierać", async () => {
     open(file("p9", "cudzy.md", { mine: false, owner_id: "u2" }));
     expect(await screen.findByText(/udostępniony Ci przez inną osobę/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Przenieś do folderu" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Usuń: cudzy.md" })).toBeNull();
   });
 });

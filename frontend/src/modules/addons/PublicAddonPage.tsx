@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { Alert, ProgressIndicator } from "@/modules/design_system";
 import { apiUrl } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
+import { useLook } from "@/shared/look";
 import { loadPublic } from "./publicLoader";
 
 /** Publiczna strona dodatku (`/public/x/:addonId/:token`), bez logowania. Cały wygląd robi `web/public.js` dodatku. */
@@ -11,6 +12,8 @@ export function PublicAddonPage() {
   const { addonId = "", token = "" } = useParams();
   const t = useT();
   const locale = useLocale();
+  // motyw z ustawień systemu także dla gościa bez logowania (jak na stronie formularza)
+  useLook();
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 

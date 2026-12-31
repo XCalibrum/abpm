@@ -1,5 +1,9 @@
 # addons
 
+## 0.7.1 (2026-12-31)
+
+- Publiczna strona dodatku bierze motyw z ustawień systemu, także gdy gość nie był wcześniej w XBPM.
+
 ## 0.7.0 (2026-12-31)
 - `window.XBPM.assistant`: dodatek zgłasza czatowi na ekranie listy (`useAssistantList`) i formularze (`useAssistantForm`) tak jak ekrany platformy.
 

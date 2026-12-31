@@ -8,7 +8,8 @@ import { LoginOctopus } from "@/modules/shell/LoginOctopus";
 import { StyledBackdrop } from "@/modules/shell/StyledBackdrop";
 import { CRITTER_LOOKS, setLook } from "@/shared/look";
 import { CRITTERS } from "@/shared/worlds";
-import { MASCOTS, SHOTS, TASKS, WORLD_IDS } from "@/shared/worlds/mascots";
+import { SHOTS, TASKS, VARIANTS, variantOf, WORLD_IDS } from "@/shared/worlds/mascots";
+import { AVATAR_HEX } from "@/modules/agents/AgentAvatar";
 
 describe.each(WORLD_IDS)("styl %s", (world) => {
   afterEach(() => act(() => setLook("sea")));
@@ -43,12 +44,16 @@ describe.each(WORLD_IDS)("styl %s", (world) => {
 });
 
 describe("rejestr stylów z postacią", () => {
+  it.each(["volcano", "elves"] as const)("%s: kolory agentów dają wszystkie cztery odmiany", (world) => {
+    expect(new Set(Object.values(AVATAR_HEX).map((color) => variantOf(world, color))).size).toBe(4);
+  });
+
   it("każdy styl ma postać i tło, a rysunki z danych są kompletne", () => {
     expect(Object.keys(CRITTERS).sort()).toEqual([...CRITTER_LOOKS].sort());
     for (const world of WORLD_IDS) {
       expect(TASKS[world].length).toBeGreaterThan(0);
       expect(SHOTS[world].length).toBeGreaterThan(0);
-      expect(MASCOTS[world].shy.length).toBeGreaterThan(0);
+      for (const mascot of VARIANTS[world]) expect(mascot.shy.length).toBeGreaterThan(0);
     }
   });
 });

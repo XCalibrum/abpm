@@ -30,9 +30,9 @@ function Frame({ world, flock = true, className, sparks, children }: SceneProps 
         {children}
       </svg>
       {flock &&
-        FLOCK.map((p) => (
+        FLOCK.map((p, i) => (
           <div key={p.left} className="wld-hop absolute" style={{ left: `${p.left}%`, bottom: `${p.bottom}%`, width: `${p.width}%`, maxWidth: 96, minWidth: 34, animationDelay: `${p.delay}s` }}>
-            <Mascot world={world} color={p.color} still viewBox="0 -24 160 206" className="h-auto w-full" />
+            <Mascot world={world} variant={i} color={p.color} still viewBox="0 -24 160 206" className="h-auto w-full" />
           </div>
         ))}
       {sparks &&

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { cn } from "../cn";
 import type { PenguinProps } from "../Penguin";
-import { MASCOTS, type Shape, type WorldId } from "./mascots";
+import { mascotFor, variantOf, type Shape, type WorldId } from "./mascots";
 
 /** Kształty z danych jako ścieżki SVG; `color` wstawia się w miejsce `AGENT`. */
 export function Shapes({ shapes, color }: { shapes: readonly Shape[]; color: string }) {
@@ -15,9 +15,10 @@ export function Shapes({ shapes, color }: { shapes: readonly Shape[]; color: str
   );
 }
 
-/** Dinozaur, rakieta, krasnolud albo elf: te same właściwości i ruchy (`peng-*`) co pingwin. Tylko ozdoba. */
-export function Mascot({ world, color, mood = "idle", gaze, eyes, hidePupils = false, flapSec, still = false, viewBox = "0 -30 160 210", box, className, children, ...rest }: PenguinProps & { world: WorldId }) {
-  const m = MASCOTS[world];
+/** Dinozaur, rakieta, krasnolud albo elf (odmiana z `variant`, domyślnie z koloru): te same właściwości i ruchy (`peng-*`) co pingwin. Tylko ozdoba. */
+export function Mascot({ world, variant, color, mood = "idle", gaze, eyes, hidePupils = false, flapSec, still = false, viewBox = "0 -30 160 210", box, className, children, ...rest }: PenguinProps & { world: WorldId; variant?: number }) {
+  const kind = variant ?? variantOf(world, color);
+  const m = mascotFor(world, color, kind);
   const eye = mood === "look-down" ? { x: 0, y: 3 } : mood === "happy" ? { x: 0, y: -1 } : (gaze ?? { x: 0, y: 0 });
   const flap = flapSec ?? (mood === "busy" ? 0.45 : mood === "happy" ? 0.7 : undefined);
   const move = still ? "" : "peng-";
@@ -27,7 +28,7 @@ export function Mascot({ world, color, mood = "idle", gaze, eyes, hidePupils = f
     </g>
   );
   return (
-    <svg viewBox={viewBox} {...box} aria-hidden className={cn("peng select-none overflow-visible", className)} data-mood={mood} data-mascot={world} {...rest}>
+    <svg viewBox={viewBox} {...box} aria-hidden className={cn("peng select-none overflow-visible", className)} data-mood={mood} data-mascot={world} data-variant={kind} {...rest}>
       <ellipse cx={80} cy={176} rx={48} ry={5} fill="#000" opacity={0.2} />
       <g className={move ? `${move}bounce` : undefined}>
         <Shapes shapes={m.back} color={color} />

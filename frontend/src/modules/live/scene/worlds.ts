@@ -5,7 +5,7 @@
  */
 
 import type { CritterLook } from "@/shared/look";
-import { MASCOTS, SHOTS, TASKS, type Shape, type WorldId } from "@/shared/worlds/mascots";
+import { mascotFor, SHOTS, TASKS, type Shape, type WorldId } from "@/shared/worlds/mascots";
 import { drawDesert, drawFarCamel, drawSandball, drawScarab } from "./desert";
 import { drawFarPenguin, drawFish, drawIceSea, drawSnowball } from "./ice";
 
@@ -278,7 +278,7 @@ function worldShot(world: WorldId): Paint["shot"] {
 /** Wykonawca w oddali: ta sama postać w miniaturze na skrawku ziemi, wokół niego zadania. */
 function worldFar(world: WorldId, ledge: string, task: Paint["task"]): Paint["far"] {
   return (ctx, x, y, r, color, count, time) => {
-    const m = MASCOTS[world];
+    const m = mascotFor(world, color);
     ctx.fillStyle = ledge;
     ctx.beginPath();
     ctx.ellipse(x, y + r * 1.5, r * 1.7, r * 0.35, 0, 0, Math.PI * 2);

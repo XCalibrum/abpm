@@ -88,6 +88,113 @@ const dino: Mascot = {
   ],
 };
 
+/* Pozostałe gatunki: triceratops, stegozaur i pterodaktyl (kolor agenta nadal na chuście). */
+
+/** Tułów, brzuch i stopy dinozaura w barwach gatunku. */
+const dinoBody = (skin: string, edge: string, belly: string, stripe: string): readonly Shape[] => [
+  ["M 80 90 C 110 90, 126 112, 124 136 C 122 158, 104 166, 80 166 C 56 166, 38 158, 36 136 C 34 112, 50 90, 80 90 Z", skin, edge, 1.4],
+  ["M 80 104 C 98 104, 106 122, 104 140 C 102 156, 92 160, 80 160 C 68 160, 58 156, 56 140 C 54 122, 62 104, 80 104 Z", belly],
+  ["M 62 128 h 36 M 61 140 h 38 M 64 151 h 32", null, stripe, 2],
+  ["M 46 158 h 26 q 6 14 -4 16 h -22 q -10 -2 0 -16 Z M 88 158 h 26 q 10 14 0 16 h -22 q -10 -2 -4 -16 Z", skin, edge, 1.4],
+  ["M 46 174 l 3 -6 l 4 6 M 56 174 l 3 -6 l 4 6 M 97 174 l 4 -6 l 3 6 M 107 174 l 4 -6 l 3 6", "#fff"],
+];
+
+/** Dłonie na oczach; `paws` to para łap. */
+const dinoShy = (skin: string, edge: string, dark: string): readonly Shape[] => [
+  ["M 48 116 C 36 92, 42 56, 58 46 C 76 40, 84 58, 74 66 C 64 72, 56 92, 60 116 Z M 112 116 C 124 92, 118 56, 102 46 C 84 40, 76 58, 86 66 C 96 72, 104 92, 100 116 Z", skin, edge, 1.4],
+  ["M 66 50 l 8 3 M 67 59 l 8 0 M 94 50 l -8 3 M 93 59 l -8 0", null, dark, 2.2],
+];
+
+const TRIKE = "#d99a4e";
+const TRIKE_EDGE = "#8f5a22";
+
+const triceratops: Mascot = {
+  back: [
+    ["M 108 142 C 136 152, 152 142, 154 126 C 142 134, 128 130, 116 118 Z", TRIKE, TRIKE_EDGE, 1.4],
+    ["M 24 62 C 16 40, 26 34, 34 36 C 30 18, 44 14, 52 18 C 54 0, 70 0, 80 6 C 90 0, 106 0, 108 18 C 116 14, 130 18, 126 36 C 134 34, 144 40, 136 62 C 144 72, 132 92, 112 92 L 48 92 C 28 92, 16 72, 24 62 Z", "#b5673a", "#7a3e1e", 1.6],
+    [`${ellipse(36, 52, 5)} ${ellipse(52, 28, 5.5)} ${ellipse(80, 18, 6)} ${ellipse(108, 28, 5.5)} ${ellipse(124, 52, 5)}`, "#f0c875"],
+  ],
+  body: dinoBody(TRIKE, TRIKE_EDGE, "#f6e2b4", "#d8bd80"),
+  armL: [["M 46 110 C 32 114, 26 132, 26 148 C 28 156, 42 156, 44 148 C 44 136, 48 128, 54 122 Z", TRIKE, TRIKE_EDGE, 1.4]],
+  armR: [["M 114 110 C 128 114, 134 132, 134 148 C 132 156, 118 156, 116 148 C 116 136, 112 128, 106 122 Z", TRIKE, TRIKE_EDGE, 1.4]],
+  head: [
+    ["M 80 28 C 104 28, 116 44, 116 62 C 116 80, 104 90, 98 98 C 92 106, 68 106, 62 98 C 56 90, 44 80, 44 62 C 44 44, 56 28, 80 28 Z", TRIKE, TRIKE_EDGE, 1.4],
+    ["M 52 42 C 42 30, 40 16, 42 2 C 54 12, 62 24, 66 34 Z M 108 42 C 118 30, 120 16, 118 2 C 106 12, 98 24, 94 34 Z", "#fbf3da", "#b3a482", 1.4],
+    ["M 66 88 Q 80 80, 94 88 C 92 100, 86 108, 80 110 C 74 108, 68 100, 66 88 Z", "#e8c27a", TRIKE_EDGE, 1.4],
+    ["M 73 74 L 80 60 L 87 74 Q 80 78, 73 74 Z", "#fbf3da", "#b3a482", 1.4],
+    [`${ellipse(71, 84, 2)} ${ellipse(89, 84, 2)}`, "#6e421a"],
+    [`${ellipse(53, 74, 5, 3.5)} ${ellipse(107, 74, 5, 3.5)}`, "#f08a70", null, 0, 0.55],
+  ],
+  eyeRim: TRIKE_EDGE,
+  brows: [["M 59 46 q 8 -5 16 -1 M 101 46 q -8 -5 -16 -1", null, "#6e421a", 2.6]],
+  mouth: [["M 69 94 Q 80 100, 91 94", null, "#6e421a", 2.4]],
+  mouthOpen: [["M 68 92 Q 80 110, 92 92 Q 80 98, 68 92 Z", "#7a2e2a", "#6e421a", 1.6]],
+  front: [["M 54 100 Q 64 106, 68 108 L 80 130 L 92 108 Q 96 106, 106 100 L 102 110 L 80 134 L 58 110 Z", "AGENT", "#fff", 1.6]],
+  shy: dinoShy(TRIKE, TRIKE_EDGE, "#6e421a"),
+};
+
+const STEGO = "#4aa9b4";
+const STEGO_EDGE = "#23707c";
+
+const stegosaurus: Mascot = {
+  back: [
+    ["M 108 140 C 134 150, 150 140, 152 122 C 138 130, 126 126, 116 116 Z", STEGO, STEGO_EDGE, 1.4],
+    ["M 140 130 L 150 104 L 153 128 Z M 150 126 L 168 112 L 156 134 Z", "#f4efe0", "#9a947f", 1.2],
+    ["M 66 30 L 68 -6 L 80 -16 L 92 -6 L 94 30 Z M 46 40 L 34 10 L 44 -2 L 60 6 L 66 30 Z M 114 40 L 126 10 L 116 -2 L 100 6 L 94 30 Z M 46 66 L 22 48 L 24 34 L 40 30 L 54 44 Z M 114 66 L 138 48 L 136 34 L 120 30 L 106 44 Z", "#f0b53c", "#a86f14", 1.6],
+  ],
+  body: dinoBody(STEGO, STEGO_EDGE, "#d3eee2", "#a5d2c2"),
+  armL: [["M 46 112 C 32 116, 26 132, 26 146 C 30 154, 42 154, 44 146 C 44 136, 48 128, 54 122 Z", STEGO, STEGO_EDGE, 1.4]],
+  armR: [["M 114 112 C 128 116, 134 132, 134 146 C 130 154, 118 154, 116 146 C 116 136, 112 128, 106 122 Z", STEGO, STEGO_EDGE, 1.4]],
+  head: [
+    ["M 80 26 C 100 26, 108 40, 108 56 C 108 70, 112 78, 110 88 C 108 102, 94 108, 80 108 C 66 108, 52 102, 50 88 C 48 78, 52 70, 52 56 C 52 40, 60 26, 80 26 Z", STEGO, STEGO_EDGE, 1.4],
+    [ellipse(80, 88, 25, 16), "#7cc8c9"],
+    [`${ellipse(72, 80, 2, 2.6)} ${ellipse(88, 80, 2, 2.6)}`, "#134a53"],
+    [`${ellipse(62, 44, 2.6)} ${ellipse(97, 40, 2)} ${ellipse(80, 36, 3)}`, "#2f8a95"],
+    [`${ellipse(56, 72, 4.5, 3)} ${ellipse(104, 72, 4.5, 3)}`, "#f0a58c", null, 0, 0.6],
+  ],
+  eyeRim: STEGO_EDGE,
+  brows: [],
+  mouth: [["M 66 93 Q 80 101, 94 93", null, "#134a53", 2.4]],
+  mouthOpen: [["M 66 91 Q 80 110, 94 91 Q 80 97, 66 91 Z", "#7a2e2a", "#134a53", 1.6]],
+  front: [["M 56 104 Q 80 118, 104 104 L 100 113 L 80 134 L 60 113 Z", "AGENT", "#fff", 1.6]],
+  shy: dinoShy(STEGO, STEGO_EDGE, "#134a53"),
+};
+
+const PTERA = "#c9605a";
+const PTERA_EDGE = "#84302d";
+
+const pterodactyl: Mascot = {
+  back: [["M 92 36 C 108 10, 128 0, 150 -8 C 140 14, 128 30, 108 48 Z", "#f0a13c", "#a8641a", 1.6]],
+  body: [
+    ["M 80 92 C 100 92, 112 112, 110 134 C 108 154, 96 162, 80 162 C 64 162, 52 154, 50 134 C 48 112, 60 92, 80 92 Z", PTERA, PTERA_EDGE, 1.4],
+    [ellipse(80, 134, 19, 24), "#f4cfa8"],
+    ["M 62 158 h 14 v 10 l 6 8 h -10 l -3 -5 l -3 5 h -10 l 6 -8 Z M 84 158 h 14 v 10 l 6 8 h -10 l -3 -5 l -3 5 h -10 l 6 -8 Z", "#f0a13c", "#a8641a", 1.2],
+  ],
+  armL: [
+    ["M 58 108 C 36 96, 14 92, -6 100 C 4 108, 4 116, 2 126 C 14 120, 22 124, 24 136 C 34 128, 44 132, 46 144 C 50 132, 52 128, 58 128 Z", "#de7f6c", PTERA_EDGE, 1.6],
+    ["M 58 110 C 36 98, 14 94, -6 100", null, PTERA_EDGE, 4],
+  ],
+  armR: [
+    ["M 102 108 C 124 96, 146 92, 166 100 C 156 108, 156 116, 158 126 C 146 120, 138 124, 136 136 C 126 128, 116 132, 114 144 C 110 132, 108 128, 102 128 Z", "#de7f6c", PTERA_EDGE, 1.6],
+    ["M 102 110 C 124 98, 146 94, 166 100", null, PTERA_EDGE, 4],
+  ],
+  head: [
+    ["M 80 26 C 100 26, 112 40, 112 58 C 112 78, 98 92, 80 92 C 62 92, 48 78, 48 58 C 48 40, 60 26, 80 26 Z", PTERA, PTERA_EDGE, 1.4],
+    ["M 60 68 Q 80 60, 100 68 C 94 88, 86 106, 80 116 C 74 106, 66 88, 60 68 Z", "#f4b740", "#a8641a", 1.6],
+    [`${ellipse(74, 73, 1.6, 2.4)} ${ellipse(86, 73, 1.6, 2.4)}`, "#7a4a0f"],
+    [`${ellipse(55, 68, 4.5, 3)} ${ellipse(105, 68, 4.5, 3)}`, "#f7b7a0", null, 0, 0.7],
+  ],
+  eyeRim: PTERA_EDGE,
+  brows: [["M 58 45 q 9 -6 18 0 M 102 45 q -9 -6 -18 0", null, "#5a1c1a", 2.6]],
+  mouth: [["M 66 82 Q 80 90, 94 82", null, "#7a4a0f", 2]],
+  mouthOpen: [["M 65 80 Q 80 102, 95 80 Q 80 88, 65 80 Z", "#7a2e2a", "#7a4a0f", 1.6]],
+  front: [["M 60 92 Q 70 98, 74 100 L 80 118 L 86 100 Q 90 98, 100 92 L 98 102 L 80 124 L 62 102 Z", "AGENT", "#fff", 1.4]],
+  shy: [
+    ["M 52 122 C 22 100, 22 56, 56 44 C 78 40, 88 58, 80 68 C 66 66, 60 80, 70 120 Z M 108 122 C 138 100, 138 56, 104 44 C 82 40, 72 58, 80 68 C 94 66, 100 80, 90 120 Z", "#de7f6c", PTERA_EDGE, 1.6],
+    ["M 56 44 C 70 56, 70 90, 70 120 M 104 44 C 90 56, 90 90, 90 120", null, PTERA_EDGE, 2],
+  ],
+};
+
 /* ---------- Kosmos: rakieta ---------- */
 
 const HULL = "#e8edf4";
@@ -234,7 +341,171 @@ const elf: Mascot = {
   ],
 };
 
-export const MASCOTS: Record<WorldId, Mascot> = { volcano: dino, space: rocket, dungeon: dwarf, elves: elf };
+/* Pozostałe elfy: zbieraczka z koszem, zwiadowca w kapturze i srebrnowłosy zielarz. */
+
+const elfBody = (tunic: string, edge: string, boots: string): readonly Shape[] => [
+  ["M 80 92 C 102 92, 114 108, 114 128 L 118 156 Q 80 166, 42 156 L 46 128 C 46 108, 58 92, 80 92 Z", tunic, edge, 1.4],
+  ["M 46 133 h 68 v 9 h -68 Z", "#7a5230", "#4c3016", 1.2],
+  [ellipse(80, 137.5, 6), "#e0b04a", "#8d6a1f", 1.2],
+  ["M 62 156 h 14 v 18 h -20 q -4 -8 6 -10 Z M 84 156 h 14 v 8 q 10 2 6 10 h -20 Z", boots, "#2f2012", 1.4],
+];
+
+const elfSleeveL = (tunic: string, edge: string): Shape => ["M 52 108 C 38 112, 30 122, 26 132 L 36 140 C 42 130, 48 124, 58 122 Z", tunic, edge, 1.4];
+const elfSleeveR = (tunic: string, edge: string): Shape => ["M 108 108 C 122 112, 130 124, 134 136 L 122 144 C 118 134, 112 126, 102 122 Z", tunic, edge, 1.4];
+
+const elfEars = (skin: string, edge: string): Shape => ["M 50 58 C 36 56, 22 44, 18 34 C 32 36, 46 42, 54 50 Z M 110 58 C 124 56, 138 44, 142 34 C 128 36, 114 42, 106 50 Z", skin, edge, 1.4];
+const elfFace = (skin: string, edge: string): Shape => ["M 80 24 C 100 24, 111 40, 111 60 C 111 84, 94 100, 80 102 C 66 100, 49 84, 49 60 C 49 40, 60 24, 80 24 Z", skin, edge, 1.4];
+const elfNose = (edge: string): Shape => ["M 80 66 q 3 6 -2 8", null, edge, 1.6];
+const elfCheeks: Shape = [`${ellipse(58, 72, 5.5, 3.5)} ${ellipse(102, 72, 5.5, 3.5)}`, "#f0a58c", null, 0, 0.55];
+
+const elfShy = (skin: string, skinEdge: string, tunic: string, edge: string): readonly Shape[] => [
+  ["M 44 114 C 38 88, 48 62, 60 54 L 72 64 C 62 72, 58 94, 60 114 Z M 116 114 C 122 88, 112 62, 100 54 L 88 64 C 98 72, 102 94, 100 114 Z", tunic, edge, 1.4],
+  [`${ellipse(67, 56, 11.5, 10)} ${ellipse(93, 56, 11.5, 10)}`, skin, skinEdge, 1.4],
+  ["M 62 50 v 10 M 68 48 v 12 M 98 50 v 10 M 92 48 v 12", null, skinEdge, 1.4],
+];
+
+const RED = "#c4562b";
+const RED_EDGE = "#86341a";
+
+const gatherer: Mascot = {
+  back: [["M 80 92 C 108 96, 122 134, 124 162 Q 80 150, 36 162 C 38 134, 52 96, 80 92 Z", "#8a4f2e", "#5c3018", 1.4]],
+  body: [...elfBody("#b07a3c", "#714a1f", "#5c4a2a"), ["M 58 140 h 44 l 4 18 q -26 8 -52 0 Z", "#efe2c0", "#b59e75", 1.2]],
+  armL: [elfSleeveL("#b07a3c", "#714a1f"), [ellipse(29, 137, 7.5), ELF_SKIN, ELF_EDGE, 1.4]],
+  armR: [
+    elfSleeveR("#b07a3c", "#714a1f"),
+    ["M 118 146 C 120 126, 146 126, 148 146", null, "#8a5a30", 4],
+    [`${ellipse(126, 144, 6)} ${ellipse(136, 141, 6)} ${ellipse(143, 147, 5)}`, "#8e3fa8", "#5e2575", 1],
+    ["M 116 146 h 34 l -5 22 h -24 Z", "#c99a58", "#7a5230", 1.6],
+    ["M 119 154 h 28 M 121 161 h 24", null, "#7a5230", 2],
+    [ellipse(132, 143, 6.5), ELF_SKIN, ELF_EDGE, 1.4],
+  ],
+  head: [
+    ["M 80 14 C 108 14, 120 36, 116 64 L 44 64 C 40 36, 52 14, 80 14 Z", RED, RED_EDGE, 1.4],
+    elfEars(ELF_SKIN, ELF_EDGE),
+    elfFace(ELF_SKIN, ELF_EDGE),
+    ["M 49 52 C 46 26, 62 16, 80 16 C 98 16, 114 26, 111 52 C 102 44, 92 40, 80 28 C 68 40, 58 44, 49 52 Z", RED, RED_EDGE, 1.4],
+    [`${ellipse(47, 70, 8, 10)} ${ellipse(45, 88, 7.5, 9.5)} ${ellipse(44, 104, 6.5, 8.5)} ${ellipse(113, 70, 8, 10)} ${ellipse(115, 88, 7.5, 9.5)} ${ellipse(116, 104, 6.5, 8.5)}`, RED, RED_EDGE, 1.4],
+    [`${ellipse(44, 114, 5, 4)} ${ellipse(116, 114, 5, 4)}`, "AGENT", "#fff", 1.2],
+    ["M 96 18 C 100 4, 114 2, 122 6 C 118 18, 108 22, 96 18 Z", "#6fae4a", "#44702c", 1.2],
+    elfCheeks,
+    [`${ellipse(72, 68, 1.3)} ${ellipse(76, 71, 1.3)} ${ellipse(88, 68, 1.3)} ${ellipse(84, 71, 1.3)}`, "#c98a5e"],
+    elfNose(ELF_EDGE),
+  ],
+  eyeRim: ELF_EDGE,
+  brows: [["M 59 45 q 8 -6 16 -2 M 101 45 q -8 -6 -16 -2", null, RED_EDGE, 2.2]],
+  mouth: [["M 68 81 Q 80 93, 92 81", null, "#7a3b2e", 2.2]],
+  mouthOpen: [["M 68 79 Q 80 100, 92 79 Q 80 83, 68 79 Z", "#7a3b2e"]],
+  front: [["M 62 98 Q 80 108, 98 98 L 102 108 Q 80 120, 58 108 Z", "AGENT", "#fff", 1.6]],
+  shy: elfShy(ELF_SKIN, ELF_EDGE, "#b07a3c", "#714a1f"),
+};
+
+const TAN = "#cf9a72";
+const TAN_EDGE = "#8d5f3e";
+const HOOD = "#3f6b66";
+const HOOD_EDGE = "#22423f";
+
+const scout: Mascot = {
+  back: [
+    ["M 80 84 C 122 88, 138 136, 134 168 L 108 160 L 80 170 L 52 160 L 26 168 C 22 136, 38 88, 80 84 Z", "#2c4c49", HOOD_EDGE, 1.4],
+    ["M 40 96 L 20 56 L 30 52 L 48 92 Z", "#6b4a2a", "#3f2a15", 1.2],
+    ["M 21 56 L 16 40 M 26 54 L 24 37", null, "#e8dcc0", 2],
+    ["M 16 40 l -4 7 l 8 0 Z M 24 37 l -5 6 l 8 2 Z", "AGENT"],
+  ],
+  body: [...elfBody("#54605a", "#2f3833", "#3f3222"), ["M 52 104 L 110 152 L 104 158 L 48 112 Z", "#6b4a2a", "#3f2a15", 1.2]],
+  armL: [elfSleeveL("#54605a", "#2f3833"), [ellipse(29, 137, 7.5), TAN, TAN_EDGE, 1.4]],
+  armR: [
+    elfSleeveR("#54605a", "#2f3833"),
+    ["M 136 80 C 162 108, 162 150, 136 178", null, "#57361a", 5],
+    ["M 136 80 L 136 178", null, "#e8dcc0", 1.4],
+    [ellipse(131, 142, 7.5), TAN, TAN_EDGE, 1.4],
+  ],
+  head: [
+    ["M 80 4 C 114 8, 124 40, 122 68 C 122 90, 112 102, 104 106 L 56 106 C 48 102, 38 90, 38 68 C 36 40, 46 8, 80 4 Z", HOOD, HOOD_EDGE, 1.6],
+    ["M 80 22 C 104 22, 113 40, 113 60 C 113 82, 98 100, 80 102 C 62 100, 47 82, 47 60 C 47 40, 56 22, 80 22 Z", "#22302f"],
+    ["M 49 56 C 36 54, 24 46, 16 36 C 30 36, 44 42, 53 48 Z M 111 56 C 124 54, 136 46, 144 36 C 130 36, 116 42, 107 48 Z", TAN, TAN_EDGE, 1.4],
+    elfFace(TAN, TAN_EDGE),
+    ["M 50 52 C 48 32, 62 24, 80 24 C 98 24, 112 32, 110 52 C 104 42, 98 40, 94 44 C 92 36, 84 34, 76 40 C 70 34, 56 40, 50 52 Z", "#3b2a22", "#1f140f", 1.4],
+    ["M 52 30 Q 80 12, 108 30", null, "AGENT", 4],
+    ["M 80 4 L 86 -8 L 90 8 Z", HOOD, HOOD_EDGE, 1.4],
+    elfNose(TAN_EDGE),
+    ["M 96 70 l 8 8 M 99 68 l 8 8", null, "#5f9a5a", 2.4],
+  ],
+  eyeRim: TAN_EDGE,
+  brows: [["M 58 45 L 76 48 M 102 45 L 84 48", null, "#1f140f", 3]],
+  mouth: [["M 72 84 Q 82 88, 91 81", null, "#5c2a1c", 2.2]],
+  mouthOpen: [["M 70 80 Q 80 96, 90 80 Q 80 84, 70 80 Z", "#5c2a1c"]],
+  front: [
+    ["M 54 96 Q 80 112, 106 96 L 110 108 Q 80 126, 50 108 Z", HOOD, HOOD_EDGE, 1.4],
+    [ellipse(80, 114, 6), "AGENT", "#fff", 1.4],
+  ],
+  shy: elfShy(TAN, TAN_EDGE, "#54605a", "#2f3833"),
+};
+
+const SILVER = "#e4eaf4";
+const SILVER_EDGE = "#9aa8c4";
+const ROBE = "#5b74b0";
+const ROBE_EDGE = "#37497a";
+
+const herbalist: Mascot = {
+  back: [["M 80 80 C 114 84, 130 128, 132 172 Q 80 158, 28 172 C 30 128, 46 84, 80 80 Z", "#3f548a", "#28365c", 1.4]],
+  body: [
+    ["M 80 92 C 102 92, 114 108, 116 128 L 124 172 Q 80 180, 36 172 L 44 128 C 46 108, 58 92, 80 92 Z", ROBE, ROBE_EDGE, 1.4],
+    ["M 74 100 h 12 l 4 74 h -20 Z", "#cdd8f2"],
+    ["M 46 133 h 68 v 8 h -68 Z", "#c9b06a", "#8d7436", 1.2],
+  ],
+  armL: [
+    elfSleeveL(ROBE, ROBE_EDGE),
+    ["M 16 52 C 14 90, 32 130, 22 176", null, "#8a5a30", 5],
+    [ellipse(16, 46, 11), "#e8ff9a", null, 0, 0.45],
+    [ellipse(16, 46, 5.5), "#f6ffcf", "#a8c04a", 1.4],
+    [ellipse(29, 137, 7.5), ELF_SKIN, ELF_EDGE, 1.4],
+  ],
+  armR: [
+    elfSleeveR(ROBE, ROBE_EDGE),
+    ["M 127 142 h 9 l 2 -18 h -12 Z", "#f3e6cc", "#b59e75", 1.2],
+    ["M 114 126 C 114 104, 150 104, 150 126 Q 132 132, 114 126 Z", "#d94f3d", "#8f2e22", 1.4],
+    [`${ellipse(124, 119, 2.6)} ${ellipse(135, 114, 3)} ${ellipse(142, 121, 2.2)}`, "#fff5e0"],
+    [ellipse(131, 143, 7.5), ELF_SKIN, ELF_EDGE, 1.4],
+  ],
+  head: [
+    ["M 80 14 C 110 14, 118 40, 118 68 L 124 132 L 102 124 L 100 90 L 60 90 L 58 124 L 36 132 L 42 68 C 42 40, 50 14, 80 14 Z", SILVER, SILVER_EDGE, 1.4],
+    elfEars(ELF_SKIN, ELF_EDGE),
+    elfFace(ELF_SKIN, ELF_EDGE),
+    ["M 49 56 C 46 30, 62 18, 80 18 C 98 18, 114 30, 111 56 C 104 40, 90 34, 80 24 C 70 34, 56 40, 49 56 Z", SILVER, SILVER_EDGE, 1.4],
+    ["M 52 34 C 44 30, 46 20, 54 22 C 52 14, 62 10, 66 18 C 68 8, 80 8, 80 16 C 82 8, 94 8, 94 18 C 98 10, 108 14, 106 22 C 114 20, 116 30, 108 34 C 90 22, 70 22, 52 34 Z", "#6fae4a", "#44702c", 1.4],
+    [`${ellipse(62, 22, 3.6)} ${ellipse(80, 17, 4.6)} ${ellipse(98, 22, 3.6)}`, "AGENT", "#fff", 1.2],
+    elfCheeks,
+    elfNose(ELF_EDGE),
+  ],
+  eyeRim: ELF_EDGE,
+  brows: [["M 58 47 q 9 -3 17 1 M 102 47 q -9 -3 -17 1", null, SILVER_EDGE, 3.4]],
+  mouth: [["M 72 83 Q 80 88, 88 83", null, "#7a3b2e", 2.2]],
+  mouthOpen: [["M 71 81 Q 80 95, 89 81 Q 80 85, 71 81 Z", "#7a3b2e"]],
+  front: [["M 58 98 Q 80 112, 102 98 L 108 106 L 80 130 L 52 106 Z", "AGENT", "#fff", 1.6]],
+  shy: elfShy(ELF_SKIN, ELF_EDGE, ROBE, ROBE_EDGE),
+};
+
+/** Odmiany postaci w stylu: agent dostaje jedną z nich po swoim kolorze. */
+export const VARIANTS: Record<WorldId, readonly Mascot[]> = {
+  volcano: [dino, triceratops, stegosaurus, pterodactyl],
+  space: [rocket],
+  dungeon: [dwarf],
+  elves: [elf, gatherer, scout, herbalist],
+};
+
+/** Kolory awatarów agentów (`AVATAR_HEX`): po kolejności na liście sąsiednie kolory dostają różne odmiany. */
+const AGENT_COLORS = ["#1967d2", "#00796b", "#2e7d32", "#9a5b00", "#c2410c", "#c62828", "#ad1457", "#6a1b9a"];
+
+export function variantOf(world: WorldId, color: string): number {
+  const known = AGENT_COLORS.indexOf(color);
+  const seed = known >= 0 ? known : [...color].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 0);
+  return seed % VARIANTS[world].length;
+}
+
+export function mascotFor(world: WorldId, color: string, variant: number = variantOf(world, color)): Mascot {
+  const list = VARIANTS[world];
+  return list[variant % list.length] as Mascot;
+}
 
 /* ---------- Zadania i pociski: środek w (0,0), około 40 jednostek, przód w prawo ---------- */
 

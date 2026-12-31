@@ -12,6 +12,7 @@ import logging
 import re
 import shutil
 import unicodedata
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -198,6 +199,83 @@ async def list_for_agent(
     if limit is not None:
         stmt = stmt.limit(limit).offset(offset)
     return list(await s.scalars(stmt)), int(total or 0)
+
+
+#: zakres historii rozmów bez elementu (np. czat na ekranie): zwraca warunek albo ``None``, gdy rozmowa nie jest jego
+HistoryScope = Callable[[AsyncSession, Conversation], Awaitable[Any]]
+_history_scopes: list[HistoryScope] = []
+
+
+def add_history_scope(scope: HistoryScope) -> None:
+    _history_scopes.append(scope)
+
+
+async def history(
+    s: AsyncSession, conv: Conversation, *, query: str = "", limit: int = 20, offset: int = 0
+) -> dict[str, Any]:
+    """Rozmowy tej samej osoby z tym samym agentem przy tym samym elemencie co ``conv`` (strona, proces, zadanie
+    albo czat na ekranie), od najnowszej. Puste pomija. ``preview`` to pierwsza wiadomość."""
+    said = exists().where(AgentRun.conversation_id == Conversation.id)
+    where = [
+        Conversation.owner_id == conv.owner_id,
+        Conversation.agent_id == conv.agent_id,
+        said,
+    ]
+    if conv.page_id:
+        where += [
+            Conversation.page_id == conv.page_id,
+            Conversation.page_component == conv.page_component,
+        ]
+    elif conv.process_id:
+        where.append(Conversation.process_id == conv.process_id)
+    elif conv.task_id:
+        where.append(Conversation.task_id == conv.task_id)
+    else:
+        for scope in _history_scopes:
+            found = await scope(s, conv)
+            if found is not None:
+                where.append(found)
+                break
+        else:
+            where += [
+                Conversation.page_id.is_(None),
+                Conversation.process_id.is_(None),
+                Conversation.task_id.is_(None),
+            ]
+    if needle := query.strip().replace("%", "").replace("_", ""):
+        like = f"%{needle}%"
+        where.append(
+            Conversation.title.ilike(like)
+            | exists().where(
+                AgentRun.conversation_id == Conversation.id, AgentRun.prompt.ilike(like)
+            )
+        )
+    total = await s.scalar(select(func.count()).select_from(Conversation).where(*where))
+    rows = list(
+        await s.scalars(
+            select(Conversation)
+            .where(*where)
+            .order_by(Conversation.updated_at.desc(), Conversation.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    )
+    first: dict[str, str] = {}
+    if rows:
+        prompts = await s.execute(
+            select(AgentRun.conversation_id, AgentRun.prompt)
+            .where(
+                AgentRun.conversation_id.in_([c.id for c in rows]),
+                AgentRun.parent_run_id.is_(None),
+            )
+            .order_by(AgentRun.created_at)
+        )
+        for conv_id, prompt in prompts:
+            first.setdefault(str(conv_id), str(prompt)[:300])
+    return {
+        "items": [{**to_dict_conv(c), "preview": first.get(c.id, "")} for c in rows],
+        "total": int(total or 0),
+    }
 
 
 async def update(

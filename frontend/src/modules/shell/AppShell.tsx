@@ -152,7 +152,7 @@ export function AppShell() {
             )}
           >
             {wide && <div className={cn("flex h-12 shrink-0 items-center", narrow ? "justify-center" : "px-3")}>{narrow ? <LogoMark size={24} /> : <Logo name={t("app.name")} />}</div>}
-            <ul className="flex-1 space-y-1 p-1.5">
+            <ul className="relative min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden p-1.5">
               {groups.filter((g) => g.items.some((item) => allows(item.permission))).map(({ labelKey, items }, index) => (
                 <li key={labelKey || `group-${index}`} className={cn(index > 0 && "border-t border-border pt-1.5")}>
                   {labelKey && (
@@ -179,7 +179,7 @@ export function AppShell() {
             </div>
           </nav>
         )}
-        <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
+        <main ref={mainRef} className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           {canOpen(pathname) ? <Outlet /> : <NoAccess />}
         </main>
         <GuideColumn />

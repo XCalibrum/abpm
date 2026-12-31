@@ -1387,6 +1387,7 @@ const PL: Record<string, string> = {
   "run.step.failed": "błąd",
   "assistant.title": "Asystent: {name}",
   "assistant.close": "Zamknij asystenta",
+  "assistant.history": "Poprzednie rozmowy",
   "assistant.pick": "Wybierz agenta do pomocy",
   "assistant.working": "{name} pracuje…",
   "assistant.octopus": "Poproś agenta o pomoc w tym zadaniu",

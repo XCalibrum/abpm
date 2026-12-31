@@ -566,3 +566,22 @@ async def test_list_state_has_a_fixed_shape(world: World) -> None:
         json={"text": "zrób", "tab": TAB, "screen": broken},
     )
     assert r.status_code == 422
+
+
+async def test_previous_conversations_can_be_found_again(world: World) -> None:
+    await world.say(text="pierwsza sprawa")
+    first = world.conv
+    fresh = await world.client.post(
+        "/api/view-assistant/conversations", json={"agent_id": world.agent, "fresh": True}
+    )
+    new = fresh.json()["id"]
+    # pusta nowa rozmowa nie trafia na listę, zwykły czat z agentem też nie
+    await world.client.post(f"/api/agents/{world.agent}/conversations", json={})
+    r = await world.client.get(f"/api/conversations/{new}/history")
+    assert r.status_code == 200, r.text
+    assert r.json()["total"] == 1
+    assert [(x["id"], x["preview"]) for x in r.json()["items"]] == [(first, "pierwsza sprawa")]
+    found = await world.client.get(f"/api/conversations/{new}/history?q=sprawa")
+    assert found.json()["total"] == 1
+    missing = await world.client.get(f"/api/conversations/{new}/history?q=faktura")
+    assert missing.json()["total"] == 0

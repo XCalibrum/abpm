@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.34.1 (2026-12-31)
+- Długie menu przewija się we własnym polu i nie dokłada drugiego paska przewijania obok treści.
+
 ## 0.34.0 (2026-12-31)
 - „Moje ustawienia”: przełącznik ośmiornicy z czatem.
 

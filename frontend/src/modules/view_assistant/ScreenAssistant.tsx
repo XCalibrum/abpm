@@ -351,6 +351,7 @@ export function ScreenAssistant() {
           onActivity={() => void sync().catch(() => undefined)}
           extra={(runId) => <TurnReads turn={turns[runId]} />}
           onWorking={setWorking}
+          onSwitch={(conv) => setConvId(conv.id)}
           actions={(_, busy) => (
             <>
               <Button variant="ghost" disabled={busy} aria-label={t("assistant.pick")} title={t("assistant.pick")} onClick={() => setPicking(true)}>

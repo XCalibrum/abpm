@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.15.0 (2026-12-31)
+- Panel agenta: „Poprzednie rozmowy” przy tym samym elemencie (okno z szukaniem i stronami).
+
 ## 0.14.0 (2026-12-31)
 - `CornerOctopus`: otwierana też skrótem Ctrl+. i ukrywana zgodnie z wyborem w „Moich ustawieniach”.
 

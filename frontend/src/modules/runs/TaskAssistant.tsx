@@ -236,6 +236,7 @@ export function TaskAssistant({ draft, slot }: { draft: ReturnType<typeof useTas
       )}
       {started && assistant && (
         <AssistantPanel
+          history={false}
           key={assistant.agent_id}
           id={`${task.id}-${assistant.agent_id}`}
           subtitle={task.title}

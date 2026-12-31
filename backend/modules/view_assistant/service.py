@@ -86,6 +86,16 @@ async def usable_agent(s: AsyncSession, actor: Principal, agent_id: str) -> agen
 # ------------------------------------------------------------------ rozmowa i wiadomość
 
 
+async def _history_scope(s: AsyncSession, conv: chat.Conversation) -> Any:
+    """Historia rozmowy z panelu na ekranie: tylko inne rozmowy z panelu."""
+    if await s.get(ViewChat, conv.id) is None:
+        return None
+    return chat.Conversation.id.in_(select(ViewChat.conversation_id))
+
+
+chat.add_history_scope(_history_scope)
+
+
 async def open_conversation(
     s: AsyncSession, actor: Principal, agent_id: str, *, fresh: bool = False
 ) -> chat.Conversation:

@@ -1348,6 +1348,7 @@ export const EN: Record<string, string> = {
   "run.step.failed": "failed",
   "assistant.title": "Assistant: {name}",
   "assistant.close": "Close assistant",
+  "assistant.history": "Previous conversations",
   "assistant.pick": "Choose an agent to help",
   "assistant.working": "{name} is working…",
   "assistant.octopus": "Ask an agent for help with this task",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { PanelRightClose, Send, Square } from "lucide-react";
+import { History, PanelRightClose, Send, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar } from "@/modules/agents/AgentAvatar";
@@ -9,6 +9,7 @@ import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { AgentAnswer, LiveAnswer, splitPrompt } from "./ChatPage";
+import { ConversationHistory } from "./ConversationHistory";
 import { ACTIVE, type ConversationDetail } from "./chatApi";
 
 export interface Assistant {
@@ -39,6 +40,8 @@ export function AssistantPanel({
   onActivity,
   onWorking,
   send: post,
+  history = true,
+  onSwitch,
 }: {
   id: string;
   subtitle: string;
@@ -57,12 +60,17 @@ export function AssistantPanel({
   onWorking?: (working: boolean) => void;
   /** własne wysyłanie wiadomości (np. ze stanem ekranu), domyślnie zwykła wiadomość rozmowy */
   send?: (conversationId: string, text: string) => Promise<unknown>;
+  /** przycisk „Poprzednie rozmowy” (przy tym samym elemencie) */
+  history?: boolean;
+  /** człowiek wrócił do wcześniejszej rozmowy */
+  onSwitch?: (conv: ConversationDetail) => void;
 }) {
   const t = useT();
   const [conv, setConv] = useState<ConversationDetail | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLElement>(null);
   const close = useRef(onClose);
@@ -133,6 +141,18 @@ export function AssistantPanel({
     if (known) report.current?.(working);
   }, [known, working]);
 
+  const pick = async (conversationId: string) => {
+    setBrowsing(false);
+    setError(null);
+    try {
+      const next = await api<ConversationDetail>(`/conversations/${conversationId}`);
+      setConv(next);
+      onSwitch?.(next);
+    } catch (e) {
+      setError(humanMessage(e));
+    }
+  };
+
   const send = async () => {
     if (busy || !conv || active || !text.trim()) return;
     setBusy(true);
@@ -167,6 +187,11 @@ export function AssistantPanel({
           <h2 className="truncate text-sm font-semibold">{assistant.name}</h2>
           <p className="truncate text-xs text-muted">{subtitle}</p>
         </div>
+        {history && (
+          <Button variant="ghost" disabled={!conv || working} aria-label={t("assistant.history")} title={t("assistant.history")} onClick={() => setBrowsing(true)}>
+            <History size={16} aria-hidden />
+          </Button>
+        )}
         {actions?.(conv, working)}
         <Button variant="ghost" aria-label={t("assistant.close")} title={t("assistant.close")} onClick={onClose}>
           <PanelRightClose size={16} aria-hidden />
@@ -224,6 +249,7 @@ export function AssistantPanel({
           )}
         </div>
       </div>
+      {browsing && conv && <ConversationHistory conversationId={conv.id} onPick={(next) => void pick(next)} onClose={() => setBrowsing(false)} />}
     </aside>,
     document.body,
   );

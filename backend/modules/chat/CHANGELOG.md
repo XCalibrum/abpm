@@ -1,5 +1,8 @@
 # CHANGELOG — A11 chat
 
+## 0.14.0 (2026-12-31)
+- `GET /conversations/{id}/history` i `add_history_scope`: wcześniejsze rozmowy przy tym samym elemencie.
+
 ## 0.13.0 (2026-12-30)
 - Czat przy zadaniu także przy ocenie i zapoznaniu się: agent czyta i wyjaśnia, propozycje zmian ma tylko zadanie manualne.
 

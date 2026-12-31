@@ -144,6 +144,20 @@ async def get_conversation(
     return await service.detail(s, await service.get_own(s, p, conv_id))
 
 
+@router.get("/conversations/{conv_id}/history")
+async def conversation_history(
+    conv_id: str,
+    q: str = Query(default="", max_length=100),
+    limit: int = Query(default=20, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    p: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Poprzednie rozmowy przy tym samym elemencie co ta (okno historii w panelu agenta)."""
+    conv = await service.get_own(s, p, conv_id)
+    return await service.history(s, conv, query=q, limit=limit, offset=offset)
+
+
 @router.patch("/conversations/{conv_id}")
 async def update_conversation(
     conv_id: str,

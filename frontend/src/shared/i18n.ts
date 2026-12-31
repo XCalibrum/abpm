@@ -134,6 +134,8 @@ const PL: Record<string, string> = {
   "forms_lib.name": "Nazwa szablonu",
   "forms_lib.description": "Opis",
   "forms_lib.share": "Widoczny dla wszystkich",
+  "forms_lib.share_people": "Dostęp dla osób i grup",
+  "forms_lib.section.basics": "Podstawowe informacje",
   "forms_lib.share_hint": "Prywatny widzisz tylko Ty, publiczny wszyscy",
   "forms_lib.view": "Widok szablonu",
   "forms_lib.data": "Dane",

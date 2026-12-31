@@ -33,7 +33,7 @@ export function TemplatesPage() {
           meta={[t("forms_lib.filled", { count: x.filled, total: x.field_count })]}
           action={
             x.can_edit ? (
-              <TileActions editTo={`/forms/${x.id}`} name={x.name} deletePath={`/form-templates/${x.id}`} deleteTitle={t("forms_lib.delete_title")} deleteMessage={t("forms_lib.delete_confirm", { name: x.name })} onDeleted={reload} onError={fail} sharing={{ visibility: x.visibility, path: `/form-templates/${x.id}`, onChanged: reload }} />
+              <TileActions editTo={`/forms/${x.id}`} name={x.name} deletePath={`/form-templates/${x.id}`} deleteTitle={t("forms_lib.delete_title")} deleteMessage={t("forms_lib.delete_confirm", { name: x.name })} onDeleted={reload} onError={fail} />
             ) : undefined
           }
         />

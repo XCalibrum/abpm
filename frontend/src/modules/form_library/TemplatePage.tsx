@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Trash2, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, InputField, LinkButton, Page, Segmented, Switch, useAutoSave } from "@/modules/design_system";
+import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, InputField, LinkButton, Page, Segmented, ShareDialog, Switch, useAutoSave } from "@/modules/design_system";
 import { cleanForm, emptyForm, FormBuilder, FormFill, formOf, problems, withPrefill, type Form, type FormField, type Values } from "@/modules/forms";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
@@ -34,6 +34,7 @@ function Editor({ template }: { template: Template | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const touched = useTouched();
   const readOnly = template ? !template.can_edit : false;
   const accept = useRef<(next: unknown) => void>(() => undefined);
@@ -170,10 +171,16 @@ function Editor({ template }: { template: Template | null }) {
       <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
       {!readOnly && (
         <>
-          <Card>
+          <Card title={t("forms_lib.section.basics")} collapseKey="forms_lib.sections.basics">
             <InputField label={t("forms_lib.name")} value={name} onChange={setName} required />
             <InputField label={t("forms_lib.description")} value={description} onChange={setDescription} />
             <Switch checked={shared} onChange={setShared} label={t("forms_lib.share")} />
+            {template && !shared && (
+              <Button onClick={() => void auto.flush().then(() => setSharing(true))}>
+                <UsersRound size={14} aria-hidden />
+                {t("forms_lib.share_people")}
+              </Button>
+            )}
           </Card>
           <Segmented<Tab>
             label={t("forms_lib.view")}
@@ -201,6 +208,7 @@ function Editor({ template }: { template: Template | null }) {
           )}
         </Card>
       )}
+      {template && sharing && <ShareDialog kind="form_template" id={template.id} open onOpenChange={setSharing} onChanged={async () => void (await sync.reload())} />}
       {template && (
         <ConfirmDialog
           open={deleting}

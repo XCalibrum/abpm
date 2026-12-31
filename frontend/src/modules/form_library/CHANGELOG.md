@@ -1,5 +1,8 @@
 # CHANGELOG — F18 form_library
 
+## 0.3.3 — 2026-12-31
+- Edycja szablonu ma zwijaną sekcję „Podstawowe informacje”. Dostęp ustawia się w niej, a nie przyciskiem na liście.
+
 ## 0.3.2 — 2026-12-27
 - Zapis zadania jako szablonu w oknie zamiast w wierszu nad formularzem.
 

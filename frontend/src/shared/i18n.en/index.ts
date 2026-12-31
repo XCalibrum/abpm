@@ -95,6 +95,8 @@ export const EN: Record<string, string> = {
   "forms_lib.name": "Template name",
   "forms_lib.description": "Description",
   "forms_lib.share": "Visible to everyone",
+  "forms_lib.share_people": "Access for people and groups",
+  "forms_lib.section.basics": "Basic information",
   "forms_lib.share_hint": "Only you see a private one, everyone sees a public one",
   "forms_lib.view": "Template view",
   "forms_lib.data": "Data",

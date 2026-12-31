@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
@@ -18,6 +18,19 @@ const TEMPLATE = {
 };
 
 describe("edycja szablonu formularza", () => {
+  it("dostęp dla osób i grup otwiera się z sekcji „Podstawowe informacje”", async () => {
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /form-templates/t1": () => ({ json: TEMPLATE }),
+      "GET /sharing/form_template/t1": () => ({ json: { name: "Zamówienie", visibility: "private", users: [], groups: [], dependencies: [] } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/forms/t1" });
+    const basics = await screen.findByRole("region", { name: "Podstawowe informacje" });
+    await user.click(within(basics).getByRole("button", { name: "Dostęp dla osób i grup" }));
+    expect(await screen.findByRole("button", { name: /Dodaj osobę/ })).toBeInTheDocument();
+  });
+
   it("samo otwarcie niczego nie wysyła, a zmiana nazwy zapisuje się sama", async () => {
     const calls = mockApi({
       "GET /me": () => ({ json: ADMIN }),

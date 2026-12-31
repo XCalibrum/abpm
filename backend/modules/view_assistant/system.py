@@ -89,9 +89,7 @@ def needs_confirm(method: str, path: str) -> bool:
 
 def adds_skills(body: Any, current: list[str]) -> bool:
     skills = body.get("skills") if isinstance(body, dict) else None
-    return bool(skills) and (
-        not isinstance(skills, list) or any(x not in current for x in skills)
-    )
+    return bool(skills) and (not isinstance(skills, list) or any(x not in current for x in skills))
 
 
 def foreign_read(path: str) -> bool:

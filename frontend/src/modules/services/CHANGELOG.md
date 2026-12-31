@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.26.0 (2026-12-31)
+- Poświadczenia i MCP: „Podstawowe informacje” i „Konfiguracja” to osobne karty, bez wspólnej nadrzędnej.
+
 ## 0.25.0 (2026-12-31)
 - Edycja operacji REST: „Operacja włączona” na górze, zwijane sekcje „Podstawowe informacje”, „Konfiguracja” (nagłówki, parametry wejściowe, schemat treści żądania), „Odpowiedzi” i przykłady MOCK.
 

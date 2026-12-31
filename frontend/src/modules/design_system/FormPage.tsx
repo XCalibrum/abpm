@@ -40,6 +40,8 @@ export interface FormPageProps {
   /** tytuł karty z polami; razem z `collapseKey` karta jest zwijana */
   cardTitle?: string;
   collapseKey?: string;
+  /** dzieci to samodzielne sekcje (`Card`): bez wspólnej karty bez tytułu wokół nich */
+  sections?: boolean;
   children: ReactNode;
 }
 
@@ -47,7 +49,7 @@ export interface FormPageProps {
  * Formularz jako podwidok (zamiast okna): breadcrumb i akcje w nagłówku — jak na każdym ekranie —
  * pola w karcie, błędy nad kartą.
  */
-export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, autoSave, auto: ownAuto, busy, errors = [], extraActions, aside, below, audit, comments, cardTitle, collapseKey, children }: FormPageProps) {
+export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, autoSave, auto: ownAuto, busy, errors = [], extraActions, aside, below, audit, comments, cardTitle, collapseKey, sections, children }: FormPageProps) {
   const t = useT();
   const formId = useId();
   const inner = useAutoSave(autoSave ?? null, onSubmit);
@@ -81,11 +83,17 @@ export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, autoS
     >
       <FormErrorSummary messages={errors} />
       <div className={aside ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
-        <Card title={cardTitle} collapseKey={collapseKey}>
-          <form id={formId} onSubmit={submit} noValidate className="space-y-4">
+        {sections ? (
+          <form id={formId} onSubmit={submit} noValidate className="min-w-0 space-y-4">
             {children}
           </form>
-        </Card>
+        ) : (
+          <Card title={cardTitle} collapseKey={collapseKey}>
+            <form id={formId} onSubmit={submit} noValidate className="space-y-4">
+              {children}
+            </form>
+          </Card>
+        )}
         {aside}
       </div>
       {below}

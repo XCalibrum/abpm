@@ -254,6 +254,7 @@ export function McpServerFormPage() {
       audit={loaded ?? undefined}
       crumbs={[{ label: t("nav.mcp"), to: "/config/mcp" }]}
       cancelTo={back}
+      sections
       onSubmit={submit}
       busy={busy}
       errors={errors}

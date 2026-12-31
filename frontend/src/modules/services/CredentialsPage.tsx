@@ -219,6 +219,7 @@ export function CredentialFormPage() {
       audit={original ?? undefined}
       crumbs={[{ label: t("nav.credentials"), to: BASE }]}
       cancelTo={back}
+      sections
       onSubmit={editing ? saveName : submit}
       autoSave={editing ? (original && original.id === credentialId ? draft.name.trim() : null) : undefined}
       busy={busy}

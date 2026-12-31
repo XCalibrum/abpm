@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.31.2 (2026-12-31)
+- Wiedza: „Podstawowe informacje” i „Konfiguracja” to osobne karty, bez wspólnej nadrzędnej.
+
 ## 0.31.1 (2026-12-31)
 - Pierwsza sekcja widoku skilla ma tytuł „Podstawowe informacje” i się zwija, jak w innych widokach.
 

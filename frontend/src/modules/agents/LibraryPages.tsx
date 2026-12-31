@@ -537,6 +537,7 @@ export function KnowledgeFormPage() {
       audit={audit ?? undefined}
       crumbs={[{ label: t("nav.knowledge"), to: KNOWLEDGE }]}
       cancelTo={KNOWLEDGE}
+      sections
       autoSave={editing ? (saved?.id === itemId ? [draft, configDirty] : null) : undefined}
       submitLabel={editing ? undefined : t("agent.create")}
       onSubmit={submit}

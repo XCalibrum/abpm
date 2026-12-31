@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.52.0 (2026-12-31)
+- `FormPage`: opcja `sections` pokazuje sekcje formularza bez wspólnej karty bez tytułu.
+
 ## 0.51.0 (2026-12-31)
 - `FolderView`: `header` (np. zakładki nad listą) i `folders={false}` dla list bez katalogów.
 

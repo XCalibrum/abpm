@@ -22,7 +22,7 @@ const SPEC = {
 } as unknown as ProcessSpec;
 
 describe("Styl schematu procesu", () => {
-  it("ustawienie przełącza styl kanwy, a impulsy na przewodach są tylko w neurolink", async () => {
+  it("ustawienie przełącza styl kanwy, a impulsy na przewodach są w neurolink, lawie i wodzie", async () => {
     mockApi({ "GET /settings/public": () => ({ json: { canvas: "neutral" } }) });
     const noop = vi.fn();
     const { container } = renderApp(<ProcessCanvas processId="x" spec={SPEC} pools={[]} issues={[]} onChange={noop} onOpenStep={noop} onOpenPool={noop} onOpenStart={noop} />);
@@ -32,5 +32,10 @@ describe("Styl schematu procesu", () => {
     await waitFor(() => expect(container.querySelector(".abpm-wire-spark")).not.toBeNull());
     act(() => setCanvasStyle("standard"));
     await waitFor(() => expect(container.querySelector(".abpm-wire-spark")).toBeNull());
+    for (const [style, spark] of [["volcano", true], ["water", true], ["earth", false]] as const) {
+      act(() => setCanvasStyle(style));
+      await waitFor(() => expect(container.querySelector("[data-canvas-style]")?.getAttribute("data-canvas-style")).toBe(style));
+      expect(container.querySelector(".abpm-wire-spark") !== null).toBe(spark);
+    }
   });
 });

@@ -129,7 +129,7 @@ LOOK = "ui.look"
 LOOKS = ("sea", "neuro", "drones", "penguins", "egypt", "volcano", "space", "dungeon", "elves")
 #: styl schematu procesu (kanwy) dla wszystkich użytkowników
 CANVAS_STYLE = "ui.canvas_style"
-CANVAS_STYLES = ("standard", "neutral", "neurolink")
+CANVAS_STYLES = ("standard", "neutral", "neurolink", "volcano", "water", "earth")
 #: kierunek schematu procesu: kroki w dół albo w prawo
 CANVAS_DIRECTION = "ui.canvas_direction"
 CANVAS_DIRECTIONS = ("vertical", "horizontal")

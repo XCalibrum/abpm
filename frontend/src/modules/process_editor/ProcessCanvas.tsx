@@ -13,6 +13,7 @@ import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useTheme } from "@/shared/theme";
 import "./canvas.css";
 import "./canvasStyles.css";
+import { CANVAS_THEMES } from "./canvasThemes";
 import { CanvasScrollbars } from "./CanvasScrollbars";
 import { useFoldedPools } from "./useFoldedPools";
 import { computeLayout, type InsertPoint } from "./layout";
@@ -31,8 +32,6 @@ import { useLineEditing } from "./useLineEditing";
 
 const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode, lines: LinesNode };
 const KINDS = STEP_KINDS;
-/** Neurolink: neonowe gałęzie bramek. */
-const NEON_BRANCHES = ["#22d3ee", "#c084fc", "#4ade80", "#f472b6", "#818cf8", "#facc15"] as const;
 /** Neutral: załamania przewodów pod kątem prostym. */
 const sharpen = (path: string) => path.replace(/L [-\d.]+ [-\d.]+ Q ([-\d.]+ [-\d.]+) ([-\d.]+ [-\d.]+)/g, "L $1 L $2");
 const LINK_COLORS: Record<LinkMode, string> = { next: "rgb(var(--accent))", rework: "rgb(var(--reject))", error: "rgb(var(--danger))" };
@@ -346,8 +345,8 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const { resolved } = useTheme();
   const style = useCanvasStyle();
   const horizontal = useCanvasDirection() === "horizontal";
-  // neurolink jest zawsze ciemny, także przy jasnym motywie aplikacji
-  const theme = style === "neurolink" ? "dark" : resolved;
+  // neurolink, lawa i woda są zawsze ciemne, ziemia zawsze jasna, niezależnie od motywu aplikacji
+  const theme = CANVAS_THEMES[style].scheme ?? resolved;
   const wide = useMediaQuery("(min-width: 1024px)");
   const [picked, setPicked] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -723,7 +722,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
 
   const nodes = useMemo<CanvasNode[]>(() => {
     // neutral: gałęzie w jednym kolorze (rozróżniają je etykiety)
-    const palette: readonly string[] = style === "neurolink" ? NEON_BRANCHES : style === "neutral" ? ["rgb(var(--muted))"] : BRANCH_COLORS[theme];
+    const palette: readonly string[] = CANVAS_THEMES[style].branches ?? BRANCH_COLORS[theme];
     const byId = new Map(spec.steps.map((s) => [s.id, s]));
     const closed = new Set(collapsed.map((g) => g.id));
     const groupOf = (id: string) => {

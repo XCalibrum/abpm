@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { Node, NodeProps } from "@xyflow/react";
 import { AlertTriangle, Cpu, Ban, ChevronsDownUp, ChevronsLeftRight, ChevronsRightLeft, ChevronsUpDown, Shrink, Cog, Code, Eye, EyeOff, Database, DatabaseZap, Plug, Flag, GitFork, Hourglass, ClipboardList, Megaphone, ListTodo, MapPin, Play, MessageCircleQuestion, OctagonAlert, ScanEye, Plus, Settings2, Trash2, UserCheck, Workflow, type LucideIcon, MessageCircle, UserRound, Repeat, RotateCcw, CheckCheck, Merge, Split, Zap } from "lucide-react";
-import { createContext, memo, useContext, useId } from "react";
+import { createContext, memo, useContext, useId, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar, AVATAR_HEX } from "@/modules/agents/AgentAvatar";
 import { inputCount, formOf } from "@/modules/forms";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useCanvasStyle, type CanvasStyle } from "@/shared/look";
+import { CANVAS_THEMES } from "./canvasThemes";
 import type { StepTimeView } from "./canvasTiming";
 import type { InsertPoint } from "./layout";
 import { dragStore, useDragPos, useDragState } from "./pointerDnd";
@@ -604,6 +605,7 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
   const colors = [...new Set(data.wires.map((w) => w.color))];
   const marker = (c: string) => `${uid}-m${colors.indexOf(c)}`;
   const dragging = drag.phase === "active";
+  const theme = CANVAS_THEMES[canvas.style];
   return (
     <div style={{ width: data.width, height: data.height }} className="pointer-events-none relative">
       <svg aria-hidden width={data.width} height={data.height} className="absolute inset-0 overflow-visible">
@@ -614,9 +616,9 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
             </marker>
           ))}
         </defs>
-        {/* neurolink: poświata pod przewodem */}
-        {canvas.style === "neurolink" &&
-          data.wires.map((w) => !w.dim && <path key={`glow-${w.id}`} d={w.path} fill="none" className="abpm-wire-line" stroke={w.color} strokeWidth={8} opacity={0.2} style={{ d: `path("${w.path}")` }} />)}
+        {/* pas pod przewodem (poświata, lawa, woda, ścieżka) */}
+        {theme.casing &&
+          data.wires.map((w) => !w.dim && <path key={`glow-${w.id}`} d={w.path} fill="none" className="abpm-wire-line" stroke={theme.casing!.color ?? w.color} strokeWidth={theme.casing!.width} strokeLinecap="round" opacity={theme.casing!.opacity} style={{ d: `path("${w.path}")` }} />)}
         {data.wires.map((w) => (
           <path
             key={w.id}
@@ -633,9 +635,22 @@ function WiresNodeImpl({ data }: NodeProps<WiresCanvasNode>) {
         ))}
         {/* podgląd przebiegu: świetlista smuga biegnie przewodem do kroków z wybranej chwili */}
         {data.wires.map((w) => w.flying && <path key={`flight-${w.id}`} data-testid="wire-flight" data-wire={w.id} d={w.path} pathLength={100} fill="none" className="abpm-wire-flight" style={{ d: `path("${w.path}")` }} />)}
-        {/* neurolink: impulsy płynące od źródła do celu */}
-        {canvas.style === "neurolink" &&
-          data.wires.map((w) => !w.dim && <path key={`spark-${w.id}`} d={w.path} fill="none" className="abpm-wire-line abpm-wire-spark" stroke="#e8fbff" strokeWidth={2.5} style={{ d: `path("${w.path}")` }} />)}
+        {/* wzór na przewodzie: impulsy płynące od źródła do celu albo nieruchome kamyki */}
+        {theme.spark &&
+          data.wires.map(
+            (w) =>
+              !w.dim && (
+                <path
+                  key={`spark-${w.id}`}
+                  d={w.path}
+                  fill="none"
+                  className={cn("abpm-wire-line", theme.spark!.still ? "abpm-wire-pebbles" : "abpm-wire-spark")}
+                  stroke={theme.spark!.color}
+                  strokeWidth={theme.spark!.width}
+                  style={{ d: `path("${w.path}")`, strokeDasharray: theme.spark!.dash, "--abpm-spark-glow": theme.spark!.halo } as CSSProperties}
+                />
+              ),
+          )}
         {/* szeroki, niewidoczny pas do kliknięcia strzałki */}
         {!dragging &&
           data.wires

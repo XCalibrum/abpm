@@ -65,9 +65,9 @@ export function setLook(look: Look): void {
 let loading: Promise<void> | null = null;
 
 /** Styl schematu procesu: ustawienie systemowe `ui.canvas_style` (Ustawienia, Procesy), wspólne dla wszystkich. */
-export type CanvasStyle = "standard" | "neutral" | "neurolink";
+export type CanvasStyle = "standard" | "neutral" | "neurolink" | "volcano" | "water" | "earth";
 export const CANVAS_KEY = "ui.canvas_style";
-export const CANVAS_STYLES: readonly CanvasStyle[] = ["standard", "neutral", "neurolink"];
+export const CANVAS_STYLES: readonly CanvasStyle[] = ["standard", "neutral", "neurolink", "volcano", "water", "earth"];
 const CANVAS_CACHE = "abpm.canvas.cache";
 
 export const isCanvasStyle = (v: unknown): v is CanvasStyle => CANVAS_STYLES.includes(v as CanvasStyle);

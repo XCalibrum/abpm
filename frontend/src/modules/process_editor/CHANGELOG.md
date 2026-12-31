@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.65.0 (2026-12-31)
+- Trzy nowe style schematu: wulkaniczny (lawa i żar), wodny (fale, bąbelki, plusk) i ziemny (piasek, skały, błoto). Cechy stylów w `canvasThemes.ts`.
+
 ## 0.64.2 (2026-12-31)
 - Właściwości procesu: zwijane sekcje „Podstawowe informacje” i „Konfiguracja”.
 

@@ -437,6 +437,12 @@
       "date": "2026-12-30",
       "pl": "Czat z agentem także przy ocenie i zapoznaniu się, ta sama ośmiornica w edytorze strony, poprawki list, dziennika i pustych stron.",
       "en": "Agent chat also on review and acknowledgement tasks, the same octopus in the page editor, fixes to lists, the log and empty pages."
+    },
+    {
+      "commits": 730,
+      "date": "2026-12-31",
+      "pl": "Czat na ekranie usuwa, przenosi do folderu i powiela pozycje list, z Twoimi prawami. Listy pamiętają rozwinięte filtry. Czytelniejsze formularze poświadczeń, usług i komponentów stron.",
+      "en": "The on-screen chat deletes, moves to folders and duplicates list items with your permissions. Lists remember expanded filters. Clearer forms for credentials, services and page components."
     }
   ]
 }

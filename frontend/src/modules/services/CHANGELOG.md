@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.25.0 (2026-12-31)
+- Edycja operacji REST: „Operacja włączona” na górze, zwijane sekcje „Podstawowe informacje”, „Konfiguracja” (nagłówki, parametry wejściowe, schemat treści żądania), „Odpowiedzi” i przykłady MOCK.
+
 ## 0.24.0 (2026-12-31)
 - MCP ma dwie zakładki: serwery i Narzędzia XBPM. Narzędzia to kafelki z szukaniem i filtrami oraz podgląd tylko do odczytu (nazwa, konfiguracja usługi, narzędzia, użycie, informacje).
 

@@ -3,7 +3,7 @@ import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceField, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
@@ -185,7 +185,7 @@ export function ServiceOperationFormPage() {
         path,
         headers,
         params: params.map(paramBody),
-        body_schema: objectFromJson(bodySchema, t("svc.operation.body_schema")),
+        body_schema: objectFromJson(bodySchema, t("svc.operation.body_section")),
         body_required: bodySchema.trim() ? bodyRequired : false,
         response_schema: objectFromJson(responseSchema, t("svc.operation.response_schema")),
         response_example: responseExample.trim() ? JSON.parse(responseExample) : null,
@@ -294,155 +294,162 @@ export function ServiceOperationFormPage() {
         )
       }
     >
-      {!editing && (
-        <InputField
-          label={t("svc.operation.identifier")}
-          value={identifier}
-          onChange={setIdentifier}
-          placeholder={slugifyOperation(title) || "get_task"}
-          error={identifierError}
-        />
-      )}
-      <InputField label={t("svc.operation.title")} translateRef={editing ? `service:${serviceId}:op:${operation}:title` : undefined} value={title} onChange={setTitle} required />
-      <TextArea label={t("svc.operation.description")} translateRef={editing ? `service:${serviceId}:op:${operation}:description` : undefined} value={description} onChange={setDescription} rows={3} />
-      <Labeled label={t("svc.operation.method")}>
-        <Segmented<Method>
-          label={t("svc.operation.method")}
-          value={method}
-          onChange={setMethod}
-          options={METHODS.map((value) => ({ value, label: value }))}
-        />
-      </Labeled>
-      <div className="space-y-1.5">
-        <InputField label={t("svc.operation.path")} value={path} onChange={onPathChange} required placeholder="/tasks/{id}" />
-        <p className="text-xs text-muted">{t("svc.operation.path_hint")}</p>
-        {params.some((p) => p.location === "path" && p.name && !vars.includes(p.name)) && (
-          <div className="flex flex-wrap gap-1.5">
-            {params
-              .filter((p) => p.location === "path" && p.name && !vars.includes(p.name))
-              .map((p) => (
-                <Button key={p.name} onClick={() => insertVar(p.name)}>
-                  {t("svc.operation.path_insert", { name: `{${p.name}}` })}
-                </Button>
-              ))}
-          </div>
-        )}
-      </div>
-      <Switch checked={readOnly} onChange={setReadOnly} label={t("svc.operation.read_only")} />
-      {readOnly ? <FreshField value={freshSeconds} onChange={setFreshSeconds} serviceId={serviceId} operation={editing ? operation : null} /> : <EffectClassField value={effectClass} onChange={setEffectClass} />}
-      {!readOnly && effectClass === "irreversible" && <HoldField value={hold} onChange={setHold} />}
       <Switch checked={enabled} onChange={setEnabled} label={t("svc.operation.enabled")} />
-      {editing && <ControlArgsField args={existing?.control_args ?? []} value={control} onChange={setControl} />}
 
-      <HeadersField value={headers} onChange={setHeaders} collapseKey="service.operation.headers" />
+      <Card title={t("cred.section.basics")} collapseKey="service.operation.basics" invalid={identifierError ? [identifierError] : undefined}>
+        {!editing && (
+          <InputField
+            label={t("svc.operation.identifier")}
+            value={identifier}
+            onChange={setIdentifier}
+            placeholder={slugifyOperation(title) || "get_task"}
+            error={identifierError}
+          />
+        )}
+        <InputField label={t("svc.operation.title")} translateRef={editing ? `service:${serviceId}:op:${operation}:title` : undefined} value={title} onChange={setTitle} required />
+        <TextArea label={t("svc.operation.description")} translateRef={editing ? `service:${serviceId}:op:${operation}:description` : undefined} value={description} onChange={setDescription} rows={3} />
+      </Card>
 
-      <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.operation.params")}>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">{t("svc.operation.params")}</h3>
-          <Button
-            variant="ghost"
-            onClick={() =>
-              setParams((current) => [
-                ...current,
-                emptyParam(),
-              ])
-            }
-          >
-            <Plus size={14} aria-hidden />
-            {t("svc.operation.param_add")}
-          </Button>
+      <Card title={t("cred.section.config")} collapseKey="service.operation.config">
+        <Labeled label={t("svc.operation.method")}>
+          <Segmented<Method>
+            label={t("svc.operation.method")}
+            value={method}
+            onChange={setMethod}
+            options={METHODS.map((value) => ({ value, label: value }))}
+          />
+        </Labeled>
+        <div className="space-y-1.5">
+          <InputField label={t("svc.operation.path")} value={path} onChange={onPathChange} required placeholder="/tasks/{id}" />
+          <p className="text-xs text-muted">{t("svc.operation.path_hint")}</p>
+          {params.some((p) => p.location === "path" && p.name && !vars.includes(p.name)) && (
+            <div className="flex flex-wrap gap-1.5">
+              {params
+                .filter((p) => p.location === "path" && p.name && !vars.includes(p.name))
+                .map((p) => (
+                  <Button key={p.name} onClick={() => insertVar(p.name)}>
+                    {t("svc.operation.path_insert", { name: `{${p.name}}` })}
+                  </Button>
+                ))}
+            </div>
+          )}
         </div>
-        {params.map((param, index) => (
-          <div key={index} className="space-y-4 rounded-md border border-border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-muted">{t(`svc.operation.location.${param.location}`)}</span>
-                {param.label || param.name || `#${index + 1}`}
-              </span>
-              <Button variant="ghost" aria-label={t("svc.operation.param_remove", { name: param.name || index + 1 })} onClick={() => setParams((current) => current.filter((_, i) => i !== index))}>
-                <Trash2 size={14} aria-hidden />
-              </Button>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <InputField label={t("svc.operation.param_label")} value={param.label} placeholder={param.name} onChange={(label) => updateParam(index, { label })} />
-              <InputField label={t("svc.operation.param_name")} value={param.name} onChange={(name) => updateParam(index, { name })} required />
-            </div>
-            {param.location === "path" && param.name && !vars.includes(param.name) && (
-              <p className="text-sm text-warning">{t("svc.operation.path_missing", { name: param.name, placeholder: `{${param.name}}` })}</p>
-            )}
-            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-              <Labeled label={t("svc.operation.param_location")}>
-                <Segmented<Location>
-                  label={t("svc.operation.param_location")}
-                  value={param.location}
-                  onChange={(location) => updateParam(index, { location, required: location === "path" || param.required })}
-                  options={LOCATIONS.map((value) => ({ value, label: t(`svc.operation.location.${value}`) }))}
-                />
-              </Labeled>
-              <Labeled label={t("svc.operation.param_type")}>
-                <Segmented<ParamType>
-                  label={t("svc.operation.param_type")}
-                  value={param.type}
-                  onChange={(type) => updateParam(index, { type })}
-                  options={TYPES.map((value) => ({ value, label: t(`svc.operation.type.${value}`) }))}
-                />
-              </Labeled>
-              <Switch checked={param.required} onChange={(required) => updateParam(index, { required })} label={t("svc.operation.param_required", { name: param.name || index + 1 })} />
-            </div>
-            <InputField label={t("svc.operation.param_description")} value={param.description} onChange={(description) => updateParam(index, { description })} />
-            <details className="group rounded-md border border-border" open={Boolean(param.options || param.min || param.max || param.def || param.fixed)}>
-              <summary className="cursor-pointer select-none px-3 py-2 text-sm text-muted">{t("svc.operation.param_more")}</summary>
-              <div className="space-y-3 border-t border-border p-3">
-                {param.type === "array" && param.location === "query" && (
-                  <Labeled label={t("svc.operation.param_style")}>
-                    <Segmented<"repeat" | "csv">
-                      label={t("svc.operation.param_style")}
-                      value={param.style}
-                      onChange={(style) => updateParam(index, { style })}
-                      options={(["csv", "repeat"] as const).map((value) => ({ value, label: t(`svc.operation.style.${value}`) }))}
-                    />
-                  </Labeled>
-                )}
-                {(param.type === "string" || param.type === "array") && <InputField label={t("svc.operation.param_options")} value={param.options} onChange={(options) => updateParam(index, { options })} />}
-                {(param.type === "number" || param.type === "integer") && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <InputField label={t("svc.operation.param_min")} value={param.min} onChange={(min) => updateParam(index, { min })} />
-                    <InputField label={t("svc.operation.param_max")} value={param.max} onChange={(max) => updateParam(index, { max })} />
-                  </div>
-                )}
-                <InputField label={t("svc.operation.param_default")} value={param.def} onChange={(def) => updateParam(index, { def })} />
-                <InputField label={t("svc.operation.param_fixed")} value={param.fixed} onChange={(fixed) => updateParam(index, { fixed })} />
-                <AdvancedOnly>
-                  <TextArea label={t("svc.operation.param_advanced")} value={param.raw ?? JSON.stringify(safeSchema(param), null, 2)} onChange={(raw) => updateParam(index, { raw })} rows={4} mono />
-                </AdvancedOnly>
+        <Switch checked={readOnly} onChange={setReadOnly} label={t("svc.operation.read_only")} />
+        {readOnly ? <FreshField value={freshSeconds} onChange={setFreshSeconds} serviceId={serviceId} operation={editing ? operation : null} /> : <EffectClassField value={effectClass} onChange={setEffectClass} />}
+        {!readOnly && effectClass === "irreversible" && <HoldField value={hold} onChange={setHold} />}
+        {editing && <ControlArgsField args={existing?.control_args ?? []} value={control} onChange={setControl} />}
+
+        <HeadersField value={headers} onChange={setHeaders} collapseKey="service.operation.headers" />
+
+        <Card
+          title={t("svc.operation.params")}
+          collapseKey="service.operation.params"
+          summary={params.map((param) => param.label || param.name).filter(Boolean).join(", ")}
+          className="bg-bg"
+          actions={
+            <Button variant="ghost" onClick={() => setParams((current) => [...current, emptyParam()])}>
+              <Plus size={14} aria-hidden />
+              {t("svc.operation.param_add")}
+            </Button>
+          }
+        >
+          {params.map((param, index) => (
+            <div key={index} className="space-y-4 rounded-md border border-border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-medium">
+                  <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-muted">{t(`svc.operation.location.${param.location}`)}</span>
+                  {param.label || param.name || `#${index + 1}`}
+                </span>
+                <Button variant="ghost" aria-label={t("svc.operation.param_remove", { name: param.name || index + 1 })} onClick={() => setParams((current) => current.filter((_, i) => i !== index))}>
+                  <Trash2 size={14} aria-hidden />
+                </Button>
               </div>
-            </details>
-          </div>
-        ))}
-      </section>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InputField label={t("svc.operation.param_label")} value={param.label} placeholder={param.name} onChange={(label) => updateParam(index, { label })} />
+                <InputField label={t("svc.operation.param_name")} value={param.name} onChange={(name) => updateParam(index, { name })} required />
+              </div>
+              {param.location === "path" && param.name && !vars.includes(param.name) && (
+                <p className="text-sm text-warning">{t("svc.operation.path_missing", { name: param.name, placeholder: `{${param.name}}` })}</p>
+              )}
+              <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+                <Labeled label={t("svc.operation.param_location")}>
+                  <Segmented<Location>
+                    label={t("svc.operation.param_location")}
+                    value={param.location}
+                    onChange={(location) => updateParam(index, { location, required: location === "path" || param.required })}
+                    options={LOCATIONS.map((value) => ({ value, label: t(`svc.operation.location.${value}`) }))}
+                  />
+                </Labeled>
+                <Labeled label={t("svc.operation.param_type")}>
+                  <Segmented<ParamType>
+                    label={t("svc.operation.param_type")}
+                    value={param.type}
+                    onChange={(type) => updateParam(index, { type })}
+                    options={TYPES.map((value) => ({ value, label: t(`svc.operation.type.${value}`) }))}
+                  />
+                </Labeled>
+                <Switch checked={param.required} onChange={(required) => updateParam(index, { required })} label={t("svc.operation.param_required", { name: param.name || index + 1 })} />
+              </div>
+              <InputField label={t("svc.operation.param_description")} value={param.description} onChange={(description) => updateParam(index, { description })} />
+              <details className="group rounded-md border border-border" open={Boolean(param.options || param.min || param.max || param.def || param.fixed)}>
+                <summary className="cursor-pointer select-none px-3 py-2 text-sm text-muted">{t("svc.operation.param_more")}</summary>
+                <div className="space-y-3 border-t border-border p-3">
+                  {param.type === "array" && param.location === "query" && (
+                    <Labeled label={t("svc.operation.param_style")}>
+                      <Segmented<"repeat" | "csv">
+                        label={t("svc.operation.param_style")}
+                        value={param.style}
+                        onChange={(style) => updateParam(index, { style })}
+                        options={(["csv", "repeat"] as const).map((value) => ({ value, label: t(`svc.operation.style.${value}`) }))}
+                      />
+                    </Labeled>
+                  )}
+                  {(param.type === "string" || param.type === "array") && <InputField label={t("svc.operation.param_options")} value={param.options} onChange={(options) => updateParam(index, { options })} />}
+                  {(param.type === "number" || param.type === "integer") && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <InputField label={t("svc.operation.param_min")} value={param.min} onChange={(min) => updateParam(index, { min })} />
+                      <InputField label={t("svc.operation.param_max")} value={param.max} onChange={(max) => updateParam(index, { max })} />
+                    </div>
+                  )}
+                  <InputField label={t("svc.operation.param_default")} value={param.def} onChange={(def) => updateParam(index, { def })} />
+                  <InputField label={t("svc.operation.param_fixed")} value={param.fixed} onChange={(fixed) => updateParam(index, { fixed })} />
+                  <AdvancedOnly>
+                    <TextArea label={t("svc.operation.param_advanced")} value={param.raw ?? JSON.stringify(safeSchema(param), null, 2)} onChange={(raw) => updateParam(index, { raw })} rows={4} mono />
+                  </AdvancedOnly>
+                </div>
+              </details>
+            </div>
+          ))}
+        </Card>
 
-      <TextArea label={t("svc.operation.body_schema")} value={bodySchema} onChange={setBodySchema} rows={5} mono placeholder={'{\n  "type": "object",\n  "properties": {}\n}'} />
-      {bodySchema.trim() && <Switch checked={bodyRequired} onChange={setBodyRequired} label={t("svc.operation.body_required")} />}
+        <Card title={t("svc.operation.body_section")} collapseKey="service.operation.body" className="bg-bg">
+          <TextArea label={t("svc.operation.body_schema")} value={bodySchema} onChange={setBodySchema} rows={5} mono placeholder={'{\n  "type": "object",\n  "properties": {}\n}'} />
+          {bodySchema.trim() && <Switch checked={bodyRequired} onChange={setBodyRequired} label={t("svc.operation.body_required")} />}
+        </Card>
+      </Card>
 
-      <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.operation.success_response")}>
-        <h3 className="text-sm font-medium">{t("svc.operation.success_response")}</h3>
-        <TextArea label={t("svc.operation.response_schema")} value={responseSchema} onChange={setResponseSchema} rows={5} mono />
-        <TextArea label={t("svc.operation.response_example")} value={responseExample} onChange={setResponseExample} rows={5} mono />
-      </section>
-      <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.operation.error_response")}>
-        <h3 className="text-sm font-medium">{t("svc.operation.error_response")}</h3>
-        <TextArea label={t("svc.operation.error_schema")} value={errorSchema} onChange={setErrorSchema} rows={5} mono />
-        <TextArea label={t("svc.operation.error_example")} value={errorExample} onChange={setErrorExample} rows={5} mono />
-      </section>
+      <Card title={t("svc.operation.responses")} collapseKey="service.operation.responses">
+        <Card title={t("svc.operation.success_response")} collapseKey="service.operation.success" className="bg-bg">
+          <TextArea label={t("svc.operation.response_schema")} value={responseSchema} onChange={setResponseSchema} rows={5} mono />
+          <TextArea label={t("svc.operation.response_example")} value={responseExample} onChange={setResponseExample} rows={5} mono />
+        </Card>
+        <Card title={t("svc.operation.error_response")} collapseKey="service.operation.error" className="bg-bg">
+          <TextArea label={t("svc.operation.error_schema")} value={errorSchema} onChange={setErrorSchema} rows={5} mono />
+          <TextArea label={t("svc.operation.error_example")} value={errorExample} onChange={setErrorExample} rows={5} mono />
+        </Card>
+      </Card>
 
-      <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.mock_examples")}>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">{t("svc.mock_examples")}</h3>
+      <Card
+        title={t("svc.mock_examples")}
+        collapseKey="service.operation.mock"
+        summary={mockNames.join(", ")}
+        actions={
           <Button variant="ghost" onClick={() => setMockExamples([...mockExamples, { name: "", status: "200", body: "", when_field: "", when_equals: "" }])}>
             <Plus size={14} aria-hidden />
             {t("svc.mock_examples.add")}
           </Button>
-        </div>
+        }
+      >
         {mockExamples.map((m, index) => (
           <div key={index} className="space-y-3 rounded-md border border-border p-3">
             <div className="grid grid-cols-[1fr_6rem_auto] items-end gap-3">
@@ -467,7 +474,7 @@ export function ServiceOperationFormPage() {
             choices={[{ value: "", label: t("op.mock.by_rule") }, ...mockNames.map((name) => ({ value: name, label: name }))]}
           />
         )}
-      </section>
+      </Card>
 
       <ConfirmDialog
         open={deleting}

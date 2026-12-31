@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { InfoTip, Switch } from "@/modules/design_system";
+import { Card, Switch } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import type { ControlArg } from "./servicesApi";
 
@@ -12,17 +12,13 @@ export function ControlArgsField({ args, value, onChange }: { args: ControlArg[]
     onChange(on === (arg.guessed !== null) ? rest : { ...rest, [arg.path]: on });
   };
   return (
-    <section className="space-y-2 border-t border-border pt-4" aria-label={t("svc.control")}>
-      <h3 className="flex items-center gap-2 text-sm font-medium">
-        {t("svc.control")}
-        <InfoTip text={t("svc.control.info")} />
-      </h3>
+    <Card title={t("svc.control")} info={t("svc.control.info")} collapseKey="service.operation.control" className="bg-bg">
       {args.map((arg) => (
         <div key={arg.path} className="flex flex-wrap items-center gap-2">
           <Switch checked={value[arg.path] ?? arg.guessed !== null} onChange={(on) => set(arg, on)} label={arg.path} />
           {arg.guessed !== null && <span className="text-xs text-muted">{t("svc.control.guessed")}</span>}
         </div>
       ))}
-    </section>
+    </Card>
   );
 }

@@ -90,6 +90,9 @@ class Permission(StrEnum):
     #: piloty (dodatek Pilot): podgląd i naciskanie, tworzenie i zmiany
     REMOTE_VIEW = "remote.view"
     REMOTE_MANAGE = "remote.manage"
+    #: rozmowy głosowe (dodatek Talker): podgląd z dziennikiem, tworzenie i zmiany
+    TALKER_VIEW = "talker.view"
+    TALKER_MANAGE = "talker.manage"
 
 
 class Role(StrEnum):
@@ -132,6 +135,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.GUIDE_MANAGE,
             Permission.SHARING_MANAGE,
             Permission.REMOTE_MANAGE,
+            Permission.TALKER_MANAGE,
         }
     ),
     Role.AGENT_AUTHOR: frozenset(
@@ -177,6 +181,8 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.TASK_WORK,
         Permission.REMOTE_VIEW,
         Permission.REMOTE_MANAGE,
+        Permission.TALKER_VIEW,
+        Permission.TALKER_MANAGE,
     ),
     "work": (
         Permission.FORM_USE,

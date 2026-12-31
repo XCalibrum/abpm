@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.20.0 (2026-12-31)
+- Uprawnienia `talker.view` i `talker.manage` (dodatek Talker). Domyślnie zarządzanie ma autor procesów.
+
 ## 0.19.0 (2026-12-30)
 - Uprawnienie `guest.manage` (katalog gości, grupy, ważność kodów): konfigurator i autor procesów.
 

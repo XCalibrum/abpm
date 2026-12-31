@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { fitRange, layoutItems, parseMoment, rangeOf, recordPath, shiftRange, ticksOf, zoomRange, type TimelineItem } from "../Timeline";
 
 const item = (id: string, start: string, end: string | null = null, color: string | null = null): TimelineItem => ({ id, start, end, color, values: { nazwa: id } });
@@ -150,7 +150,7 @@ describe("Builder: oś czasu", () => {
     await user.click(within(dialog).getByRole("switch", { name: "Pokaż etykietę: Nazwa" }));
     await user.click(within(dialog).getByRole("button", { name: "W górę: Nazwa" }));
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: unknown[] };
       expect(body.components).toMatchObject([

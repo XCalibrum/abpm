@@ -30,6 +30,8 @@ export function useRelatedForm(objectId: string, relatedId: string) {
   const [runAction, setRunAction] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  /** czyja lista jest w polach (przy zmianie) */
+  const [loadedId, setLoadedId] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -45,6 +47,7 @@ export function useRelatedForm(objectId: string, relatedId: string) {
         setColumns(list.columns.map((c) => c.field));
         setLinks(new Set(list.columns.filter((c) => c.link).map((c) => c.field)));
         setRunAction(list.run_action);
+        setLoadedId(relatedId);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
@@ -75,9 +78,11 @@ export function useRelatedForm(objectId: string, relatedId: string) {
       return false;
     }
     setBusy(true);
+    setErrors([]);
     try {
       const body = { name, child_object_id: chosen.object_id, field: chosen.field, columns: columns.map((k) => ({ field: k, link: links.has(k) })), run_action: runAction };
       await api(`/objects/${objectId}/related-lists${editing ? `/${relatedId}` : ""}`, { method: editing ? "PUT" : "POST", body });
+      if (editing) setBusy(false);
       return true;
     } catch (e) {
       const issues = e instanceof ApiError ? e.issues.map((i) => i.message) : [];
@@ -87,7 +92,7 @@ export function useRelatedForm(objectId: string, relatedId: string) {
     }
   };
 
-  return { relatedId, editing, candidates, source, pickSource, chosen, name, setName, columns, setColumns, links, toggleLink, runAction, setRunAction, errors, setErrors, busy, save };
+  return { relatedId, editing, candidates, source, pickSource, chosen, name, setName, columns, setColumns, links, toggleLink, runAction, setRunAction, errors, setErrors, busy, save, loaded: editing && loadedId === relatedId && !!candidates };
 }
 
 export function RelatedFields({ form }: { form: ReturnType<typeof useRelatedForm> }) {

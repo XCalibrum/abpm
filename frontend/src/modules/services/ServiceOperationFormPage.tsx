@@ -121,6 +121,8 @@ export function ServiceOperationFormPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  /** czyja operacja jest w polach */
+  const [filled, setFilled] = useState<string | null>(null);
   const [identifierError, setIdentifierError] = useState<string | null>(null);
   const back = `/config/services/${serviceId}`;
 
@@ -163,6 +165,7 @@ export function ServiceOperationFormPage() {
     setErrorExample(jsonText(existing.error_example));
     setMockExamples((existing.mock_examples ?? []).map(mockDraft));
     setActiveMock(service.settings.mock_active?.[existing.name] ?? "");
+    setFilled(existing.name);
   }, [editing, existing, service, t]);
 
   const submit = async () => {
@@ -172,7 +175,7 @@ export function ServiceOperationFormPage() {
     try {
       if (!editing && !(identifier.trim() || slugifyOperation(title))) {
         setIdentifierError(t("svc.operation.identifier_hint"));
-        return;
+        return false;
       }
       const operationBody = {
         title,
@@ -212,7 +215,8 @@ export function ServiceOperationFormPage() {
         const rest = Object.fromEntries(Object.entries(current).filter(([name]) => name !== opName));
         await api(`/services/${serviceId}`, { method: "PATCH", body: { settings: { ...service.settings, mock_active: chosen ? { ...rest, [opName]: chosen } : rest } } });
       }
-      navigate(back, { replace: true });
+      if (!editing) navigate(back, { replace: true });
+      return true;
     } catch (error) {
       const nameIssue = error instanceof ApiError ? error.issues.find((issue) => issue.path === "name") : undefined;
       if (nameIssue) setIdentifierError(t("svc.operation.identifier_hint"));
@@ -227,6 +231,7 @@ export function ServiceOperationFormPage() {
             ? error.issues.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
             : [humanMessage(error)],
       );
+      return false;
     } finally {
       setBusy(false);
     }
@@ -277,6 +282,8 @@ export function ServiceOperationFormPage() {
       ]}
       cancelTo={back}
       onSubmit={submit}
+      autoSave={editing ? (filled === operation ? [title, description, method, path, headers, readOnly, effectClass, hold, freshSeconds, enabled, params, bodySchema, bodyRequired, responseSchema, responseExample, errorSchema, errorExample, mockExamples, activeMock, control] : null) : undefined}
+      submitLabel={editing ? undefined : t("agent.create")}
       busy={busy}
       errors={errors}
       extraActions={

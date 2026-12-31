@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { pagePath, problem, webUrl, newComponent } from "../pagesApi";
 
 const BASE = { title: "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: [], columns: [], sort: "", desc: false, limit: 20, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", param: "", key_field: "", related: [], text: "" };
@@ -106,7 +106,7 @@ describe("Strony: nawigacja i przyciski", () => {
     await choose((await screen.findByRole("button", { name: "Gotowe" })).ownerDocument.body, "Strona");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
     await choose(document.body, "Strona nadrzędna");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body;
       expect(body).toMatchObject({ parent_id: "p2", in_menu: true, components: [{ type: "button", action: "page", open_page_id: "p2", pass_params: true }] });
@@ -133,7 +133,7 @@ describe("Strony: nawigacja i przyciski", () => {
     await user.click(await within(dialog).findByRole("button", { name: "Wybierz: Klient" }));
     await user.click(await within(await screen.findByRole("dialog", { name: "Klient" })).findByRole("radio", { name: "Rekord z linku" }));
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body;
       expect(body).toMatchObject({ components: [{ type: "button", action: "process", process_id: "pr1", process_inputs: [{ key: "klient", param: "_record" }] }] });

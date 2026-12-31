@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { pickLayout, withLayout, type RecordLayout } from "@/modules/objects/layout";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const BASE = { title: "", size: "full", column: 0, layout_columns: 2, object_id: null, filters: { op: "and", items: [] }, columns: [], sort: "", desc: false, limit: 20, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", param: "", key_field: "", related: [], text: "" };
 const CHAT = { ...BASE, id: "c", type: "chat", title: "Pomoc", agent_id: "a1", greeting: "Dzień dobry, w czym pomóc?", height: 400, show_history: true };
@@ -147,7 +147,7 @@ describe("Układy rekordu", () => {
     await user.type(screen.getByLabelText("Nazwa sekcji 1"), "Liczby");
     await user.click(screen.getByRole("button", { name: "Dodaj pole: Obrót" }));
     expect(screen.queryByRole("button", { name: "Dodaj pole: Obrót" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
         layouts: [{ key: "", name: "Krótki", default: true, when: { op: "and", items: [] }, sections: [{ title: "Liczby", columns: 2, fields: ["obrot"] }] }],
@@ -185,7 +185,7 @@ describe("Builder: chat i formularz", () => {
     expect(await screen.findByRole("region", { name: "Liczby" })).toBeInTheDocument();
     await user.type(screen.getByLabelText("Napis na przycisku"), "Zapisz klienta");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(await screen.findByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved(calls)).toMatchObject([{ type: "form", object_id: "o1", form_mode: "edit", layout: "krotki", submit_label: "Zapisz klienta", sections: [], param: "", key_field: "" }]));
   });
 
@@ -202,7 +202,7 @@ describe("Builder: chat i formularz", () => {
     await user.type(within(dialog).getByLabelText("Podpowiedź"), "Pełna nazwa");
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(await screen.findByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved(calls)).toMatchObject([{ type: "form", layout: "", columns: [], sections: [{ title: "Firma", fields: [{ key: "nazwa", label: "Firma klienta", help: "Pełna nazwa" }] }] }]));
   });
 
@@ -228,7 +228,7 @@ describe("Builder: chat i formularz", () => {
     await user.clear(height);
     await user.type(height, "600");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: unknown[] };
       expect(body.components).toMatchObject([{ type: "chat", agent_id: "a1", greeting: "Cześć", height: 600, show_history: true }]);

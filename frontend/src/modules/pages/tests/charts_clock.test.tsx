@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { Chart, makeFormat, niceTicks, OTHER, prepare, type ChartLook } from "../charts";
 import { Clock, clockParts, formatTime, safeZone } from "../Clock";
 
@@ -107,7 +107,7 @@ describe("Builder: zegar i wykres", () => {
     await user.click(await within(zones).findByRole("radio", { name: "Europe/Warsaw" }));
     await user.click(within(dialog).getByRole("switch", { name: "Format 12 godzin" }));
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: unknown[] };
       expect(body.components).toMatchObject([{ type: "clock", object_id: null, clock_style: "analog", timezone: "Europe/Warsaw", hour12: true }]);
@@ -142,7 +142,7 @@ describe("Builder: zegar i wykres", () => {
     await user.click(within(dialog).getByRole("radio", { name: "Z prawej" }));
     await user.type(within(dialog).getByLabelText("Po liczbie"), " zł");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: unknown[] };
       expect(body.components).toMatchObject([{ type: "chart", chart: "column", group_by: "segment", series_by: "region", stack: "percent", top: 5, others: true, palette: "warm", legend: "right", suffix: " zł" }]);

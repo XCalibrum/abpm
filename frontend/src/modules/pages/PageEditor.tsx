@@ -2,7 +2,7 @@
 import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, Eye, PanelTop, Megaphone, LayoutGrid, CircleHelp, PanelBottom, type LucideIcon, Users } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, LinkButton, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon } from "@/modules/design_system";
+import { Button, LinkButton, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon, useAutoSave } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
@@ -744,22 +744,31 @@ export function PageEditorPage() {
   const folder = urlParams.get("folder") ?? audit?.folder_id ?? null;
   const back = folder ? `${CONFIG}?folder=${folder}` : CONFIG;
   const submit = async () => {
-    if (working) return;
+    if (working) return false;
     setBusy(true);
     setIssues([]);
     try {
       const body = { name, description, parent_id: parentId || null, in_menu: inMenu, components };
       const saved = await sync.write((query) => (editing ? api<PageDetail>(`/pages/${pageId}${query}`, { method: "PUT", body }) : api<PageDetail>("/pages", { method: "POST", body })));
-      if (!saved) return;
-      if (!editing && folder) await api(`/pages/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+      if (!saved) return false;
+      if (editing) {
+        setErrors([]);
+        setAudit(saved);
+        touched.reset();
+        return true;
+      }
+      if (folder) await api(`/pages/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       navigate(back, { replace: true });
+      return true;
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  const auto = useAutoSave(editing && !working && audit?.id === pageId ? [name, description, parentId, inMenu, components] : null, () => submit());
   const overwrite = async () => {
     if (await sync.rebase()) await submit();
   };
@@ -1017,6 +1026,8 @@ export function PageEditorPage() {
         audit={audit ?? undefined}
         crumbs={[{ label: t("nav.pages_config"), to: CONFIG }]}
         cancelTo={back}
+        auto={editing ? auto : undefined}
+        submitLabel={editing ? undefined : t("agent.create")}
         onSubmit={submit}
         busy={busy}
         errors={errors}

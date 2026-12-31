@@ -131,6 +131,7 @@ export function RecordTriggerFormPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [loadedId, setLoadedId] = useState("");
   const { renderValue, valueText } = useFilterValues(fields);
   const back = `${BASE}/${objectId}`;
 
@@ -151,6 +152,7 @@ export function RecordTriggerFormPage() {
         setParams(item.params);
         setCondition(toFilterTree(item.condition));
         setProblems(item.problems);
+        setLoadedId(triggerId);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
@@ -182,17 +184,30 @@ export function RecordTriggerFormPage() {
   const takesRecord = !process || process.inputs.some((i) => i.type === "record" && i.object_id === objectId);
 
   const submit = async () => {
-    if (!label.trim()) return setErrors([t("rtrigger.no_label")]);
-    if (!processId) return setErrors([t("quick.no_process")]);
+    if (!label.trim() || !processId) {
+      setErrors([t(label.trim() ? "quick.no_process" : "rtrigger.no_label")]);
+      return false;
+    }
+    if (process?.id !== processId) return true;
+    // niedokończony warunek odpadłby przy zapisie i wyzwalacz działałby bez niego
+    if (editing && JSON.stringify(pruneFilter(condition)) !== JSON.stringify(condition) && condition.items.length > 0) {
+      setErrors([t("rtrigger.condition_incomplete")]);
+      return false;
+    }
     setBusy(true);
+    setErrors([]);
     try {
       const keys = new Set(process?.inputs.map((i) => i.key));
       const body = { label, description, enabled, event, process_id: processId, params: params.filter((p) => keys.has(p.key)), condition: pruneFilter(condition), fields: event === "create" ? [] : watched };
       await api(`/objects/${objectId}/record-triggers${editing ? `/${triggerId}` : ""}`, { method: editing ? "PUT" : "POST", body });
-      navigate(back, { replace: true });
+      if (editing) setProblems([]);
+      else navigate(back, { replace: true });
+      return true;
     } catch (e) {
       const issues = e instanceof ApiError ? e.issues.map((i) => i.message) : [];
       setErrors(issues.length ? issues : [humanMessage(e)]);
+      return false;
+    } finally {
       setBusy(false);
     }
   };
@@ -207,13 +222,15 @@ export function RecordTriggerFormPage() {
   };
   const pickable = fields.filter((f) => f.type !== "file");
 
-  useAssistantForm({ fields: [textField("label", t("rtrigger.label"), label, setLabel, { required: true }), textField("description", t("rtrigger.description"), description, setDescription), flagField("enabled", t("rtrigger.enabled"), enabled, setEnabled)] });
+  useAssistantForm({ saves: editing, fields: [textField("label", t("rtrigger.label"), label, setLabel, { required: true }), textField("description", t("rtrigger.description"), description, setDescription), flagField("enabled", t("rtrigger.enabled"), enabled, setEnabled)] });
   return (
     <>
       <FormPage
         title={t(editing ? "rtrigger.edit" : "rtrigger.new")}
         crumbs={[{ label: t("nav.objects"), to: BASE }, { label: objectName, to: back }]}
         cancelTo={back}
+        autoSave={editing ? (loadedId === triggerId && process ? [label, description, enabled, event, watched, processId, process.id, params, condition] : null) : undefined}
+        submitLabel={editing ? undefined : t("agent.create")}
         onSubmit={submit}
         busy={busy}
         errors={errors}

@@ -3,7 +3,7 @@ import { configure, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 import type { ProcessDetail, ProcessSpec } from "../processApi";
 
 const live = vi.hoisted(() => ({ changed: [] as (() => void)[] }));
@@ -60,7 +60,7 @@ describe("zapis z nieaktualnej wersji", () => {
     await userEvent.clear(await screen.findByRole("textbox", { name: "Opis" }));
     await userEvent.type(description(), "mój opis");
     api.other("cudzy opis");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(userEvent);
     expect(await screen.findByText("Ktoś zapisał tu swoje zmiany, zanim zapisały się Twoje.")).toBeInTheDocument();
     expect(puts(api.calls).map((c) => c.path)).toEqual(["/processes/w1?base=r1"]);
     expect(description()).toHaveTextContent("mój opis");

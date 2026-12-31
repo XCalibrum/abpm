@@ -2,7 +2,7 @@
 import { Settings, UserPlus, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, EmptyState, FilterBar, InputField, LinkButton, Page, Pagination, ProgressIndicator, Switch, Tabs, Tile, TileGrid, TileIcon, usePageSize, PAGE_SIZES, type TabItem } from "@/modules/design_system";
+import { Alert, Card, EmptyState, FilterBar, InputField, LinkButton, Page, Pagination, ProgressIndicator, Switch, Tabs, Tile, TileGrid, TileIcon, usePageSize, PAGE_SIZES, type TabItem, AutoSaveStatus, useAutoSave } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, searchParam, useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useFilterState } from "@/shared/filterState";
@@ -104,8 +104,6 @@ function SettingsTab() {
   const t = useT();
   const [value, setValue] = useState<(Omit<GuestSettings, "code_hours" | "session_hours"> & { code_hours: string; session_hours: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [busy, setBusy] = useState(false);
   const draft = (s: GuestSettings) => ({ ...s, code_hours: String(s.code_hours), session_hours: String(s.session_hours) });
 
   useEffect(() => {
@@ -116,20 +114,18 @@ function SettingsTab() {
   }, []);
 
   const save = async () => {
-    if (!value) return;
+    if (!value) return false;
     setError(null);
-    setSaved(false);
-    setBusy(true);
     try {
       const body = { code_request: value.code_request, send_after_login: value.send_after_login };
-      setValue(draft(await api<GuestSettings>(`${CATALOG}/settings`, { method: "PUT", body: { ...body, code_hours: Number(value.code_hours) || 24, session_hours: Number(value.session_hours) || 12 } })));
-      setSaved(true);
+      await api(`${CATALOG}/settings`, { method: "PUT", body: { ...body, code_hours: Number(value.code_hours) || 24, session_hours: Number(value.session_hours) || 12 } });
+      return true;
     } catch (e) {
       setError(humanMessage(e));
-    } finally {
-      setBusy(false);
+      return false;
     }
   };
+  const auto = useAutoSave(value, save);
 
   if (!value) return error ? <Alert>{error}</Alert> : <ProgressIndicator active step={t("common.loading")} />;
   return (
@@ -144,14 +140,7 @@ function SettingsTab() {
         <Switch label={t("guests.send_after_login")} checked={value.send_after_login} onChange={(send_after_login) => setValue({ ...value, send_after_login })} />
         {value.mail_ready === false && <p className="text-xs text-muted">{t("guests.no_mail")}</p>}
         <div className="flex items-center gap-3">
-          <Button variant="primary" onClick={() => void save()} disabled={busy}>
-            {t("common.save")}
-          </Button>
-          {saved && (
-            <span role="status" className="text-xs text-success">
-              {t("guests.saved")}
-            </span>
-          )}
+          <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />
         </div>
       </Card>
     </>

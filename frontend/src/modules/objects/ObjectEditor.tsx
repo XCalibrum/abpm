@@ -169,10 +169,14 @@ export function ObjectFormPage() {
     const found = problems(form)[0];
     if (found) {
       const label = form.sections[found.pos.s]?.fields[found.pos.f]?.label || t("form.field.default_label");
-      return setErrors([`${label}: ${t(`form.problem.${found.code}`)}`]);
+      setErrors([`${label}: ${t(`form.problem.${found.code}`)}`]);
+      return false;
     }
     const titles = form.sections.map((s) => s.title.trim()).filter(Boolean);
-    if (new Set(titles).size !== titles.length) return setErrors([t("obj.section.duplicate")]);
+    if (new Set(titles).size !== titles.length) {
+      setErrors([t("obj.section.duplicate")]);
+      return false;
+    }
     setBusy(true);
     setIssues([]);
     setErrors([]);
@@ -180,15 +184,20 @@ export function ObjectFormPage() {
       const { fields, sections } = fromForm(form, (n) => t("obj.section.default", { n }));
       const body = { name, description, fields, sections, ...((editing || keyEdited) && apiName ? { key: apiName } : {}) };
       if (editing) {
-        if (!(await sync.write((query) => api<ObjectDetail>(`/objects/${objectId}${query}`, { method: "PUT", body })))) return;
+        const saved = await sync.write((query) => api<ObjectDetail>(`/objects/${objectId}${query}`, { method: "PUT", body }));
+        if (!saved) return false;
+        setAudit(saved);
+        touched.reset();
       } else {
         const created = await api<{ id: string }>("/objects", { method: "POST", body });
         if (folder) await api(`/objects/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
+        navigate(back, { replace: true });
       }
-      navigate(back, { replace: true });
+      return true;
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -197,6 +206,7 @@ export function ObjectFormPage() {
     if (await sync.rebase()) await submit();
   };
   useAssistantForm({
+    saves: editing,
     fields: [
       textField("name", t("obj.name"), name, setName, { required: true }),
       textField("description", t("obj.description"), description, setDescription),
@@ -238,6 +248,8 @@ export function ObjectFormPage() {
         crumbs={[{ label: t("nav.objects"), to: BASE }]}
         cancelTo={back}
         onSubmit={submit}
+        autoSave={editing ? (audit?.id === objectId ? [name, description, apiName, form] : null) : undefined}
+        submitLabel={editing ? undefined : t("agent.create")}
         busy={busy}
         errors={errors}
         below={

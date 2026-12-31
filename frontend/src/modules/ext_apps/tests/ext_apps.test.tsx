@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import type { ProcessDetail, ProcessSpec } from "@/modules/process_editor/processApi";
 import { setLook } from "@/shared/look";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { leave } from "../ConsentPage";
 
 const AUTH = "client_id=xbpm-desktop&redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2Fcallback&response_type=code&scope=processes.read+runs.start&state=s1&code_challenge=abc&code_challenge_method=S256";
@@ -158,7 +158,7 @@ describe("Dostępny w aplikacjach", () => {
     expect(screen.queryByRole("radiogroup", { name: "Temat trafia do" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: "Dostępny: Poczta (Outlook, Gmail)" }));
     expect(screen.getByRole("radiogroup", { name: "Temat trafia do" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(saved).toBeDefined());
     expect(saved?.channels).toEqual([
       { kind: "desktop", input_key: "pytanie", mail: { subject: "", body: "", sender: "", attachments: "" }, show_result: true },

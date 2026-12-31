@@ -125,6 +125,8 @@ export function CredentialFormPage() {
         const created = await api<Credential>("/credentials", { method: "POST", body: { name: draft.name, kind: draft.kind, secret, meta } });
         if (folder) await api(`/credentials/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       } else if (original) {
+        setErrors([]);
+        setIssues([]);
         if (draft.name.trim() !== original.name) await api(`/credentials/${original.id}`, { method: "PATCH", body: { name: draft.name } });
         const metaKeys = new Set([...Object.keys(meta), ...Object.keys(original.meta)]);
         const metaChanged = [...metaKeys].some((k) => (meta[k] ?? "") !== (original.meta[k] ?? ""));
@@ -137,6 +139,11 @@ export function CredentialFormPage() {
         } else if (draft.kind !== original.kind || Object.keys(secret).length > 0 || metaChanged) {
           await api(`/credentials/${original.id}/secret`, { method: "PUT", body: { secret, meta, kind: draft.kind } });
         }
+        // zostajemy na ekranie: wpisany sekret znika z pól
+        const fresh = await api<Credential>(`/credentials/${original.id}`);
+        setOriginal(fresh);
+        setDraft({ name: fresh.name, kind: fresh.kind, values: { ...fresh.meta } });
+        return;
       }
       navigate(back, { replace: true });
     } catch (e) {
@@ -146,6 +153,29 @@ export function CredentialFormPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Nazwa zapisuje się sama. Sekret i to, co musi do niego pasować, idą razem po „Zmień”. */
+  const saveName = async () => {
+    if (!original) return false;
+    try {
+      await api(`/credentials/${original.id}`, { method: "PATCH", body: { name: draft.name } });
+      setOriginal({ ...original, name: draft.name.trim() });
+      setIssues([]);
+      setErrors([]);
+      return true;
+    } catch (e) {
+      setIssues(e instanceof ApiError ? e.issues : []);
+      setErrors(e instanceof ApiError && e.issues.length ? [] : [humanMessage(e)]);
+      return false;
+    }
+  };
+  const configChanged = () => {
+    if (!original) return false;
+    if (draft.kind !== original.kind || needsLogin || newClient) return true;
+    if (browser) return BROWSER_EDIT.some((f) => (draft.values[f.key] ?? "").trim() !== (original.meta[f.key] ?? ""));
+    const { secret, meta } = toPayload(draft);
+    return Object.keys(secret).length > 0 || [...new Set([...Object.keys(meta), ...Object.keys(original.meta)])].some((k) => (meta[k] ?? "") !== (original.meta[k] ?? ""));
   };
 
   const remove = async () => {
@@ -189,10 +219,11 @@ export function CredentialFormPage() {
       audit={original ?? undefined}
       crumbs={[{ label: t("nav.credentials"), to: BASE }]}
       cancelTo={back}
-      onSubmit={submit}
+      onSubmit={editing ? saveName : submit}
+      autoSave={editing ? (original && original.id === credentialId ? draft.name.trim() : null) : undefined}
       busy={busy}
       errors={errors}
-      submitLabel={browser ? (newClient && !needsLogin ? t("cred.oauth.save_reconnect") : !editing || needsLogin ? t("cred.oauth.connect") : undefined) : undefined}
+      submitLabel={editing ? undefined : browser ? t("cred.oauth.connect") : t("agent.create")}
       below={
         editing && original && (
           <RelatedList
@@ -230,6 +261,13 @@ export function CredentialFormPage() {
           <Card title={t("cred.section.config")} collapseKey="credential.sections.config">
             <div className="space-y-3">
               <CredentialForm showName={false} draft={draft} onChange={setDraft} issues={issues} editing={editing} originalKind={original?.kind} browserLogin manual={manual} onManualChange={setManual} needsLogin={needsLogin} />
+              {editing && configChanged() && (
+                <div>
+                  <Button variant="primary" busy={busy} onClick={() => void submit()}>
+                    {browser && needsLogin ? t("cred.oauth.connect") : newClient ? t("cred.oauth.save_reconnect") : t("cred.change")}
+                  </Button>
+                </div>
+              )}
               {original?.kind === "oauth2_browser" && original.has_secret && !newClient && (
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => void reconnect()}>{t("cred.oauth.reconnect")}</Button>

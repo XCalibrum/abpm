@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 import type { PoolOut, ProcessDetail, ProcessSpec } from "../processApi";
 import { dragScheduler, resetDrag } from "../pointerDnd";
 import { installFlowPolyfills } from "./flow-polyfills";
@@ -268,13 +268,14 @@ describe("Procesy", () => {
     await user.click(await screen.findByRole("link", { name: "Nowy agent" }));
     expect(screen.getByText("Wybrany agent")).toBeInTheDocument();
     expect(screen.queryByLabelText("Nazwa agenta")).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByText("Wybierz agenta.")).toBeInTheDocument();
     const tester = await screen.findByRole("radio", { name: /Tester/ });
     expect(screen.queryByRole("radio", { name: /Developer/ })).not.toBeInTheDocument();
     expect(tester).toHaveAttribute("title", "Sprawdza jakość przed wdrożeniem.");
     await user.click(tester);
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).pools.at(-1)).toEqual({ id: "p3", agent_id: "a3", name: "", error: false });
   });
@@ -289,7 +290,8 @@ describe("Procesy", () => {
     for (const gone of ["Pool", "Rodzaj kroku", "Proces zaczyna się tutaj"]) expect(screen.queryByLabelText(gone)).not.toBeInTheDocument();
     expect(screen.getAllByRole("radiogroup")).toHaveLength(2); // „Którędy iść dalej” i „Jak wybierać drogę”
     await user.type(screen.getByLabelText("Warunek 1"), "zgoda");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     const spec = lastPut(calls);
     expect(spec.steps.find((s) => s.id === "g")?.instructions).toBe("Czy właściciel zgodził się?");
@@ -308,7 +310,9 @@ describe("Procesy", () => {
     renderApp(<App />, { route: "/processes/w1/steps/le" });
     expect(await screen.findByText("Kroki między pętlą „Dla każdego” a tym krokiem powtarzają się. Po ostatnim przejściu proces idzie dalej.")).toBeInTheDocument();
     expect(screen.queryByText("Licz zgodne przejścia")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.type(screen.getByLabelText("Nazwa kroku"), "!");
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).steps.find((step) => step.id === "le")).not.toHaveProperty("loop_check");
   });
@@ -326,7 +330,8 @@ describe("Procesy", () => {
     await user.clear(value);
     await user.type(value, " akceptuj ");
     await user.click(screen.getByRole("radio", { name: "≠" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).edges.filter((e) => e.source === "g").map((e) => [e.target, e.condition, e.when])).toEqual([
       ["s2", "", { source: "data:s1.decyzja", op: "ne", value: "akceptuj" }],
@@ -346,7 +351,8 @@ describe("Procesy", () => {
     await user.click(first.getByRole("radio", { name: "Rozstrzyga AI" }));
     await user.type(first.getByLabelText(/^Warunek 1/), "klient nowy");
     expect(within(screen.getByRole("group", { name: "Gałąź 2" })).getByRole("radio", { name: "Zawsze" })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     const saved = lastPut(calls);
     expect(saved.steps.find((s) => s.id === "g")?.kind).toBe("fork");
@@ -364,7 +370,8 @@ describe("Procesy", () => {
     const name = await screen.findByLabelText(/Nazwa/, { selector: "input" });
     await user.clear(name);
     await user.type(name, "Wytwarzanie v2");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie v2" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).name).toBe("Wytwarzanie v2");
   });
@@ -381,7 +388,8 @@ describe("Procesy", () => {
     await user.click(screen.getByRole("radio", { name: "Inny proces" }));
     await user.click(await screen.findByRole("radio", { name: "Gotowy" }));
     expect(screen.queryByRole("radio", { name: "Wytwarzanie" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls)).toMatchObject({ error_handling: "process", error_process_id: "w2" });
   });
@@ -392,7 +400,8 @@ describe("Procesy", () => {
     renderApp(<App />, { route: "/processes/w1/steps/s1" });
     await user.click(await screen.findByRole("switch", { name: "Agent może dopytać człowieka" }));
     await user.click(screen.getByRole("switch", { name: "Człowiek akceptuje wynik" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).steps.find((s) => s.id === "s1")).toMatchObject({ ask_human: true, approval: true });
     expect(screen.getByRole("button", { name: /^Zadanie · Analiza · może dopytać człowieka, wynik akceptuje człowiek/ })).toBeInTheDocument();
@@ -437,7 +446,8 @@ describe("Procesy", () => {
     await user.click(screen.getByRole("button", { name: /^Oczekiwanie · Oczekiwanie/ }));
     await user.click(await screen.findByRole("button", { name: "1 godz." }));
     expect(screen.getByLabelText("Ile razy najwyżej ponowić")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).steps.find((s) => s.id === wait.id)).toMatchObject({ wait_minutes: 60 });
 
@@ -496,7 +506,8 @@ describe("Procesy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1/pools/p2" });
     await user.click(await screen.findByRole("switch", { name: "Ścieżka błędu" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).pools.find((p) => p.id === "p2")).toMatchObject({ error: true });
     expect(screen.getByRole("group", { name: /^Agent Wdrożenia, kroków: 1 · Ścieżka błędu/ })).toBeInTheDocument();
@@ -525,7 +536,7 @@ describe("Procesy", () => {
     await user.click(await screen.findByRole("button", { name: "Wybierz: Obiekt" }));
     await user.click(await screen.findByRole("radio", { name: "Klient" }));
     expect(await screen.findByLabelText(/Nazwa firmy/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls).trigger).toMatchObject({ kind: "object", object_id: "o1" }));
     expect(lastPut(calls).inputs?.sections[0]?.fields[0]).toMatchObject({ type: "record", object_id: "o1", label: "Klient" });
   });
@@ -540,7 +551,7 @@ describe("Procesy", () => {
     const field = screen.getByRole("textbox", { name: "Klient" });
     expect(field).not.toBeRequired();
     await user.type(field, "ACME");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls).trigger).toMatchObject({ kind: "manual", params: { klient: "ACME" } }));
     expect(lastPut(calls).inputs?.sections[0]?.fields[0]).toMatchObject({ required: true });
   });
@@ -551,7 +562,7 @@ describe("Procesy", () => {
     renderApp(<App />, { route: "/processes/w1/start" });
     await user.click(await screen.findByRole("radio", { name: "Z formularza" }));
     expect(screen.getByRole("link", { name: /Nowa usługa wyzwalająca/ })).toHaveAttribute("href", "/config/triggers/new?kind=form");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls).trigger).toMatchObject({ kind: "form" }));
   });
 
@@ -563,7 +574,8 @@ describe("Procesy", () => {
     expect(screen.queryByRole("radio", { name: "Harmonogram" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("radio", { name: "Zdarzenie" }));
     await user.type(screen.getByLabelText(/Nazwa zdarzenia|Zdarzenie/, { selector: "input" }), "nowe");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
+    await user.click(screen.getByRole("link", { name: "Wytwarzanie" }));
     await screen.findByRole("group", { name: "Przebieg" });
     expect(lastPut(calls).trigger).toMatchObject({ kind: "event", event: "nowe" });
     expect(lastPut(calls).start).toBe("s1");
@@ -676,7 +688,7 @@ describe("Uruchom proces", () => {
     expect(screen.getByText("Nazwa firmy")).toBeInTheDocument();
     await user.click(within(screen.getByRole("radiogroup", { name: "Skąd wartość: Kwota" })).getByRole("radio", { name: "Opis dla AI" }));
     await user.type(screen.getByLabelText("Co AI ma tu wpisać: Kwota"), "suma zamówienia");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const sub = lastPut(calls)?.steps.find((s) => s.id === "sub");
       expect(sub).toMatchObject({ process_id: "h1", param_prompt: "Przekaż klienta", param_map: { kwota: "ask:suma zamówienia" } });
@@ -789,7 +801,7 @@ describe("Krok „Zapisz do obiektu”", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByRole("button", { name: "Pole 1" })).toBeNull(); // tylko pola unikalne i filtrowalne
     await user.click(within(dialog).getByRole("button", { name: "Telefon" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "save")).toMatchObject({ record_key: "email", record_keys: ["nip", "telefon"], record_map: { p7: "const:PL" } }));
   });
 
@@ -804,7 +816,7 @@ describe("Krok „Zapisz do obiektu”", () => {
     const choices = within(count).getAllByRole("radio").map((r) => r.getAttribute("aria-label") ?? r.parentElement?.textContent);
     expect(choices.join("|")).not.toMatch(/Wynik kroku|Analiza/);
     await user.click(within(count).getByRole("radio", { name: "Tabela: Odczyt klientów" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "save")).toMatchObject({ record_mode: "create", record_rows: "step:read" }));
   });
 });
@@ -847,7 +859,8 @@ describe("Krok „Wywołaj usługę”", () => {
     for (const name of ["Miasto", "Kwota", "Note"]) expect(within(args).getByText(name)).toBeInTheDocument();
     expect(within(args).queryByText("Token")).toBeNull(); // stała wartość operacji nie jest argumentem
     expect(within(args).getAllByText("Nie wybrano")).toHaveLength(2); // Miasto ma stałą, Kwota i Note czekają
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.type(screen.getByLabelText("Nazwa kroku"), "!");
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "call")).toMatchObject({ kind: "service_call", service_id: "svc1", service_operation: "credit", call_params: { city: "const:Lublin" } }));
   });
 });
@@ -868,7 +881,7 @@ describe("Wyjątek od poczekalni", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/processes/w1/steps/call" });
     await user.click(await screen.findByRole("switch", { name: "Wysyłaj od razu, bez poczekalni" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "call")).toMatchObject({ skip_hold: true }));
   });
 });
@@ -921,7 +934,7 @@ describe("Wybór źródła ze schematu procesu", () => {
     await user.click(await within(tool).findByRole("button", { name: /miasto/ }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(within(values).getByRole("button", { name: "Wybierz źródło: Miasto" })).toHaveTextContent("Weryfikacja klienta > getCustomer > adres > miasto");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "save")?.record_map).toMatchObject({ miasto: "tool:s1.getCustomer.adres.miasto", nip: "tpl:{data:s1.nip}-{row:#}" }));
   });
 
@@ -970,7 +983,7 @@ describe("Wybór źródła ze schematu procesu", () => {
     const preview = await within(view).findByRole("group", { name: "Pola formularza" });
     expect(within(preview).getByRole("region", { name: "Firma" })).toBeInTheDocument();
     await user.click(within(preview).getByRole("button", { name: /Kraj/ }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(lastPut(calls)?.steps.find((s) => s.id === "save2")?.record_map).toMatchObject({ miasto: "field:save.nip", nip: "field:m.kraj" }));
   });
 
@@ -1033,7 +1046,7 @@ describe("Zaawansowane odszukanie rekordu", () => {
     await user.click(within(within(match).getByRole("region", { name: "Gdy żadna reguła nie znajdzie rekordu" })).getByRole("radio", { name: "Pomiń zapis" }));
     await user.click(within(match).getByRole("button", { name: "Zwiń: Jak znaleźć rekord" }));
     expect(match).toHaveTextContent("3 reguły, na końcu pomiń");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const saved = lastPut(calls)?.steps.find((s) => s.id === "save");
       expect(saved).toMatchObject({ record_key: "", record_keys: [], record_match_fallback: "skip" });

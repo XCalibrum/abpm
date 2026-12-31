@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const text = (key: string, label: string) => ({ key, label, type: "text", required: false, unique: false, filterable: false, options: [] });
 const PARENT = { id: "o1", key: "klient", name: "Klient", fields: [text("nazwa", "Nazwa")] };
@@ -70,7 +70,7 @@ describe("Listy powiązane", () => {
     await user.click(await screen.findByRole("radio", { name: "Zamówienie (pole Klient)" }));
     expect(screen.getByLabelText(/^Nazwa listy/)).toHaveValue("Zamówienie");
     expect(screen.getByRole("switch", { name: "Hiperłącze: Numer" })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Zamówienie", child_object_id: "o2", field: "klient", columns: [{ field: "numer", link: true }], run_action: true }),
     );

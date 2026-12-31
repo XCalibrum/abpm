@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 
 const PREVIEW = {
   format: "openapi",
@@ -313,7 +313,7 @@ describe("Usługa — szczegóły", () => {
         await user.type(screen.getByLabelText("Nazwa"), "Pobierz notatkę");
         fireEvent.change(screen.getByLabelText(/Ścieżka endpointu/), { target: { value: "/tasks/{id}/notes/{note}" } });
         expect(screen.getAllByLabelText(/Nazwa API/)).toHaveLength(2);
-        await user.click(screen.getByRole("button", { name: "Zapisz" }));
+        await saveForm(user);
         await waitFor(() => expect(calls.find((call) => call.method === "POST" && call.path === "/services/s1/operations")?.body).toMatchObject({
           operation: {
             path: "/tasks/{id}/notes/{note}",
@@ -342,7 +342,7 @@ describe("Usługa — szczegóły", () => {
         fireEvent.change(screen.getByLabelText("Przykład odpowiedzi poprawnej (JSON)"), { target: { value: '{"id":"42"}' } });
         fireEvent.change(screen.getByLabelText("Schemat odpowiedzi błędnej (JSON Schema)"), { target: { value: '{"type":"object","properties":{"error":{"type":"string"}}}' } });
         fireEvent.change(screen.getByLabelText("Przykład odpowiedzi błędnej (JSON)"), { target: { value: '{"error":"Not found"}' } });
-        await user.click(screen.getByRole("button", { name: "Zapisz" }));
+        await saveForm(user);
         await waitFor(() => expect(calls.find((call) => call.method === "POST" && call.path === "/services/s1/operations")?.body).toMatchObject({
           name: "get_task_manual",
           operation: {
@@ -420,7 +420,7 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
     const group = await screen.findByRole("radiogroup", { name: "Przykład zwracany przy włączonym MOCK" });
     await user.click(within(group).getByRole("radio", { name: /odrzucony/ }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")).toBeTruthy());
     const patch = calls.find((c) => c.method === "PATCH");
     expect((patch?.body as { settings: { mock_active: Record<string, string> } }).settings.mock_active).toEqual({ credit: "odrzucony" });
@@ -435,7 +435,8 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     renderApp(<App />, { route: "/config/services/s1/operations/credit/edit" });
     expect(await screen.findAllByLabelText("Nazwa")).toHaveLength(2);
     expect(screen.getAllByLabelText("Reguła: wartość")[1]).toHaveValue("2000.00");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.click(screen.getByRole("switch", { name: "Operacja włączona" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as { mock_examples: { name: string; when_equals: string; body: unknown }[] };
     expect(body.mock_examples.map((m) => m.name)).toEqual(["zaakceptowany", "odrzucony"]);
@@ -453,7 +454,7 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     const group = await screen.findByRole("radiogroup", { name: "Czy skutek da się cofnąć" });
     await waitFor(() => expect(within(group).getByRole("radio", { name: /^Wyrównywalny/ })).toBeChecked());
     await user.click(within(group).getByRole("radio", { name: /^Nieodwracalny/ }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ read_only: false, effect_class: "irreversible" }));
   });
 
@@ -466,7 +467,7 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     expect(field).toHaveValue(5);
     await user.clear(field);
     await user.type(field, "15");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ effect_class: "irreversible", hold_minutes: 15 }));
   });
 
@@ -478,7 +479,7 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     await screen.findByRole("spinbutton", { name: "Czas czekania w minutach" });
     await user.click(within(screen.getByRole("radiogroup", { name: "Czy skutek da się cofnąć" })).getByRole("radio", { name: /^Odwracalny/ }));
     expect(screen.queryByRole("spinbutton", { name: "Czas czekania w minutach" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ effect_class: "reversible", hold_minutes: 0 }));
   });
 
@@ -503,7 +504,7 @@ describe("Usługi zewnętrzne — przykłady MOCK", () => {
     await waitFor(() => expect(field).toHaveValue(60));
     expect(await screen.findByText("Obsłużone wcześniejszym wynikiem: 3 z 12 odczytów")).toBeInTheDocument();
     await user.clear(field);
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ read_only: true, fresh_seconds: 0 }));
   });
 

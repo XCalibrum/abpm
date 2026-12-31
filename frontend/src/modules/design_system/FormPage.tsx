@@ -2,6 +2,7 @@
 import { useId, type FormEvent, type ReactNode } from "react";
 import { useT } from "@/shared/i18n";
 import { Button, LinkButton } from "./Button";
+import { AutoSaveStatus, useAutoSave, type AutoSave } from "./autoSave";
 import { AuditCard, type AuditInfo } from "./AuthorLine";
 import { Card } from "./Card";
 import type { CommentTarget } from "./Comments";
@@ -12,7 +13,15 @@ import type { Crumb } from "./PageHeader";
 export interface FormPageProps {
   title: string;
   crumbs: Crumb[];
-  onSubmit: () => void | Promise<void>;
+  /** zapis; przy `autoSave` zwraca `false`, gdy się nie udał, i nie opuszcza widoku */
+  onSubmit: () => unknown;
+  /**
+   * Edycja bez „Zapisz” i „Anuluj”: wszystko, co trafia do zapisu (`null` = jeszcze się wczytuje).
+   * Bez tej właściwości formularz ma przyciski (tworzenie, sekrety).
+   */
+  autoSave?: unknown;
+  /** zapis prowadzony przez stronę (`useAutoSave`), gdy widok ma podwidoki albo własne opóźnienie */
+  auto?: AutoSave;
   /** dokąd prowadzi „Anuluj” (zwykle ostatni element breadcrumbu) */
   cancelTo: string;
   submitLabel?: string;
@@ -38,12 +47,15 @@ export interface FormPageProps {
  * Formularz jako podwidok (zamiast okna): breadcrumb i akcje w nagłówku — jak na każdym ekranie —
  * pola w karcie, błędy nad kartą.
  */
-export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, busy, errors = [], extraActions, aside, below, audit, comments, cardTitle, collapseKey, children }: FormPageProps) {
+export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, autoSave, auto: ownAuto, busy, errors = [], extraActions, aside, below, audit, comments, cardTitle, collapseKey, children }: FormPageProps) {
   const t = useT();
   const formId = useId();
+  const inner = useAutoSave(autoSave ?? null, onSubmit);
+  const automatic = autoSave !== undefined || !!ownAuto;
+  const auto = ownAuto ?? inner;
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void onSubmit();
+    void (automatic ? auto.flush() : onSubmit());
   };
   return (
     <Page
@@ -52,13 +64,18 @@ export function FormPage({ title, crumbs, onSubmit, cancelTo, submitLabel, busy,
       comments={comments}
       actions={
         <>
+          {automatic && <AutoSaveStatus state={auto.state} onRetry={() => void auto.flush()} />}
           {extraActions}
-          <LinkButton to={cancelTo} replace variant="ghost">
-            {t("common.cancel")}
-          </LinkButton>
-          <Button type="submit" form={formId} variant="primary" busy={busy}>
-            {submitLabel ?? t("common.save")}
-          </Button>
+          {!automatic && (
+            <>
+              <LinkButton to={cancelTo} replace variant="ghost">
+                {t("common.cancel")}
+              </LinkButton>
+              <Button type="submit" form={formId} variant="primary" busy={busy}>
+                {submitLabel ?? t("common.save")}
+              </Button>
+            </>
+          )}
         </>
       }
     >

@@ -138,7 +138,7 @@ export function SettingsPage() {
   const num = (key: string) => String(items[key]?.value ?? "");
   const saveInt = (key: string) => (value: string) => void save(key, Number.parseInt(value, 10));
 
-  if (apiClientId) return <ApiClientFormPage clientId={apiClientId} onDone={() => setParams({ tab: "system" }, { replace: true })} onCreated={(id) => setParams({ tab: "system", api_client: id }, { replace: true })} />;
+  if (apiClientId) return <ApiClientFormPage clientId={apiClientId} onCreated={(id) => setParams({ tab: "system", api_client: id }, { replace: true })} />;
   if (commandId) return <CommandFormPage commandId={commandId} onDone={() => setParams({ tab: "system" })} />;
   if (tab === "languages" && params.get("lang") === "new") return <AddLanguagePage />;
   if (isTemplate(openTemplate)) return <MailTemplatePage template={openTemplate} />;

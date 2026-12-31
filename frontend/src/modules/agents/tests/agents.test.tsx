@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 import type { AgentDetail, AgentSpec, LibrarySkill } from "../agentsApi";
 
 const SPEC: AgentSpec = {
@@ -305,7 +305,7 @@ describe("Biblioteka", () => {
     await user.type(screen.getByLabelText(/Nazwa skilla/), "Przegląd");
     await user.type(screen.getByRole("textbox", { name: "Jak ma działać" }), "Sprawdź kod.");
     await user.click(await screen.findByRole("switch", { name: "Pobierz zgłoszenie" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await screen.findByRole("list", { name: "Skille" });
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Przegląd", instructions: "Sprawdź kod.", tools: [{ service_id: "s1", operation: "get_issue" }], mcp_servers: [], mcp_tool_filter: {}, knowledge: [], builtin_tools: [], builder: [], abpm_data: { enabled: false, objects: [] }, output_template: "" });
   });
@@ -323,7 +323,7 @@ describe("Biblioteka", () => {
     const builder = screen.getByRole("region", { name: "Rozwój" });
     await waitFor(() => expect(within(builder).getByRole("switch", { name: "Usługi zewnętrzne" })).toBeDisabled());
     await user.click(within(builder).getByRole("switch", { name: "Agenci" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "Pliki", builtin_tools: ["files_read"], builder: ["agents"] }));
   });
 
@@ -374,11 +374,12 @@ describe("Biblioteka", () => {
     });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/skills/k1" });
-    await user.click(await screen.findByRole("button", { name: "Zapisz" }));
+    await user.type(await screen.findByDisplayValue(SKILL.name), " 2");
+    await saveForm(user);
     expect(await screen.findByText("Narzędzie „stare” już nie istnieje. Usuń je ze skilla.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Usuń nieistniejące" }));
     expect(screen.queryByText("Narzędzie „stare” już nie istnieje. Usuń je ze skilla.")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(2));
     expect((calls.filter((c) => c.method === "PUT")[1]?.body as { tools: unknown[] }).tools).toEqual([{ service_id: "s1", operation: "get_issue" }]);
   });
@@ -393,7 +394,7 @@ describe("Biblioteka", () => {
     renderApp(<App />, { route: "/config/skills/new" });
     await user.type(await screen.findByLabelText(/Nazwa skilla/), "Przegląd");
     await user.click(await screen.findByRole("switch", { name: "MCP do testu" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() =>
       expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
         mcp_servers: ["m2"],
@@ -414,7 +415,7 @@ describe("Biblioteka", () => {
     const narrow = await screen.findByRole("list", { name: "Narzędzia serwera MCP do testu" });
     await user.click(within(narrow).getByRole("switch", { name: "delete" }));
     expect(screen.getByText("2 z 3 narzędzi")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ mcp_servers: ["m2"], mcp_tool_filter: { m2: ["search", "create"] } }));
   });
 
@@ -471,7 +472,7 @@ describe("Biblioteka", () => {
     await user.click(await screen.findByRole("radio", { name: "Adres" }));
     await user.type(screen.getByLabelText(/Nazwa źródła/), "Dokumentacja");
     await user.type(screen.getByLabelText(/Adres strony/), "https://docs.example.com");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ kind: "url", title: "Dokumentacja", value: "https://docs.example.com", credential_id: null }));
   });
 
@@ -483,7 +484,7 @@ describe("Biblioteka", () => {
     await user.type(screen.getByLabelText(/Nazwa źródła/), "Projekt");
     await user.type(screen.getByLabelText(/Ścieżka katalogu/), "C:/projekt");
     await user.click(screen.getByRole("switch", { name: "Agent może zmieniać pliki w tym katalogu" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { config: { writable: boolean } }).config.writable).toBe(true));
   });
 
@@ -525,7 +526,7 @@ describe("Biblioteka", () => {
     await user.type(screen.getByLabelText(/Adres repozytorium/), "https://git.example.com/team/repo");
     await user.click(await screen.findByRole("button", { name: /^Wybierz: Poświadczenie/ }));
     await user.click(await screen.findByRole("radio", { name: /Git token/ }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() =>
       expect(calls.find((call) => call.method === "POST" && call.path === "/knowledge")?.body).toEqual({
         kind: "repo",
@@ -626,7 +627,7 @@ describe("Biblioteka", () => {
     renderApp(<App />, { route: "/config/skills/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Nowy skill");
     await user.click(await screen.findByRole("switch", { name: "Repozytorium XBPM" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "POST" && c.path === "/skills")?.body as { knowledge: string[] }).knowledge).toEqual(["w1"]));
   });
 
@@ -721,7 +722,7 @@ describe("Biblioteka", () => {
       await user.click(await screen.findByRole("link", { name: "Nowy folder" }));
       expect(screen.queryByRole("list", { name: "Finanse" })).not.toBeInTheDocument(); // lista znika — tylko formularz
       await user.type(screen.getByLabelText(/Nazwa folderu/), "Nowy");
-      await user.click(screen.getByRole("button", { name: "Zapisz" }));
+      await saveForm(user);
       await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/folders")?.body).toEqual({ name: "Nowy", scope: "agents", parent_id: "f1" }));
     });
 
@@ -802,7 +803,7 @@ describe("Biblioteka", () => {
     expect(await screen.findByRole("link", { name: /^W folderze/ })).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Nowy skill" }));
     await user.type(await screen.findByLabelText(/Nazwa/), "Skill w folderze");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/skills/k9/meta")?.body).toEqual({ folder_id: "f1" }));
   });
 

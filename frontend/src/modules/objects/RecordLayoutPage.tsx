@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Układ rekordu (`/config/objects/:objectId/layouts/_new|:key`): nazwa, warunek i kreator z polami obiektu. */
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { emptyFilter, FilterBuilder, FormPage, InputField, pruneFilter, Switch, type FilterGroup } from "@/modules/design_system";
 import { FormBuilder, type Form, type FormField, type Values } from "@/modules/forms";
@@ -70,6 +70,8 @@ function LayoutEditor({ objectId, layoutKey }: { objectId: string; layoutKey: st
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const creating = layoutKey === NEW;
+  /** lista układów z ostatniego zapisu (na ekranie zostaje ta z wczytania) */
+  const written = useRef<RecordLayout[] | null>(null);
   const fields = object?.fields ?? NONE;
   const palette = useMemo(() => toForm(fields, null).sections.flatMap((s) => s.fields), [fields]);
   const filterFields = useMemo(() => conditionFields(fields).map((f) => ({ key: f.key, label: f.label, type: f.type })), [fields]);
@@ -80,6 +82,7 @@ function LayoutEditor({ objectId, layoutKey }: { objectId: string; layoutKey: st
     (fresh: LayoutOwner) => {
       touched.reset();
       setErrors([]);
+      written.current = null;
       setObject(fresh);
     },
     [setObject, touched],
@@ -116,10 +119,13 @@ function LayoutEditor({ objectId, layoutKey }: { objectId: string; layoutKey: st
     when: pruneFilter(when),
     sections: toSections(form!, (n) => t("obj.section.default", { n })),
   });
-  const submit = async (list: RecordLayout[] = object?.layouts ?? []) => {
-    if (!form) return;
+  const submit = async (list: RecordLayout[] = written.current ?? object?.layouts ?? []) => {
+    if (!form) return false;
     const titles = form.sections.map((s) => s.title.trim()).filter(Boolean);
-    if (new Set(titles).size !== titles.length) return setErrors([t("obj.section.duplicate")]);
+    if (new Set(titles).size !== titles.length) {
+      setErrors([t("obj.section.duplicate")]);
+      return false;
+    }
     const mine = current();
     // domyślny jest najwyżej jeden, więc nowy domyślny zdejmuje flagę z poprzedniego
     const others = mine.default ? list.map((l) => ({ ...l, default: false })) : list;
@@ -128,10 +134,14 @@ function LayoutEditor({ objectId, layoutKey }: { objectId: string; layoutKey: st
     try {
       const found = !creating && others.some((l) => l.key === layoutKey);
       const next = found ? others.map((l) => (l.key === layoutKey ? mine : l)) : [...others, mine];
-      if (!(await sync.write((query) => saveLayouts(objectId, next, query)))) return;
-      navigate(back, { replace: true });
+      if (!(await sync.write((query) => saveLayouts(objectId, next, query)))) return false;
+      written.current = next;
+      touched.reset();
+      if (creating) navigate(back, { replace: true });
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -149,6 +159,8 @@ function LayoutEditor({ objectId, layoutKey }: { objectId: string; layoutKey: st
       crumbs={[{ label: t("nav.objects"), to: "/config/objects" }, { label: object?.name ?? "…", to: back }]}
       cancelTo={back}
       onSubmit={() => submit()}
+      autoSave={creating ? undefined : form ? [name, isDefault, when, form] : null}
+      submitLabel={creating ? t("agent.create") : undefined}
       busy={busy}
       errors={loadError ? [loadError, ...errors] : errors}
       extraActions={<PresenceMark kind="object" id={objectId} />}

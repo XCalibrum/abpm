@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { leaveTo } from "../leaveTo";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 import { toPayload } from "../CredentialForm";
 
 vi.mock("../leaveTo", () => ({ leaveTo: vi.fn() }));
@@ -179,7 +179,7 @@ describe("Poświadczenia", () => {
     await user.type(screen.getByLabelText(/Nazwa/), "Jira produkcja");
     await user.type(screen.getByLabelText(/Klucz \*/), "sekret-123");
     expect(screen.queryByLabelText(/Nazwa nagłówka/)).not.toBeInTheDocument(); // tylko widok zaawansowany
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByText("Jira produkcja")).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Jira produkcja", kind: "api_key", secret: { value: "sekret-123" }, meta: {} });
   });
@@ -212,7 +212,7 @@ describe("Poświadczenia", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/credentials/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "X");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByText("Uzupełnij pole „value”.")).toBeInTheDocument();
   });
 
@@ -226,8 +226,22 @@ describe("Poświadczenia", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Jira produkcja" })).toBeInTheDocument();
     await user.clear(name);
     await user.type(name, "Jira test");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`)).toEqual(["PATCH /credentials/c1"]));
+  });
+
+  it("sekret nie zapisuje się sam: idzie dopiero po „Zmień dane logowania”", async () => {
+    const calls = api([JIRA], { "PUT /credentials/c1/secret": () => ({ json: JIRA }) });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/credentials/c1" });
+    await waitFor(() => expect(screen.getByLabelText(/Nazwa/)).toHaveValue("Jira produkcja"));
+    expect(screen.queryByRole("button", { name: "Zmień dane logowania" })).not.toBeInTheDocument();
+    await user.type(document.querySelector<HTMLInputElement>('input[type="password"]')!, "nowy-sekret");
+    await user.tab();
+    await new Promise((r) => setTimeout(r, 600));
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Zmień dane logowania" }));
+    await waitFor(() => expect(calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`)).toEqual(["PUT /credentials/c1/secret"]));
   });
 
   it("usunięcie (w nagłówku poświadczenia) używanego poświadczenia pokazuje powód", async () => {
@@ -288,7 +302,7 @@ describe("Poświadczenia", () => {
       await user.click(await screen.findByRole("link", { name: "Dodaj poświadczenie" }));
       await user.type(screen.getByLabelText(/Nazwa/), "Nowe");
       await user.type(screen.getByLabelText(/Klucz \*/), "sekret");
-      await user.click(screen.getByRole("button", { name: "Zapisz" }));
+      await saveForm(user);
       await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/credentials/c2/meta")?.body).toEqual({ folder_id: "f1" }));
     });
   });

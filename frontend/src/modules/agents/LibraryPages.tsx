@@ -182,13 +182,22 @@ export function SkillFormPage() {
     setBusy(true);
     try {
       const saved = await sync.write((query) => api<{ id: string }>(editing ? `/skills/${skillId}${query}` : "/skills", { method: editing ? "PUT" : "POST", body: draft }));
-      if (!saved) return;
+      if (!saved) return false;
+      if (editing) {
+        setAudit(saved as unknown as LibrarySkill);
+        setErrors([]);
+        setIssues([]);
+        touched.reset();
+        return true;
+      }
       const folder = params.get("folder");
       if (!editing && folder) await api(`/skills/${saved.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       navigate(folder ? `${SKILLS}?folder=${folder}` : SKILLS, { replace: true });
+      return true;
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -200,6 +209,7 @@ export function SkillFormPage() {
 
   // bez narzędzi i zakresów: to są uprawnienia, wybiera je człowiek
   useAssistantForm({
+    saves: editing,
     fields: [
       textField("name", t("skill.name"), draft.name, (name) => setDraft((d) => ({ ...d, name })), { required: true }),
       textField("instructions", t("skill.instructions"), draft.instructions, (instructions) => setDraft((d) => ({ ...d, instructions }))),
@@ -214,6 +224,8 @@ export function SkillFormPage() {
       audit={audit ?? undefined}
       crumbs={[{ label: t("nav.skills"), to: SKILLS }]}
       cancelTo={SKILLS}
+      autoSave={editing ? ((audit as { id?: string } | null)?.id === skillId ? draft : null) : undefined}
+      submitLabel={editing ? undefined : t("agent.create")}
       onSubmit={submit}
       busy={busy}
       errors={errors}
@@ -474,16 +486,27 @@ export function KnowledgeFormPage() {
     try {
       const body: KnowledgeInput = { ...draft, config: configDirty ? draft.config : undefined };
       const result = await sync.write((query) => api<{ id: string }>(editing ? `/knowledge/${itemId}${query}` : "/knowledge", { method: editing ? "PUT" : "POST", body }));
-      if (!result) return;
+      if (!result) return false;
+      if (editing) {
+        const fresh = result as unknown as LibraryKnowledge;
+        setSaved(fresh);
+        setAudit(fresh);
+        setErrors([]);
+        setIssues([]);
+        touched.reset();
+        return true;
+      }
       const folder = params.get("folder");
       if (!editing && folder) await api(`/knowledge/${result.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
       // źródło systemu (MCP) jest puste, dopóki nie wybierze się treści
       // źródło systemu (MCP) i pliki są puste, dopóki nie wybierze się albo nie wgra treści
       if (!editing && ((draft.kind === "url" && config.mcp_server_id) || draft.kind === "files")) navigate(`${KNOWLEDGE}/${result.id}`, { replace: true });
       else navigate(folder ? `${KNOWLEDGE}?folder=${folder}` : KNOWLEDGE, { replace: true });
+      return true;
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -491,6 +514,7 @@ export function KnowledgeFormPage() {
   const issue = (path: string) => issues.find((i) => i.path === path)?.message;
   // adresów i poświadczeń agent nie ustawia: tylko nazwa i treść źródła tekstowego
   useAssistantForm({
+    saves: editing,
     fields: [
       textField("title", t("agent.knowledge.title"), draft.title, (title) => setDraft((d) => ({ ...d, title })), { required: true }),
       draft.kind === "text" && textField("text", t("agent.knowledge.text"), draft.value, (value) => setDraft((d) => ({ ...d, value }))),
@@ -511,6 +535,8 @@ export function KnowledgeFormPage() {
       audit={audit ?? undefined}
       crumbs={[{ label: t("nav.knowledge"), to: KNOWLEDGE }]}
       cancelTo={KNOWLEDGE}
+      autoSave={editing ? (saved?.id === itemId ? [draft, configDirty] : null) : undefined}
+      submitLabel={editing ? undefined : t("agent.create")}
       onSubmit={submit}
       busy={busy}
       errors={errors}

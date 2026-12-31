@@ -89,7 +89,7 @@ function Value({ label, value }: { label: string; value: string }) {
 }
 
 /** Dodawanie i zmiana klienta API (`?tab=system&api_client=<id|new>`). Sekret widać tylko zaraz po utworzeniu. */
-export function ApiClientFormPage({ clientId, onDone, onCreated }: { clientId: string; onDone: () => void; onCreated: (id: string) => void }) {
+export function ApiClientFormPage({ clientId, onCreated }: { clientId: string; onCreated: (id: string) => void }) {
   const t = useT();
   const creating = clientId === "new";
   const [name, setName] = useState("");
@@ -122,12 +122,11 @@ export function ApiClientFormPage({ clientId, onDone, onCreated }: { clientId: s
         setSecret(made.client_secret ?? null);
         setClient(made);
         onCreated(made.id);
-      } else {
-        await api(`/ext/api-clients/${clientId}`, { method: "PUT", body });
-        onDone();
-      }
+      } else await api(`/ext/api-clients/${clientId}`, { method: "PUT", body });
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -149,6 +148,8 @@ export function ApiClientFormPage({ clientId, onDone, onCreated }: { clientId: s
       crumbs={[{ label: t("nav.settings"), to: BASE }]}
       cancelTo={BASE}
       onSubmit={save}
+      autoSave={creating ? undefined : client?.id === clientId ? [name, objects] : null}
+      submitLabel={creating ? t("agent.create") : undefined}
       busy={busy}
       errors={errors}
       cardTitle={t("api_clients.title")}

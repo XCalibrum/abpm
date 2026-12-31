@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { formConfig, formState } from "../FormTrigger";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const FORM = {
   name: "Zgłoszenie awarii",
@@ -85,7 +85,7 @@ describe("Wyzwalacz Formularz", () => {
     await user.click(screen.getByRole("radio", { name: "Tylko zalogowani" }));
     const auth = screen.getByRole("region", { name: "Autoryzacja API" });
     expect(within(auth).queryByRole("radio", { name: "Sam adres" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByText("Przy dostępie tylko dla zalogowanych wybierz autoryzację API.")).toBeInTheDocument();
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
@@ -118,7 +118,7 @@ describe("Wyzwalacz Formularz", () => {
     await user.click(await screen.findByRole("radio", { name: "Imię i nazwisko" }));
     await user.click(screen.getByRole("radio", { name: "Tylko zalogowani" }));
     await user.click(screen.getByRole("radio", { name: "Zwykły" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as { event_name: string; config: { mapping: unknown; login_required: boolean; process_id: string } };
     expect(body.config).toMatchObject({ process_id: "p1", mapping: { zglaszajacy: "osoba" }, login_required: true, theme: "plain" });
@@ -140,7 +140,7 @@ describe("Wyzwalacz Formularz", () => {
     await user.click((await screen.findAllByRole("button", { name: "Edytuj pole" }))[0]!);
     await user.type(screen.getByLabelText("Klucz w JSON (API)"), "customerName");
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as { config: { json_keys: unknown } };
     expect(body.config.json_keys).toEqual({ osoba: "customerName" });
@@ -180,7 +180,7 @@ describe("Wyzwalacz Formularz", () => {
     await user.click(within(follow).getByRole("radio", { name: "Pytanie" }));
     const history = await screen.findByRole("radiogroup", { name: "Parametr procesu na treść rozmowy" });
     await user.click(within(history).getByRole("radio", { name: "Historia" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")?.body as { config: { conversation: unknown } };
     expect(body.config.conversation).toMatchObject({ enabled: true, max_turns: 5, followup_field: "opis", history_param: "historia" });

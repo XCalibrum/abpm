@@ -536,15 +536,20 @@ export function FolderFormPage({ base, scope, titleKey }: { base: string; scope:
     setBusy(true);
     try {
       if (folderId) await api(`/folders/${folderId}`, { method: "PUT", body: { name } });
-      else await api("/folders", { method: "POST", body: { name, scope, parent_id: parent } });
-      navigate(back, { replace: true });
+      else {
+        await api("/folders", { method: "POST", body: { name, scope, parent_id: parent } });
+        navigate(back, { replace: true });
+      }
+      setErrors([]);
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  useAssistantForm({ fields: [textField("name", t("folder.name"), name, setName, { required: true })] });
+  useAssistantForm({ saves: !!folderId, fields: [textField("name", t("folder.name"), name, setName, { required: true })] });
   return (
     <>
       <FormPage
@@ -553,6 +558,8 @@ export function FolderFormPage({ base, scope, titleKey }: { base: string; scope:
         crumbs={[{ label: title, to: base }, ...chain.map((f) => ({ label: f.name, to: folderUrl(base, f.id) }))]}
         cancelTo={back}
         onSubmit={save}
+        autoSave={folderId ? (loaded ? name : null) : undefined}
+        submitLabel={folderId ? undefined : t("agent.create")}
         busy={busy}
         errors={errors}
       >

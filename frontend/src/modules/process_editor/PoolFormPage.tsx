@@ -32,7 +32,7 @@ function PoolForm({ process, poolId, save, saveErrors, notice, touch }: { proces
   const submit = async () => {
     if (!agentId) {
       setErrors([t("process.pool.pick_agent")]);
-      return;
+      return false;
     }
     setErrors([]);
     setBusy(true);
@@ -44,7 +44,8 @@ function PoolForm({ process, poolId, save, saveErrors, notice, touch }: { proces
       return tidySystemPool({ ...fresh, pools });
     });
     setBusy(false);
-    if (saved) navigate(base, { replace: true });
+    if (saved && !existing) navigate(base, { replace: true });
+    return !!saved;
   };
   const remove = async () => {
     if (existing && (await save((fresh) => removePool(fresh, existing.id)))) navigate(base, { replace: true });
@@ -60,6 +61,8 @@ function PoolForm({ process, poolId, save, saveErrors, notice, touch }: { proces
       ]}
       cancelTo={base}
       onSubmit={submit}
+      autoSave={existing ? [agentId, error] : undefined}
+      submitLabel={existing ? undefined : t("agent.create")}
       busy={busy}
       errors={[...errors, ...saveErrors]}
       extraActions={

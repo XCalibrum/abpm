@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const NO_ACCESS = { people: [] as string[], groups: [] as string[], prefill: {}, objects: [] as string[] };
 const GATE = { name: "Rezerwacja", needs_login: false, needs_guest: true, theme: "plain", can_send: true };
@@ -49,7 +49,7 @@ describe("Dostęp „Gość z kodem” w usłudze Formularz", () => {
     renderApp(<App />, { route: "/config/triggers/f1" });
     await user.click(await screen.findByRole("radio", { name: "Gość z kodem" }));
     expect(within(screen.getByRole("main")).getByRole("link", { name: "Goście" })).toHaveAttribute("href", "/config/triggers/f1/guests");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ config: { access: "guest", login_required: false } }));
   });
 });
@@ -103,7 +103,7 @@ describe("Goście przy usłudze", () => {
     expect(screen.queryByRole("button", { name: "Usuń z listy: anna@firma.test" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Wybierz grupy" }));
     await user.click(await screen.findByRole("switch", { name: /Dostawcy/ }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ people: [], groups: ["gr1"], prefill: {} }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/guests/trigger/s1/access")?.body).toEqual({ people: [], groups: ["gr1"], prefill: {} }));
     await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Wyślij zaproszenia (0)" })).toBeDisabled();
     await user.click(screen.getByRole("checkbox", { name: "Zaznacz: ewa@firma.test" }));
@@ -130,7 +130,7 @@ describe("Goście przy usłudze", () => {
     await user.click(await screen.findByRole("button", { name: "Wybierz: Pole rekordu dla: Opis" }));
     expect(screen.queryByText("PESEL")).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Nazwisko" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ people: [], groups: ["gr2"], prefill: { opis: "nazwisko" } }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/guests/trigger/s1/access")?.body).toEqual({ people: [], groups: ["gr2"], prefill: { opis: "nazwisko" } }));
   });
 });
 
@@ -150,7 +150,7 @@ describe("Konfiguracja, Goście", () => {
     const hours = await screen.findByLabelText("Kod ważny (godziny)");
     await user.clear(hours);
     await user.type(hours, "48");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ code_hours: 48, session_hours: 12, send_after_login: false, code_request: true }));
   });
 
@@ -167,6 +167,27 @@ describe("Konfiguracja, Goście", () => {
     await user.click(screen.getByRole("button", { name: "Dodaj" }));
     expect(await screen.findByText(/Dodano: 1/)).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ text: "ewa@firma.test", language: "pl", group_id: "gr1" });
+  });
+});
+
+describe("Edycja gościa", () => {
+  it("zmienia adres e-mail dopiero po potwierdzeniu", async () => {
+    const user = userEvent.setup();
+    const person = { id: "p1", email: "anna@firma.test", name: "Anna", language: "", active: true, groups: [], used_by: [] };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /guest-catalog/people/p1": () => ({ json: person }),
+      "PATCH /guest-catalog/people/p1": () => ({ json: person }),
+    });
+    renderApp(<App />, { route: "/config/guests/people/p1" });
+    const email = await screen.findByLabelText("Adres e-mail");
+    await user.clear(email);
+    await user.type(email, "ewa@firma.test");
+    await user.tab();
+    const confirm = await screen.findByRole("dialog", { name: "Zmienić adres e-mail?" });
+    expect(calls.filter((c) => c.method === "PATCH")).toEqual([]);
+    await user.click(within(confirm).getByRole("button", { name: "Zmień adres" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ email: "ewa@firma.test" }));
   });
 });
 

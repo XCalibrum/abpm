@@ -29,7 +29,9 @@ export function RelatedFormPage() {
   }, [objectId, setErrors]);
 
   const submit = async () => {
-    if (await form.save()) navigate(back, { replace: true });
+    const ok = await form.save();
+    if (ok && !form.editing) navigate(back, { replace: true });
+    return ok;
   };
   const remove = async () => {
     try {
@@ -46,6 +48,8 @@ export function RelatedFormPage() {
         title={t(form.editing ? "obj.related.edit" : "obj.related.new")}
         crumbs={[{ label: t("nav.objects"), to: BASE }, { label: objectName, to: back }]}
         cancelTo={back}
+        autoSave={form.editing ? (form.loaded ? [form.name, form.source, form.columns, [...form.links], form.runAction] : null) : undefined}
+        submitLabel={form.editing ? undefined : t("agent.create")}
         onSubmit={submit}
         busy={form.busy}
         errors={form.errors}

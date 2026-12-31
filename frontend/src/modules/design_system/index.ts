@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+export { AutoSaveStatus, useAutoSave, type AutoSave, type AutoSaveState } from "./autoSave";
 export { AuditCard, AuthorLine, type AuditInfo } from "./AuthorLine";
 export { HistoryPage, PublishPage, ResourceVersionPage, VersionActions, VersionStatus, type VersionState } from "./VersionKit";
 export { Button, LinkButton, type ButtonProps } from "./Button";

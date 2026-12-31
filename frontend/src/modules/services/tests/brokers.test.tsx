@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { schemaFromExample } from "../BrokerPages";
 
 const KAFKA = {
@@ -78,7 +78,7 @@ describe("Usługa: kolejka lub temat", () => {
     await user.type(screen.getByLabelText(/^Nazwa(?! tematu)/), "Zamówienia");
     await user.type(screen.getByLabelText(/Serwery/), "k1:9092");
     await user.type(screen.getByLabelText(/Nazwa tematu/), "orders");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Zamówienia", base_url: "k1:9092", credential_id: null, broker: { kind: "kafka", destination: "orders", tls: false, ca_pem: null, sasl_mechanism: "PLAIN" } }));
     expect(await screen.findByText("TEMAT")).toBeInTheDocument();
   });
@@ -95,7 +95,7 @@ describe("Usługa: kolejka lub temat", () => {
     await user.type(screen.getByLabelText(/^Nazwa tematu/), "orders");
     await user.type(screen.getByLabelText(/Pole klucza/), "id");
     await user.type(screen.getByLabelText(/Przykład wiadomości/), '{{"id": "Z-1"}');
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const body = calls.find((c) => c.method === "POST")?.body as { name: string; operation: Record<string, unknown> };
     expect(body.name).toBe("wyslij_zamowienie");

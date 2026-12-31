@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 import { SOURCES_EN, SOURCES_PL } from "@/shared/i18n.sources";
 import { DEFAULT_CONFIG } from "../sourcesApi";
 
@@ -80,7 +80,7 @@ describe("wiedza z linków", () => {
     await user.type(screen.getByLabelText(/Opis dla AI/), "kontrakty");
     await user.click(screen.getByRole("button", { name: "Dodaj kategorię" }));
     expect(screen.queryByText("Kategorie zaawansowane")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/knowledge")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body as { kind: string; config: typeof DEFAULT_CONFIG };
     expect(body.kind).toBe("url");
@@ -102,7 +102,7 @@ describe("wiedza z linków", () => {
     await user.click(await screen.findByRole("button", { name: "Wybierz: Serwer MCP" }));
     await user.click(await screen.findByRole("radio", { name: "Atlas" }));
     await user.click(screen.getByRole("switch", { name: "get_page" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     const body = calls.find((c) => c.method === "PUT")!.body as { config: typeof DEFAULT_CONFIG };
     expect(body.config.mcp_server_id).toBe("m1");
@@ -114,7 +114,8 @@ describe("wiedza z linków", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/w1" });
     await screen.findByRole("region", { name: "Linki" });
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.type(screen.getByDisplayValue(SOURCE.title), " 2");
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).not.toHaveProperty("config");
   });

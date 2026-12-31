@@ -1,5 +1,9 @@
 # CHANGELOG — design_system
 
+## 0.49.0 (2026-12-31)
+- Edycja zapisuje się sama: `FormPage` z `autoSave` albo `auto` nie ma „Zapisz” i „Anuluj”, pokazuje tylko nieudany zapis. Nowe: `useAutoSave`, `AutoSaveStatus`.
+- `TextField`: podpowiedzi `suggestions`.
+
 ## 0.48.1 (2026-12-31)
 - `RelatedList`: przy pozycji z adresem jest ikonka przejścia do elementu.
 

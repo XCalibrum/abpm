@@ -44,7 +44,7 @@ function CheckpointForm({ process, point, save, saveErrors, notice, touch }: { p
   const lane = process.spec.pools.find((p) => !p.system && p.agent_id);
   const agent = useAgent(draft.agent_id ?? lane?.agent_id ?? null);
 
-  useAssistantForm({ fields: [textField("title", t("checkpoint.title"), draft.title, (title) => set({ title: title.slice(0, 160) })), textField("instructions", t("checkpoint.instructions"), draft.instructions, (instructions) => set({ instructions: instructions.slice(0, 20000) }))] });
+  useAssistantForm({ saves: true, fields: [textField("title", t("checkpoint.title"), draft.title, (title) => set({ title: title.slice(0, 160) })), textField("instructions", t("checkpoint.instructions"), draft.instructions, (instructions) => set({ instructions: instructions.slice(0, 20000) }))] });
   const submit = async () => {
     setBusy(true);
     // linię można w tym czasie przesunąć na schemacie: zapisujemy ustawienia, położenie zostaje świeże
@@ -55,7 +55,7 @@ function CheckpointForm({ process, point, save, saveErrors, notice, touch }: { p
       return { ...fresh, checkpoints: fresh.checkpoints?.map((c) => (c.id === point.id ? next : c)) };
     });
     setBusy(false);
-    if (saved) navigate(base, { replace: true });
+    return !!saved;
   };
   const remove = async () => {
     if (await save((fresh) => ({ ...fresh, checkpoints: (fresh.checkpoints ?? []).filter((c) => c.id !== point.id) }))) navigate(base, { replace: true });
@@ -70,6 +70,7 @@ function CheckpointForm({ process, point, save, saveErrors, notice, touch }: { p
       ]}
       cancelTo={base}
       onSubmit={submit}
+      autoSave={draft}
       busy={busy}
       errors={saveErrors}
       extraActions={

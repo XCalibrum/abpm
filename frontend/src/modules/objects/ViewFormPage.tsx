@@ -28,6 +28,7 @@ export function ViewFormPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [loadedId, setLoadedId] = useState("");
   const { renderValue, valueText } = useFilterValues(fields);
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export function ViewFormPage() {
         setObjectName(object.name);
         setFields(object.fields);
         const view = views?.items.find((v) => v.id === viewId);
+        if (view) setLoadedId(viewId);
         if (!view) return setColumns(object.fields.map((f) => f.key));
         setName(view.name);
         // kolumny usuniętych pól odpadają przy zapisie
@@ -48,20 +50,25 @@ export function ViewFormPage() {
   }, [objectId, viewId, editing]);
 
   const back = `${BASE}/${objectId}/data`;
-  useAssistantForm({ fields: [textField("name", t("obj.view.name"), name, setName, { required: true })] });
+  useAssistantForm({ saves: editing, fields: [textField("name", t("obj.view.name"), name, setName, { required: true })] });
   const submit = async () => {
-    if (!name.trim()) return setErrors([t("obj.view.no_name")]);
-    if (!columns.length) return setErrors([t("obj.view.no_columns")]);
+    if (!name.trim() || !columns.length) {
+      setErrors([t(name.trim() ? "obj.view.no_columns" : "obj.view.no_name")]);
+      return false;
+    }
     setBusy(true);
+    setErrors([]);
     try {
       const body = { name, columns, filters: pruneFilter(filters), run_action: runAction };
       const saved = await api<ListView>(`/objects/${objectId}/views${editing ? `/${viewId}` : ""}`, { method: editing ? "PUT" : "POST", body });
       rememberView(objectId, saved.id);
-      navigate(`${back}?view=${saved.id}`, { replace: true });
+      if (!editing) navigate(`${back}?view=${saved.id}`, { replace: true });
+      return true;
     } catch (e) {
       const issues = e instanceof ApiError ? e.issues.map((i) => i.message) : [];
       setErrors(issues.length ? issues : [humanMessage(e)]);
       setBusy(false);
+      return false;
     }
   };
   const remove = async () => {
@@ -80,6 +87,8 @@ export function ViewFormPage() {
         title={t(editing ? "obj.view.edit" : "obj.view.new")}
         crumbs={[{ label: t("nav.objects"), to: BASE }, { label: objectName, to: back }]}
         cancelTo={back}
+        autoSave={editing ? (loadedId === viewId ? [name, columns, filters, runAction] : null) : undefined}
+        submitLabel={editing ? undefined : t("agent.create")}
         onSubmit={submit}
         busy={busy}
         errors={errors}

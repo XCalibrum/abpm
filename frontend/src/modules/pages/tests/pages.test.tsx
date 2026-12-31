@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const BASE = { title: "", size: "full", column: 0, layout_columns: 2, object_id: "o1", filters: [], columns: [], sort: "", desc: false, limit: 20, metric: "count", field: "", group_by: "", by_month: false, chart: "bar", param: "", key_field: "", related: [], text: "" };
 const PAGE = {
@@ -118,7 +118,7 @@ describe("Strony", () => {
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: /Komponenty/ })).toHaveTextContent("Suma: obrot · Klient");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { name: string; components: unknown[] };
       expect(body.name).toBe("Raport");
@@ -168,7 +168,7 @@ describe("Strony", () => {
     await user.click(within(box).getByRole("button", { name: "Gotowe" }));
     expect(within(dialog).getByTestId("filter-summary")).toHaveTextContent("Obrót = 5 I Wybierz pole");
     await user.click(screen.getByRole("button", { name: "Gotowe" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: { filters: { op: string; items: { op?: string; field?: string }[] } }[] };
       const f = body.components[0]?.filters;
@@ -205,7 +205,7 @@ describe("Strony", () => {
     const right = screen.getByRole("group", { name: "Podsumowanie: kolumna 3" });
     expect(within(right).getByRole("list", { name: /Komponenty/ })).toHaveTextContent("Karta wartości");
     expect(within(screen.getByRole("group", { name: "Podsumowanie: kolumna 1" })).queryByRole("list")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => {
       const body = calls.find((c) => c.method === "POST" && c.path === "/pages")?.body as { components: { type: string; column: number; layout_columns?: number }[] };
       expect(body.components).toMatchObject([{ type: "section", layout_columns: 3 }, { type: "kpi", column: 2 }]);

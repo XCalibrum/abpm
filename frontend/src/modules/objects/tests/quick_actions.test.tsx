@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const text = (key: string, label: string) => ({ key, label, type: "text", required: false, unique: false, filterable: false, options: [] });
 const OBJECT = { id: "o1", key: "klient", name: "Klient", fields: [text("nazwa", "Nazwa"), text("email", "E-mail")] };
@@ -93,7 +93,7 @@ describe("Szybkie akcje", () => {
     await user.click(within(kanal).getByRole("radio", { name: "Stała" }));
     await user.type(within(kanal).getByLabelText("Wartość"), "e-mail");
 
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/objects/o1/quick-actions")).toBe(true));
     const body = calls.find((c) => c.method === "POST" && c.path === "/objects/o1/quick-actions")!.body as Record<string, unknown>;
     expect(body).toMatchObject({ label: "Wyślij powitanie", description: "Agent pisze list.", icon: "mail", process_id: "p1" });

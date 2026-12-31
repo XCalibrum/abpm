@@ -368,6 +368,7 @@ export function TriggerFormPage() {
     const body = { ...source.body, name, event_name: eventName };
     if (editing) {
       await api(`${source.url}/${serviceId}`, { method: "PUT", body });
+      return;
     } else {
       const created = await api<{ id: string }>(source.url, { method: "POST", body });
       if (!enabled) await api(`/trigger-services/${created.id}/stop`, { method: "POST" });
@@ -378,41 +379,46 @@ export function TriggerFormPage() {
   const submit = async () => {
     if (kind === "page" && !pageId) {
       setErrors([t("trigger.page.pick")]);
-      return;
+      return false;
     }
     if (kind === "addon" && !editing && !draft) {
       setErrors([t("trigger.addon.incomplete")]);
-      return;
+      return false;
     }
     if (formApi && formTrigger.access !== "open" && authMode === "token") {
       setErrors([t("trigger.form.auth_required")]);
-      return;
+      return false;
     }
     setBusy(true);
+    setErrors([]);
+    setIssues([]);
     try {
       if (kind === "addon" && draft) {
         await submitAddon(draft);
-        return;
+        return true;
       }
       if (kind === "page") {
         const made = await api<{ id: string }>("/trigger-services", { method: "POST", body: { name, kind, event_name: "", config: { page_id: pageId } } });
         if (folder) await api(`/trigger-services/${made.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
         navigate(`${BASE}/${made.id}`, { replace: true });
-        return;
+        return true;
       }
       const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger, new Set(formState(audit?.config).form.sections.flatMap((sec) => sec.fields.map((f) => f.key)))), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(kind === "soap" ? soapConfig(soap) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
-        await api(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
-        navigate(back, { replace: true });
+        const saved = await api<TriggerService>(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
+        // od zapisanej konfiguracji zależą klucze pól formularza przy następnym zapisie
+        if (saved?.config) setAudit((now) => (now ? { ...now, ...saved } : saved));
       } else {
         const created = await api<{ id: string; hook_path: string | null; public_base?: string | null }>("/trigger-services", { method: "POST", body: { name, kind, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         if (folder) await api(`/trigger-services/${created.id}/meta`, { method: "PATCH", body: { folder_id: folder } });
         // token webhooka widać tylko raz — osobny ekran z adresem
         navigate(created.hook_path ? `${BASE}/${created.id}/hook` : back, { replace: true, state: { hookPath: created.hook_path, wsdl: kind === "soap" && "contract" in config, publicBase: created.public_base, external: outside, channels: formTrigger.channels } });
       }
+      return true;
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -503,6 +509,7 @@ export function TriggerFormPage() {
     editing && (!audit || audit.kind === "page")
       ? null
       : {
+          saves: editing,
           fields: [
             textField("name", t("trigger.name"), name, setName, { required: true }),
             !isForm(kind) && kind !== "page" && textField("event_name", t("trigger.event"), eventName, setEventName),
@@ -525,6 +532,8 @@ export function TriggerFormPage() {
         audit={audit ?? undefined}
         crumbs={[{ label: t("nav.triggers"), to: BASE }]}
         cancelTo={back}
+        autoSave={editing ? (audit?.id === serviceId && (kind !== "addon" || draft) ? [name, eventName, enabled, cron, cfg, sec, rabbit, authMode, webhook, soap, formTrigger, external, oauth, draft?.body] : null) : undefined}
+        submitLabel={editing ? undefined : t("agent.create")}
         onSubmit={submit}
         busy={busy}
         errors={errors}

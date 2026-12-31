@@ -121,6 +121,7 @@ export function QuickActionFormPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [loadedId, setLoadedId] = useState("");
   const { renderValue, valueText } = useFilterValues(fields);
   const back = `${BASE}/${objectId}`;
 
@@ -139,6 +140,7 @@ export function QuickActionFormPage() {
         setParams(action.params);
         setVisibility(toFilterTree(action.visibility));
         setProblems(action.problems);
+        setLoadedId(actionId);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
@@ -171,17 +173,26 @@ export function QuickActionFormPage() {
   const setParam = (key: string, p: QuickParam | null) => setParams((all) => [...all.filter((x) => x.key !== key), ...(p ? [p] : [])]);
 
   const submit = async () => {
-    if (!label.trim()) return setErrors([t("quick.no_label")]);
-    if (!processId) return setErrors([t("quick.no_process")]);
+    if (!label.trim() || !processId) {
+      setErrors([t(label.trim() ? "quick.no_process" : "quick.no_label")]);
+      return false;
+    }
+    // wejścia nowego procesu jeszcze się wczytują: zapis pójdzie z nimi
+    if (process?.id !== processId) return true;
     setBusy(true);
+    setErrors([]);
     try {
       const keys = new Set(process?.inputs.map((i) => i.key));
       const body = { label, description, icon, process_id: processId, params: params.filter((p) => keys.has(p.key)), visibility: pruneFilter(visibility) };
       await api(`/objects/${objectId}/quick-actions${editing ? `/${actionId}` : ""}`, { method: editing ? "PUT" : "POST", body });
-      navigate(back, { replace: true });
+      if (editing) setProblems([]);
+      else navigate(back, { replace: true });
+      return true;
     } catch (e) {
       const issues = e instanceof ApiError ? e.issues.map((i) => i.message) : [];
       setErrors(issues.length ? issues : [humanMessage(e)]);
+      return false;
+    } finally {
       setBusy(false);
     }
   };
@@ -195,13 +206,15 @@ export function QuickActionFormPage() {
     }
   };
 
-  useAssistantForm({ fields: [textField("label", t("quick.label"), label, setLabel, { required: true }), textField("description", t("quick.description"), description, setDescription)] });
+  useAssistantForm({ saves: editing, fields: [textField("label", t("quick.label"), label, setLabel, { required: true }), textField("description", t("quick.description"), description, setDescription)] });
   return (
     <>
       <FormPage
         title={t(editing ? "quick.edit" : "quick.new")}
         crumbs={[{ label: t("nav.objects"), to: BASE }, { label: objectName, to: back }]}
         cancelTo={back}
+        autoSave={editing ? (loadedId === actionId && process ? [label, description, icon, processId, process.id, params, visibility] : null) : undefined}
+        submitLabel={editing ? undefined : t("agent.create")}
         onSubmit={submit}
         busy={busy}
         errors={errors}

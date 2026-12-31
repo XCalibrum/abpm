@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { render, type RenderResult } from "@testing-library/react";
+import { act, render, screen, type RenderResult } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
@@ -52,4 +53,17 @@ export function renderApp(ui: ReactElement, { route = "/" } = {}): RenderResult 
     </MemoryRouter>
   );
   return render(ui, { wrapper: Wrapper });
+}
+
+/**
+ * „Zatwierdź formularz”: tworzenie ma przycisk, a edycja zapisuje się sama po wyjściu z pola
+ * (wtedy wychodzimy z pola i czekamy, aż zapis ruszy).
+ */
+export async function saveForm(user: Pick<ReturnType<typeof userEvent.setup>, "click"> = userEvent) {
+  const button = screen.queryByRole("button", { name: /^(Zapisz|Utwórz)$/ });
+  if (button) return user.click(button);
+  await act(async () => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    await new Promise((r) => setTimeout(r, 600));
+  });
 }

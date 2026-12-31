@@ -128,9 +128,11 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
     setErrors([]);
     try {
       await api(creating ? "/local-commands" : `/local-commands/${commandId}`, { method: creating ? "POST" : "PUT", body: body() });
-      onDone();
+      if (creating) onDone();
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -164,6 +166,8 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
       crumbs={[{ label: t("nav.settings"), to: BASE }]}
       cancelTo={BASE}
       onSubmit={save}
+      autoSave={creating ? undefined : draft.id === commandId ? [draft, argsText, paramsText, envTextValue] : null}
+      submitLabel={creating ? t("agent.create") : undefined}
       busy={busy}
       errors={errors}
       extraActions={

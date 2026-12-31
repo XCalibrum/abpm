@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { resetAddons } from "@/modules/addons";
 import { setAddonImporter, type TriggerFormProps } from "@/modules/addons/sdk";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const HOOK = { id: "t1", name: "Jira", kind: "webhook", event_name: "nowe_zgloszenie", enabled: true, config: {}, last_error: null };
 const KAFKA = { id: "t2", name: "Kafka", kind: "kafka", event_name: "z_kafki", enabled: true, config: { bootstrap_servers: "k:9092", topic: "t", group_id: "g" }, last_error: "Brak połączenia" };
@@ -55,11 +55,11 @@ describe("Usługi wyzwalające", () => {
     await user.click(await screen.findByRole("radio", { name: "Urządzenie (UDM)" }));
     expect(screen.queryByText("Autoryzacja")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/Nazwa/), "Klik");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByText("Wybierz urządzenie i to, na co nasłuchiwać.")).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: /Uruchom|po zapisie/ }));
     await user.click(await screen.findByRole("button", { name: "Wybierz mysz" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.path.endsWith("/trigger-services/t9/stop"))).toBe(true));
     expect(calls.find((c) => c.path.endsWith("/x/udm/trigger-services"))?.body).toEqual({ device_id: "abc", name: "Klik", event_name: "klik" });
     resetAddons();
@@ -86,7 +86,7 @@ describe("Usługi wyzwalające", () => {
     renderApp(<App />, { route: "/config/triggers/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Jira");
     await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "nowe_zgloszenie");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     const url = await screen.findByLabelText("Adres webhooka");
     expect(url).toHaveValue(`${window.location.origin}/api/hooks/SEKRET`);
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Jira", kind: "webhook", event_name: "nowe_zgloszenie", enabled: true, config: {} });
@@ -104,7 +104,7 @@ describe("Usługi wyzwalające", () => {
     await user.type(await screen.findByLabelText(/Nazwa/), "Jira");
     await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "nowe_zgloszenie");
     await user.click(screen.getByRole("switch", { name: "Dostępna z zewnątrz (przez most)" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByLabelText("Adres z zewnątrz")).toHaveValue("https://hooks.firma.pl/api/hooks/X");
     expect(screen.getByLabelText("Adres webhooka")).toHaveValue(`${window.location.origin}/api/hooks/X`);
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ config: { external: true } });
@@ -147,7 +147,8 @@ describe("Usługi wyzwalające", () => {
     renderApp(<App />, { route: "/config/triggers/t1" });
     await waitFor(() => expect(screen.getByLabelText(/Nazwa/)).toHaveValue("Jira"));
     expect(screen.queryByText("Ustawienia dostawcy zdarzeń")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await user.type(screen.getByLabelText(/Nazwa/), " 2");
+    await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "PUT")?.body as { config: unknown } | undefined)?.config).toEqual(config));
   });
 
@@ -191,7 +192,7 @@ describe("Usługi wyzwalające", () => {
     await user.type(screen.getByLabelText(/Oczekiwana wartość/), "moje");
     await user.click(screen.getByRole("radio", { name: "200" }));
     await user.type(screen.getByLabelText("Osobne zdarzenie dla elementu listy"), "entry.changes");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() =>
       expect((calls.find((c) => c.method === "POST" && c.path.endsWith("/trigger-services"))?.body as { config: unknown }).config).toEqual({
         verify: { challenge_param: "hub.challenge", token_param: "hub.verify_token", token: "moje" },
@@ -215,7 +216,7 @@ describe("Usługi wyzwalające", () => {
     await user.type(screen.getByLabelText(/Serwery/), "k:9092");
     await user.type(screen.getByLabelText(/Temat/), "t");
     await user.type(screen.getByLabelText(/Grupa konsumentów/), "g");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { config: unknown }).config).toEqual({ bootstrap_servers: "k:9092", topic: "t", group_id: "g", tls: false }));
   });
 
@@ -236,7 +237,7 @@ describe("Usługi wyzwalające", () => {
     await user.type(screen.getByLabelText(/Wymagane scope/), "a:b c:d");
     await user.click(screen.getByRole("button", { name: "Sprawdź IdP" }));
     expect(await screen.findByText(/liczba kluczy: 2/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/trigger-services"))?.body).toMatchObject({ config: { auth: { mode: "oauth_external", issuer: "https://idp.pl", audience: "abpm", scopes: ["a:b", "c:d"] } } }));
   });
 
@@ -287,7 +288,7 @@ describe("Usługi wyzwalające", () => {
     await choose(/Kafka prod/);
     await user.click(screen.getByRole("radio", { name: "SCRAM-SHA-256" }));
     await user.click(screen.getByRole("switch", { name: "Szyfrowanie TLS" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { config: unknown }).config).toEqual({ bootstrap_servers: "k:9093", topic: "t", group_id: "g", tls: true, sasl_mechanism: "SCRAM-SHA-256", credential_id: "c1" }));
   });
 
@@ -440,7 +441,7 @@ describe("Wyzwalacz kolejki", () => {
     await user.type(screen.getByLabelText("Exchange"), "abpm");
     await user.type(screen.getByLabelText("Routing key"), "nowe");
     expect(screen.getByRole("switch", { name: "Uruchom po zapisie" })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     const config = { url: "amqps://rabbit:5671/abpm", queue: "zamowienia", exchange: "abpm", routing_key: "nowe", prefetch: 10, credential_id: "c1" };
     await waitFor(() => expect((calls.find((c) => c.method === "POST" && c.path === "/trigger-services")?.body as { config: unknown }).config).toEqual(config));
   });
@@ -478,7 +479,7 @@ describe("Odbiornik SOAP", () => {
     await user.type(await screen.findByLabelText(/Nazwa/), "Wnioski SOAP");
     await user.click(screen.getByRole("radio", { name: /SOAP/ }));
     await user.type(screen.getByRole("textbox", { name: /Zdarzenie/ }), "zgloszenie");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByLabelText("Adres odbiornika SOAP")).toHaveValue(`${window.location.origin}/api/soap/S`);
     expect(screen.getByText(/kopertę SOAP 1.1 albo 1.2/)).toBeInTheDocument();
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "soap", event_name: "zgloszenie", config: {} });
@@ -522,7 +523,7 @@ describe("Harmonogram", () => {
     await user.click(screen.getByRole("button", { name: "Poniedziałki 8:00" }));
     expect(screen.getByLabelText(/Harmonogram \(cron\)/)).toHaveValue("0 8 * * 1");
     expect(await screen.findByText(/Najbliższe terminy \(Europe\/Warsaw\)/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Raport co rano", kind: "schedule", event_name: "raport_rano", enabled: true, config: { cron: "0 8 * * 1" } }));
   });
 
@@ -610,7 +611,7 @@ describe("Kontrakt odbiornika SOAP", () => {
     await user.click(screen.getByRole("radio", { name: "Operacje" }));
     await user.type(screen.getByLabelText("Nazwa operacji"), "Zloz");
     await user.type(screen.getByLabelText("Nazwa pola"), "numer");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByLabelText("Adres WSDL")).toHaveValue(`${window.location.origin}/api/soap/S?wsdl`);
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ config: { contract: { source: "manual", operations: [{ name: "Zloz", fields: [{ name: "numer", type: "string", required: true }] }] } } });
   });

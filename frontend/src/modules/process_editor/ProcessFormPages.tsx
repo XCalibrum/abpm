@@ -70,15 +70,14 @@ export function ProcessForm({
   const base = `/processes/${process.id}`;
   const submit = async () => {
     const change = build(process);
-    if (!change) {
-      navigate(base, { replace: true });
-      return;
-    }
+    if (!change) return true;
     setBusy(true);
     const saved = await save(change);
     setBusy(false);
-    if (saved) navigate(base, { replace: true });
+    if (saved) touched.reset();
+    return !!saved;
   };
+  const change = build(process);
   const reload = () => {
     touched.reset();
     void load();
@@ -95,6 +94,7 @@ export function ProcessForm({
       ]}
       cancelTo={base}
       onSubmit={submit}
+      autoSave={change ? change(process.spec) : process.spec}
       busy={busy}
       errors={saveErrors}
       audit={showAudit ? process : undefined}

@@ -194,7 +194,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       return home ? tidySystemPool(next) : next;
     });
     setBusy(false);
-    if (saved) navigate(base, { replace: true });
+    return !!saved;
   };
 
   const remove = async () => {
@@ -211,6 +211,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       ]}
       cancelTo={base}
       onSubmit={submit}
+      autoSave={[parallel, title, instructions, scope, scopeFallback, maxRounds, minutes, sub, objectDraft, serviceDraft, scriptDraft, skipHold, human, branches, byData, loopDraft, forkDraft, joinMode]}
       busy={busy}
       errors={saveErrors}
       extraActions={

@@ -3,7 +3,7 @@ import { useLocalizedObject } from "./localize";
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, HeaderPager, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, HeaderPager, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup, useAutoSave } from "@/modules/design_system";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalizedMany } from "@/shared/fieldTranslations";
@@ -372,6 +372,8 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
 
   const back = `${BASE}/${objectId}/data`;
   const secret = useMemo(() => new Set((object?.fields ?? []).filter((f) => f.confidential).map((f) => f.key)), [object]);
+  /** każdy zapis rekordu może uruchomić wyzwalacze, więc zmiany z kilku pól idą razem */
+  const auto = useAutoSave(editing && loaded ? values : null, () => submit(), 4000);
   const marked = useRef<string[]>([]);
   useEffect(() => {
     if (marked.current.length) markFields(marked.current);
@@ -397,7 +399,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
               ok: true,
               filled: {
                 labels,
-                saves: false,
+                saves: editing,
                 undo: () => {
                   // czego człowiek od tego czasu nie poprawił sam
                   setValues((now) => ({ ...now, ...Object.fromEntries(Object.keys(wanted).filter((k) => JSON.stringify(now[k]) === JSON.stringify(wanted[k])).map((k) => [k, before[k]])) }));
@@ -412,6 +414,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
             if (!editing || !ids.includes(recordId)) return;
             api<{ data: Record<string, unknown> }>(`/objects/${objectId}/records/${recordId}`).then(
               (r) => {
+                auto.accept(r.data);
                 setValues(r.data);
                 setErrors([]);
               },
@@ -425,15 +428,20 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
   const submit = async () => {
     setBusy(true);
     setFieldErrors({});
+    setErrors([]);
     try {
       const data = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "" && v !== undefined));
       if (editing) await api(`/objects/${objectId}/records/${recordId}`, { method: "PUT", body: { data } });
-      else await api(`/objects/${objectId}/records`, { method: "POST", body: { data } });
-      navigate(back, { replace: true });
+      else {
+        await api(`/objects/${objectId}/records`, { method: "POST", body: { data } });
+        navigate(back, { replace: true });
+      }
+      return true;
     } catch (e) {
       const issues = e instanceof ApiError ? e.issues : [];
       setFieldErrors(Object.fromEntries(issues.map((i) => [(i.path ?? "").replace(/^(values|data)\./, ""), i.message])));
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -454,6 +462,8 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
         crumbs={[{ label: t("nav.objects"), to: BASE }, { label: object?.name ?? "…", to: back }]}
         cancelTo={back}
         onSubmit={submit}
+        auto={editing ? auto : undefined}
+        submitLabel={editing ? undefined : t("agent.create")}
         busy={busy}
         below={editing ? <RelatedRecords objectId={objectId} recordId={recordId} /> : undefined}
         errors={loadError ? [loadError, ...errors] : errors}

@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const CLIENT = { id: "c1", name: "ERP", client_id: "xbpm_api_abc", objects: [{ id: "o1", key: "faktury", name: "Faktury", api_enabled: true }], created_at: "2026-12-28T10:00:00Z", last_used_at: null };
 
@@ -30,7 +30,7 @@ describe("Klienci API danych w ustawieniach", () => {
     expect(await within(card).findByText("Faktury")).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: /Nowy klient API/ }));
     await user.type(await screen.findByLabelText(/^Nazwa/), "Hurtownia");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect(await screen.findByText("tajny-sekret")).toBeInTheDocument();
     expect(mock.find((c) => c.method === "POST" && c.path === "/ext/api-clients")?.body).toEqual({ name: "Hurtownia", object_ids: [] });
   });

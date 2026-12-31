@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 import type { AgentDetail, AgentSpec } from "../agentsApi";
 
 const spec = (name: string, extra: Partial<AgentSpec> = {}): AgentSpec => ({
@@ -216,7 +216,7 @@ describe("Dane z XBPM", () => {
     await user.click(within(card).getByRole("radio", { name: "Wybrane obiekty" }));
     await user.click(await within(card).findByRole("switch", { name: /Klient/ }));
     await user.type(screen.getByLabelText(/Nazwa skilla/), "Dane");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { abpm_data: unknown })?.abpm_data).toEqual({ enabled: true, objects: ["o1"] }));
   });
 

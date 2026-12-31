@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { displayValue, type ObjectField } from "../ObjectsPage";
 
 const KLIENT = { id: "o1", key: "klient", name: "Klient", description: "", version: 2, published_version: 2, has_unpublished_changes: false, field_count: 2 };
@@ -56,7 +56,7 @@ describe("Obiekty", () => {
     const dialog = await addField(user, "Tekst", "Nazwa firmy");
     expect(within(dialog).getByLabelText("ApiName")).toHaveValue("nazwa_firmy");
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ key: "customer", fields: [{ key: "", label: "Nazwa firmy" }] }));
     localStorage.removeItem("abpm.advanced");
   });
@@ -110,7 +110,7 @@ describe("Obiekty", () => {
     await user.click(within(dialog).getByRole("switch", { name: "Filtrowalne" }));
     await user.keyboard("{Escape}");
     expect(screen.getByRole("region", { name: "Dane handlowe" })).toHaveTextContent("Segment");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Klient", description: "", fields: [{ key: "", label: "Segment", type: "choice", required: false, unique: false, filterable: true, options: [{ key: "bardzo_wysoki", label: "Bardzo wysoki" }, { key: "niski", label: "Niski" }], ref_object: "", section: "Dane handlowe" }], sections: [{ title: "Dane handlowe", columns: 1, halign: "left", valign: "top", images: [] }] }));
   });
 
@@ -131,7 +131,7 @@ describe("Obiekty", () => {
     expect(within(dialog).getByRole("switch", { name: "Unikalne" })).toBeDisabled();
     expect(within(dialog).getByText(/Agent dostaje \[POUFNE\]/)).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "POST")?.body as { fields: unknown[] }).fields[0]).toMatchObject({ label: "PESEL", confidential: true, unique: false, filterable: false }));
   });
 
@@ -149,7 +149,7 @@ describe("Obiekty", () => {
     expect(screen.getByText(/z dawnym ApiName/)).toBeInTheDocument();
     await user.clear(field);
     await user.type(field, "Customer");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ key: "customer" }));
     expect(await screen.findAllByText("Taki ApiName już istnieje.")).not.toHaveLength(0);
     localStorage.removeItem("abpm.advanced");
@@ -171,7 +171,7 @@ describe("Obiekty", () => {
     expect(screen.getByRole("button", { name: "Dodaj kolumnę w sekcji 1" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Dodaj sekcję" }));
     await user.type(screen.getByLabelText("Nazwa sekcji 2"), "Kontakt");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({ sections: [{ title: "Dane", columns: 4 }, { title: "Kontakt", columns: 1 }] }));
   });
 
@@ -191,7 +191,7 @@ describe("Obiekty", () => {
     await user.click(screen.getAllByRole("button", { name: "Edytuj pole" })[0]!);
     await user.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: "Data" }));
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect((await screen.findAllByText(/nie można zmienić/)).length).toBeGreaterThan(0);
     const body = calls.find((c) => c.method === "PUT")?.body as { fields: { key: string; section: string; type: string }[] };
     expect(body.fields.every((f) => f.section === "Dane firmy")).toBe(true);
@@ -232,7 +232,7 @@ describe("Dane obiektu", () => {
     });
     renderApp(<App />, { route: "/config/objects/o1/data/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Acme");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     expect((await screen.findAllByText(/rekord z tą wartością już istnieje/)).length).toBeGreaterThan(0);
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ data: { nazwa: "Acme" } });
   });
@@ -274,7 +274,7 @@ describe("Pole „Plik”", () => {
     await user.upload(screen.getByLabelText("Obrazek"), new File([new Uint8Array([255, 216, 255])], "404.jpg", { type: "image/jpeg" }));
     expect(await screen.findByRole("img", { name: "404.jpg" })).toHaveAttribute("src", "/api/files/f1");
     expect(calls.find((c) => c.path === "/files")?.body).toBeInstanceOf(FormData);
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/objects/o2/records")?.body).toEqual({ data: { produkt: "Kubek", obrazek: KOT } }));
   });
 });
@@ -369,7 +369,7 @@ describe("Widoki listy rekordów", () => {
     await user.click(screen.getByRole("switch", { name: "Nazwa" }));
     await user.click(screen.getByRole("switch", { name: "Nazwa" }));
     await user.click(screen.getByRole("switch", { name: /Uruchom proces/ }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Segment A", columns: ["segment", "nazwa"], filters: { op: "and", items: [] }, run_action: false }));
     localStorage.clear();
   });

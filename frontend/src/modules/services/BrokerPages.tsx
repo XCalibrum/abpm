@@ -207,7 +207,7 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
       else if (example.trim()) bodySchema = schemaFromExample(JSON.parse(example));
     } catch {
       setErrors([t("svc.broker.bad_json")]);
-      return;
+      return false;
     }
     const name = identifier.trim() || slugifyOperation(title);
     const body = {
@@ -224,10 +224,15 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
     setBusy(true);
     try {
       if (existing) await api(`/services/${service.id}/operations/${existing.name}`, { method: "PUT", body });
-      else await api(`/services/${service.id}/operations`, { method: "POST", body: { name, operation: body } });
-      navigate(back, { replace: true });
+      else {
+        await api(`/services/${service.id}/operations`, { method: "POST", body: { name, operation: body } });
+        navigate(back, { replace: true });
+      }
+      setErrors([]);
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -251,6 +256,8 @@ export function BrokerOperationForm({ service, operation }: { service: ServiceIt
       ]}
       cancelTo={back}
       onSubmit={submit}
+      autoSave={existing ? [title, description, topic, exchange, routingKey, keyField, headers, example, schema, effectClass, hold] : undefined}
+      submitLabel={existing ? undefined : t("agent.create")}
       busy={busy}
       errors={errors}
       extraActions={

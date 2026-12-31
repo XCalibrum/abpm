@@ -71,8 +71,9 @@ export function PersonPage() {
   const [person, setPerson] = useState<PersonView | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  /** nowy adres czeka na potwierdzenie: od niego zależy logowanie gościa */
+  const [newEmail, setNewEmail] = useState<string | null>(null);
   const url = `${CATALOG}/people/${personId}`;
 
   const load = useCallback(
@@ -89,19 +90,18 @@ export function PersonPage() {
   useEffect(() => void load(), [load]);
 
   const set = (key: "email" | "name") => (value: string) => setPerson((p) => p && { ...p, [key]: value });
-  useAssistantForm(person ? { fields: [textField("email", t("guests.email"), person.email, set("email"), { required: true }), textField("name", t("guests.name"), person.name, set("name"))] } : null);
+  useAssistantForm(person ? { saves: true, fields: [textField("email", t("guests.email"), person.email, set("email"), { required: true }), textField("name", t("guests.name"), person.name, set("name"))] } : null);
 
   if (!person) return errors.length ? <Alert>{errors[0]}</Alert> : null;
+  const body = { email: person.email.trim(), name: person.name.trim(), language: person.language.trim(), active: person.active, groups: picked };
   const submit = async () => {
-    setBusy(true);
     setErrors([]);
     try {
-      await api(url, { method: "PATCH", body: { email: person.email.trim(), name: person.name.trim(), language: person.language.trim(), active: person.active, groups: picked } });
-      navigate(BASE, { replace: true });
+      await api(url, { method: "PATCH", body });
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
-    } finally {
-      setBusy(false);
+      return false;
     }
   };
   const remove = async () => {
@@ -122,8 +122,8 @@ export function PersonPage() {
         cancelTo={BASE}
         audit={person}
         below={<UsedByList items={person.used_by} id={person.id} field="people" onChanged={() => void load()} onError={(e) => setErrors([humanMessage(e)])} />}
+        autoSave={person.id === personId ? body : null}
         onSubmit={submit}
-        busy={busy}
         errors={errors}
         extraActions={
           <Button variant="ghost" onClick={() => setDeleting(true)}>
@@ -133,11 +133,22 @@ export function PersonPage() {
         }
       >
         <Switch label={t("guests.enabled")} checked={person.active} onChange={(active) => setPerson({ ...person, active })} />
-        <TextField label={t("guests.email")} value={person.email} onCommit={set("email")} />
+        <TextField key={newEmail === null ? person.email : "pending"} label={t("guests.email")} value={person.email} onCommit={(email) => setNewEmail(email.trim() === person.email ? null : email)} />
         <TextField label={t("guests.name")} value={person.name} onCommit={set("name")} />
         <TextField label={t("guests.language")} value={person.language} placeholder="pl" onCommit={(language) => setPerson({ ...person, language })} />
         <PickerField label={t("guests.groups")} source={groups} value={picked} onChange={setPicked} empty={null} addLabel={t("guests.groups.pick")} modalOnly />
       </FormPage>
+      <ConfirmDialog
+        open={newEmail !== null}
+        onOpenChange={(open) => !open && setNewEmail(null)}
+        title={t("guests.email_change_title")}
+        message={t("guests.email_change_confirm", { from: person.email, to: newEmail ?? "" })}
+        confirmLabel={t("guests.email_change_do")}
+        onConfirm={() => {
+          set("email")(newEmail!);
+          setNewEmail(null);
+        }}
+      />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("guests.people.delete_title")} message={t("guests.delete_confirm", { email: person.email })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </>
   );

@@ -100,14 +100,14 @@ export function RelationFormPage() {
   const waiting = editing && !loaded;
 
   const submit = async () => {
-    if (waiting) return;
+    if (waiting) return false;
     if (scope === "document" && !draft.document_id && !missing) {
       setErrors([t("rel.pick_document")]);
-      return;
+      return false;
     }
     if (isElement(draft.kind) && !draft.value) {
       setErrors([t("rel.pick_element")]);
-      return;
+      return false;
     }
     setBusy(true);
     setIssues([]);
@@ -115,10 +115,12 @@ export function RelationFormPage() {
     try {
       const body = { ...draft, document_id: scope === "document" ? draft.document_id : null, ...(editing ? { release } : {}) };
       await api(editing ? relationPath(itemId, relationId!) : `/knowledge/${itemId}/relations`, { method: editing ? "PUT" : "POST", body });
-      navigate(back, { replace: true });
+      if (!editing) navigate(back, { replace: true });
+      return true;
     } catch (e) {
       setIssues(e instanceof ApiError ? e.issues : []);
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -133,6 +135,8 @@ export function RelationFormPage() {
       ]}
       cancelTo={back}
       onSubmit={submit}
+      autoSave={editing ? (loaded?.id === relationId ? [draft, scope, release] : null) : undefined}
+      submitLabel={editing ? undefined : t("agent.create")}
       busy={busy}
       errors={errors}
     >

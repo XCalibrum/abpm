@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
 import { RELATIONS_EN, RELATIONS_PL } from "@/shared/i18n.relations";
-import { ADMIN, mockApi, renderApp, type Handler } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, type Handler, saveForm } from "@/test/utils";
 import { DEFAULT_CONFIG } from "../sourcesApi";
 
 const SOURCE = {
@@ -103,7 +103,7 @@ describe("powiązania wiedzy", () => {
     renderApp(<App />, { route: "/config/knowledge/k1/relations/new" });
     await user.type(await screen.findByLabelText(/Numer, adres albo nazwa/), "DEMO-12");
     await user.type(screen.getByLabelText("Krótki opis"), "Historyjka");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/knowledge/k1/relations")).toBe(true));
     const body = calls.find((c) => c.method === "POST")!.body;
     expect(body).toMatchObject({ kind: "issue", value: "DEMO-12", title: "Historyjka", document_id: null });
@@ -114,7 +114,7 @@ describe("powiązania wiedzy", () => {
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/knowledge/k1/relations/r1" });
     await user.click(await screen.findByRole("switch", { name: "Udostępnij wszystkim z dostępem" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({ document_id: "d1", release: true, kind: "merge_request" });
   });
@@ -143,7 +143,7 @@ describe("powiązania wiedzy", () => {
     await user.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: "Przebieg procesu" }));
     await user.click(await screen.findByRole("button", { name: "Wybierz: Przebieg procesu" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("radio", { name: /Rozliczenie marca/ }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "process_run", value: "run-1" }));
     expect(await screen.findByRole("link", { name: "Rozliczenie marca" })).toHaveAttribute("href", "/runs/run-1");
     expect(screen.getByRole("listitem", { name: "Element usunięty albo bez dostępu" })).toBeInTheDocument();

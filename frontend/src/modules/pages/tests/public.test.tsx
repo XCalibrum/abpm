@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 import { newComponent } from "../pagesApi";
 import { choiceOf, embedCode, grantsOf, type Publication } from "../PublicLink";
 
@@ -63,7 +63,7 @@ describe("Strony: link publiczny", () => {
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
     await user.click(screen.getByRole("button", { name: /Usuń.*inna\.pl/ }));
     expect(screen.queryByText("https://inna.pl")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     const dialog = await screen.findByRole("alertdialog").catch(() => screen.getByRole("dialog"));
     expect(dialog).toHaveTextContent("zmieni rekord w obiekcie „Termin”");
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
@@ -87,7 +87,7 @@ describe("Strony: link publiczny", () => {
     await user.click(screen.getByRole("button", { name: "Wybierz: Strona" }));
     await user.click(await screen.findByRole("radio", { name: /Oferta/ }));
     await waitFor(() => expect(screen.getByRole("textbox", { name: /Nazwa/ })).toHaveValue("Oferta"));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/trigger-services")?.body).toEqual({ name: "Oferta", kind: "page", event_name: "", config: { page_id: "p1" } }));
   });
 
@@ -104,7 +104,7 @@ describe("Strony: link publiczny", () => {
     for (const hidden of ["Twoje strony (ramka i paczka)", "Paczka na własny serwer", "Podgląd dla gości"]) expect(screen.queryByRole("region", { name: hidden })).toBeNull();
     expect(screen.getByRole("link", { name: "Uprawnienia strony" })).toHaveAttribute("href", "/config/pages/p1/share");
     await user.click(screen.getByRole("switch", { name: "Włączona" }));
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ enabled: true, login_required: true, guest_required: false, external: false, origins: [], pages: {} }));
   });
 
@@ -134,7 +134,7 @@ describe("Strony: link publiczny", () => {
     await user.click((await screen.findAllByRole("button", { name: /^Dodaj/ }))[0]!);
     await user.click(await screen.findByRole("switch", { name: /Ola Kowalska/ }));
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ users: ["u2"], roles: [] }));
   });
 

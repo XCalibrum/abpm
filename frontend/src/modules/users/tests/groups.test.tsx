@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 describe("Grupy użytkowników", () => {
   it("pokazuje listę grup z liczbą osób", async () => {
@@ -29,7 +29,7 @@ describe("Grupy użytkowników", () => {
     const name = await screen.findByLabelText("Nazwa grupy");
     await user.type(name, "Sprzedaż");
     await user.tab();
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     await waitFor(() => expect(posted).toEqual({ name: "Sprzedaż", description: "", user_ids: [] }));
   });
 });

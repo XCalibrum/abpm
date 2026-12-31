@@ -149,19 +149,21 @@ export function GuestGroupPage() {
   }, [creating, load]);
 
   const set = (key: "name" | "description") => (value: string) => setGroup((g) => g && { ...g, [key]: value });
-  useAssistantForm(group ? { fields: [textField("name", t("guests.group.name"), group.name, set("name"), { required: true }), textField("description", t("guests.group.description"), group.description, set("description"))] } : null);
+  useAssistantForm(group ? { saves: !creating, fields: [textField("name", t("guests.group.name"), group.name, set("name"), { required: true }), textField("description", t("guests.group.description"), group.description, set("description"))] } : null);
   if (!group) return errors.length ? <Alert>{errors[0]}</Alert> : null;
 
+  const body = { name: group.name.trim(), description: group.description.trim(), kind: group.kind, ...(group.kind === "records" ? { source: group.source } : {}) };
   const submit = async () => {
     setBusy(true);
     setErrors([]);
     try {
-      const body = { name: group.name.trim(), description: group.description.trim(), kind: group.kind, ...(group.kind === "records" ? { source: group.source } : {}) };
       const saved = await api<{ id: string }>(creating ? `${CATALOG}/groups` : url, { method: creating ? "POST" : "PUT", body });
       // nowa grupa z listą zostaje otwarta, żeby dodać do niej osoby
-      navigate(creating && group.kind === "list" ? `${BASE}/groups/${saved.id}` : LIST, { replace: true });
+      if (creating) navigate(group.kind === "list" ? `${BASE}/groups/${saved.id}` : LIST, { replace: true });
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -189,6 +191,8 @@ export function GuestGroupPage() {
             {!creating && <UsedByList items={group.used_by} id={group.id} field="groups" onChanged={() => void load()} onError={(e) => setErrors([humanMessage(e)])} />}
           </>
         }
+        autoSave={creating ? undefined : group.id === groupId ? body : null}
+        submitLabel={creating ? t("agent.create") : undefined}
         onSubmit={submit}
         busy={busy}
         errors={errors}

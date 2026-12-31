@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
-import { ADMIN, mockApi, renderApp } from "@/test/utils";
+import { ADMIN, mockApi, renderApp, saveForm } from "@/test/utils";
 
 const CMD = { id: "sf_org_list", name: "Lista organizacji", description: "Wypisuje organizacje.", executable: "sf", args: ["org", "list"], params: [], cwd: "", timeout_s: 60, max_output_kb: 64, env: {}, enabled: true };
 
@@ -31,7 +31,7 @@ describe("Komendy lokalne w ustawieniach", () => {
     await user.type(screen.getByLabelText("Nazwa"), "Lista organizacji");
     await user.type(screen.getByLabelText("Program"), "sf");
     await user.type(screen.getByLabelText("Argumenty (jeden w wierszu)"), "org{Enter}list");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
+    await saveForm(user);
     const post = mock.find((c) => c.method === "POST" && c.path === "/local-commands");
     expect(post?.body).toMatchObject({ id: "sf_org_list", executable: "sf", args: ["org", "list"], params: [], enabled: true });
   });

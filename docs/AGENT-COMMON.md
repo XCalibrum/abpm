@@ -98,7 +98,7 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
   wysokości; **akcje ekranu zawsze w prawym górnym rogu**, główna (primary) najbardziej z prawej, usuń jako
   ikona po lewej od nich. Listy = `TileGrid` (kafelki równe w wierszu, treść kafelka nigdy nie jest ucinana, przycisk „Dodaj…” w nagłówku
   także przy pustej liście), szczegóły i ustawienia = karty (`Card` w `CardGrid`), formularze = `FormPage`
-  (Anuluj/Zapisz w nagłówku, pola w karcie). Akcje sekcji (np. „+”) w nagłówku karty.
+  (pola w karcie; tworzenie ma w nagłówku Anuluj i „Utwórz”, edycja zapisuje się sama, punkt niżej). Akcje sekcji (np. „+”) w nagłówku karty.
 - **Na każdym kafelku listy te same akcje** (`TileActions`): ołówek (podwidok edycji) i kosz (usunięcie po
   potwierdzeniu), w tej kolejności, z dostępną nazwą „Edytuj: nazwa” i „Usuń: nazwa”. Kafelek folderu różni
   się od elementu (`variant="folder"`: kreskowana ramka i tło `bg-raised`), żeby katalog był czytelny.
@@ -107,6 +107,11 @@ Jedno miejsce reguł powtarzalnych. Karty modułów (`AGENT.md`) tylko się tu o
   (agent: rozmowa, proces i przewodnik: uruchomienie, strona: podgląd, obiekt: dane) i nie powtarza jej wśród ikon.
 - **Szczegóły edytuje się w miejscu:** pola zapisują się po zmianie/wyjściu z pola (`TextField`, przełączniki)
   — bez osobnych podwidoków dla pojedynczych ustawień.
+- **Edycja bez „Zapisz”:** ekran edycji istniejącego elementu przekazuje do `FormPage` `autoSave={…}` (wszystko,
+  co trafia do zapisu, `null` = jeszcze się wczytuje) albo `auto={useAutoSave(…)}`, gdy ma podwidoki. `onSubmit`
+  zwraca wtedy `false` przy błędzie i nie opuszcza ekranu. Przełączniki i wybory zapisują się od razu, pole tekstowe
+  po wyjściu z niego. Przycisk zostaje przy tworzeniu, przy sekretach (i tym, co musi do nich pasować) i przy
+  świadomych działaniach (publikacja, wystawienie na zewnątrz). Maskotka zapisu pokazuje, że zapis się udał.
 - **Definiuj raz, wybieraj wiele razy:** elementy wspólne (skille, wiedza, usługi, poświadczenia) mają własną
   zakładkę; ekrany, które z nich korzystają, tylko je wybierają (`ToggleList`).
 - **Wybór z danych, które mogą urosnąć** (użytkownicy, zasoby, rekordy): zawsze okno z szukaniem i stronami

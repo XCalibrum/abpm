@@ -63,7 +63,9 @@ export function GroupPage() {
   const navigate = useNavigate();
   const { groupId } = useParams();
   const creating = !groupId || groupId === "new";
-  const [loaded, setLoaded] = useState(creating);
+  /** czyje dane są w polach: przy zmianie adresu zapis czeka na wczytanie */
+  const [loadedId, setLoadedId] = useState<string | undefined>(undefined);
+  const loaded = creating || loadedId !== undefined;
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [members, setMembers] = useState<string[]>([]);
@@ -78,21 +80,23 @@ export function GroupPage() {
         setName(g.name);
         setDescription(g.description);
         setMembers((g.members ?? []).map((m) => m.id));
-        setLoaded(true);
+        setLoadedId(groupId);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
     );
   }, [creating, groupId]);
 
+  const body = { name: name.trim(), description: description.trim(), user_ids: members };
   const submit = async () => {
     setBusy(true);
     setErrors([]);
     try {
-      const body = { name: name.trim(), description: description.trim(), user_ids: members };
       await api(creating ? "/groups" : `/groups/${groupId}`, { method: creating ? "POST" : "PATCH", body });
-      navigate(LIST, { replace: true });
+      if (creating) navigate(LIST, { replace: true });
+      return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -108,7 +112,7 @@ export function GroupPage() {
     }
   };
 
-  useAssistantForm(loaded ? { fields: [textField("name", t("group.name"), name, setName, { required: true }), textField("description", t("group.description"), description, setDescription)] } : null);
+  useAssistantForm(loaded ? { saves: !creating, fields: [textField("name", t("group.name"), name, setName, { required: true }), textField("description", t("group.description"), description, setDescription)] } : null);
   if (!loaded) return errors.length ? <Alert>{errors[0]}</Alert> : null;
   return (
     <>
@@ -116,6 +120,8 @@ export function GroupPage() {
         title={creating ? t("group.new") : name}
         crumbs={[{ label: t("nav.groups"), to: LIST }]}
         cancelTo={LIST}
+        autoSave={creating ? undefined : loadedId === groupId ? body : null}
+        submitLabel={creating ? t("agent.create") : undefined}
         onSubmit={submit}
         busy={busy}
         errors={errors}

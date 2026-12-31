@@ -42,6 +42,14 @@ async def _check_credential(
         ) from None
 
 
+def _headers(value: Any) -> dict[str, str] | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not all(isinstance(v, str) for v in value.values()):
+        raise DomainError("builder.bad_args", "headers to obiekt {nazwa: wartość}.")
+    return value
+
+
 def _str(args: dict[str, Any], key: str) -> str:
     value = args.get(key)
     if not isinstance(value, str) or not value:
@@ -78,6 +86,7 @@ def write_tools(
                     credential_id=cred_id,
                     broker=broker,
                     external_data=args.get("external_data") is True,
+                    headers=_headers(args.get("headers")),
                 )
                 raw_ops = args.get("operations") or {}
                 if not isinstance(raw_ops, dict):
@@ -187,6 +196,16 @@ def write_tools(
         "type": "object",
         "description": "OperationDef, zob. builder_get_schema(service_operation)",
         "properties": {
+            "method": {
+                "type": "string",
+                "enum": list(get_args(services.HttpMethod)),
+                "description": "Metoda REST. GET, HEAD i OPTIONS tylko czytają.",
+            },
+            "headers": {
+                "type": "object",
+                "additionalProperties": {"type": "string"},
+                "description": "Stałe nagłówki operacji (nadpisują nagłówki usługi). Bez sekretów.",
+            },
             "effect_class": {
                 "type": "string",
                 "enum": list(get_args(services.EffectClass)),
@@ -262,6 +281,12 @@ def write_tools(
                     "operations": {
                         "type": "object",
                         "description": "{nazwa_operacji: OperationDef}",
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {"type": "string"},
+                        "description": "Stałe nagłówki wszystkich operacji REST, np. Accept albo X-Api-Version. "
+                        "Authorization i Cookie daje poświadczenie, nie nagłówek.",
                     },
                     "external_data": {
                         "type": "boolean",

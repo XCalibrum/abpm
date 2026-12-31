@@ -11,6 +11,7 @@ import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/
 import { useT } from "@/shared/i18n";
 import { BrokerDestinationField, BrokerSettingsCard, isBroker } from "./BrokerPages";
 import { CredentialPicker } from "./CredentialPicker";
+import { HeadersField } from "./HeadersField";
 import type { Credential } from "./credentialKinds";
 import type { ServiceItem, ServiceSettings, TestResult } from "./servicesApi";
 
@@ -205,6 +206,7 @@ export function ServiceDetailPage() {
               </Card>
             );
           })}
+          {!isBroker(svc) && <HeadersField value={svc.settings.headers ?? {}} collapseKey="service.headers" error={issueAt("settings.headers")} onChange={(headers) => void patch({ settings: { ...svc.settings, headers } })} />}
           <AdvancedOnly>
             <Switch checked={svc.settings.external_data === true} onChange={(external_data) => void patch({ settings: { ...svc.settings, external_data } })} label={t("svc.external_data")} info={t("svc.external_data.info")} />
             <TextField type="number" label={t("svc.timeout")} value={String(svc.timeout_seconds)} error={issueAt("timeout_seconds")} onCommit={(v) => void patch({ timeout_seconds: Number.parseInt(v, 10) })} />

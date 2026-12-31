@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.taint import OWN_DATA, Mark, foreign
 from modules.services.models import Service
-from modules.services.spec import OperationDef
+from modules.services.spec import READ_METHODS, OperationDef
 
 #: ``recipient`` adresat, ``account`` numer konta, ``url`` adres, ``command`` polecenie, ``path`` plik,
 #: ``target`` na czym działa zapis (rekord do zmiany albo usunięcia)
@@ -118,7 +118,7 @@ def _words(name: str) -> list[str]:
 
 def operation_shape(service: Service, name: str, op: OperationDef) -> ToolShape:
     """Operacja usługi. GET bez znacznika „tylko odczyt” też liczymy jako odczyt."""
-    reads = op.read_only or (op.protocol == "rest" and op.method == "GET")
+    reads = op.read_only or (op.protocol == "rest" and op.method in READ_METHODS)
     return ToolShape(
         name=name,
         title=op.title or name,

@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.19.0 (2026-12-31)
+- Stałe nagłówki żądań w usłudze i w operacji (lista z dodawaniem i usuwaniem, podpowiedzi popularnych nazw). Metody HEAD i OPTIONS. Przełączniki w formularzu operacji mają widoczne podpisy.
+
 ## 0.18.4 (2026-12-31)
 - Szczegóły usługi w dwóch sekcjach: „Podstawowe informacje” (nazwa, ikona) i „Konfiguracja”. Przełącznik środowiska ma etykietę „Środowisko”, a „Dane z zewnątrz” są w widoku zaawansowanym.
 

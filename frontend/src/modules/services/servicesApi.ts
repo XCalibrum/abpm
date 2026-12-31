@@ -50,6 +50,8 @@ export interface ServiceSettings {
   mock_active?: Record<string, string>;
   /** „Dane z zewnątrz”: odpowiedzi niosą treść spoza firmy (raport pochodzenia, A46). */
   external_data?: boolean;
+  /** stałe nagłówki każdego żądania usługi */
+  headers?: Record<string, string>;
   environments: Record<"test" | "production", ServiceEnvironment>;
   /** tylko usługa brokera (format `kafka` albo `rabbitmq`) */
   broker?: BrokerSettings;
@@ -74,6 +76,8 @@ export interface ControlArg {
 export interface Operation extends OperationSummary {
   description: string;
   enabled: boolean;
+  /** stałe nagłówki operacji (nadpisują nagłówki usługi) */
+  headers?: Record<string, string>;
   input_schema: Record<string, unknown>;
   params: { name: string; /** etykieta dla ludzi (serwer liczy ją z opisu albo nazwy, gdy pusta) */ label?: string; location: "path" | "query" | "header"; required: boolean; description: string; schema: Record<string, unknown>; style?: "repeat" | "csv"; fixed?: unknown }[];
   body_schema: Record<string, unknown> | null;

@@ -267,6 +267,21 @@ describe("Usługa — szczegóły", () => {
     expect(screen.queryByRole("switch", { name: "Dane z zewnątrz" })).not.toBeInTheDocument();
   });
 
+  it("nagłówki usługi: dodanie zapisuje, usunięcie czyści", async () => {
+    const calls = api({
+      "GET /services/s1": () => ({ json: SERVICE }),
+      "PATCH /services/s1": (body) => ({ json: { ...SERVICE, settings: (body as { settings: typeof SERVICE.settings }).settings } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/services/s1" });
+    await user.click(await screen.findByRole("button", { name: "Dodaj nagłówek" }));
+    await user.type(screen.getByLabelText("Nazwa nagłówka"), "X-Api-Version{Enter}");
+    await user.type(screen.getByLabelText("Wartość nagłówka"), "2{Enter}");
+    await waitFor(() => expect(calls.filter((call) => call.method === "PATCH").at(-1)?.body).toMatchObject({ settings: { headers: { "X-Api-Version": "2" } } }));
+    await user.click(screen.getByRole("button", { name: "Usuń nagłówek X-Api-Version" }));
+    await waitFor(() => expect(calls.filter((call) => call.method === "PATCH").at(-1)?.body).toMatchObject({ settings: { headers: {} } }));
+  });
+
   it("poświadczenie środowiska wybiera się w oknie", async () => {
     const calls = api({
       "GET /services/s1": () => ({ json: SERVICE }),

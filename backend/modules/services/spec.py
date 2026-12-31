@@ -15,6 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 OP_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 FORBIDDEN_HEADERS = {"host", "content-length", "transfer-encoding", "connection", "authorization"}
+#: stałe nagłówki usługi i operacji: bez sekretów, te idą przez Poświadczenia
+SECRET_HEADERS = {"proxy-authorization", "cookie"}
+MAX_HEADERS = 20
+HttpMethod = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+#: metody, które tylko czytają
+READ_METHODS = ("GET", "HEAD", "OPTIONS")
 READ_PREFIXES = ("get", "list", "find", "search", "read", "query", "fetch", "check", "count")
 BODY_ARG = "body"
 #: argument klucza wiadomości operacji brokera (klucz Kafki, ``message_id`` RabbitMQ)
@@ -26,6 +32,32 @@ BROKER_PROTOCOLS = ("kafka", "amqp")
 #: najdłuższe czekanie w poczekalni (doba)
 MAX_HOLD_MINUTES = 1440
 EffectClass = Literal["reversible", "restorable", "compensable", "irreversible", "unknown"]
+
+
+def clean_headers(headers: dict[str, str]) -> dict[str, str]:
+    """Stałe nagłówki żądania: poprawna nazwa, wartość w jednej linii, bez sekretów i nagłówków połączenia."""
+    if len(headers) > MAX_HEADERS:
+        raise ValueError(f"Najwyżej {MAX_HEADERS} nagłówków")
+    out: dict[str, str] = {}
+    seen: set[str] = set()
+    for raw_name, value in headers.items():
+        name = raw_name.strip()
+        if not HEADER_NAME.fullmatch(name):
+            raise ValueError(f"Nazwa nagłówka to litery, cyfry i myślniki: {name}")
+        low = name.lower()
+        if low in SECRET_HEADERS or low == "authorization":
+            raise ValueError(f"Nagłówek {name} ustaw przez poświadczenie usługi")
+        if low in FORBIDDEN_HEADERS:
+            raise ValueError(f"Niedozwolony nagłówek: {name}")
+        if low in seen:
+            raise ValueError(f"Nagłówek {name} jest podany dwa razy")
+        if len(value) > 1000 or not value.isascii() or "\r" in value or "\n" in value:
+            raise ValueError(
+                f"Wartość nagłówka {name}: jedna linia, bez polskich znaków, do 1000 znaków"
+            )
+        seen.add(low)
+        out[name] = value.strip()
+    return out
 
 
 class _Strict(BaseModel):
@@ -122,7 +154,9 @@ class OperationDef(_Strict):
     title: str = Field(default="", max_length=200)
     description: str = Field(default="", max_length=2000)
     protocol: Literal["rest", "soap", "kafka", "amqp"] = "rest"
-    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE"] = "GET"
+    method: HttpMethod = "GET"
+    #: stałe nagłówki żądania (nadpisują nagłówki usługi)
+    headers: dict[str, str] = Field(default_factory=dict, max_length=MAX_HEADERS)
     path: str = Field(default="", max_length=2000)
     params: list[ParamDef] = Field(default_factory=list, max_length=100)
     body_schema: dict[str, Any] | None = None
@@ -208,6 +242,7 @@ class OperationDef(_Strict):
             raise ValueError("Nazwy przykładów MOCK muszą być unikalne")
         if self.protocol == "soap" and self.soap is None:
             raise ValueError("Operacja SOAP wymaga opisu koperty")
+        self.headers = clean_headers(self.headers)
         if self.protocol in BROKER_PROTOCOLS:
             if self.broker is None:
                 raise ValueError("Operacja publikacji wymaga tematu albo exchange")
@@ -268,5 +303,5 @@ class OperationDef(_Strict):
 
 def guess_read_only(method: str, name: str, protocol: str = "rest") -> bool:
     if protocol == "rest":
-        return method == "GET"
+        return method in READ_METHODS
     return name.lower().startswith(READ_PREFIXES)

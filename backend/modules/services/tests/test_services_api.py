@@ -120,6 +120,7 @@ async def test_create_defaults_name_and_address_from_definition_and_audits(
         "mock": False,
         "mock_active": {},
         "external_data": False,
+        "headers": {},
         "environments": {
             "test": {"base_url": "https://tasks.example.com/api", "credential_id": None},
             "production": {"base_url": None, "credential_id": None},
@@ -455,3 +456,45 @@ def test_request_builder_joins_lists_applies_fixed_and_checks_values():
         {"collectionName": "products", "id": ["3", "5"]},
     )
     assert query["id"] == ["3", "5"]  # powtórzenia: id=3&id=5
+
+
+async def test_service_headers_are_sent_kept_and_checked_and_head_returns_headers(client, remote):
+    svc = await _create(client, name="Nagłówki", credential_id=await _credential(client))
+    settings = {**svc["settings"], "headers": {"X-Api-Version": "2"}}
+    saved = await client.patch(f"/api/services/{svc['id']}", json={"settings": settings})
+    assert saved.status_code == 200, saved.text
+
+    # zapis bez pola headers niczego nie gubi
+    without = {k: v for k, v in saved.json()["settings"].items() if k != "headers"}
+    kept = await client.patch(f"/api/services/{svc['id']}", json={"settings": without})
+    assert kept.json()["settings"]["headers"] == {"X-Api-Version": "2"}
+
+    bad = await client.patch(
+        f"/api/services/{svc['id']}",
+        json={"settings": {**settings, "headers": {"Authorization": "x"}}},
+    )
+    assert bad.status_code == 422
+    assert bad.json()["error"]["issues"][0]["path"] == "settings.headers"
+
+    added = await client.post(
+        f"/api/services/{svc['id']}/operations",
+        json={
+            "name": "head_task",
+            "operation": {
+                "method": "HEAD",
+                "path": "/tasks/1",
+                "read_only": True,
+                "headers": {"X-Trace": "tak"},
+            },
+        },
+    )
+    assert added.status_code == 201, added.text
+    called = await client.post(f"/api/services/{svc['id']}/operations/head_task/call", json={})
+    assert called.status_code == 200, called.text
+    assert called.json()["body"]["content-type"] == "application/json"
+    sent = remote[-1]
+    assert (sent.method, sent.headers["x-api-version"], sent.headers["x-trace"]) == (
+        "HEAD",
+        "2",
+        "tak",
+    )

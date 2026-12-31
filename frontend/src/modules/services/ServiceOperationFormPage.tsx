@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, ChoiceField, ConfirmDialog, FormPage, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
@@ -14,11 +14,12 @@ import { EffectClassField } from "./EffectClassField";
 import { FreshField } from "./FreshField";
 import { HoldField, holdMinutes } from "./HoldField";
 import { ControlArgsField } from "./ControlArgsField";
+import { HeadersField } from "./HeadersField";
 import type { EffectClass, MockExample, ServiceItem } from "./servicesApi";
 
-type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 
-const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 const LOCATIONS: Location[] = ["path", "query", "header"];
 const TYPES: ParamType[] = ["string", "number", "integer", "boolean", "array"];
 
@@ -28,6 +29,16 @@ function safeSchema(param: ParamDraft): Record<string, unknown> {
   } catch {
     return {};
   }
+}
+
+/** Widoczny podpis nad przełącznikiem (sam `Segmented` ma nazwę tylko dla czytników). */
+function Labeled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm text-muted">{label}</span>
+      {children}
+    </div>
+  );
 }
 
 class OperationFormError extends Error {}
@@ -88,6 +99,7 @@ export function ServiceOperationFormPage() {
   const [description, setDescription] = useState("");
   const [method, setMethod] = useState<Method>("GET");
   const [path, setPath] = useState("/");
+  const [headers, setHeaders] = useState<Record<string, string>>({});
   const [readOnly, setReadOnly] = useState(true);
   const [effectClass, setEffectClass] = useState<EffectClass>("unknown");
   const [hold, setHold] = useState("");
@@ -135,6 +147,7 @@ export function ServiceOperationFormPage() {
     setDescription(existing.description);
     setMethod(existing.method as Method);
     setPath(existing.path);
+    setHeaders(existing.headers ?? {});
     setReadOnly(existing.read_only);
     setEffectClass(existing.effect_class ?? "unknown");
     setHold(existing.hold_minutes ? String(existing.hold_minutes) : "");
@@ -167,6 +180,7 @@ export function ServiceOperationFormPage() {
         protocol: "rest",
         method,
         path,
+        headers,
         params: params.map(paramBody),
         body_schema: objectFromJson(bodySchema, t("svc.operation.body_schema")),
         body_required: bodySchema.trim() ? bodyRequired : false,
@@ -284,12 +298,14 @@ export function ServiceOperationFormPage() {
       )}
       <InputField label={t("svc.operation.title")} translateRef={editing ? `service:${serviceId}:op:${operation}:title` : undefined} value={title} onChange={setTitle} required />
       <TextArea label={t("svc.operation.description")} translateRef={editing ? `service:${serviceId}:op:${operation}:description` : undefined} value={description} onChange={setDescription} rows={3} />
-      <Segmented<Method>
-        label={t("svc.operation.method")}
-        value={method}
-        onChange={setMethod}
-        options={METHODS.map((value) => ({ value, label: value }))}
-      />
+      <Labeled label={t("svc.operation.method")}>
+        <Segmented<Method>
+          label={t("svc.operation.method")}
+          value={method}
+          onChange={setMethod}
+          options={METHODS.map((value) => ({ value, label: value }))}
+        />
+      </Labeled>
       <div className="space-y-1.5">
         <InputField label={t("svc.operation.path")} value={path} onChange={onPathChange} required placeholder="/tasks/{id}" />
         <p className="text-xs text-muted">{t("svc.operation.path_hint")}</p>
@@ -310,6 +326,8 @@ export function ServiceOperationFormPage() {
       {!readOnly && effectClass === "irreversible" && <HoldField value={hold} onChange={setHold} />}
       <Switch checked={enabled} onChange={setEnabled} label={t("svc.operation.enabled")} />
       {editing && <ControlArgsField args={existing?.control_args ?? []} value={control} onChange={setControl} />}
+
+      <HeadersField value={headers} onChange={setHeaders} collapseKey="service.operation.headers" />
 
       <section className="space-y-3 border-t border-border pt-4" aria-label={t("svc.operation.params")}>
         <div className="flex items-center justify-between gap-2">
@@ -346,18 +364,22 @@ export function ServiceOperationFormPage() {
               <p className="text-sm text-warning">{t("svc.operation.path_missing", { name: param.name, placeholder: `{${param.name}}` })}</p>
             )}
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-              <Segmented<Location>
-                label={t("svc.operation.param_location")}
-                value={param.location}
-                onChange={(location) => updateParam(index, { location, required: location === "path" || param.required })}
-                options={LOCATIONS.map((value) => ({ value, label: t(`svc.operation.location.${value}`) }))}
-              />
-              <Segmented<ParamType>
-                label={t("svc.operation.param_type")}
-                value={param.type}
-                onChange={(type) => updateParam(index, { type })}
-                options={TYPES.map((value) => ({ value, label: t(`svc.operation.type.${value}`) }))}
-              />
+              <Labeled label={t("svc.operation.param_location")}>
+                <Segmented<Location>
+                  label={t("svc.operation.param_location")}
+                  value={param.location}
+                  onChange={(location) => updateParam(index, { location, required: location === "path" || param.required })}
+                  options={LOCATIONS.map((value) => ({ value, label: t(`svc.operation.location.${value}`) }))}
+                />
+              </Labeled>
+              <Labeled label={t("svc.operation.param_type")}>
+                <Segmented<ParamType>
+                  label={t("svc.operation.param_type")}
+                  value={param.type}
+                  onChange={(type) => updateParam(index, { type })}
+                  options={TYPES.map((value) => ({ value, label: t(`svc.operation.type.${value}`) }))}
+                />
+              </Labeled>
               <Switch checked={param.required} onChange={(required) => updateParam(index, { required })} label={t("svc.operation.param_required", { name: param.name || index + 1 })} />
             </div>
             <InputField label={t("svc.operation.param_description")} value={param.description} onChange={(description) => updateParam(index, { description })} />
@@ -365,12 +387,14 @@ export function ServiceOperationFormPage() {
               <summary className="cursor-pointer select-none px-3 py-2 text-sm text-muted">{t("svc.operation.param_more")}</summary>
               <div className="space-y-3 border-t border-border p-3">
                 {param.type === "array" && param.location === "query" && (
-                  <Segmented<"repeat" | "csv">
-                    label={t("svc.operation.param_style")}
-                    value={param.style}
-                    onChange={(style) => updateParam(index, { style })}
-                    options={(["csv", "repeat"] as const).map((value) => ({ value, label: t(`svc.operation.style.${value}`) }))}
-                  />
+                  <Labeled label={t("svc.operation.param_style")}>
+                    <Segmented<"repeat" | "csv">
+                      label={t("svc.operation.param_style")}
+                      value={param.style}
+                      onChange={(style) => updateParam(index, { style })}
+                      options={(["csv", "repeat"] as const).map((value) => ({ value, label: t(`svc.operation.style.${value}`) }))}
+                    />
+                  </Labeled>
                 )}
                 {(param.type === "string" || param.type === "array") && <InputField label={t("svc.operation.param_options")} value={param.options} onChange={(options) => updateParam(index, { options })} />}
                 {(param.type === "number" || param.type === "integer") && (

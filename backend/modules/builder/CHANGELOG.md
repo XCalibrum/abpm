@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.87.0 (2026-12-31)
+- Narzędzia usług: nagłówki usługi i operacji, metody HEAD i OPTIONS.
+
 ## 0.86.2 (2026-12-31)
 - `users_of` w publicznym API modułu (czat na ekranie nie usuwa elementu w użyciu).
 

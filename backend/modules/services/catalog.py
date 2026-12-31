@@ -49,7 +49,14 @@ from modules.services.importer import MAX_IMPORT_BYTES, import_definition
 from modules.services.models import Service
 from modules.services.sigv4 import KIND as SIGV4
 from modules.services.sigv4 import SigV4Auth
-from modules.services.spec import BODY_ARG, KEY_ARG, OP_NAME, MockExample, OperationDef
+from modules.services.spec import (
+    BODY_ARG,
+    KEY_ARG,
+    OP_NAME,
+    MockExample,
+    OperationDef,
+    clean_headers,
+)
 from modules.services.spec import BROKER_PROTOCOLS as BROKER_OP_PROTOCOLS
 
 log = logging.getLogger(__name__)
@@ -241,6 +248,7 @@ def settings_of(svc: Service) -> dict[str, Any]:
         "mock": mock,
         "mock_active": mock_active,
         "external_data": isinstance(raw, dict) and raw.get("external_data") is True,
+        "headers": dict(raw.get("headers") or {}) if isinstance(raw, dict) else {},
     }
     if svc.format in brokers.BROKER_FORMATS:
         out["broker"] = brokers.clean_broker_settings(
@@ -270,6 +278,7 @@ async def _normalize_settings(
     fmt: str = "manual",
     fallback_broker: Any = None,
     fallback_external: bool = False,
+    fallback_headers: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], str, str | None]:
     given_external = (settings or {}).get("external_data")
     if settings is None:
@@ -359,9 +368,20 @@ async def _normalize_settings(
                 )
             ],
         )
+    given_headers = settings.get("headers")
+    try:
+        headers = clean_headers(
+            dict(fallback_headers or {}) if given_headers is None else given_headers
+        )
+    except ValueError as exc:
+        raise ValidationFailed(
+            str(exc), [Issue("services.headers", str(exc), "settings.headers")]
+        ) from None
+
     out: dict[str, Any] = {
         "environments": normalized,
         "active_environment": active,
+        "headers": headers,
         "mock": bool(settings.get("mock")),
         "mock_active": {
             str(k): str(v) for k, v in (settings.get("mock_active") or {}).items() if v
@@ -398,12 +418,20 @@ def _message_problem(op: OperationDef, args: dict[str, Any]) -> str | None:
     return check_message(op.body_schema or {"type": "object"}, args[BODY_ARG])
 
 
-def _sending_scope(base_url: str, cred_id: str | None, op: OperationDef, broker: Any) -> str:
+def _sending_scope(
+    base_url: str,
+    cred_id: str | None,
+    op: OperationDef,
+    broker: Any,
+    headers: dict[str, str] | None = None,
+) -> str:
     """Odcisk tego, dokąd i czym wychodzi operacja. Zmiana w czasie czekania zatrzymuje wysyłkę."""
     sent = op.model_dump(
         by_alias=True, include={"protocol", "method", "path", "params", "soap", "broker"}
     )
-    text = json.dumps([base_url, cred_id, sent, broker], sort_keys=True, default=str)
+    # nagłówki tylko gdy są, żeby nie zmienić odcisku operacji już czekających
+    extra = [h for h in (op.headers, headers) if h]
+    text = json.dumps([base_url, cred_id, sent, broker, *extra], sort_keys=True, default=str)
     return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -500,6 +528,7 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
                 "description": op.description,
                 "protocol": op.protocol,
                 "method": op.method,
+                "headers": op.headers,
                 "path": op.path,
                 "params": [p.model_dump(by_alias=True) for p in op.params],
                 "body_schema": op.body_schema,
@@ -578,6 +607,7 @@ async def create(
     settings: dict[str, Any] | None = None,
     broker: dict[str, Any] | None = None,
     external_data: bool = False,
+    headers: dict[str, str] | None = None,
 ) -> Service:
     """Usługa z definicji (import), ręczna REST albo, z ``broker`` = ``{kind, tls, ca_pem, sasl_mechanism}``,
     usługa publikująca do tematu Kafki lub exchange RabbitMQ (adres w ``base_url``)."""
@@ -633,6 +663,7 @@ async def create(
         fmt=service_format,
         fallback_broker=broker_settings,
         fallback_external=external_data,
+        fallback_headers=headers,
     )
     await access.ensure_bindable(
         s, actor, Credential, _credential_ids(normalized, active_credential), "credential_id"
@@ -691,6 +722,7 @@ async def update(
             fmt=svc.format,
             fallback_broker=settings_of(svc).get("broker"),
             fallback_external=settings_of(svc)["external_data"],
+            fallback_headers=settings_of(svc)["headers"],
         )
         svc.settings = normalized
         svc.base_url = active_url
@@ -1152,6 +1184,7 @@ class ServiceGateway:
                 timeout=min(float(svc.timeout_seconds), TEST_TIMEOUT),
                 credential=cred,
                 tokens=self.tokens,
+                service_headers=settings_of(svc)["headers"],
             )
         except DomainError as exc:
             return {"ok": False, "message": exc.message, "status": None, "latency_ms": None}
@@ -1241,7 +1274,7 @@ class ServiceGateway:
             f"Usługa „{name}”, operacja „{op.title or op_name}”: nieznane w bliźniaku.",
             code=world.UNKNOWN,
         )
-        scope = _sending_scope(base_url, cred_id, op, cfg.get("broker"))
+        scope = _sending_scope(base_url, cred_id, op, cfg.get("broker"), cfg["headers"])
         if release is not None:
             if mock or scope != release.scope:
                 raise Conflict(
@@ -1330,6 +1363,7 @@ class ServiceGateway:
                     timeout=float(timeout),
                     credential=cred,
                     tokens=self.tokens,
+                    service_headers=cfg["headers"],
                 )
             status, accepted = result.status, result.ok
             if not result.ok:

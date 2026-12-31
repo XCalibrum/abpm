@@ -21,6 +21,7 @@ function TextFieldBase({
   className,
   info,
   translateRef,
+  suggestions,
 }: {
   label: string;
   value: string;
@@ -29,6 +30,8 @@ function TextFieldBase({
   info?: string;
   /** odnośnik pola dla wartości w innych językach (np. `agent:<id>:name`), pokazuje ikonę języków */
   translateRef?: string;
+  /** podpowiedzi do pola jednowierszowego, można wpisać też własną wartość */
+  suggestions?: string[];
   type?: "text" | "number" | "password";
   rows?: number;
   mono?: boolean;
@@ -76,6 +79,7 @@ function TextFieldBase({
         <input
           {...common}
           type={type}
+          list={suggestions ? `${id}-list` : undefined}
           autoComplete={type === "password" ? "new-password" : undefined}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -83,6 +87,13 @@ function TextFieldBase({
             if (e.key === "Escape") setDraft(value);
           }}
         />
+      )}
+      {suggestions && (
+        <datalist id={`${id}-list`}>
+          {suggestions.map((option) => (
+            <option key={option} value={option} />
+          ))}
+        </datalist>
       )}
       {error && (
         <p id={errId} className="text-xs text-danger">

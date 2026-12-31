@@ -193,8 +193,18 @@ def _xml_fields(value: Any) -> str:
     return xml_escape(_scalar(value)) if value is not None else ""
 
 
+def _set_header(headers: dict[str, str], name: str, value: str) -> None:
+    """Nagłówki nie rozróżniają wielkości liter: nowa wartość zastępuje poprzednią."""
+    for old in [k for k in headers if k.lower() == name.lower()]:
+        del headers[old]
+    headers[name] = value
+
+
 def build_request(
-    base_url: str, op: OperationDef, args: dict[str, Any]
+    base_url: str,
+    op: OperationDef,
+    args: dict[str, Any],
+    service_headers: dict[str, str] | None = None,
 ) -> tuple[str, str, dict[str, str], dict[str, Any], bytes | None]:
     """(metoda, adres, nagłówki, parametry zapytania, treść). Brak wymaganych → błąd ludzki."""
     unknown = (
@@ -218,6 +228,10 @@ def build_request(
         raise ServiceCallError("Brak treści żądania („body”).", code="service.bad_args")
     path = op.path
     headers: dict[str, str] = {"Accept": "application/json, application/xml;q=0.9, */*;q=0.5"}
+    for name, fixed in {**(service_headers or {})}.items():
+        _set_header(headers, name, fixed)
+    for name, fixed in op.headers.items():
+        _set_header(headers, name, fixed)
     query: dict[str, Any] = {}
     for p in op.params:
         value = args.get(p.name)
@@ -235,7 +249,7 @@ def build_request(
             text = _scalar(value)
             if "\r" in text or "\n" in text:
                 raise ServiceCallError("Niedozwolona wartość nagłówka.", code="service.bad_args")
-            headers[p.name] = text
+            _set_header(headers, p.name, text)
     if any(seg in (".", "..") for seg in path.split("/")):
         raise ServiceCallError("Niedozwolona ścieżka wywołania.", code="service.bad_args")
     url = base_url.rstrip("/") + ("/" + path.lstrip("/") if path else "")
@@ -250,15 +264,19 @@ def build_request(
             f"<soap:Body>{inner}</soap:Body></soap:Envelope>"
         ).encode()
         if op.soap.version == "1.1":
-            headers["Content-Type"] = "text/xml; charset=utf-8"
+            _set_header(headers, "Content-Type", "text/xml; charset=utf-8")
             headers["SOAPAction"] = f'"{op.soap.action}"'
         else:
-            headers["Content-Type"] = (
-                f'application/soap+xml; charset=utf-8; action="{op.soap.action}"'
+            _set_header(
+                headers,
+                "Content-Type",
+                f'application/soap+xml; charset=utf-8; action="{op.soap.action}"',
             )
     elif body is not None:
         content = json.dumps(body, ensure_ascii=False).encode()
-        headers["Content-Type"] = "application/json"
+        # własny typ (np. application/merge-patch+json) zostaje
+        if not any(k.lower() == "content-type" for k in headers):
+            headers["Content-Type"] = "application/json"
     return op.method, url, headers, query, content
 
 
@@ -287,8 +305,9 @@ async def call(
     timeout: float,
     credential: ResolvedCredential | None = None,
     tokens: TokenCache | None = None,
+    service_headers: dict[str, str] | None = None,
 ) -> CallResult:
-    method, url, headers, query, content = build_request(base_url, op, args)
+    method, url, headers, query, content = build_request(base_url, op, args, service_headers)
     started = time.monotonic()
     try:
         async with http.client(timeout=timeout) as client:
@@ -307,6 +326,7 @@ async def call(
             ) as resp:
                 raw = await _read_limited(resp)
                 status, ctype = resp.status_code, resp.headers.get("content-type", "")
+                answered = {k: v for k, v in resp.headers.items() if k.lower() != "set-cookie"}
     except OutboundDenied as exc:
         raise ServiceCallError(
             f"Adres usługi jest zablokowany: {exc.message}",
@@ -338,7 +358,12 @@ async def call(
             raw=raw,
             file_name=unquote(urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1]) or "odpowiedz",
         )
-    body = parse_body(raw, ctype)
+    # HEAD i OPTIONS odpowiadają nagłówkami, nie treścią
+    body = (
+        answered
+        if method == "HEAD" or (method == "OPTIONS" and not raw)
+        else parse_body(raw, ctype)
+    )
     if op.protocol == "soap" and (fault := _soap_fault(body)) is not None:
         ok = False
         body = {"fault": redact_message(fault), "response": body}

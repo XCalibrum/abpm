@@ -56,7 +56,7 @@ from modules.services.importer import import_definition
 from modules.services.models import Service
 from modules.services.sigv4 import KIND as SIGV4
 from modules.services.sigv4 import SigV4Auth
-from modules.services.spec import EffectClass, OperationDef, ParamDef
+from modules.services.spec import EffectClass, HttpMethod, OperationDef, ParamDef
 from modules.services.trace import BUSY, Found, Question, Seen, Ticket, TraceStore
 
 __all__ = [
@@ -74,6 +74,7 @@ __all__ = [
     "Found",
     "Gate",
     "Held",
+    "HttpMethod",
     "OperationDef",
     "ParamDef",
     "Question",

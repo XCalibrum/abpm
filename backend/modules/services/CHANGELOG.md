@@ -1,5 +1,9 @@
 # CHANGELOG — A07 services
 
+## 0.20.0 (2026-12-31)
+- Stałe nagłówki: `settings.headers` usługi i `headers` operacji (operacja wygrywa, bez sekretów i nagłówków połączenia).
+- Metody HEAD i OPTIONS (tylko czytają). Ich wynikiem są nagłówki odpowiedzi.
+
 ## 0.19.1 (2026-12-30)
 - Port `ToolWatch`: usuwanie i powłoka przy obcej treści.
 

@@ -80,6 +80,8 @@ class ServiceSettingsIn(BaseModel):
     mock_active: dict[str, str] = Field(default_factory=dict, max_length=300)
     #: „Dane z zewnątrz”: odpowiedzi niosą treść spoza firmy (poczta, zgłoszenia klientów). Brak = bez zmian
     external_data: bool | None = None
+    #: stałe nagłówki każdego żądania usługi (bez sekretów). Brak = bez zmian
+    headers: dict[str, str] | None = Field(default=None, max_length=20)
     environments: dict[Literal["test", "production"], EnvironmentConfigIn]
     #: tylko usługa brokera (Kafka, RabbitMQ)
     broker: BrokerSettingsIn | None = None

@@ -4,9 +4,10 @@ import type { ComponentProps } from "react";
 import { calmColor } from "@/shared/calm";
 import { cn } from "@/shared/cn";
 import { TowerIcon } from "@/shared/drones";
-import { isCritterLook, useLook } from "@/shared/look";
-import { Penguin } from "@/shared/Penguin";
-import { Camel } from "@/shared/Camel";
+import { isCritterLook, useLook, type CritterLook } from "@/shared/look";
+import { CRITTERS } from "@/shared/worlds";
+import { Shapes } from "@/shared/worlds/Mascot";
+import { TASKS, type WorldId } from "@/shared/worlds/mascots";
 import { glowRgb, NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type Season, useSeason } from "@/shared/season";
 import { useTheme } from "@/shared/theme";
@@ -382,6 +383,24 @@ function Fishes({ count }: { count: number }) {
   );
 }
 
+/** Zadania stylów z danych (meteoryty, asteroidy i UFO, ogniste potwory, leśne jedzenie), do sześciu naraz. */
+function WorldTasks({ world, color, count }: { world: WorldId; color: string; count: number }) {
+  const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
+  const kinds = TASKS[world];
+  return (
+    <g aria-hidden data-testid="octo-ships">
+      {from.slice(0, Math.min(6, Math.max(0, count))).map(([x, y], i) => (
+        <g key={i} className="octo-ship" style={{ ["--sx" as string]: `${x - 80}px`, ["--sy" as string]: `${y - 80}px`, animationDelay: `${i * 0.6}s` }}>
+          {/* meteoryt leci ogonem na zewnątrz */}
+          <g transform={`translate(80 80) scale(${world === "volcano" && x > 80 ? -0.55 : 0.55} 0.55)`}>
+            <Shapes shapes={kinds[i % kinds.length] ?? []} color={color} />
+          </g>
+        </g>
+      ))}
+    </g>
+  );
+}
+
 /** Zadania jako skarabeusze idące od krawędzi do wielbłąda (do sześciu naraz). */
 function Scarabs({ count }: { count: number }) {
   const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
@@ -403,9 +422,8 @@ function Scarabs({ count }: { count: number }) {
  * Styl `penguins` (i `egypt`, z wielbłądem): pingwin pokazuje to samo co ośmiornica. Skille, narzędzia i wiedza to plakietki przy skrzydłach,
  * model to korona, nutka albo błyskawica, praca to szybsze machanie, zadania to ryby.
  */
-function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memory = "remember", anonymize = false, accessory = "none", eyes = "normal", load, tasks = 0, variant = "arms", strike, state = "idle", className, egypt = false }: ComponentProps<typeof SvgOctopus> & { egypt?: boolean }) {
-  const Critter = egypt ? Camel : Penguin;
-  const Tasks = egypt ? Scarabs : Fishes;
+function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memory = "remember", anonymize = false, accessory = "none", eyes = "normal", load, tasks = 0, variant = "arms", strike, state = "idle", className, look }: ComponentProps<typeof SvgOctopus> & { look: CritterLook }) {
+  const { Character: Critter, strike: strikeColor } = CRITTERS[look];
   const busy = load !== undefined;
   const level = Math.max(0, Math.min(1, load ?? 0));
   const fill = AVATAR_HEX[color];
@@ -434,9 +452,9 @@ function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memor
             </g>
           );
         })}
-        {strike && <Strike key={strike.key} x={strike.x} y={strike.y} color={egypt ? "#e0b04a" : "#dff1ff"} />}
+        {strike && <Strike key={strike.key} x={strike.x} y={strike.y} color={strikeColor} />}
         {memory === "forget" && <Forgetful />}
-        {busy && variant === "ships" && <Tasks count={tasks} />}
+        {busy && variant === "ships" && (look === "penguins" ? <Fishes count={tasks} /> : look === "egypt" ? <Scarabs count={tasks} /> : <WorldTasks world={look} color={fill} count={tasks} />)}
       </g>
     </svg>
   );
@@ -447,7 +465,7 @@ export function Octopus(props: ComponentProps<typeof SvgOctopus>) {
   const look = useLook();
   const { resolved } = useTheme();
   if (look === "sea") return <SvgOctopus {...props} />;
-  if (isCritterLook(look)) return <PenguinAgent {...props} egypt={look === "egypt"} />;
+  if (isCritterLook(look)) return <PenguinAgent {...props} look={look} />;
   const { color, load, state = "idle", strike, accessory = "none", eyes = "normal", className } = props;
   const energy = state === "aiming" ? 0.7 : state === "hit" ? 0.9 : load === undefined ? 0.14 : 0.14 + Math.max(0, Math.min(1, load)) * 0.6;
   if (look === "drones") return <TowerIcon className={cn("aspect-[17/22]", className)} color={AVATAR_HEX[color]} state={state === "hit" ? "hit" : state === "aiming" ? "aiming" : "idle"} energy={energy} shot={strike?.key ?? 0} />;

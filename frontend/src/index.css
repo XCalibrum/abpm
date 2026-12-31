@@ -524,6 +524,31 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
   .egy-grain, .egy-fly { display: none; }
 }
 
+/* Style `volcano`, `space`, `dungeon`, `elves` (shared/worlds): ruch w tle, postacie ruszają się jak pingwin (`peng-*`). */
+.wld-scene { position: relative; }
+.wld-across { animation: peng-swim linear infinite; }
+.wld-fall { animation: wld-fall linear infinite; }
+.wld-bob { animation: wld-bob ease-in-out infinite; }
+.wld-spin { animation: wld-spin linear infinite; }
+.wld-smoke { animation: wld-bob 6s ease-in-out infinite; opacity: 0.7; }
+.wld-glow { animation: wld-glow 2.8s ease-in-out infinite; }
+.wld-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: wld-flicker 0.5s ease-in-out infinite alternate; }
+.wld-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: wld-sway 6s ease-in-out infinite; }
+.wld-hop { animation: egy-hop 3.2s ease-in-out infinite; }
+.wld-spark { position: absolute; border-radius: 9999px; opacity: 0; animation: wld-spark ease-in-out infinite; }
+:root.dark .wld-scene { filter: brightness(0.82); }
+@keyframes wld-fall { from { transform: translate(-260px, -200px); opacity: 0; } 15% { opacity: 1; } to { transform: translate(380px, 320px); opacity: 0; } }
+@keyframes wld-bob { 50% { transform: translateY(-12px); } }
+@keyframes wld-spin { to { transform: rotate(360deg); } }
+@keyframes wld-glow { 50% { opacity: 0.55; } }
+@keyframes wld-flicker { to { transform: scale(0.82, 1.18); } }
+@keyframes wld-sway { 50% { transform: rotate(2.5deg); } }
+@keyframes wld-spark { 0% { transform: translate(0, 0); opacity: 0; } 30%, 70% { opacity: 0.9; } 100% { transform: translate(18px, -90px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wld-scene * { animation: none !important; }
+  .wld-spark, .wld-across, .wld-fall { display: none; }
+}
+
 /* Styl „drony”: ruch wieży (radar, przeczesywanie, odrzut, przegrana) i wirników drona (shared/drones.tsx). */
 .tower-dish { animation: tower-dish 2.4s linear infinite; transform-origin: 30px 30px; }
 .tower-scan { animation: tower-scan 7s ease-in-out infinite; transform-origin: 50px 52px; }

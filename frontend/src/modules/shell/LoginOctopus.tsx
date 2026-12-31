@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode, type RefObject } from "react";
 import { cn } from "@/shared/cn";
 import { DroneIcon } from "@/shared/drones";
-import { Penguin } from "@/shared/Penguin";
-import { Camel } from "@/shared/Camel";
+import type { PenguinProps } from "@/shared/Penguin";
 import { isCritterLook, useLook } from "@/shared/look";
+import { CRITTERS } from "@/shared/worlds";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useTheme } from "@/shared/theme";
 
@@ -89,7 +89,7 @@ function useGaze(ref: RefObject<Element | null>, active: boolean): { x: number; 
 }
 
 /** Pingwin w miejscu małej ośmiornicy systemu (logowanie, zapis, przewodnik, formularz publiczny). */
-function LoginPenguin({ Critter, mood, color, className }: { Critter: typeof Penguin; mood: OctoMood; color: string; className?: string }) {
+function LoginPenguin({ Critter, mood, color, className }: { Critter: ComponentType<PenguinProps>; mood: OctoMood; color: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const gaze = useGaze(ref, true);
   return (
@@ -267,7 +267,7 @@ export function LoginOctopus(props: LoginOctopusProps) {
   const look = useLook();
   const { resolved } = useTheme();
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
-  if (isCritterLook(look)) return <LoginPenguin Critter={look === "egypt" ? Camel : Penguin} mood={props.mood} color={`rgb(${hueRgb(props.hue ?? randomHue, resolved === "dark")})`} className={props.className} />;
+  if (isCritterLook(look)) return <LoginPenguin Critter={CRITTERS[look].Character} mood={props.mood} color={`rgb(${hueRgb(props.hue ?? randomHue, resolved === "dark")})`} className={props.className} />;
   if (look === "sea") return <SeaLoginOctopus {...props} />;
   const { mood, hue = randomHue, className } = props;
   if (look === "drones") return <DroneIcon className={cn("pointer-events-none", className)} color={mood === "happy" ? "#22c55e" : `rgb(${hueRgb(hue, resolved === "dark")})`} busy={mood === "busy"} alert={mood === "oops"} />;

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AntarcticScene } from "@/shared/Antarctic";
 import { DroneBattle } from "@/shared/drones";
-import { EgyptScene } from "@/shared/Egypt";
-import { useLook } from "@/shared/look";
+import { isCritterLook, useLook } from "@/shared/look";
+import { CRITTERS } from "@/shared/worlds";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { OceanBackdrop } from "./OceanBackdrop";
 
@@ -13,8 +12,10 @@ import { OceanBackdrop } from "./OceanBackdrop";
 export function StyledBackdrop({ dusk = false, error = false }: { dusk?: boolean; error?: boolean }) {
   const look = useLook();
   if (look === "sea") return <OceanBackdrop dusk={dusk} ships={false} />;
-  if (look === "penguins") return <AntarcticScene className="!absolute inset-0" />;
-  if (look === "egypt") return <EgyptScene className="!absolute inset-0" />;
+  if (isCritterLook(look)) {
+    const { Scene } = CRITTERS[look];
+    return <Scene className="!absolute inset-0" />;
+  }
   if (look === "drones") return <DroneBattle className="pointer-events-none absolute inset-0" />;
   return (
     <div aria-hidden data-testid="neuro-backdrop" className="pointer-events-none absolute inset-0 overflow-hidden">

@@ -11,8 +11,7 @@ import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
 import { isCritterLook, useLogo, useLook } from "@/shared/look";
-import { EgyptScene } from "@/shared/Egypt";
-import { AntarcticScene } from "@/shared/Antarctic";
+import { CRITTERS } from "@/shared/worlds";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 
 
@@ -42,14 +41,13 @@ function Hero() {
   const look = useLook();
   const drones = look === "drones";
   const critters = isCritterLook(look);
+  const Scene = isCritterLook(look) ? CRITTERS[look].Scene : null;
   // pole dronów jest zawsze ciemne, więc napisy na nim są jasne także w jasnym motywie
   const ink = drones ? "text-slate-100" : "text-text";
   return (
     <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
-      {look === "egypt" ? (
-        <EgyptScene className="!absolute inset-0" />
-      ) : look === "penguins" ? (
-        <AntarcticScene className="!absolute inset-0" />
+      {Scene ? (
+        <Scene className="!absolute inset-0" />
       ) : drones ? (
         <DroneBattle town className="absolute inset-0" />
       ) : (
@@ -88,7 +86,7 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
   const [help, setHelp] = useState(false);
   const onDomain = !!domain && mode === "domain";
   const critters = isCritterLook(useLook());
-  // pingwin albo wielbłąd nad formularzem: patrzy w pole loginu, przy haśle zasłania oczy
+  // postać stylu nad formularzem: patrzy w pole loginu, przy haśle zasłania oczy
   const [focus, setFocus] = useState<"user" | "pass" | null>(null);
   const mood: OctoMood = busy ? "happy" : error ? "oops" : focus === "pass" ? "shy" : focus === "user" ? "look-down" : "idle";
 

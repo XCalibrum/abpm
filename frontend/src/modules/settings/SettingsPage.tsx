@@ -9,7 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
-import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, setCanvasDirection, setCanvasStyle, setLook, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
+import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, setCanvasDirection, setCanvasStyle, setLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -82,7 +82,7 @@ export function SettingsPage() {
   const season: Season = isSeason(items[SEASON_KEY]?.value) ? (items[SEASON_KEY]?.value as Season) : "none";
   const theme: ThemePreference = ["light", "dark", "system"].includes(String(items[THEME_KEY]?.value)) ? (items[THEME_KEY]?.value as ThemePreference) : "light";
   const lookValue = items[LOOK_KEY]?.value;
-  const look: Look = lookValue === "neuro" || lookValue === "drones" || lookValue === "penguins" || lookValue === "egypt" ? lookValue : "sea";
+  const look: Look = isLook(lookValue) ? lookValue : "sea";
   const canvasValue = items[CANVAS_KEY]?.value;
   const canvasStyle: CanvasStyle = isCanvasStyle(canvasValue) ? canvasValue : "standard";
   const directionValue = items[DIRECTION_KEY]?.value;
@@ -286,17 +286,11 @@ export function SettingsPage() {
                 />
               </Row>
               <Row label={t("settings.look.style")}>
-                <Segmented<Look>
+                <ChoiceField
                   label={t("settings.look.style")}
                   value={look}
-                  onChange={(v) => void save(LOOK_KEY, v).then((ok) => ok && setLook(v))}
-                  options={[
-                    { value: "sea", label: t("settings.look.style.sea") },
-                    { value: "neuro", label: t("settings.look.style.neuro") },
-                    { value: "drones", label: t("settings.look.style.drones") },
-                    { value: "penguins", label: t("settings.look.style.penguins") },
-                    { value: "egypt", label: t("settings.look.style.egypt") },
-                  ]}
+                  onChange={(v) => isLook(v) && void save(LOOK_KEY, v).then((ok) => ok && setLook(v))}
+                  choices={LOOKS.map((v) => ({ value: v, label: t(`settings.look.style.${v}`) }))}
                 />
               </Row>
               <Row label={t("settings.season")}>

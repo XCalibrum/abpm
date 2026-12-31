@@ -3,11 +3,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { type AvatarColor, type ModelAlias } from "@/modules/agents/agentsApi";
 import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook";
 import { TowerIcon } from "@/shared/drones";
-import { Penguin, type PenguinProps } from "@/shared/Penguin";
 import { EyeStyle, WornAccessory } from "@/modules/agents/Octopus";
 import { useT } from "@/shared/i18n";
-import { Camel } from "@/shared/Camel";
 import { isCritterLook, useLook, type Look } from "@/shared/look";
+import { CRITTERS } from "@/shared/worlds";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type LiveClient, type LiveMessage } from "@/shared/live";
 import { useMediaQuery } from "@/shared/useMediaQuery";
@@ -82,15 +81,12 @@ interface CellProps {
   onPick: (agentId: string) => void;
 }
 
-function Critter({ look, ...props }: PenguinProps & { look: Look }) {
-  return look === "egypt" ? <Camel {...props} /> : <Penguin {...props} />;
-}
-
 /** Jedna ośmiornica w DOM. Przerysowuje się tylko przy zmianie własnego stanu (przy dużym ruchu to ważne). */
 const OctoCell = memo(
   function OctoCell({ o, gone, dying, slap, octoW, w, h, traits: tr, labelled, look, onPick }: CellProps) {
     const color = (COLORS.includes(o.avatar.color as AvatarColor) ? o.avatar.color : "blue") as AvatarColor;
     const k = 240 / octoW;
+    const critter = isCritterLook(look) ? CRITTERS[look] : null;
     const strike = o.strike ? { x: o.strike.x * w * k, y: o.strike.y * h * k, key: o.strike.key } : undefined;
     return (
       // scena jest dekoracją `aria-hidden`, a klawiaturowym odpowiednikiem jest dziennik pod sceną
@@ -111,14 +107,14 @@ const OctoCell = memo(
           <div style={{ width: octoW * (w < 640 ? 0.6 : 0.8), height: octoW * (w < 640 ? 0.78 : 1.04), marginInline: octoW * (w < 640 ? 0.2 : 0.1) }}>
             <TowerIcon className="h-full w-full" color={agentColor(o.avatar)} state={o.state} dead={dying} shot={o.strike?.key ?? 0} angle={o.aim ? (Math.atan2(o.aim.y * h + octoW * 0.1, o.aim.x * w) * 180) / Math.PI : undefined} />
           </div>
-        ) : isCritterLook(look) ? (
-          // pingwin stoi na krze (wielbłąd na kamiennym bloku), przegrany się zsuwa
+        ) : critter ? (
+          // postać stoi na swojej podstawce (krze, bloku, skale), przegrany się zsuwa
           <div className="relative" style={{ width: octoW * 0.8, marginInline: octoW * 0.1 }}>
-            <span className={look === "egypt" ? "absolute inset-x-[2%] bottom-0 h-[12%] rounded-sm bg-[#d9b477] shadow-[0_6px_0_#96693a]" : "absolute inset-x-[-8%] bottom-0 h-[16%] rounded-[50%] bg-[#dceefb] shadow-[0_6px_0_#8fb4d6]"} />
+            <span className={`absolute bottom-0 ${critter.ledge}`} />
             <div key={o.strike?.key ?? 0} className={o.strike ? "peng-lunge relative" : "relative"} style={{ "--lunge-x": `${(o.strike?.x ?? 0) * w}px`, "--lunge-y": `${(o.strike?.y ?? 0) * h}px`, "--lunge-tilt": (o.strike?.x ?? 0) < 0 ? "-28deg" : "28deg" } as CSSProperties}>
-              <Critter look={look} color={agentColor(o.avatar)} mood={dying ? "oops" : o.state === "hit" ? "oops" : o.state === "aiming" ? "busy" : "idle"} viewBox="0 -24 160 202" className={dying ? "relative h-auto w-full translate-y-1/4 opacity-50 transition-all duration-700" : "relative h-auto w-full transition-all"} eyes={<EyeStyle eyes={tr.eyes ?? "normal"} fill="#141b2b" />} hidePupils={tr.eyes === "star"}>
+              <critter.Character color={agentColor(o.avatar)} mood={dying ? "oops" : o.state === "hit" ? "oops" : o.state === "aiming" ? "busy" : "idle"} viewBox="0 -24 160 202" className={dying ? "relative h-auto w-full translate-y-1/4 opacity-50 transition-all duration-700" : "relative h-auto w-full transition-all"} eyes={<EyeStyle eyes={tr.eyes ?? "normal"} fill="#141b2b" />} hidePupils={tr.eyes === "star"}>
                 <WornAccessory kind={tr.accessory ?? "none"} />
-              </Critter>
+              </critter.Character>
             </div>
           </div>
         ) : look === "neuro" ? (
@@ -334,7 +330,7 @@ export function SeaScene({ client, traits, conversationId, effects = true, onSel
       ref={wrap}
       aria-hidden
       data-testid="sea-scene"
-      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : look === "drones" ? "bg-[#0a121c]" : look === "penguins" ? "bg-[#0a1b36]" : look === "egypt" ? "bg-[#3d2a18]" : "bg-[#0c1e33]"} ${className ?? ""}`}
+      className={`relative w-full select-none overflow-hidden rounded-lg border border-border ${look === "neuro" ? "bg-[#070b16]" : look === "drones" ? "bg-[#0a121c]" : isCritterLook(look) ? CRITTERS[look].frame : "bg-[#0c1e33]"} ${className ?? ""}`}
       onClick={onClick}
       onPointerMove={onMove}
       onPointerLeave={() => setTip(null)}

@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.28.0 (2026-12-31)
+- `ui.look` przyjmuje `volcano`, `space`, `dungeon`, `elves`.
+
 ## 0.27.0 (2026-12-31)
 - `ui.look` przyjmuje `egypt`.
 

@@ -3,11 +3,10 @@ import { useId } from "react";
 import { hueRgb, octopusPalette } from "@/modules/shell/LoginOctopus";
 import { cn } from "@/shared/cn";
 import { DroneIcon } from "@/shared/drones";
-import { Camel } from "@/shared/Camel";
 import { isCritterLook, useLook } from "@/shared/look";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
-import { Penguin } from "@/shared/Penguin";
 import { useTheme } from "@/shared/theme";
+import { CRITTERS } from "@/shared/worlds";
 
 /** Długa macka złożona w spinacz: od głowy trzema zawijasami do środka. */
 const CLIP = "M 22 38 V 98 A 18 18 0 0 0 58 98 V 64 A 12 12 0 0 0 34 64 V 93 A 6 6 0 0 0 46 93 V 74";
@@ -32,7 +31,7 @@ export function ClipOctopus({ busy = false, className }: { busy?: boolean; class
     );
   }
   if (isCritterLook(look)) {
-    const Critter = look === "egypt" ? Camel : Penguin;
+    const Critter = CRITTERS[look].Character;
     return (
       <span className={cn("clip flex items-end", busy && "clip-busy", className)}>
         <Critter color={`rgb(${hueRgb(200, dark)})`} mood={busy ? "busy" : "idle"} viewBox="0 0 160 178" className="clip-body h-full w-full" />

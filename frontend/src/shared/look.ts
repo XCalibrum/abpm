@@ -10,24 +10,29 @@ import { setThemeDefault } from "./theme";
  * `neuro` (profesjonalny: siatka neuronowa, ośmiornica i statki z połączonych węzłów) albo `drones`
  * (techniczny: agent to wieża obronna, zadanie to dron, który wieża zestrzeliwuje) albo `penguins` (Antarktyda:
  * agent to pingwin, zadanie to ryba, w scenach same zwierzęta, bez ludzi i bez małp) albo `egypt` (Egipt:
- * agent to wielbłąd, zadanie to skarabeusz, w tle piramidy, Sfinks, wielbłądy i afrykańskie ptaki).
+ * agent to wielbłąd, zadanie to skarabeusz, w tle piramidy, Sfinks, wielbłądy i afrykańskie ptaki) albo `volcano`
+ * (dinozaur i lecące meteoryty) albo `space` (rakieta, asteroidy i UFO) albo `dungeon` (krasnolud i ogniste potwory)
+ * albo `elves` (elf z łukiem i leśne jedzenie).
  * To ustawienie systemowe (`ui.look`, Ustawienia, System), wspólne dla wszystkich. Serwer podaje je też przed
  * zalogowaniem (`GET /settings/public`), a ostatnią znaną wartość pamiętamy w przeglądarce, żeby ekran nie mrugał.
  */
-export type Look = "sea" | "neuro" | "drones" | "penguins" | "egypt";
+export const CRITTER_LOOKS = ["penguins", "egypt", "volcano", "space", "dungeon", "elves"] as const;
+export type CritterLook = (typeof CRITTER_LOOKS)[number];
+export const LOOKS = ["sea", "neuro", "drones", ...CRITTER_LOOKS] as const;
+export type Look = (typeof LOOKS)[number];
 
-/** Style z postacią zwierzęcia, która sama atakuje zadania (pingwin ryby, wielbłąd skarabeusze). */
-export const isCritterLook = (look: string | undefined): look is "penguins" | "egypt" => look === "penguins" || look === "egypt";
+/** Style z postacią, która sama atakuje zadania (pingwin ryby, dinozaur meteoryty; rysunki w `shared/worlds`). */
+export const isCritterLook = (look: string | undefined): look is CritterLook => CRITTER_LOOKS.includes(look as CritterLook);
 
 export const LOOK_KEY = "ui.look";
 const CACHE = "abpm.look.cache";
 
-const valid = (v: unknown): v is Look => v === "sea" || v === "neuro" || v === "drones" || v === "penguins" || v === "egypt";
+export const isLook = (v: unknown): v is Look => LOOKS.includes(v as Look);
 
 function cached(): Look {
   try {
     const v = localStorage.getItem(CACHE);
-    return valid(v) ? v : "sea";
+    return isLook(v) ? v : "sea";
   } catch {
     return "sea";
   }
@@ -135,7 +140,7 @@ export function syncLook(force = false): Promise<void> {
   void syncTranslations();
   loading = api<{ look?: string; canvas?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
     (r) => {
-      if (valid(r.look)) setLook(r.look);
+      if (isLook(r.look)) setLook(r.look);
       if (isCanvasStyle(r.canvas)) setCanvasStyle(r.canvas);
       if (isCanvasDirection(r.direction)) setCanvasDirection(r.direction);
       if (isSeason(r.season)) setSeason(r.season);

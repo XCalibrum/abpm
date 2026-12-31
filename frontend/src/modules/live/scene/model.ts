@@ -6,7 +6,7 @@
  * w pełni, nadmiar trafia na horyzont jako odległe bitwy, bez pojedynczych pocisków (tylko natężenie).
  */
 
-import { isCritterLook } from "@/shared/look";
+import { isCritterLook, type Look } from "@/shared/look";
 import type { LiveAvatar, LiveEvent, LiveMessage, LiveRunSummary } from "@/shared/live";
 
 export interface SeaConfig {
@@ -24,7 +24,7 @@ export interface SeaConfig {
   /** tryb kompaktowy czatu: tylko ta rozmowa, jedna ośmiornica, bez horyzontu */
   conversationId?: string;
   /** styl graficzny (Ustawienia, System): `neuro` to siatka zamiast morza, `drones` to wieże i drony */
-  look?: "sea" | "neuro" | "drones" | "penguins" | "egypt";
+  look?: Look;
 }
 
 export const DEFAULT_CONFIG: SeaConfig = {
@@ -258,7 +258,7 @@ export class SeaModel {
     return isCritterLook(this.cfg.look);
   }
 
-  /** `drones`, `penguins` i `egypt`: atakuje wykonawca (wieża, pingwin, wielbłąd), a nie zadanie. */
+  /** `drones` i style z postacią: atakuje wykonawca (wieża, pingwin, dinozaur i inni), a nie zadanie. */
   private get attacks(): boolean {
     return this.drones || this.critters;
   }

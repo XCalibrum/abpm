@@ -205,9 +205,10 @@ describe("Ustawienia", () => {
     const calls = api({ "PUT /settings/ui.look": (body) => ({ json: { key: "ui.look", kind: "choice", value: (body as { value: string }).value, default: "sea", advanced: false, choices: ["sea", "neuro"] } }) });
     const user = userEvent.setup();
     renderApp(<App />, { route: "/settings?tab=system" });
-    await user.click(await screen.findByRole("radio", { name: "Neuronowy (profesjonalny)" }));
+    await user.click(await screen.findByRole("button", { name: "Wybierz: Styl graficzny" }));
+    await user.click(screen.getByRole("radio", { name: "Neuronowy (profesjonalny)" }));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toEqual({ method: "PUT", path: "/settings/ui.look", body: { value: "neuro" } }));
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Neuronowy (profesjonalny)" })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Wybierz: Styl graficzny" })).toHaveTextContent("Neuronowy (profesjonalny)"));
     setLook("sea");
   });
 

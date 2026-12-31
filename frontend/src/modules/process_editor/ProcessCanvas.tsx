@@ -31,6 +31,9 @@ import type { LineState } from "./checkpoints";
 import { viewMapping } from "./checkpointView";
 import { useLineEditing } from "./useLineEditing";
 
+/** Miejsce nad poolem na jego przyciski, które pokazują się po najechaniu. */
+const TOOLS_ROOM = 44;
+
 const nodeTypes = { pool: PoolNode, step: StepNode, start: StartNode, wires: WiresNode, loop: LoopNode, lines: LinesNode };
 const KINDS = STEP_KINDS;
 /** Neutral: załamania przewodów pod kątem prostym. */
@@ -909,10 +912,10 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
                 // poziomo: wysokość dopasowana, widok od początku procesu
                 const h = box.current?.clientHeight ?? 0;
                 const fit = Math.max(0.5, Math.min(1, (h - 40) / layout.height));
-                return void rf.setViewport({ x: 8, y: Math.max(12, (h - layout.height * fit) / 2), zoom: fit });
+                return void rf.setViewport({ x: 8, y: Math.max(TOOLS_ROOM, (h - layout.height * fit) / 2), zoom: fit });
               }
               const zoom = Math.max(0.5, Math.min(1, (w - 24) / layout.width));
-              void rf.setViewport({ x: Math.max(12, (w - layout.width * zoom) / 2), y: 8, zoom });
+              void rf.setViewport({ x: Math.max(12, (w - layout.width * zoom) / 2), y: TOOLS_ROOM, zoom });
             }}
             minZoom={0.2}
             maxZoom={1.6}

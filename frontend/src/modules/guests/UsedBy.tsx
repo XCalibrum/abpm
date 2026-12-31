@@ -24,7 +24,7 @@ export function UsedByList({ items, id, field, onChanged, onError }: { items: Us
       items={items.map((item) => ({
         id: `${item.kind}:${item.subject_id}`,
         name: item.name,
-        to: item.kind === "trigger" ? `/config/triggers/${item.subject_id}/guests` : undefined,
+        to: item.to,
         onRemove: () => void detach(item),
         removeLabel: t("guests.detach_from", { name: item.name }),
       }))}

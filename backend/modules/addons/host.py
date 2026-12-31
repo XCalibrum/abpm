@@ -192,6 +192,10 @@ class Host:
         """Przy usuwaniu elementu: jego goście, kody i sesje."""
         await guests.forget(s, self.guest_kind, item_id)
 
+    def usage_ref(self, label: str, to: str) -> str:
+        """Pozycja „Używane przez” poświadczenia (``router.credential_usage``) z adresem widoku."""
+        return credentials.UsageRef(label, to)
+
     def seal(self, text: str, context: str) -> str:
         """Szyfruje wartość, którą dodatek musi umieć odczytać (np. adres strony wysyłany gościom)."""
         return str(crypto.seal(text, f"addon:{self.addon_id}:{context}")[crypto.SEALED])

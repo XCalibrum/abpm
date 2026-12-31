@@ -1,5 +1,8 @@
 # addons
 
+## 0.15.1 (2026-12-31)
+- Użycie poświadczenia i element z gośćmi w dodatku zawsze mają link w „Używane przez” (`Host.usage_ref`, `to` z `router.guest_subjects`, w ostateczności widok dodatku albo Ustawienia).
+
 ## 0.15.0 (2026-12-31)
 - `GET /api/addons/updates`: numer najnowszego wydania zainstalowanych dodatków z katalogu i znacznik, czy jest nowszy. Wynik pamiętany 6 godzin.
 - Lista dodatków podaje `catalog` (czy dodatek da się zaktualizować z GitHuba).

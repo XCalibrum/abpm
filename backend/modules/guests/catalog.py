@@ -148,7 +148,7 @@ async def _used_by(s: AsyncSession, subjects: Subjects, where: Any) -> list[dict
     for kind, subject_id in rows.all():
         subject = await subjects.find(s, kind, subject_id)
         if subject is not None:
-            out.append({"kind": kind, "subject_id": subject_id, "name": subject.name})
+            out.append({"kind": kind, "subject_id": subject_id, "name": subject.name, "to": subject.to})
     return sorted(out, key=lambda x: str(x["name"]).lower())
 
 

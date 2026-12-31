@@ -1,5 +1,8 @@
 # CHANGELOG A52 guests
 
+## 0.9.2 (2026-12-31)
+- W „Używane przez” każda nazwa jest linkiem, także przy elementach dodatków.
+
 ## 0.9.1 (2026-12-31)
 - Gość i grupa: „Informacje” są ostatnią sekcją, sekcje pod formularzem nie stykają się z nią.
 

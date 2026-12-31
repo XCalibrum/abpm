@@ -21,6 +21,8 @@ class Subject:
     name: str
     #: ścieżka strony, na której gość się loguje (np. ``/public/form/…``), pusta gdy nie ma strony
     path: str = ""
+    #: widok w aplikacji, w którym zarządza się gośćmi tego elementu
+    to: str = ""
 
 
 @dataclass(frozen=True)

@@ -25,6 +25,8 @@ export interface UsedBy {
   kind: string;
   subject_id: string;
   name: string;
+  /** widok, w którym zarządza się gośćmi tego elementu */
+  to: string;
 }
 
 export interface Access {

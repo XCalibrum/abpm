@@ -31,6 +31,7 @@ from fastapi import APIRouter, FastAPI
 from app.core.errors import DomainError, NotFound, install_error_handlers
 from modules import sharing
 from modules.addons.host import API_VERSION, Host
+from modules.credentials import UsageRef
 
 log = logging.getLogger("abpm.addons")
 
@@ -489,7 +490,9 @@ class Addons:
             except DomainError:
                 continue
             if check := getattr(router, "credential_usage", None):
-                out += await check(s, credential_id)
+                # użycie bez adresu (starszy dodatek) prowadzi do widoku dodatku albo do Ustawień
+                home = f"/addons/{manifest['id']}" if manifest.get("menu") else "/settings?tab=addons"
+                out += [u if hasattr(u, "to") else UsageRef(u, home) for u in await check(s, credential_id)]
         return out
 
     # -------------------------------------------------------- udostępnianie

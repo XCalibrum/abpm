@@ -282,38 +282,42 @@ export function McpServerFormPage() {
         </>
       }
     >
-      <InputField label={t("mcp.name")} value={name} onChange={setName} required error={issue("name")} />
-      {editing && serverId && <IconField owner={{ kind: "mcp", id: serverId }} fallback={<TileIcon icon={transport === "stdio" ? Terminal : Globe} />} />}
-      <Segmented<Transport>
-        label={t("mcp.transport")}
-        value={transport}
-        onChange={setTransport}
-        options={[
-          ...(mayStdio || transport === "stdio" ? [{ value: "stdio" as const, label: t("mcp.transport.stdio"), icon: Terminal }] : []),
-          { value: "http", label: t("mcp.transport.http"), icon: Globe },
-        ]}
-      />
-      {transport === "stdio" ? (
-        <>
-          {!mayStdio && <p className="text-sm text-muted">{t("mcp.stdio_admin")}</p>}
-          <InputField label={t("mcp.command")} value={command} onChange={setCommand} placeholder="npx" required error={issue("command")} />
-          <TextArea label={t("mcp.args")} value={args} onChange={setArgs} rows={3} mono placeholder={"@playwright/mcp@latest"} error={issue("args")} />
-          <TextArea
-            label={t("mcp.env")}
-            value={env}
-            onChange={setEnv}
-            rows={2}
-            mono
-            placeholder={loaded?.env_names.length ? t("mcp.env_keep", { names: loaded.env_names.join(", ") }) : "API_KEY=…"}
-            error={issue("env")}
-          />
-        </>
-      ) : (
-        <>
-          <InputField label={t("mcp.url")} type="url" value={url} onChange={setUrl} placeholder="https://…/mcp" required error={issue("url")} />
-          <CredentialPicker label={t("mcp.auth")} value={credId || null} creds={creds} onChange={(id) => setCredId(id ?? "")} />
-        </>
-      )}
+      <Card title={t("mcp.section.basics")} collapseKey="mcp.sections.basics">
+        <InputField label={t("mcp.name")} value={name} onChange={setName} required error={issue("name")} />
+        {editing && serverId && <IconField owner={{ kind: "mcp", id: serverId }} fallback={<TileIcon icon={transport === "stdio" ? Terminal : Globe} />} />}
+      </Card>
+      <Card title={t("mcp.section.config")} collapseKey="mcp.sections.config">
+        <Segmented<Transport>
+          label={t("mcp.transport")}
+          value={transport}
+          onChange={setTransport}
+          options={[
+            ...(mayStdio || transport === "stdio" ? [{ value: "stdio" as const, label: t("mcp.transport.stdio"), icon: Terminal }] : []),
+            { value: "http", label: t("mcp.transport.http"), icon: Globe },
+          ]}
+        />
+        {transport === "stdio" ? (
+          <>
+            {!mayStdio && <p className="text-sm text-muted">{t("mcp.stdio_admin")}</p>}
+            <InputField label={t("mcp.command")} value={command} onChange={setCommand} placeholder="npx" required error={issue("command")} />
+            <TextArea label={t("mcp.args")} value={args} onChange={setArgs} rows={3} mono placeholder={"@playwright/mcp@latest"} error={issue("args")} />
+            <TextArea
+              label={t("mcp.env")}
+              value={env}
+              onChange={setEnv}
+              rows={2}
+              mono
+              placeholder={loaded?.env_names.length ? t("mcp.env_keep", { names: loaded.env_names.join(", ") }) : "API_KEY=…"}
+              error={issue("env")}
+            />
+          </>
+        ) : (
+          <>
+            <InputField label={t("mcp.url")} type="url" value={url} onChange={setUrl} placeholder="https://…/mcp" required error={issue("url")} />
+            <CredentialPicker label={t("mcp.auth")} value={credId || null} creds={creds} onChange={(id) => setCredId(id ?? "")} />
+          </>
+        )}
+      </Card>
     </FormPage>
   );
 }

@@ -2257,6 +2257,8 @@ export const EN: Record<string, string> = {
   "mcp.import.cred.existing": "Credential: {name}",
   "mcp.import.cred.missing": "No credential {name}. Point it out after import",
   "mcp.save_and_discover": "Save and read tools",
+  "mcp.section.basics": "Basic information",
+  "mcp.section.config": "Configuration",
   "mcp.name": "Name",
   "mcp.addon_server": "Server from an add-on",
   "mcp.addon_managed": "An add-on provides the tools of this server and they are changed there. They work in XBPM agent runs, with the rights of the person who started the agent.",

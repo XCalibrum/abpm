@@ -2401,6 +2401,8 @@ const PL: Record<string, string> = {
   "mcp.import.cred.existing": "Poświadczenie: {name}",
   "mcp.import.cred.missing": "Brak poświadczenia {name}. Wskaż je po imporcie",
   "mcp.save_and_discover": "Zapisz i wczytaj narzędzia",
+  "mcp.section.basics": "Podstawowe informacje",
+  "mcp.section.config": "Konfiguracja",
   "mcp.name": "Nazwa",
   "mcp.addon_server": "Serwer z dodatku",
   "mcp.addon_managed": "Narzędzia tego serwera udostępnia dodatek i tam się je zmienia. Działają w przebiegach agentów XBPM, z prawami osoby, która uruchomiła agenta.",

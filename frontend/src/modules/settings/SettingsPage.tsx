@@ -37,8 +37,8 @@ import { AddonsTab } from "@/modules/addons";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm text-muted">{label}</span>
+    <div className="flex flex-col items-start gap-1">
+      <span className="text-sm font-medium">{label}</span>
       {children}
     </div>
   );
@@ -151,23 +151,25 @@ export function SettingsPage() {
       {tab === "processes" && (
         <>
           <Card title={t("settings.canvas")} icon={Palette} collapseKey="settings-canvas">
-            <Row label={t("settings.canvas.style")}>
-              <Segmented<CanvasStyle>
-                label={t("settings.canvas.style")}
-                value={canvasStyle}
-                onChange={(v) => void save(CANVAS_KEY, v).then((ok) => ok && setCanvasStyle(v))}
-                options={CANVAS_STYLES.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
-              />
-            </Row>
-            <Row label={t("settings.canvas.direction")}>
-              <Segmented<CanvasDirection>
-                label={t("settings.canvas.direction")}
-                value={direction}
-                onChange={(v) => void save(DIRECTION_KEY, v).then((ok) => ok && setCanvasDirection(v))}
-                options={CANVAS_DIRECTIONS.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
-              />
-            </Row>
-            {(errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]) && <p className="text-xs text-danger">{errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]}</p>}
+            <div className="space-y-4">
+              <Row label={t("settings.canvas.style")}>
+                <Segmented<CanvasStyle>
+                  label={t("settings.canvas.style")}
+                  value={canvasStyle}
+                  onChange={(v) => void save(CANVAS_KEY, v).then((ok) => ok && setCanvasStyle(v))}
+                  options={CANVAS_STYLES.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
+                />
+              </Row>
+              <Row label={t("settings.canvas.direction")}>
+                <Segmented<CanvasDirection>
+                  label={t("settings.canvas.direction")}
+                  value={direction}
+                  onChange={(v) => void save(DIRECTION_KEY, v).then((ok) => ok && setCanvasDirection(v))}
+                  options={CANVAS_DIRECTIONS.map((value) => ({ value, label: t(`settings.canvas.${value}`) }))}
+                />
+              </Row>
+              {(errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]) && <p className="text-xs text-danger">{errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]}</p>}
+            </div>
           </Card>
           <Card title={t("settings.agents")} icon={Bot}>
             <Switch checked={items[KEYS.liveAgentLog]?.value !== false} onChange={(v) => void save(KEYS.liveAgentLog, v)} label={t("settings.live_agent_log")} />
@@ -270,42 +272,44 @@ export function SettingsPage() {
       {tab === "system" && (
         <>
           <Card title={t("settings.look")} icon={Palette} collapseKey="settings-look">
-            <Row label={t("settings.theme_default")}>
-              <Segmented<ThemePreference>
-                label={t("settings.theme_default")}
-                value={theme}
-                onChange={(p) => void save(THEME_KEY, p).then((ok) => ok && setThemeDefault(p))}
-                options={[
-                  { value: "light", label: t("theme.light"), icon: Sun },
-                  { value: "dark", label: t("theme.dark"), icon: Moon },
-                  { value: "system", label: t("theme.system"), icon: Monitor },
-                ]}
-              />
-            </Row>
-            <Row label={t("settings.look.style")}>
-              <Segmented<Look>
-                label={t("settings.look.style")}
-                value={look}
-                onChange={(v) => void save(LOOK_KEY, v).then((ok) => ok && setLook(v))}
-                options={[
-                  { value: "sea", label: t("settings.look.style.sea") },
-                  { value: "neuro", label: t("settings.look.style.neuro") },
-                  { value: "drones", label: t("settings.look.style.drones") },
-                  { value: "penguins", label: t("settings.look.style.penguins") },
-                  { value: "egypt", label: t("settings.look.style.egypt") },
-                ]}
-              />
-            </Row>
-            <Row label={t("settings.season")}>
-              <ChoiceField
-                label={t("settings.season")}
-                value={season}
-                onChange={(v) => isSeason(v) && void save(SEASON_KEY, v).then((ok) => ok && setSeason(v))}
-                choices={SEASONS.map((v) => ({ value: v, label: t(`settings.season.${v}`) }))}
-              />
-            </Row>
-            {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
-            <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} info={t("shell.advanced.info")} />
+            <div className="space-y-4">
+              <Row label={t("settings.theme_default")}>
+                <Segmented<ThemePreference>
+                  label={t("settings.theme_default")}
+                  value={theme}
+                  onChange={(p) => void save(THEME_KEY, p).then((ok) => ok && setThemeDefault(p))}
+                  options={[
+                    { value: "light", label: t("theme.light"), icon: Sun },
+                    { value: "dark", label: t("theme.dark"), icon: Moon },
+                    { value: "system", label: t("theme.system"), icon: Monitor },
+                  ]}
+                />
+              </Row>
+              <Row label={t("settings.look.style")}>
+                <Segmented<Look>
+                  label={t("settings.look.style")}
+                  value={look}
+                  onChange={(v) => void save(LOOK_KEY, v).then((ok) => ok && setLook(v))}
+                  options={[
+                    { value: "sea", label: t("settings.look.style.sea") },
+                    { value: "neuro", label: t("settings.look.style.neuro") },
+                    { value: "drones", label: t("settings.look.style.drones") },
+                    { value: "penguins", label: t("settings.look.style.penguins") },
+                    { value: "egypt", label: t("settings.look.style.egypt") },
+                  ]}
+                />
+              </Row>
+              <Row label={t("settings.season")}>
+                <ChoiceField
+                  label={t("settings.season")}
+                  value={season}
+                  onChange={(v) => isSeason(v) && void save(SEASON_KEY, v).then((ok) => ok && setSeason(v))}
+                  choices={SEASONS.map((v) => ({ value: v, label: t(`settings.season.${v}`) }))}
+                />
+              </Row>
+              {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
+              <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} info={t("shell.advanced.info")} />
+            </div>
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
           <AutostartCard />

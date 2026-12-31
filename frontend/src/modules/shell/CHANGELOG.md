@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.34.2 (2026-12-31)
+- „Moje ustawienia”: odstępy między sekcjami, zwijane „Podstawowe informacje”, etykiety nad polami. Karta instalacji z ikonami XBPM i XBPM Desktop i krótszymi tekstami.
+
 ## 0.34.1 (2026-12-31)
 - Długie menu przewija się we własnym polu i nie dokłada drugiego paska przewijania obok treści.
 

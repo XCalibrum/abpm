@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.31.1 (2026-12-31)
+- „Wygląd” i „Płótno”: etykiety nad polami zamiast po przeciwnej stronie ekranu.
+
 ## 0.31.0 (2026-12-31)
 - Komendy lokalne: lista bez linii poleceń, sekcje komendy zwijane, „Włączona” w pierwszym wierszu, „Wybierz” przy polu Program (okno z dyskiem serwera).
 

@@ -2,8 +2,8 @@
 /** Teksty instalacji XBPM jako aplikacji (PWA): karta w Moich ustawieniach. PL i EN mają ten sam zestaw kluczy. */
 
 export const PWA_PL: Record<string, string> = {
+  "me.basics": "Podstawowe informacje",
   "pwa.title": "Aplikacja na urządzeniu",
-  "pwa.lead": "XBPM z własną ikoną na ekranie głównym albo na pulpicie, w osobnym oknie, bez paska przeglądarki.",
   "pwa.installed": "XBPM działa tu jako zainstalowana aplikacja.",
   "pwa.install": "Zainstaluj aplikację",
   "pwa.installing": "Instaluję…",
@@ -16,20 +16,16 @@ export const PWA_PL: Record<string, string> = {
   "pwa.ios.step3": "Dotknij „Dodaj”",
   "pwa.ios.step3.hint": "Ikona XBPM pojawi się na ekranie głównym obok innych aplikacji.",
   "pwa.ios.other": "Na iPhonie i iPadzie instalację umożliwia tylko Safari. Otwórz ten adres w Safari i wróć tu.",
-  "pwa.manual.title": "Zainstaluj z menu przeglądarki",
-  "pwa.manual.android": "Otwórz menu przeglądarki (trzy kropki) i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.",
-  "pwa.manual.desktop": "W Chrome i Edge kliknij ikonę instalacji w pasku adresu albo menu przeglądarki, potem „Zainstaluj XBPM”. W Firefoksie aplikacje webowe nie są obsługiwane.",
-  "pwa.preview": "Tak będzie wyglądać ikona",
-  "pwa.phone.lead": "Na telefonie instalujesz XBPM Desktop: lekki panel z ikoną na ekranie głównym, do procesów, zadań i rozmów z agentami. Instalacja zaczyna się na następnej stronie.",
+  "pwa.manual.android": "Zainstalujesz z menu przeglądarki (trzy kropki).",
+  "pwa.manual.desktop": "Zainstalujesz ikoną w pasku adresu przeglądarki (Chrome, Edge).",
   "pwa.phone.install": "Zainstaluj XBPM Desktop",
-  "pwa.desktop.title": "XBPM Desktop w przeglądarce",
-  "pwa.desktop.text": "Lekki panel do uruchamiania procesów, zadań i rozmów z agentami. Też można go zainstalować jak aplikację.",
+  "pwa.desktop.text": "Lekki panel: procesy, zadania i rozmowy z agentami.",
   "pwa.desktop.open": "Otwórz XBPM Desktop",
 };
 
 export const PWA_EN: Record<string, string> = {
+  "me.basics": "Basic information",
   "pwa.title": "App on this device",
-  "pwa.lead": "XBPM with its own icon on the home screen or desktop, in a separate window, without the browser bar.",
   "pwa.installed": "XBPM runs here as an installed app.",
   "pwa.install": "Install the app",
   "pwa.installing": "Installing…",
@@ -42,13 +38,9 @@ export const PWA_EN: Record<string, string> = {
   "pwa.ios.step3": "Tap “Add”",
   "pwa.ios.step3.hint": "The XBPM icon appears on the home screen next to your other apps.",
   "pwa.ios.other": "On iPhone and iPad only Safari can install web apps. Open this address in Safari and come back here.",
-  "pwa.manual.title": "Install from the browser menu",
-  "pwa.manual.android": "Open the browser menu (three dots) and choose “Install app” or “Add to Home screen”.",
-  "pwa.manual.desktop": "In Chrome and Edge click the install icon in the address bar or the browser menu, then “Install XBPM”. Firefox does not support web apps.",
-  "pwa.preview": "This is how the icon will look",
-  "pwa.phone.lead": "On a phone you install XBPM Desktop: a light panel with an icon on the home screen, for processes, tasks and chats with agents. Installation starts on the next page.",
+  "pwa.manual.android": "Install it from the browser menu (three dots).",
+  "pwa.manual.desktop": "Install it with the icon in the browser address bar (Chrome, Edge).",
   "pwa.phone.install": "Install XBPM Desktop",
-  "pwa.desktop.title": "XBPM Desktop in the browser",
-  "pwa.desktop.text": "A light panel to run processes, handle tasks and chat with agents. It can be installed like an app too.",
+  "pwa.desktop.text": "A light panel: processes, tasks and chats with agents.",
   "pwa.desktop.open": "Open XBPM Desktop",
 };

@@ -1,7 +1,7 @@
 {
   "id": "F01",
   "name": "shell",
-  "version": "0.34.1",
+  "version": "0.34.2",
   "status": "DONE",
   "source": "adaptacja: xbpm frontend/src/modules/shell, shared/theme.ts, index.css",
   "provides": [

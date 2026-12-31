@@ -51,7 +51,7 @@ export function ConnectedAppsCard({ userId }: { userId?: string } = {}) {
   };
 
   return (
-    <Card title={t("ext.connected")} icon={AppWindow} collapseKey={userId ? "user.apps" : undefined}>
+    <Card title={t("ext.connected")} icon={AppWindow} collapseKey={userId ? "user.apps" : "me.apps"}>
       {error && <Alert>{error}</Alert>}
       {items?.length === 0 && <p className="text-sm text-muted">{t(userId ? "ext.connected.empty_user" : "ext.connected.empty")}</p>}
       {items && items.length > 0 && (

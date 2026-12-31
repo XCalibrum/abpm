@@ -35,7 +35,7 @@ export function MyLimitsCard() {
   }, []);
   if (!data || !data.enabled || data.items.length === 0) return null;
   return (
-    <Card title={t("limits.mine")} icon={Gauge} info={t("limits.info")}>
+    <Card title={t("limits.mine")} icon={Gauge} collapseKey="me.limits" info={t("limits.info")}>
       <ul className="space-y-3">
         {data.items.map((r) => (
           <li key={r.id} className="space-y-1" data-testid="limit-row">

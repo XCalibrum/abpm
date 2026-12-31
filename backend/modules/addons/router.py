@@ -15,7 +15,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.errors import DomainError, NotFound, install_error_handlers
 from app.deps import db_session
-from modules import audit
+from modules import audit, pages
 from modules.addons.agent_servers import AgentServers
 from modules.addons.deps import addons_of, get_addons
 from modules.addons.public import dispatch_public
@@ -47,6 +47,7 @@ def connect_servers(state: Any) -> None:
     state.container.credential_usage.append(addons.credential_usage)
     state.container.guest_subjects.addon_subject = addons.guest_subject
     state.container.addon_field_owner = addons.field_owner
+    pages.ADDON_BLOCKS[:] = [addons]
 
 
 def _public(addons: Addons, manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:

@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.29.0 (2026-12-31)
+- Komponent `addon`: klocek dodatku (`addon_id`, `block`, `item_id`), trasy `/pages/addon-blocks…` i `…/components/{cid}/block`, także dla gości po zgodzie właściciela. Eksport strony nie niesie wskazanego elementu.
+
 ## 0.28.1 (2026-12-30)
 - Brak klucza do adresu linku publicznego nie psuje listy usług wyzwalających (`path_of` daje pusty adres).
 

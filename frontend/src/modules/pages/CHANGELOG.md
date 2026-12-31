@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.32.0 (2026-12-31)
+- Klocki dodatków w palecie (np. „Rozmowa z agentem” z Talkera), wybór elementu w oknie z szukaniem, rysuje je `web/public.js` dodatku.
+
 ## 0.31.0 (2026-12-31)
 - Właściwości każdego komponentu i sekcji otwierają się jako podwidok z breadcrumbem, tak jak formularz, style i klocki wizytówki. Okna właściwości już nie ma.
 

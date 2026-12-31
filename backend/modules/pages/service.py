@@ -16,7 +16,7 @@ from app.core.revision import revision
 from app.core.text import contains
 from modules import agents, audit, identity, objects, processes
 from modules.identity import Principal
-from modules.pages import style
+from modules.pages import addon_blocks, style
 from modules.pages.models import Page, PagePublication, PageShare, PageVersion
 from modules.pages.spec import PAGE_PREFIX, Component, PageSpec
 
@@ -115,11 +115,19 @@ async def search(
     return rows[offset : offset + limit], len(rows)
 
 
-async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None:
+async def _check_refs(
+    s: AsyncSession, spec: PageSpec, actor: Principal, before: Page | None = None
+) -> None:
     """Obiekty, pola, układy rekordu i agenci, do których odwołują się komponenty, muszą istnieć. Agenta czatu musi
     widzieć zapisujący (oglądający rozmawiają z nim dzięki udostępnieniu strony)."""
     issues: list[Issue] = []
     cache: dict[str, set[str] | None] = {}
+    old = [*(before.components or []), *(before.published_components or [])] if before else []
+    kept = {
+        (c.get("addon_id", ""), c.get("block", ""), c.get("item_id", ""))
+        for c in old
+        if c.get("type") == "addon"
+    }
 
     async def keys_of(object_id: str) -> set[str] | None:
         if object_id not in cache:
@@ -187,6 +195,8 @@ async def _check_refs(s: AsyncSession, spec: PageSpec, actor: Principal) -> None
                         f"components.{i}.agent_id",
                     )
                 )
+        if c.type == "addon" and (message := await addon_blocks.problem(s, actor, c, kept)):
+            issues.append(Issue("pages.addon_missing", message, f"components.{i}.item_id"))
         if c.layout and c.object_id:
             obj = await s.get(objects.ObjectDef, c.object_id)
             if obj is not None and c.layout not in objects.layout_keys(obj):
@@ -418,7 +428,7 @@ async def update(s: AsyncSession, actor: Principal, page_id: str, spec: PageSpec
     page = await get(s, page_id)
     await _check_name(s, spec.name, page.id)
     await _check_parent(s, spec.parent_id, page.id)
-    await _check_refs(s, spec, actor)
+    await _check_refs(s, spec, actor, page)
     components = [c.model_dump() for c in spec.components]
     changed = components != page.components
     if changed:
@@ -432,7 +442,7 @@ async def update(s: AsyncSession, actor: Principal, page_id: str, spec: PageSpec
 
 async def publish(s: AsyncSession, actor: Principal, page_id: str, note: str = "") -> Page:
     page = await get(s, page_id)
-    await _check_refs(s, to_spec(page, draft=True), actor)
+    await _check_refs(s, to_spec(page, draft=True), actor, page)
     if not has_unpublished_changes(page):
         raise Conflict("pages.nothing_to_publish", "Szkic nie różni się od opublikowanej wersji.")
     page.version += 1

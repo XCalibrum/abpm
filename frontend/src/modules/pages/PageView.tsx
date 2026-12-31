@@ -14,6 +14,7 @@ import { Markdown } from "@/shared/markdown";
 import { Chart, makeFormat, type ChartLook, type Point, type Series } from "./charts";
 import { Clock } from "./Clock";
 import { RecordSections, show, type RecordField, type RecordSection } from "./RecordSections";
+import { PageAddon } from "./AddonBlock";
 import { PageChat } from "./PageChat";
 import { PageForm } from "./PageForm";
 import { PageButton } from "./PageButton";
@@ -45,7 +46,7 @@ interface TableData {
 /** komponenty bez danych z serwera */
 const STATIC = new Set<Component["type"]>(["markdown", "image", "clock", "button", ...SITE_TYPES]);
 /** komponenty z własnym API (bez ``…/data``) */
-const OWN_API = new Set<Component["type"]>(["timeline", "chat", "form", "gallery", "calendar", "kanban"]);
+const OWN_API = new Set<Component["type"]>(["timeline", "chat", "addon", "form", "gallery", "calendar", "kanban"]);
 
 const hasActions = (r: Record<string, unknown>) => typeof r._result === "string" || typeof r._run === "string";
 
@@ -192,6 +193,7 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
   if (c.type === "clock") return <Clock cfg={c} />;
   if (c.type === "timeline") return <Timeline pageId={pageId} c={c} params={params} target={target} version={version} />;
   if (c.type === "chat") return <PageChat pageId={pageId} c={c} label={title} />;
+  if (c.type === "addon") return <PageAddon pageId={pageId} c={c} />;
   if (c.type === "form")
     return (
       <PageForm
@@ -293,7 +295,7 @@ type Shared = Omit<BodyProps, "c"> & {
 function Block({ c, site, sample, ...shared }: { c: Component; site: boolean } & Shared) {
   const t = useT();
   const body = sample?.(c) ?? <Body c={c} {...shared} />;
-  const bare = c.type === "button" || SITE_TYPES.includes(c.type) || (STATIC.has(c.type) && !c.title);
+  const bare = c.type === "button" || SITE_TYPES.includes(c.type) || ((STATIC.has(c.type) || c.type === "addon") && !c.title);
   return (
     <div className="xp-block" data-type={c.type} data-id={c.id}>
       {site && c.type === "button" ? (

@@ -20,6 +20,7 @@ from modules.identity import FolderMeta, Permission, Principal, audited_route, m
 from modules.identity.deps import current_user, require
 from modules.pages import (
     actions,
+    addon_blocks,
     apps,
     data,
     page_chat,
@@ -59,6 +60,37 @@ async def list_pages(
         s, me, q[:100], limit, offset, ids=id_set(ids) if ids else None, exclude=id_set(exclude)
     )
     return {"items": [service.summary(r) for r in rows], "total": total}
+
+
+@router.get("/addon-blocks")
+async def page_addon_blocks(_: Principal = Depends(manage)) -> list[dict[str, Any]]:
+    """Klocki stron z zainstalowanych i włączonych dodatków (paleta edytora)."""
+    return addon_blocks.available()
+
+
+@router.get("/addon-blocks/{addon_id}/{block}/choices")
+async def page_addon_choices(
+    addon_id: str,
+    block: str,
+    q: str = "",
+    ids: str = "",
+    limit: int = 20,
+    offset: int = 0,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Elementy dodatku, które ta osoba może pokazać na stronie."""
+    limit, offset = page_params(limit, offset, 100)
+    return await addon_blocks.provider().page_block_choices(
+        s,
+        p,
+        addon_id,
+        block,
+        q=q[:100],
+        ids=sorted(id_set(ids)) if ids else [],
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.post("/import", status_code=201)
@@ -280,6 +312,19 @@ async def _viewed(
     page = await service.view_for(s, me, page_id)
     use_draft = draft and me.can(Permission.OBJECT_MANAGE)
     return page, service.to_spec(page, draft=use_draft)
+
+
+@router.get("/{page_id}/components/{component_id}/block")
+async def component_block(
+    page_id: str,
+    component_id: str,
+    draft: bool = False,
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    """Klocek dodatku na stronie: token publicznej strony dodatku dla kogoś, kto widzi tę stronę."""
+    _, spec = await _viewed(s, me, page_id, draft)
+    return await addon_blocks.opened(s, spec, component_id)
 
 
 # ---------------------------------------------------------------- komponent „Chat z agentem”

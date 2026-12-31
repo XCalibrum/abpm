@@ -50,6 +50,7 @@ async def export_page(s: AsyncSession, page: Page) -> dict[str, Any]:
                 item["link"] = PAGE_NAME + pages.get(item["link"].removeprefix(PAGE_PREFIX), "")
         if c.get("process_id"):
             c["process_name"] = runs.get(c["process_id"], "")
+        c["item_id"] = ""  # element dodatku istnieje tylko w tej instalacji
         if c.get("agent_id"):
             c["agent_name"] = names.get(c["agent_id"], "")
         if c.get("object_id"):

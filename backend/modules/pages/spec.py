@@ -44,6 +44,7 @@ ComponentType = Literal[
     "cards",
     "faq",
     "footer",
+    "addon",
 ]
 #: klocki wizytówki (zwykłej strony WWW): tylko treść wpisana przez autora, bez danych z obiektów
 SITE_TYPES = frozenset({"navbar", "hero", "cards", "faq", "footer"})
@@ -339,6 +340,10 @@ class Component(_Strict):
     greeting: str = Field(default="", max_length=2000)
     height: int = Field(default=480, ge=240, le=1200)
     show_history: bool = True
+    #: klocek dodatku (np. rozmowa głosowa z Talkera): dodatek, nazwa klocka i wskazany element
+    addon_id: str = Field(default="", max_length=40, pattern=r"^([a-z][a-z0-9_-]*)?$")
+    block: str = Field(default="", max_length=40, pattern=r"^([a-z][a-z0-9_-]*)?$")
+    item_id: str = Field(default="", max_length=64)
     #: formularz: tryb, napis na przycisku i komunikat po zapisie (pola z ``columns`` albo ``layout``)
     form_mode: FormMode = "create"
     submit_label: str = Field(default="", max_length=60)
@@ -459,6 +464,10 @@ class Component(_Strict):
             raise ValueError("Wpisz tekst.")
         if t == "image" and not self.image_id:
             raise ValueError("Wybierz zdjęcie z biblioteki.")
+        if t != "addon":
+            self.addon_id = self.block = self.item_id = ""
+        elif not (self.addon_id and self.block):
+            raise ValueError("Klocek dodatku potrzebuje nazwy dodatku i klocka.")
         if t == "chat" and not self.agent_id:
             raise ValueError("Wybierz agenta, z którym można rozmawiać.")
         if (

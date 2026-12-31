@@ -456,6 +456,7 @@ def view_component(c: Component) -> dict[str, Any]:
         object_id=None,
         related=[],
         agent_id="",
+        item_id="",
         process_id="",
         process_inputs=[],
         css="",

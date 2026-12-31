@@ -276,6 +276,7 @@ export function PageServicePage({ service, back }: { service: PageServiceInfo; b
         .flatMap((c) => {
           if (c.static) return [];
           const on = choice.actions[`${p.id}/${c.id}`] ?? [];
+          if (c.type === "addon") return [t("pages.public.sum_addon", { page: p.name, name: label(c) })];
           const what = t("pages.public.sum_sees", { page: p.name, name: label(c), object: c.object, fields: c.sees.join(", ") });
           const writes = on.map((a) => t(`pages.public.sum_${a}`, { page: p.name, name: label(c), object: c.object, fields: c.sees.join(", ") }));
           // formularz bez włączonego działania nie pokazuje się wcale

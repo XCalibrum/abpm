@@ -480,6 +480,63 @@ class Addons:
         owner: str | None = await find(s, item_id) if find else None
         return owner
 
+    # -------------------------------------------------------- klocki stron (moduł ``pages``)
+    # ``router.page_blocks = {"<klocek>": {"label": {"pl", "en"}, "hint": {"pl", "en"}, "choices": fn, "allowed": fn,
+    # "open": fn}}``. ``open(s, id)`` oddaje token publicznej strony dodatku, klocek rysuje jego ``web/public.js``.
+
+    def _page_block(self, addon_id: str, block: str) -> dict[str, Any]:
+        loaded = self.load(addon_id)
+        found: dict[str, Any] | None = getattr(loaded.router, "page_blocks", {}).get(block)
+        if found is None or loaded.manifest.get("public") is not True:
+            raise NotFound("klocek dodatku", f"{addon_id}.{block}")
+        return found
+
+    def page_blocks(self) -> list[dict[str, Any]]:
+        out = []
+        for manifest in self.installed():
+            try:
+                loaded = self.load(str(manifest["id"]))
+            except DomainError:
+                continue
+            if loaded.manifest.get("public") is not True:
+                continue
+            for name, block in getattr(loaded.router, "page_blocks", {}).items():
+                out.append(
+                    {
+                        "addon_id": str(manifest["id"]),
+                        "block": name,
+                        "label": block["label"],
+                        "hint": block.get("hint", {}),
+                    }
+                )
+        return out
+
+    async def page_block_choices(
+        self,
+        s: Any,
+        actor: Any,
+        addon_id: str,
+        block: str,
+        *,
+        q: str,
+        ids: list[str],
+        limit: int,
+        offset: int,
+    ) -> dict[str, Any]:
+        found: dict[str, Any] = await self._page_block(addon_id, block)["choices"](
+            s, actor, q=q, ids=ids, limit=limit, offset=offset
+        )
+        return found
+
+    async def page_block_allowed(
+        self, s: Any, actor: Any, addon_id: str, block: str, item_id: str
+    ) -> bool:
+        return await self._page_block(addon_id, block)["allowed"](s, actor, item_id) is True
+
+    async def page_block_open(self, s: Any, addon_id: str, block: str, item_id: str) -> str | None:
+        token: str | None = await self._page_block(addon_id, block)["open"](s, item_id)
+        return token
+
     async def credential_usage(self, s: Any, credential_id: str) -> list[str]:
         """``router.credential_usage(s, id)`` włączonych dodatków: gdzie poświadczenie jest używane
         (blokuje usunięcie)."""

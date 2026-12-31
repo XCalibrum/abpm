@@ -36,6 +36,7 @@ from modules import (
     local_commands,
     mail,
     mcp_gateway,
+    pages,
     processes,
     runtime,
     translations,
@@ -226,6 +227,19 @@ class Host:
     async def forget_field_values(self, s: AsyncSession, item_id: str, field: str = "") -> None:
         """Przy usuwaniu elementu albo jednego jego pola: teksty we wszystkich językach."""
         await translations.forget_fields(s, self._field_prefix(item_id) + field)
+
+    # -------------------------------------------------------- klocki stron (``router.page_blocks``)
+
+    async def pages_with(
+        self, s: AsyncSession, block: str, item_id: str, actor: Principal | None = None
+    ) -> list[dict[str, str]]:
+        """Strony XBPM z tym elementem w klocku ``block``: ``id`` i ``name``. Z ``actor`` tylko te, które widzi."""
+        found = await pages.pages_with_addon_item(s, self.addon_id, block, item_id)
+        return [
+            {"id": p.id, "name": p.name}
+            for p in found
+            if actor is None or await pages.can_view(s, actor, p)
+        ]
 
     # -------------------------------------------------------- błędy
 

@@ -35,7 +35,7 @@ function Sample({ c }: { c: Component }) {
         </table>
       </div>
     );
-  if (c.type === "form" || c.type === "filter" || c.type === "chat")
+  if (c.type === "form" || c.type === "filter" || c.type === "chat" || c.type === "addon")
     return (
       <div className="xp-form space-y-2">
         <input aria-label={word(1)} readOnly value={word(1)} className="w-full min-w-0 rounded-md border border-field bg-surface px-2.5 py-1.5 text-sm text-text" />

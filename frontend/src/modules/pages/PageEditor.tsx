@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, Eye, PanelTop, Megaphone, LayoutGrid, CircleHelp, PanelBottom, type LucideIcon, Users } from "lucide-react";
+import { AlarmClock, BarChart3, CalendarDays, GalleryHorizontal, SquareKanban, ClipboardPen, GanttChart, MessagesSquare, Puzzle, Columns3, LayoutDashboard, MousePointerClick, Copy, GripVertical, Hash, Image as ImageIcon, Minus, Pencil, Plus, Redo2, Undo2, SlidersHorizontal, Table2, Trash2, Type, UserSquare, Wand2, Eye, PanelTop, Megaphone, LayoutGrid, CircleHelp, PanelBottom, type LucideIcon, Users } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, LinkButton, Card, Page, ChoiceField, ChoiceList, ConfirmDialog, emptyFilter, FilterBuilder, FormPage, ImageSetupField, InfoTip, InputField, Modal, RichTextField, Segmented, Switch, VersionActions, VersionStatus, type Choice, IconField, TileIcon, useAutoSave } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { cn } from "@/shared/cn";
-import { useT } from "@/shared/i18n";
+import { useLocale, useT } from "@/shared/i18n";
 import { PageServiceLink } from "./PageServiceLink";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
@@ -16,6 +16,7 @@ import { ChartSettings, ClockSettings, NumberFormatSettings } from "./ChartSetti
 import { CalendarSettings, GallerySettings, KanbanSettings, PrefillSettings } from "./AppSettings";
 import { FieldsField } from "./FieldsField";
 import { FormDesigner } from "./FormDesigner";
+import { AddonSettings, inLocale, useAddonBlocks } from "./AddonBlock";
 import { ChatSettings, FormSettings, LayoutField } from "./EmbedSettings";
 import { TimelineSettings } from "./TimelineSettings";
 import { componentTitleRef } from "./localize";
@@ -70,10 +71,10 @@ export function paramFor(field: string, taken: string[]): string {
   return name;
 }
 
-function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: string; c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
+function ComponentSettings({ typeName, pageId, c, objects, params, onChange }: { typeName: string; pageId?: string; c: Component; objects: ObjItem[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
   const fields = useFields(c.object_id);
-  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock" && c.type !== "chat" && c.type !== "button" && !SITE_TYPES.includes(c.type);
+  const withObject = c.type !== "markdown" && c.type !== "section" && c.type !== "image" && c.type !== "clock" && c.type !== "chat" && c.type !== "addon" && c.type !== "button" && !SITE_TYPES.includes(c.type);
   const pick = (label: string, value: string, set: (v: string) => void, types?: string[], none?: string) => (
     <div className="space-y-1">
       <span className="text-sm text-muted">{label}</span>
@@ -89,6 +90,7 @@ function ComponentSettings({ pageId, c, objects, params, onChange }: { pageId?: 
       {c.type === "image" && <ImageSetupField value={{ image_id: c.image_id, crop: c.crop, width: c.width }} alt={c.title} onChange={(v) => onChange(v)} />}
       {c.type === "clock" && <ClockSettings c={c} onChange={onChange} />}
       {c.type === "chat" && <ChatSettings c={c} onChange={onChange} />}
+      {c.type === "addon" && <AddonSettings c={c} label={typeName} onChange={onChange} />}
       {c.type === "button" && <ButtonSettings c={c} params={params} onChange={onChange} />}
       {c.type === "markdown" && <RichTextField label={t("pages.c.text")} value={c.text} onChange={(v) => onChange({ text: v })} minRows={3} />}
       {withObject && (
@@ -194,6 +196,7 @@ const TYPE_ICONS: Record<ComponentType, LucideIcon> = {
   clock: AlarmClock,
   timeline: GanttChart,
   chat: MessagesSquare,
+  addon: Puzzle,
   form: ClipboardPen,
   button: MousePointerClick,
   gallery: GalleryHorizontal,
@@ -239,6 +242,8 @@ function summaryOf(c: Component, objects: ObjItem[], t: (k: string, p?: Record<s
       return `${t(`pages.scale.${c.scale ?? "auto"}`)} · ${obj}`;
     case "chat":
       return t(c.show_history === false ? "pages.c.summary_chat" : "pages.c.summary_chat_history");
+    case "addon":
+      return "";
     case "form":
       return `${t(`pages.form_mode.${c.form_mode ?? "create"}`)} · ${obj}`;
     case "clock":
@@ -441,7 +446,7 @@ function Sketch({ c }: { c: Component }) {
       </div>
     );
   if (c.type === "record" || c.type === "form") return <RecordSketch c={c} />;
-  if (c.type === "chat")
+  if (c.type === "chat" || c.type === "addon")
     return (
       <div aria-hidden className="space-y-1.5">
         <span className="block h-4 w-2/3 rounded-lg bg-raised" />
@@ -485,6 +490,16 @@ export function PageEditorPage() {
   const [over, setOver] = useState<{ kind: "item"; index: number; after: boolean } | { kind: "cell"; key: string } | { kind: "section" } | { kind: "group"; index: number; after: boolean } | null>(null);
   const dragFrom = useRef<number | null>(null);
   const dragNew = useRef<ComponentType | null>(null);
+  /** ustawienia początkowe przeciąganego klocka (który dodatek i klocek) */
+  const dragPreset = useRef<Partial<Component>>({});
+  const locale = useLocale();
+  const addonBlocks = useAddonBlocks();
+  const own = COMPONENT_TYPES.map((type) => ({ key: type as string, type, label: t(`pages.type.${type}`), hint: t(`pages.type_hint.${type}`), preset: {} as Partial<Component> }));
+  const added = addonBlocks.map((b) => ({ key: `${b.addon_id}.${b.block}`, type: "addon" as ComponentType, label: inLocale(b.label, locale), hint: inLocale(b.hint, locale), preset: { addon_id: b.addon_id, block: b.block } as Partial<Component> }));
+  // klocki dodatków stoją za czatem, razem z tym, z czego oglądający korzysta, a nie na końcu za klockami WWW
+  const afterChat = COMPONENT_TYPES.indexOf("chat") + 1;
+  const palette = [...own.slice(0, afterChat), ...added, ...own.slice(afterChat)];
+  const typeName = (c: Component) => palette.find((p) => p.type === c.type && (c.type !== "addon" || p.key === `${c.addon_id}.${c.block}`))?.label ?? t(`pages.type.${c.type}`);
 
   useEffect(() => {
     api<{ items: ObjItem[] }>("/objects?limit=100").then((r) => setObjects(r.items), () => setObjects([]));
@@ -600,30 +615,31 @@ export function PageEditorPage() {
       { state: { fromCanvas: true } },
     );
   /** Wstawia nowy komponent na pozycję listy, w kolumnie sekcji, i od razu otwiera jego właściwości. */
-  const insertAt = (target: number, column: number, type: ComponentType) => {
+  const insertAt = (target: number, column: number, type: ComponentType, preset: Partial<Component> = {}) => {
     // strona ma jeden element „Style”: drugi raz otwiera istniejący
     const styled = type === "style" ? components.find((c) => c.type === "style") : undefined;
     if (styled) return design(styled.id);
-    const made = newComponent(type, components);
+    const made = { ...newComponent(type, components), ...preset };
     apply((all) => place(all, made, null, target, column));
     design(made.id);
   };
   /** Upuszczenie (z palety albo przeniesienie karty) na pozycję listy w kolumnie. */
   const dropAt = (target: number, column: number) => {
     const fresh = dragNew.current;
+    const preset = dragPreset.current;
     const from = dragFrom.current;
     resetDrag();
-    if (fresh) return fresh === "section" ? undefined : insertAt(target, column, fresh);
+    if (fresh) return fresh === "section" ? undefined : insertAt(target, column, fresh, preset);
     if (from === null) return;
     const moved = components[from];
     if (!moved || moved.type === "section") return;
     apply((all) => place(all, moved, from, target, column));
   };
   const addSection = () => insertAt(components.length, 0, "section");
-  const addFromPalette = (type: ComponentType) => {
+  const addFromPalette = (type: ComponentType, preset: Partial<Component>) => {
     if (type === "section") return addSection();
     const last = groups[groups.length - 1];
-    insertAt(last ? last.end : components.length, 0, type);
+    insertAt(last ? last.end : components.length, 0, type, preset);
   };
 
   // ---- pomocnik (agent zmienia szkic w rozmowie obok płótna)
@@ -847,8 +863,8 @@ export function PageEditorPage() {
               <GripVertical size={14} aria-hidden />
             </button>
             <Icon size={14} className="shrink-0 text-accent" aria-hidden />
-            <button type="button" onClick={() => openSettings(c.id)} aria-label={`${t("pages.settings")}: ${c.title || t(`pages.type.${c.type}`)}`} className="min-w-0 flex-1 truncate text-left text-sm font-semibold hover:text-accent">
-              {c.title || t(`pages.type.${c.type}`)}
+            <button type="button" onClick={() => openSettings(c.id)} aria-label={`${t("pages.settings")}: ${c.title || typeName(c)}`} className="min-w-0 flex-1 truncate text-left text-sm font-semibold hover:text-accent">
+              {c.title || typeName(c)}
             </button>
             {c.type !== "style" && (
               <Button variant="ghost" aria-label={`${t("pages.duplicate")}: ${c.id}`} title={t("pages.duplicate")} onClick={() => apply((all) => duplicate(all, i))}>
@@ -865,7 +881,7 @@ export function PageEditorPage() {
           <button type="button" onClick={() => openSettings(c.id)} tabIndex={-1} aria-hidden className="block w-full space-y-2 p-3 text-left">
             <Sketch c={c} />
             <span className="block truncate text-xs text-muted">
-              <span className="font-medium">{t(`pages.type.${c.type}`)}</span>
+              <span className="font-medium">{typeName(c)}</span>
               {summaryOf(c, objects, t) ? ` · ${summaryOf(c, objects, t)}` : ""}
             </span>
           </button>
@@ -943,7 +959,7 @@ export function PageEditorPage() {
           <div className="space-y-4">
             <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
             <Card title={t("pages.c.form_settings")} collapseKey="page.form.settings">
-              <ComponentSettings pageId={editing ? pageId : undefined} c={designing} objects={objects} params={params} onChange={(change) => patch(designing.id, change)} />
+              <ComponentSettings typeName={typeName(designing)} pageId={editing ? pageId : undefined} c={designing} objects={objects} params={params} onChange={(change) => patch(designing.id, change)} />
             </Card>
             {designing.object_id && <FormDesigner key={`${sync.epoch}:${designing.id}:${designing.object_id}`} pageId={editing ? pageId : undefined} c={designing} onChange={(change) => patch(designing.id, change)} />}
           </div>
@@ -981,7 +997,7 @@ export function PageEditorPage() {
     return withHelper(
       <div {...touched.props} {...locked}>
         <Page
-          title={opened ? opened.title || t(`pages.type.${opened.type}`) : t("pages.site.preview")}
+          title={opened ? opened.title || typeName(opened) : t("pages.site.preview")}
           crumbs={[
             { label: t("nav.pages_config"), to: CONFIG },
             { label: name || t("pages.new"), to: canvasUrl() },
@@ -1006,8 +1022,8 @@ export function PageEditorPage() {
               </>
             ) : plain ? (
               // nazwa rodzaju stoi w tytule ekranu, dopóki komponent nie ma własnego tytułu
-              <Card title={plain.title ? t(`pages.type.${plain.type}`) : t("pages.settings")} collapseKey="page.component.settings">
-                <ComponentSettings pageId={editing ? pageId : undefined} c={plain} objects={objects} params={params} onChange={(change) => patch(plain.id, change)} />
+              <Card title={plain.title ? typeName(plain) : t("pages.settings")} collapseKey="page.component.settings">
+                <ComponentSettings typeName={typeName(plain)} pageId={editing ? pageId : undefined} c={plain} objects={objects} params={params} onChange={(change) => patch(plain.id, change)} />
               </Card>
             ) : (
               <DevicePreview components={components} pageId={editing ? pageId : undefined} parentId={parentId} />
@@ -1093,20 +1109,21 @@ export function PageEditorPage() {
               </span>
             </div>
             <ul className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
-              {COMPONENT_TYPES.map((type) => {
+              {palette.map(({ key, type, label, hint, preset }) => {
                 const Icon = TYPE_ICONS[type];
                 return (
-                  <li key={type}>
+                  <li key={key}>
                     <button
                       type="button"
                       draggable
-                      aria-label={t("pages.add_type", { type: t(`pages.type.${type}`) })}
+                      aria-label={t("pages.add_type", { type: label })}
                       title={t("pages.palette_hint")}
-                      onDoubleClick={() => addFromPalette(type)}
+                      onDoubleClick={() => addFromPalette(type, preset)}
                       onDragStart={(e) => {
                         e.dataTransfer.setData("text/plain", type);
                         e.dataTransfer.effectAllowed = "copy";
                         dragNew.current = type;
+                        dragPreset.current = preset;
                       }}
                       onDragEnd={resetDrag}
                       className="flex w-full cursor-grab items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60 hover:shadow-glow"
@@ -1115,8 +1132,8 @@ export function PageEditorPage() {
                         <Icon size={16} aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{t(`pages.type.${type}`)}</span>
-                        <span className="block truncate text-[11px] text-muted">{t(`pages.type_hint.${type}`)}</span>
+                        <span className="block truncate font-medium">{label}</span>
+                        <span className="block truncate text-[11px] text-muted">{hint}</span>
                       </span>
                     </button>
                   </li>
@@ -1228,7 +1245,7 @@ export function PageEditorPage() {
                   e.preventDefault();
                   const fresh = dragNew.current;
                   resetDrag();
-                  if (fresh) insertAt(0, 0, fresh);
+                  if (fresh) insertAt(0, 0, fresh, dragPreset.current);
                 }}
                 className={cn("grid min-h-48 w-full place-items-center rounded-xl border-2 border-dashed text-sm", over?.kind === "section" ? "border-accent bg-accent/10 text-accent" : "border-border text-muted")}
               >
@@ -1243,16 +1260,16 @@ export function PageEditorPage() {
       {pickAt !== null && (
         <Modal open onOpenChange={(o) => !o && setPickAt(null)} title={t("pages.pick_component")}>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {COMPONENT_TYPES.filter((type) => type !== "section").map((type) => {
+            {palette.filter(({ type }) => type !== "section").map(({ key, type, label, hint, preset }) => {
               const Icon = TYPE_ICONS[type];
               return (
-                <li key={type}>
+                <li key={key}>
                   <button
                     type="button"
                     onClick={() => {
                       const at = pickAt;
                       setPickAt(null);
-                      insertAt(at.index, at.column, type);
+                      insertAt(at.index, at.column, type, preset);
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent/60"
                   >
@@ -1260,8 +1277,8 @@ export function PageEditorPage() {
                       <Icon size={16} aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{t(`pages.type.${type}`)}</span>
-                      <span className="block truncate text-[11px] text-muted">{t(`pages.type_hint.${type}`)}</span>
+                      <span className="block truncate font-medium">{label}</span>
+                      <span className="block truncate text-[11px] text-muted">{hint}</span>
                     </span>
                   </button>
                 </li>

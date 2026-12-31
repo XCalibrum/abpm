@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo, FilterGroup, VersionState } from "@/modules/design_system";
-export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button" | "gallery" | "calendar" | "kanban" | "style" | "navbar" | "hero" | "cards" | "faq" | "footer";
+export type ComponentType = "table" | "kpi" | "chart" | "record" | "filter" | "markdown" | "section" | "image" | "clock" | "timeline" | "chat" | "form" | "button" | "gallery" | "calendar" | "kanban" | "style" | "navbar" | "hero" | "cards" | "faq" | "footer" | "addon";
+/** typy z palety; klocki dodatków (`addon`) dochodzą z `/pages/addon-blocks` */
 export const COMPONENT_TYPES: ComponentType[] = ["section", "filter", "kpi", "chart", "table", "record", "gallery", "calendar", "kanban", "form", "button", "timeline", "chat", "markdown", "image", "clock", "navbar", "hero", "cards", "faq", "footer", "style"];
 /** klocki wizytówki: sama treść autora w `items`, bez obiektu */
 export const SITE_TYPES: ComponentType[] = ["navbar", "hero", "cards", "faq", "footer"];
@@ -187,6 +188,10 @@ export interface Component {
   greeting: string;
   height: number;
   show_history: boolean;
+  /** klocek dodatku: dodatek, nazwa klocka i wskazany element */
+  addon_id?: string;
+  block?: string;
+  item_id?: string;
   /** formularz: nowy rekord albo edycja, napis na przycisku i komunikat po zapisie */
   form_mode: FormMode;
   submit_label: string;
@@ -312,6 +317,7 @@ export function problem(c: Component): string | null {
   if (c.type === "image") return c.image_id ? null : "image";
   if (c.type === "clock" || c.type === "style" || SITE_TYPES.includes(c.type)) return null;
   if (c.type === "chat") return c.agent_id ? null : "agent";
+  if (c.type === "addon") return c.item_id ? null : "addon";
   if (c.type === "button") {
     if (c.action === "url") return webUrl(c.url ?? "") ? null : "url";
     if (c.action === "process") return c.process_id ? null : "process";

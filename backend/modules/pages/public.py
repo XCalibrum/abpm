@@ -51,6 +51,7 @@ BLOCKED_CHAT = (
     "Czat z agentem nie działa na stronie publicznej: anonimowa osoba sterowałaby agentem, jego narzędziami i "
     "kosztami."
 )
+BLOCKED_ADDON = "Element dodatku nie jest wybrany. Wskaż go w edytorze strony."
 BLOCKED_PROCESS = (
     "Przycisk uruchamiający proces nie działa na stronie publicznej. Do uruchamiania procesu przez gości służy "
     "formularz publiczny w Wyzwalaczach."
@@ -184,6 +185,8 @@ async def expose(s: AsyncSession, components: list[Component], c: Component) -> 
         return Exposure()
     if c.type in STATIC:
         return Exposure(component=c)
+    if c.type == "addon":  # co wolno gościowi w samym elemencie, pilnuje dodatek
+        return Exposure(component=c) if c.item_id else Exposure(blocked=BLOCKED_ADDON)
     o = await _load(s, c.object_id)
     if o is None:
         return Exposure(blocked="Obiekt tego elementu nie istnieje.")

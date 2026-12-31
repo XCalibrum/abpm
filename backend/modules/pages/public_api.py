@@ -25,7 +25,17 @@ from app.deps import db_session, get_container
 from modules import audit, files, objects, settings, translations
 from modules.identity import Principal
 from modules.identity.deps import current_user
-from modules.pages import apps, data, devices, guest_port, public, publication, record_form, service
+from modules.pages import (
+    addon_blocks,
+    apps,
+    data,
+    devices,
+    guest_port,
+    public,
+    publication,
+    record_form,
+    service,
+)
 from modules.pages.models import Page, PageDevice, PagePublication
 from modules.pages.spec import (
     END_PARAM,
@@ -427,6 +437,20 @@ async def component_data(
 
 def _moment(raw: str) -> datetime | None:
     return data.moment(raw[:40]) if raw else None
+
+
+@public_router.get(_BASE + "/block")
+async def component_block(
+    token: str,
+    page_id: str,
+    component_id: str,
+    request: Request,
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    """Klocek dodatku: token jego publicznej strony. Dalej gość rozmawia już z dodatkiem."""
+    door = await _enter(request, s, token, page_id)
+    _, spec = await door.component(component_id, "addon")
+    return await addon_blocks.opened(s, spec, component_id)
 
 
 @public_router.get(_BASE + "/records/{record_id}")

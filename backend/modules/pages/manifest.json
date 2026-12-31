@@ -1,7 +1,7 @@
 {
   "id": "A23",
   "name": "pages",
-  "version": "0.28.1",
+  "version": "0.29.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
@@ -12,6 +12,7 @@
     "API komponentów: …/components/{cid}/chat (rozmowa z agentem dzięki udostępnieniu), …/components/{cid}/form (nowy albo zmieniony rekord z walidacją i audytem)",
     "API: GET /api/pages/{id}/nav (ścieżka powrotu, menu, cele przejść), GET/POST …/components/{cid}/process (przycisk „Uruchom proces”, audyt page.run_process)",
     "`PageCorsMiddleware`, `CORS_PREFIXES`",
+    "`ADDON_BLOCKS` (dostawca klocków dodatków, ustawia go A42), `pages_with_addon_item`; API: GET /api/pages/addon-blocks, GET …/addon-blocks/{dodatek}/{klocek}/choices, GET …/components/{cid}/block",
     "`link_imported`, `linked_processes`, `clean_css`, `find_publication`, `frame_ancestors`, `device_names`, `KIOSK_COOKIE`",
     "`add_device`, `change_device`, `revoke_device`, `set_app_icon`, `device_overview`: tablety strony (trasy w usłudze „Strona”, A19)",
     "API urządzeń (bez sesji, token w ciasteczku HttpOnly): POST /api/kiosk/pair, GET /api/kiosk/{slug}/manifest.webmanifest, /icon.png, /session i trasy stron jak dla gości pod /api/kiosk/{slug}",

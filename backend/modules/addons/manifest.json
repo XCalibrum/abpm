@@ -1,17 +1,17 @@
 {
   "id": "A42",
   "name": "addons",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "status": "REVIEW",
   "source": "nowy",
   "provides": [
     "`Addons`: instalacja z wydania na GitHubie albo z pliku ZIP do `<data_dir>/addons/<id>`, usuwanie, ładowanie bez restartu",
-    "`Host` (API_VERSION 1): wąski dostęp dodatku do AI, serwerów MCP, skilli, usług wyzwalających, procesów (lista i start jako użytkownik), narzędzi MCP (wywołanie z audytem), agentów (lista i przebieg jako użytkownik), poczty (logowanie poświadczeniem i wysyłka transportem A28), procesów czekających na zdarzenie, oznaczania obcych danych, audytu i reguł dostępu do własnych danych; `router.share_kinds` = udostępnianie elementów dodatku, `router.agent_tools` = narzędzia agentów (A21), `router.credential_usage` = blokada usunięcia użytego poświadczenia",
+    "`Host` (API_VERSION 1): wąski dostęp dodatku do AI, serwerów MCP, skilli, usług wyzwalających, procesów (lista i start jako użytkownik), narzędzi MCP (wywołanie z audytem), agentów (lista i przebieg jako użytkownik), poczty (logowanie poświadczeniem i wysyłka transportem A28), procesów czekających na zdarzenie, oznaczania obcych danych, audytu i reguł dostępu do własnych danych; `router.share_kinds` = udostępnianie elementów dodatku, `router.agent_tools` = narzędzia agentów (A21), `router.credential_usage` = blokada usunięcia użytego poświadczenia, `router.page_blocks` = klocki stron (A23)",
     "Trasy dla aplikacji: `router.client_api` z `Host.client_actor` (`client.py`: `ClientCall`, `CLIENT`, reguły kanału w `Host`), `Addons.client_app`, `Host.process_activity` i `agent_activity`",
     "`connect_triggers` (węzeł „primary”): usługi wyzwalające `addon` czytają zdarzenia z `router.trigger_stream` dodatku",
     "API: GET /api/addons, GET /api/addons/updates (`server.execute`), POST /api/addons/{id}/install, POST /api/addons/upload, DELETE /api/addons/{id}, POST /api/addons/{id}/enable i /disable (`server.execute`), GET /api/addons/{id}/web/{plik}, trasy dodatku pod /api/x/{id}"
   ],
-  "requires": ["A03", "A04", "A05", "A07", "A08", "A09", "A10", "A14", "A15", "A19", "A25", "A30", "A33", "A06", "A28", "A36", "A52", "core (errors, outbound, redaction, taint, world)"],
+  "requires": ["A03", "A04", "A05", "A07", "A08", "A09", "A10", "A14", "A15", "A19", "A23", "A25", "A30", "A33", "A06", "A28", "A36", "A52", "core (errors, outbound, redaction, taint, world)"],
   "api_requires": ["A03 (deps: current_user, require)", "A04"],
   "tests": "pytest modules/addons"
 }

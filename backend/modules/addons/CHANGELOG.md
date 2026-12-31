@@ -1,5 +1,8 @@
 # addons
 
+## 0.16.0 (2026-12-31)
+- Klocki stron: `router.page_blocks` dodatku z publiczną stroną trafia do palety edytora stron, `Host.pages_with` podaje strony z danym elementem.
+
 ## 0.15.1 (2026-12-31)
 - Użycie poświadczenia i element z gośćmi w dodatku zawsze mają link w „Używane przez” (`Host.usage_ref`, `to` z `router.guest_subjects`, w ostateczności widok dodatku albo Ustawienia).
 

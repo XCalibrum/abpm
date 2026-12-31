@@ -22,6 +22,9 @@ Użytkownik składa stronę (jak Flexi Page) z komponentów pokazujących rekord
 - Komponent `chat` (Chat z agentem, `page_chat.py`): rozmowa oglądającego z agentem `agent_id` przez
   `…/components/{cid}/chat`. Dostęp daje udostępnienie strony (bez `agent.run`), rozmowa ma `page_id` i `page_component`
   (A11) i nie pojawia się w zwykłym czacie agenta. Agenta przy zapisie strony musi widzieć zapisujący.
+- Komponent `addon` (klocek dodatku, `addon_blocks.py`): `addon_id`, `block`, `item_id`. Dostawcę ustawia A42
+  (`ADDON_BLOCKS`). Nowo wskazany element musi móc pokazać zapisujący, wcześniej wskazany zostaje. Otwarcie
+  `…/components/{cid}/block` daje token publicznej strony dodatku. Gość potrzebuje zgody właściciela strony.
 - Komponent `form` (Formularz, `record_form.py`): `form_mode` create albo edit, pola z `layout` albo `columns` (puste =
   wszystkie poza poufnymi, przy tworzeniu dochodzą wymagane). Rekord do edycji z filtra strony (`param`, `key_field`) albo
   z okna wyboru (`…/form/records`), musi spełniać filtr komponentu. Zapis przez `objects.records` (walidacja, audyt).

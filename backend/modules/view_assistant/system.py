@@ -136,7 +136,8 @@ async def perform(
                 "System nie odpowiedział na czas. Sprawdź odczytem, czy zmiana się wykonała.",
             ) from None
     out: dict[str, Any] = {"status": response.status_code, "ok": response.is_success}
-    if "json" in response.headers.get("content-type", ""):
+    # odpowiedź 204 ma typ JSON, ale pustą treść
+    if response.content and "json" in response.headers.get("content-type", ""):
         text = json.dumps(masked(response.json()), ensure_ascii=False)
     elif response.headers.get("content-type", "").startswith("text/"):
         text = redact_text(response.text)

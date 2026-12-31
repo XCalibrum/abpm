@@ -34,7 +34,8 @@ const OWN_CHAT = [/^\/config\/pages\/(?!new$|folders\/)[^/]+$/, /^\/agents\/[^/]
 interface Change {
   id: string;
   op: string;
-  status: "applied" | "undone" | "conflict";
+  /** `final`: tej zmiany nie da się cofnąć (pozycje list) */
+  status: "applied" | "undone" | "conflict" | "final";
   object: string;
   record_id: string | null;
   title: string;
@@ -81,6 +82,7 @@ function Changes({ items, onUndo }: { items: Change[]; onUndo: (id: string) => v
                   </Button>
                 )}
                 {c.status === "undone" && <span className="text-xs text-muted">{t("view.undone")}</span>}
+                {c.status === "final" && c.op === "delete" && <span className="text-xs text-muted">{t("view.final")}</span>}
               </li>
             );
           })}
@@ -294,7 +296,7 @@ export function ScreenAssistant() {
       if (accept && c.op === "fill") await saveConfirmed(c);
       else {
         settle(await confirm(c.id, accept));
-        if (accept && c.op === "call") currentView()?.refresh?.([]);
+        if (accept && (c.op === "call" || c.op === "element")) currentView()?.refresh?.([]);
       }
       await sync();
     } catch (e) {

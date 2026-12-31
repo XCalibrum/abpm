@@ -374,6 +374,8 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
     total,
     items: pageEntries.flatMap((e) => ("item" in e ? [{ id: idOf(e.item), name: nameOf(e.item) }] : [])),
     open: `${base}/{id}`,
+    // po usunięciu, przeniesieniu albo kopii zrobionej przez czat
+    refresh: () => void refresh(),
     ready: items !== null && (!server || (needle === query.trim() && loadedKey === requestKey)),
   });
 

@@ -1,5 +1,8 @@
 # CHANGELOG — view_assistant (UI)
 
+## 0.5.0 (2026-12-31)
+- Etap 5: na listach z folderami agent usuwa, przenosi i powiela pozycje, lista odświeża się sama. Panel wypisuje te zmiany (usunięcia: „Nie da się cofnąć”), a po treści z zewnątrz pyta przyciskiem.
+
 ## 0.4.0 (2026-12-30)
 - Na ekranach, które zapisują od razu, po treści z zewnątrz panel pokazuje, co ma być zapisane, z przyciskami „Zapisz” i „Anuluj”. Zapis sprawdza prawa w chwili kliknięcia, a nieudany zostaje w panelu z powodem.
 

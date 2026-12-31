@@ -1,7 +1,7 @@
 {
   "id": "F48",
   "name": "view_assistant",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "status": "IN PROGRESS",
   "source": "nowy",
   "provides": ["ScreenAssistant (ośmiornica i czat na każdym ekranie)", "useAssistantView (ekran zgłasza stan i działania)", "useOwnAssistant (ekran z własnym czatem chowa ośmiornicę)", "useAssistantForm (shared/assistantForm, formularz zgłasza pola)"],

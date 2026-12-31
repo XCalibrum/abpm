@@ -9,11 +9,12 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import DomainError
 from app.deps import db_session, get_container
 from modules import chat, runtime
 from modules.identity import Permission, Principal
 from modules.identity.deps import require
-from modules.view_assistant import service, system
+from modules.view_assistant import elements, service, system
 from modules.view_assistant.models import ViewAction
 from modules.view_assistant.screen import Screen
 
@@ -130,6 +131,30 @@ async def confirm_action(
         )
         message = "" if answer["ok"] else system.error_message(answer)[:500]
         out = await service.called(s, action_id, answer["status"], message)
+        await s.commit()
+    if body.accept and out["op"] == "element":
+        row = await s.get(ViewAction, action_id)
+        assert row is not None
+        wanted, message_id = row.payload, row.message_id
+        kind = elements.KINDS[wanted["path"]]
+        await s.commit()
+        done: list[dict[str, str]] = []
+        try:
+            if wanted["action"] == elements.DELETE:
+                # od pytania do kliknięcia coś mogło zacząć używać tego elementu
+                await elements.ensure_unused(s, request.app, p.user_id, kind, wanted["items"])
+            await s.commit()
+            done, problem = await elements.perform(
+                request.app,
+                p.user_id,
+                kind,
+                wanted["action"],
+                wanted["items"],
+                wanted["folder_id"],
+            )
+        except DomainError as exc:
+            problem = exc.message[:500]
+        out = await service.element_done(s, action_id, message_id, done, problem)
         await s.commit()
     return out
 

@@ -47,6 +47,8 @@ export interface AssistantList {
   outline?: () => string;
   /** false, dopóki lista się wczytuje */
   ready?: boolean;
+  /** ponowny odczyt po zmianie elementów przez czat */
+  refresh?: () => void;
 }
 
 const MAX_ITEMS = 50;
@@ -145,7 +147,7 @@ export function useAssistantList(list: AssistantList | null): void {
     return { ok: true };
   };
 
-  useAssistantView(list ? { kind: "list", state: describe(list), ready: list.ready, outline: list.outline, apply } : null);
+  useAssistantView(list ? { kind: "list", state: describe(list), ready: list.ready, outline: list.outline, apply, refresh: () => ref.current?.refresh?.() } : null);
 }
 
 type T = ReturnType<typeof useT>;

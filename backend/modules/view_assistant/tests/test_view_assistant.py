@@ -512,7 +512,7 @@ def list_screen(world: World) -> dict[str, Any]:
 async def test_list_screen_offers_view_only(world: World, fake: Recorder) -> None:
     run = await world.say(list_screen(world))
     seen = await world.call(run, "view_get")
-    assert seen["actions"] == ["view_get", "view_open", "view_set"]
+    assert seen["actions"] == ["view_get", "view_open", "view_set", "view_save", "view_delete"]
     assert seen["screen"]["state"]["items"][0]["id"] == "a9"
     assert {"title": "Agenci", "path": "/agents"} in seen["places"]
     # nazwy pozycji czyta narzędzie, nie trafiają do poleceń systemowych

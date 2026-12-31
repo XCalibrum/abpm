@@ -7,7 +7,10 @@ import { useLocale, useT } from "@/shared/i18n";
 
 export interface Confirm {
   id: string;
-  op: "delete" | "fill" | "call";
+  op: "delete" | "fill" | "call" | "element";
+  /** operacja na pozycjach listy */
+  action?: "delete" | "move" | "duplicate";
+  folder?: string;
   /** wywołanie systemu: metoda z adresem i treść żądania */
   request?: string;
   details?: string;
@@ -59,7 +62,12 @@ export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
       {items.map((c) => {
         const fill = c.op === "fill";
         const call = c.op === "call";
-        const title = call ? t("view.confirm.call_title") : t(fill ? "view.confirm.save_title" : "view.confirm.title", { object: c.object });
+        const moves = c.action === "move" || c.action === "duplicate" ? c.action : null;
+        const title = call
+          ? t("view.confirm.call_title")
+          : moves
+            ? t(`view.confirm.${moves}_title`, { object: c.object, folder: c.folder || t("view.confirm.root") })
+            : t(fill ? "view.confirm.save_title" : "view.confirm.title", { object: c.object });
         return (
           <section key={c.id} aria-label={title} className="space-y-1 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
             <p className="break-words font-semibold">{title}</p>
@@ -104,7 +112,7 @@ export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
               </>
             ) : (
               <>
-                <p className="text-xs text-muted">{t(call ? "view.confirm.why_call" : fill ? "view.confirm.why_save" : "view.confirm.why")}</p>
+                <p className="text-xs text-muted">{t(call ? "view.confirm.why_call" : fill ? "view.confirm.why_save" : moves ? "view.confirm.why_element" : "view.confirm.why")}</p>
                 {notes[c.id] && (
                   <p role="alert" className="text-xs text-danger">
                     {notes[c.id]}
@@ -115,7 +123,7 @@ export function Confirms({ items, notes, busy, onAnswer }: ConfirmsProps) {
                     {t("view.confirm.no")}
                   </Button>
                   <Button variant="primary" disabled={busy} onClick={() => onAnswer(c, true)}>
-                    {t(call ? "view.confirm.run" : fill ? "view.confirm.save" : "view.confirm.yes")}
+                    {t(call ? "view.confirm.run" : fill ? "view.confirm.save" : moves ? `view.confirm.${moves}` : "view.confirm.yes")}
                   </Button>
                 </div>
               </>

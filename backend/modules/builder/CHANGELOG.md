@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.86.2 (2026-12-31)
+- `users_of` w publicznym API modułu (czat na ekranie nie usuwa elementu w użyciu).
+
 ## 0.86.1 (2026-12-30)
 - `process_schema`: opis asystenta zadania zgodny z wyborem agenta w czacie.
 

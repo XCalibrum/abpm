@@ -15,7 +15,7 @@ from app.core.errors import Conflict, DomainError, NotFound
 from app.core.taint import OWN_DATA, Mark, foreign
 from modules import agents, audit, chat, objects, runtime
 from modules.identity import Permission, Principal, new_id
-from modules.view_assistant import data, lists
+from modules.view_assistant import data, elements, lists
 from modules.view_assistant.external import external
 from modules.view_assistant.models import ViewAction, ViewChat, ViewMessage
 from modules.view_assistant.screen import RECORD_KINDS, Screen, sanitize
@@ -418,12 +418,17 @@ async def asked(s: AsyncSession, conversation_id: str) -> str:
             what = f"{p['method']} {p['path']}"
         elif row.op == "fill":
             what = "zapis pól " + ", ".join(f["label"] for f in p["fields"])
+        elif row.op == "element":
+            name = {"delete": "usunięcie", "move": "przeniesienie", "duplicate": "kopia"}[
+                p["action"]
+            ]
+            what = f"{name} (liczba elementów: {len(p['items'])})"
         else:
             what = f"usunięcie (liczba elementów: {len(p['items'])})"
         if row.status == "pending":
             waiting.append(what)
         else:
-            why = (row.result or {}).get("message", "") if row.op == "call" else ""
+            why = (row.result or {}).get("message", "") if row.op in ("call", "element") else ""
             answered.append(f"{what}: {_ANSWERS.get(row.status, row.status)} {why}".rstrip())
     out = f"Na kliknięcie w panelu czeka teraz tylko: {'; '.join(waiting) or 'nic'}. "
     if answered:
@@ -457,6 +462,21 @@ async def called(s: AsyncSession, action_id: str, status: int, message: str) -> 
     return confirm_view(row)
 
 
+async def element_done(
+    s: AsyncSession, action_id: str, message_id: str, done: list[dict[str, str]], problem: str
+) -> dict[str, Any]:
+    """Wynik zatwierdzonej operacji na pozycjach listy. Przerwana zostaje w panelu z powodem."""
+    row = await s.get(ViewAction, action_id)
+    msg = await s.get(ViewMessage, message_id)
+    assert row is not None and msg is not None
+    p = row.payload
+    elements.record(s, msg, p["run_id"], elements.KINDS[p["path"]], p["action"], done)
+    if problem:
+        row.status = "conflict"
+        row.result = {"message": problem}
+    return confirm_view(row)
+
+
 def confirm_view(row: ViewAction) -> dict[str, Any]:
     p = row.payload
     out = {
@@ -470,6 +490,8 @@ def confirm_view(row: ViewAction) -> dict[str, Any]:
     if row.op == "fill":
         # zapis wykonuje karta zwykłymi kontrolkami ekranu: potrzebuje ekranu, wartości i stanu sprzed propozycji
         out.update({k: p[k] for k in ("path", "fields", "values", "before")})
+    if row.op == "element":
+        out.update({k: p[k] for k in ("action", "folder")})
     if row.op == "call":
         body = {**p["query"], **({"body": p["body"]} if p["body"] is not None else {})}
         out["request"] = f"{p['method']} {p['path']}"
@@ -503,7 +525,7 @@ async def confirm(
     if not accept:
         return confirm_view(row)
     p = row.payload
-    if row.op == "call":
+    if row.op in ("call", "element"):
         return confirm_view(row)  # wykonuje router po zatwierdzeniu, z prawami człowieka
     if row.op == "fill":
         audit.record(

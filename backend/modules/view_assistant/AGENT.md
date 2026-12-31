@@ -6,7 +6,7 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
 - Narzędzia `view_*` dostaje tylko przebieg wiadomości z panelu (`AgentRun.context_ref` = `ViewMessage.id`) agenta ze
   skillem „Obsługa ekranu” (grupa `view`). Proces, delegacja i zwykły czat ich nie mają.
 - Każde wywołanie sprawdza od nowa człowieka, agenta i uprawnienia. Agent nie ma więcej praw niż człowiek.
-- `view_save` i `view_delete` działają tylko na obiekcie (na formularzu także rekordzie) z ekranu wiadomości
+- `view_save` i `view_delete` działają tylko na obiekcie (na formularzu także rekordzie) z ekranu wiadomości, a na liście z folderami na jej pozycjach,
   (`ViewMessage.origin`), najwyżej `MAX_WRITES` na wiadomość, z wersją rekordu przeczytaną przez agenta.
 - Zmiana widoku to `ViewAction` typu `screen`: karta, która wysłała wiadomość, wykonuje ją i potwierdza. Baza, nie pamięć
   procesu (API ma dwa węzły).
@@ -21,6 +21,11 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
   polecenie. Nazw i wartości z takich ekranów nie ma w poleceniu systemowym, agent czyta je przez `view_get`.
 - Po obcej treści (w przebiegu albo w usuwanym rekordzie) `view_delete` nie usuwa: tworzy `ViewAction` `confirm`,
   a usuwa dopiero przycisk człowieka. Nie zależy to od `immunity.barrier`.
+- Pozycje list z folderami (`elements.py`, `KINDS`): `view_delete` `items` [{id}], `view_save` `id` z `folder` albo
+  `duplicate`. Tylko pozycje bieżącej strony listy, z której wyszła wiadomość. Zmiany idą żądaniem ekranu
+  (`system.perform`), więc prawa sprawdza endpoint. Usunięcie najpierw pyta `builder.users_of`. Nie da się ich cofnąć
+  (status `final`). Po obcej treści `confirm` `element`, wykonuje router po kliknięciu. Nowa lista z folderami: dopisz
+  do `KINDS`.
 - `ViewAction` typu `read` zapisuje, co agent przeczytał i ile to tekstu (bez treści).
 
 ## Zarządzanie systemem (`system.py`)
@@ -34,7 +39,7 @@ Czat z agentem na każdym ekranie (ośmiornica w rogu). Plan: `todo/agenteverywh
 
 ## Pliki
 `screen.py` (stan ekranu), `service.py` (kto odpowiada, rozmowa, wiadomość, działania), `lists.py` (stan i zmiany listy), `forms_state.py` (stan i zmiany formularza), `external.py` (które ekrany niosą obcą treść), `data.py` (rekordy, widoki,
-cofanie), `tools.py` (MCP), `router.py`.
+cofanie), `elements.py` (pozycje list), `tools.py` (MCP), `router.py`.
 
 ## Testy
 `pytest modules/view_assistant`

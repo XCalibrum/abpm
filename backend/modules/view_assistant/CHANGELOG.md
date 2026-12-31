@@ -1,5 +1,9 @@
 # CHANGELOG — A51 view_assistant
 
+## 0.7.0 (2026-12-31)
+- Czat na ekranie, etap 5: `view_delete` i `view_save` na pozycjach list z folderami (agenci, procesy, skille, wiedza, formularze, przewodniki, obiekty, strony, poświadczenia, MCP, usługi, wyzwalacze): usunięcie, przeniesienie do folderu i kopia (agenci i procesy), żądaniem ekranu z prawami człowieka. Element w użyciu zostaje, a agent mówi, co go używa. Po obcej treści wszystkie trzy czekają na przycisk.
+- `sys_call`: odpowiedź bez treści (204) nie kończy się już błędem po wykonanym usunięciu.
+
 ## 0.6.0 (2026-12-30)
 - Zdolność skilla „Zarządzanie systemem” (`system`, nadaje ją `settings.manage`): narzędzia `sys_find` i `sys_call` wołają całe API z prawami człowieka (`identity.deps.ACTING_SCOPE`). Zmiany wrażliwe, usunięcia i zmiany po obcej treści czekają na „Wykonaj” (`ViewAction` `confirm` `call`). Odmowy nazywają brakujące uprawnienie albo zdolność.
 

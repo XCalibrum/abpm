@@ -36,6 +36,22 @@ describe("Komendy lokalne w ustawieniach", () => {
     expect(post?.body).toMatchObject({ id: "sf_org_list", executable: "sf", args: ["org", "list"], params: [], enabled: true });
   });
 
+  it("program można wybrać z dysku serwera", async () => {
+    localStorage.setItem("abpm.advanced", "1");
+    const user = userEvent.setup();
+    const listing = (folder: string, parent: string | null, item: object) => () => ({ json: { folder, parent, total: 1, items: [item] } });
+    api({
+      "GET /local-commands/browse?folder=&q=&limit=50&offset=0": listing("", null, { name: "C:\\", path: "C:\\", dir: true }),
+      "GET /local-commands/browse?folder=C%3A%5C&q=&limit=50&offset=0": listing("C:\\", "", { name: "sf.cmd", path: "C:\\sf.cmd", dir: false }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system&command=new" });
+    await user.click(await screen.findByRole("button", { name: "Wybierz" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("button", { name: "C:\\" }));
+    await user.click(await within(dialog).findByRole("button", { name: "sf.cmd" }));
+    expect(screen.getByLabelText("Program")).toHaveValue("C:\\sf.cmd");
+  });
+
   it("zwykły użytkownik nie widzi karty komend", async () => {
     localStorage.setItem("abpm.advanced", "1");
     api({ "GET /me": () => ({ json: { ...ADMIN, permissions: ["settings.manage"] } }) });

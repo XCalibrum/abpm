@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import db_session
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
-from modules.local_commands import runner, service
+from modules.local_commands import browse, runner, service
 
 router = APIRouter(prefix="/local-commands", tags=["local_commands"])
 
@@ -52,6 +53,18 @@ async def list_commands(
         "total": len(items),
         "items": [c.model_dump() if admin else c.public() for c in page],
     }
+
+
+@router.get("/browse")
+async def browse_disk(
+    folder: str = Query(default="", max_length=400),
+    q: str = Query(default="", max_length=200),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    _: Principal = Depends(require(Permission.COMMAND_MANAGE)),
+) -> dict[str, Any]:
+    """Dysk serwera dla pola „Program”: foldery i programy (tylko administrator)."""
+    return await asyncio.to_thread(browse.browse, folder, q, limit, offset)
 
 
 @router.post("", status_code=201)

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 
 import pytest
@@ -10,6 +11,7 @@ import pytest
 from app import command_tools
 from app.core.errors import DomainError
 from modules import agents, local_commands
+from modules.local_commands import browse
 from modules.mcp_gateway import Grant
 
 
@@ -157,3 +159,19 @@ def test_windows_skips_extensionless_script_next_to_cmd(tmp_path, monkeypatch):
     assert _search_path("sf.cmd") == str(tmp_path / "sf.cmd")
     (tmp_path / "sf.cmd").unlink()
     assert _search_path("sf") is None
+
+
+def test_browse_lists_folders_and_programs(tmp_path):
+    (tmp_path / "sub").mkdir()
+    program = tmp_path / ("tool.exe" if os.name == "nt" else "tool")
+    program.write_text("x")
+    program.chmod(0o755)
+    (tmp_path / "notes.txt").write_text("x")
+    out = browse.browse(str(tmp_path), "", 50, 0)
+    assert [e["name"] for e in out["items"]] == ["sub", program.name]
+    assert out["parent"] == str(tmp_path.parent)
+    assert browse.browse(str(tmp_path), "too", 50, 0)["total"] == 1
+    roots = browse.browse("", "", 50, 0)
+    assert roots["parent"] is None and roots["items"]
+    with pytest.raises(DomainError):
+        browse.browse("sub", "", 50, 0)

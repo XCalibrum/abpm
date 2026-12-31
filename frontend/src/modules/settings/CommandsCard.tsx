@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { Plus, SquareTerminal } from "lucide-react";
+import { FolderOpen, Plus, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, ConfirmDialog, FormPage, InputField, Switch, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { ProgramBrowser } from "./ProgramBrowser";
 
 export interface CommandParam {
   name: string;
@@ -78,9 +79,7 @@ export function CommandsCard({ onOpen }: { onOpen: (id: string) => void }) {
           <li key={c.id}>
             <button type="button" onClick={() => onOpen(c.id)} className="flex w-full flex-wrap items-baseline justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-raised">
               <span className="text-sm font-medium">{c.name}</span>
-              <span className="text-xs text-muted">
-                {c.executable} {c.args.join(" ")} {c.enabled ? "" : `(${t("commands.off")})`}
-              </span>
+              {!c.enabled && <span className="text-xs text-muted">({t("commands.off")})</span>}
             </button>
           </li>
         ))}
@@ -103,6 +102,7 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
   const [values, setValues] = useState<Record<string, string>>({});
   const [result, setResult] = useState<TestResult | null>(null);
   const [testing, setTesting] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
 
   const load = useCallback(async () => {
     if (creating) return;
@@ -178,9 +178,10 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
         )
       }
       cardTitle={t("commands.definition")}
+      collapseKey="command-definition"
       below={
         creating ? undefined : (
-          <Card title={t("commands.test")} icon={SquareTerminal}>
+          <Card title={t("commands.test")} icon={SquareTerminal} collapseKey="command-test">
             <p className="text-xs text-muted">{t("commands.test.hint")}</p>
             {draft.params.map((p) => (
               <InputField key={p.name} label={p.name} placeholder={p.description} value={values[p.name] ?? ""} onChange={(v) => setValues({ ...values, [p.name]: v })} />
@@ -200,21 +201,31 @@ export function CommandFormPage({ commandId, onDone }: { commandId: string; onDo
         )
       }
     >
+      <Switch checked={draft.enabled} onChange={(v) => set("enabled", v)} label={t("commands.enabled")} />
       <InputField label={t("commands.id")} value={draft.id} onChange={(v) => set("id", v.trim())} placeholder="sf_org_list" className={creating ? "" : "pointer-events-none opacity-60"} />
       <InputField label={t("commands.name")} value={draft.name} onChange={(v) => set("name", v)} />
       <TextArea label={t("commands.description")} value={draft.description} onChange={(v) => set("description", v)} rows={2} />
-      <InputField label={t("commands.executable")} value={draft.executable} onChange={(v) => set("executable", v)} placeholder="sf" />
-      <TextArea label={t("commands.args")} value={argsText} onChange={setArgsText} rows={3} mono placeholder={"org\nlist"} />
-      <TextArea label={t("commands.params")} value={paramsText} onChange={setParamsText} rows={3} mono placeholder="alias | Alias organizacji | [a-zA-Z0-9_-]{1,40} | optional" />
-      <p className="text-xs text-muted">{t("commands.params.hint")}</p>
-      <InputField label={t("commands.cwd")} value={draft.cwd} onChange={(v) => set("cwd", v)} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <InputField type="number" label={t("commands.timeout")} value={String(draft.timeout_s)} onChange={(v) => set("timeout_s", Number.parseInt(v, 10) || 60)} min={1} max={600} />
-        <InputField type="number" label={t("commands.max_output")} value={String(draft.max_output_kb)} onChange={(v) => set("max_output_kb", Number.parseInt(v, 10) || 64)} min={1} max={1024} />
+      <div className="flex items-end gap-2">
+        <InputField label={t("commands.executable")} value={draft.executable} onChange={(v) => set("executable", v)} placeholder="sf" className="min-w-0 flex-1" />
+        <Button onClick={() => setBrowsing(true)}>
+          <FolderOpen className="h-4 w-4" aria-hidden /> {t("commands.browse")}
+        </Button>
       </div>
-      <TextArea label={t("commands.env")} value={envTextValue} onChange={setEnvText} rows={2} mono placeholder="SF_USE_PROGRESS_BAR=false" />
-      <p className="text-xs text-muted">{t("commands.env.hint")}</p>
-      <Switch checked={draft.enabled} onChange={(v) => set("enabled", v)} label={t("commands.enabled")} />
+      <TextArea label={t("commands.args")} value={argsText} onChange={setArgsText} rows={3} mono placeholder={"org\nlist"} />
+      <Card title={t("commands.params")} collapseKey="command-params">
+        <TextArea label={t("commands.params")} value={paramsText} onChange={setParamsText} rows={3} mono placeholder="alias | Alias organizacji | [a-zA-Z0-9_-]{1,40} | optional" />
+        <p className="text-xs text-muted">{t("commands.params.hint")}</p>
+      </Card>
+      <Card title={t("commands.run_settings")} collapseKey="command-run">
+        <InputField label={t("commands.cwd")} value={draft.cwd} onChange={(v) => set("cwd", v)} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <InputField type="number" label={t("commands.timeout")} value={String(draft.timeout_s)} onChange={(v) => set("timeout_s", Number.parseInt(v, 10) || 60)} min={1} max={600} />
+          <InputField type="number" label={t("commands.max_output")} value={String(draft.max_output_kb)} onChange={(v) => set("max_output_kb", Number.parseInt(v, 10) || 64)} min={1} max={1024} />
+        </div>
+        <TextArea label={t("commands.env")} value={envTextValue} onChange={setEnvText} rows={2} mono placeholder="SF_USE_PROGRESS_BAR=false" />
+        <p className="text-xs text-muted">{t("commands.env.hint")}</p>
+      </Card>
+      <ProgramBrowser open={browsing} onOpenChange={setBrowsing} current={draft.executable} onPick={(path) => setDraft((d) => ({ ...d, executable: path }))} />
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title={t("commands.delete.title")} message={t("commands.delete.message")} confirmLabel={t("common.delete")} onConfirm={remove} />
     </FormPage>
   );

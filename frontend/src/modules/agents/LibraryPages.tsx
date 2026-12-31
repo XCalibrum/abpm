@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { textField, useAssistantForm } from "@/shared/assistantForm";
 import type { AuditInfo } from "@/modules/design_system";
-import { BookOpen, Bot, Boxes, Files, FileText, Waypoints, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Bot, Boxes, Files, FileText, Waypoints, FolderOpen, GitBranch, Globe, Hammer, Network, ScrollText, Server, Sparkles, Terminal, Trash2, Type, Wrench, type LucideIcon, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, LinkButton, RelatedList, RichTextField, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, PickerField, ToggleList, type PickerSource, IconField } from "@/modules/design_system";
@@ -290,6 +290,7 @@ export function SkillFormPage() {
         <PickerField
           label={t("skill.knowledge")}
           source={KNOWLEDGE_SOURCE}
+          modalOnly
           value={draft.knowledge}
           onChange={(knowledge) => setDraft({ ...draft, knowledge })}
           empty={<EmptyLibrary text={t("empty.knowledge")} to="/config/knowledge/new" label={t("knowledge.new")} />}
@@ -303,7 +304,9 @@ export function SkillFormPage() {
             items={BUILTIN_GROUPS.map((g) => ({ key: g, label: t(`agent.builtin.${g}`), checked: builtin.includes(g), disabled: !builtin.includes(g) && ((g === "shell" && !can("agent.shell")) || (g === "system" && !can("settings.manage"))) }))}
             onToggle={(g, on) => setDraft({ ...draft, builtin_tools: on ? [...builtin, g as BuiltinEntry] : builtin.filter((x) => x !== g) })}
           />
-          {(can("command.manage") || builtin.some((x) => x.startsWith(COMMAND_PREFIX))) && <PickerField
+        </Card>
+        {(can("command.manage") || builtin.some((x) => x.startsWith(COMMAND_PREFIX))) && <Card title={t("skill.commands")} icon={SquareTerminal} collapseKey="skill.commands" className="bg-bg">
+            <PickerField
             label={t("skill.commands")}
             source={COMMAND_SOURCE}
             modalOnly
@@ -311,8 +314,8 @@ export function SkillFormPage() {
             onChange={(ids) => setDraft({ ...draft, builtin_tools: [...builtin.filter((x) => !x.startsWith(COMMAND_PREFIX)), ...ids.map((id) => `${COMMAND_PREFIX}${id}` as BuiltinEntry)] })}
             empty={<p className="text-sm text-muted">{t("skill.commands.empty")}</p>}
             addLabel={t("skill.commands.add")}
-          />}
-        </Card>
+          />
+        </Card>}
         {(can("object.manage") || draft.abpm_data?.enabled) && <SkillAbpmDataCard value={draft.abpm_data} onChange={(abpm_data) => setDraft({ ...draft, abpm_data })} />}
         <Card title={t("skill.xbpm.dev")} icon={Hammer} collapseKey="skill.builder" info={t("agent.builder.warning")} className="bg-bg">
           {isGuideMode(scopes) &&<p className="text-xs text-muted">{t("agent.builder.guide")}</p>}

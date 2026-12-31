@@ -1,5 +1,9 @@
 # CHANGELOG — F04 agents
 
+## 0.31.3 (2026-12-31)
+- Skill: komendy lokalne to osobna podsekcja w sekcji XBPM, obok „Wbudowane”.
+- Skill: wiedzę wybiera się w oknie z szukaniem i folderami, jak serwery MCP.
+
 ## 0.31.2 (2026-12-31)
 - Wiedza: „Podstawowe informacje” i „Konfiguracja” to osobne karty, bez wspólnej nadrzędnej.
 

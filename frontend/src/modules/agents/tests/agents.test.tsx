@@ -626,7 +626,11 @@ describe("Biblioteka", () => {
     });
     renderApp(<App />, { route: "/config/skills/new" });
     await user.type(await screen.findByLabelText(/Nazwa/), "Nowy skill");
-    await user.click(await screen.findByRole("switch", { name: "Repozytorium XBPM" }));
+    const section = await screen.findByRole("region", { name: "Wiedza" });
+    await user.click(await within(section).findByRole("button", { name: "Dodaj…" }));
+    const picker = await screen.findByRole("dialog", { name: "Wiedza" });
+    await user.click(await within(picker).findByRole("switch", { name: "Repozytorium XBPM" }));
+    await user.keyboard("{Escape}");
     await saveForm(user);
     await waitFor(() => expect((calls.find((c) => c.method === "POST" && c.path === "/skills")?.body as { knowledge: string[] }).knowledge).toEqual(["w1"]));
   });

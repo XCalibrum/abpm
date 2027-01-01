@@ -491,6 +491,12 @@
       "date": "2027-01-01",
       "pl": "Obiekty zewnętrzne: rekordy z baz danych i innych systemów na stronach, w procesach i u agentów, bez kopiowania. Usługi zewnętrzne z zapytaniami, których systemy dokładają dodatki. Reguły walidacji, przejścia wartości, listy zależne i typy obiektu.",
       "en": "External objects: records from databases and other systems on pages, in processes and for agents, without copying. External services with queries, where add-ons supply the systems. Validation rules, value transitions, dependent picklists and object types."
+    },
+    {
+      "commits": 820,
+      "date": "2027-01-01",
+      "pl": "Diagram przejść wartości: kierunek strzałki z ciągnięcia, puszczenie na kafelku łączy, strzałkę usuwa się kliknięciem. Nowy styl Święta.",
+      "en": "Value transition diagram: the arrow follows the drag direction, dropping on a card connects, a clicked arrow can be removed. New Christmas style."
     }
   ]
 }

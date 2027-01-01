@@ -226,7 +226,9 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
   const cx = (i: number) => left + band * i + band / 2;
   const multi = p.series.length > 1;
   const grouped = look.kind === "column" && multi && look.stack === "none";
-  const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(plotW / 48))));
+  // etykieta pod osią: litera ma około 6 px, dłuższe są skracane do 12 znaków
+  const labelW = Math.min(12, Math.max(...points.map((pt) => name(pt.label).length), 1)) * 6 + 10;
+  const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(plotW / labelW))));
   const showValues = look.show_values && n * (grouped ? p.series.length : 1) <= 40;
   const short = (s: string) => (s.length > 12 ? `${s.slice(0, 11)}…` : s);
   const valueOf = (k: number, i: number) => (p.percent ? `${Math.round((p.spans[k]?.[i]?.[1] ?? 0) - (p.spans[k]?.[i]?.[0] ?? 0))}%` : fmt(p.series[k]?.values[i] ?? 0));

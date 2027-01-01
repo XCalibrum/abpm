@@ -1059,3 +1059,17 @@ async def test_chat_component_lets_page_viewer_talk_to_private_agent(client, con
     assert (
         await client.post(f"{base}/{conv['id']}/messages", json={"text": "cudza"})
     ).status_code == 404
+
+
+async def test_page_list_search_by_name(client):
+    for name in ("Śledzenie zamówień", "Magazyn 100%"):
+        assert (await client.post("/api/pages", json={"name": name})).status_code == 201
+
+    async def found(q: str) -> list[str]:
+        r = await client.get("/api/pages", params={"q": q})
+        assert r.status_code == 200, r.text
+        return [x["name"] for x in r.json()["items"]]
+
+    assert await found("śledz") == ["Śledzenie zamówień"]
+    assert await found("100%") == ["Magazyn 100%"]
+    assert await found("nie ma") == []

@@ -42,4 +42,5 @@ def folded(column: Any, needle: str) -> Any:
 def contains(column: Any, query: str) -> ColumnElement[bool]:
     """Wyszukiwanie „zawiera” bez rozróżniania wielkości liter; ``%`` i ``_`` są zwykłymi znakami."""
     needle = query.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return func.lower(column).like(f"%{needle}%", escape="\\")
+    found: ColumnElement[bool] = folded(column, needle).like(f"%{needle}%", escape="\\")
+    return found

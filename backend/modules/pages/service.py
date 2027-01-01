@@ -101,9 +101,10 @@ async def get(s: AsyncSession, page_id: str) -> Page:
 async def search(
     s: AsyncSession, q: str = "", limit: int = 50, offset: int = 0
 ) -> tuple[list[Page], int]:
-    rows = list(await s.scalars(select(Page).order_by(func.lower(Page.name))))
+    stmt = select(Page).order_by(func.lower(Page.name))
     if q:
-        rows = [r for r in rows if contains(r.name, q)]
+        stmt = stmt.where(contains(Page.name, q))
+    rows = list(await s.scalars(stmt))
     return rows[offset : offset + limit], len(rows)
 
 
@@ -528,9 +529,10 @@ async def list_visible(
     ids: list[str] | None = None,
     exclude: list[str] | None = None,
 ) -> tuple[list[Page], int]:
-    rows = list(await s.scalars(select(Page).order_by(func.lower(Page.name))))
+    stmt = select(Page).order_by(func.lower(Page.name))
     if q:
-        rows = [r for r in rows if contains(r.name, q)]
+        stmt = stmt.where(contains(Page.name, q))
+    rows = list(await s.scalars(stmt))
     if ids is not None:
         rows = [r for r in rows if r.id in set(ids)]
     if exclude:

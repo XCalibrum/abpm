@@ -4,7 +4,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Alert, Button, ProgressIndicator, Segmented } from "@/modules/design_system";
+import { Alert, Button, LoadingOver, ProgressIndicator, Segmented } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import type { AppProps } from "./Gallery";
@@ -42,7 +42,7 @@ export function Calendar({ pageId, c, params, target, version, label, onPick }: 
   // wybrany termin nie zmienia tego, co zajęte, więc nie czytamy danych od nowa po każdym kliknięciu
   const { [START_PARAM]: chosenStart, [END_PARAM]: chosenEnd, ...shared } = params;
   const window_ = `window_from=${dayKey(first)}&window_to=${dayKey(addDays(last, 1))}`;
-  const { data, error } = useData<CalendarData>(pageId, c.id, shared, true, 0, window_, version);
+  const { data, error, refreshing } = useData<CalendarData>(pageId, c.id, shared, true, 0, window_, version);
   const selected: Slot | null = chosenStart ? { start: chosenStart, end: chosenEnd ?? chosenStart } : null;
   const bookable = c.bookable ?? true;
   const now = stamp(new Date());
@@ -107,7 +107,7 @@ export function Calendar({ pageId, c, params, target, version, label, onPick }: 
       {!data && !error && <ProgressIndicator active step={t("pages.loading")} />}
       {data?.need && <p className="text-sm text-muted">{t("pages.calendar.need")}</p>}
       {data && !data.need && (
-        <>
+        <LoadingOver active={refreshing} step={t("pages.loading")}>
           <div className={cn("grid gap-2", view === "week" ? "grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]" : "grid-cols-1")}>
             {days.map((day) => {
               const key = dayKey(day);
@@ -135,7 +135,7 @@ export function Calendar({ pageId, c, params, target, version, label, onPick }: 
             })}
           </div>
           {data.truncated && <p className="text-xs text-muted">{t("pages.calendar.truncated")}</p>}
-        </>
+        </LoadingOver>
       )}
     </div>
   );

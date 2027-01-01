@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.58.0 (2027-01-01)
+- `LoadingOver`: loader nad przygaszoną treścią odczytywaną od nowa. `ProgressIndicator` ma `compact` (jedna niska linia).
+
 ## 0.57.0 (2027-01-01)
 - `FilterBuilder`: `extraOps` (np. „puste” i „niepuste” bez pola wartości).
 

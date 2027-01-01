@@ -46,6 +46,7 @@ export { HeaderPager } from "./HeaderPager";
 export { RelatedList, type RelatedItem } from "./RelatedList";
 export { RichTextField, RichTextView } from "./RichTextField";
 export { Editing, ReadOnlyProvider, useReadOnly } from "./readOnly";
+export { LoadingOver } from "./LoadingOver";
 export { ProgressIndicator, type ProgressIndicatorProps } from "./ProgressIndicator";
 export { PickerBody, PickerChoiceField, PickerDialog, PickerField, toggleRows, usePage, useProbe, type PickerLocked, type PickerSource, type RenderRows } from "./PickerField";
 export { GROUP_SOURCE, PERSON_SOURCE } from "./peopleSources";

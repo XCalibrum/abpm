@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Galeria: siatka kafelków, rzędy kategorii (przewijane strzałkami, bez poziomego paska) i pokaz slajdów. */
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, ProgressIndicator } from "@/modules/design_system";
+import { Alert, Button, LoadingOver, ProgressIndicator } from "@/modules/design_system";
 import { api, apiUrl, humanMessage } from "@/shared/api";
 import { guestHeaders, guestSession } from "@/modules/shell/GuestGate";
 import { cn } from "@/shared/cn";
@@ -274,15 +274,20 @@ export function Gallery(props: AppProps & { label: string }) {
   const key = JSON.stringify(params);
   useEffect(() => setOffset(0), [key]);
   const view = c.gallery_view ?? "grid";
-  const { data, error } = useData<GalleryData>(pageId, c.id, params, true, view === "grid" ? offset : 0, "", version);
+  const { data, error, refreshing } = useData<GalleryData>(pageId, c.id, params, true, view === "grid" ? offset : 0, "", version);
   if (error) return <Alert>{error}</Alert>;
   if (!data) return <ProgressIndicator active step={t("pages.loading")} />;
-  if (data.rows) return <Rows {...props} first={data.rows} categories={data.categories ?? 0} next={data.next ?? 0} />;
+  const over = (body: ReactNode) => (
+    <LoadingOver active={refreshing} step={t("pages.loading")}>
+      {body}
+    </LoadingOver>
+  );
+  if (data.rows) return over(<Rows {...props} first={data.rows} categories={data.categories ?? 0} next={data.next ?? 0} />);
   const items = data.items ?? [];
   const total = data.total ?? items.length;
-  if (view === "slides") return <Slides {...props} first={items} total={total} />;
-  if (items.length === 0) return <p className="text-sm text-muted">{t("pages.no_data")}</p>;
-  return (
+  if (view === "slides") return over(<Slides {...props} first={items} total={total} />);
+  if (items.length === 0) return over(<p className="text-sm text-muted">{t("pages.no_data")}</p>);
+  return over(
     <div className="space-y-2">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3">
         {items.map((item) => (
@@ -290,6 +295,6 @@ export function Gallery(props: AppProps & { label: string }) {
         ))}
       </div>
       {total > c.limit && <Arrows name={props.label} back={offset > 0} forward={offset + c.limit < total} onBack={() => setOffset(Math.max(0, offset - c.limit))} onForward={() => setOffset(offset + c.limit)} label={t("picker.range", { from: offset + 1, to: offset + items.length, total })} />}
-    </div>
+    </div>,
   );
 }

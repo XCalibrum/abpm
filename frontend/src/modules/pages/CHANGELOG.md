@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.36.0 (2027-01-01)
+- Przejście na kolejną stronę listy, wybór w filtrze i zmiana zakresu pokazują loader nad przygaszonymi dotychczasowymi danymi (tabela, liczby, wykresy, galeria, tablica, kalendarz, oś czasu).
+- Wybór obiektu w ustawieniach komponentu oznacza obiekty zewnętrzne.
+
 ## 0.35.0 (2027-01-01)
 - „Strony” pokazują te same foldery co „Edycja stron”, tylko do oglądania i bez pustych. Otwarta strona ma folder w ścieżce powrotu.
 - Obie listy pokazują wszystkie strony, także ponad 100.

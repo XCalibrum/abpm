@@ -30,9 +30,11 @@ export interface ProgressIndicatorProps {
   blocking?: boolean;
   timeoutSeconds?: number;
   timeoutMessage?: string;
+  /** jedna niska linia, np. nad treścią odczytywaną od nowa */
+  compact?: boolean;
 }
 
-export function ProgressIndicator({ active, step, blocking = false, timeoutSeconds, timeoutMessage }: ProgressIndicatorProps) {
+export function ProgressIndicator({ active, step, blocking = false, timeoutSeconds, timeoutMessage, compact = false }: ProgressIndicatorProps) {
   const t = useT();
   const [elapsed, setElapsed] = useState(0);
 
@@ -55,9 +57,9 @@ export function ProgressIndicator({ active, step, blocking = false, timeoutSecon
   const timedOut = timeoutSeconds !== undefined && elapsed >= timeoutSeconds;
 
   const body = (
-    <div className={cn("flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm shadow-glow", timedOut && "border-warning")}>
-      <Hourglass size={18} className={cn("text-accent", !timedOut && "animate-hourglass")} aria-hidden />
-      <div className="min-w-0">
+    <div className={cn("flex items-center rounded-lg border border-border bg-surface text-sm shadow-glow", compact ? "gap-2 px-3 py-1" : "gap-3 px-4 py-3", timedOut && "border-warning")}>
+      <Hourglass size={compact ? 14 : 18} className={cn("text-accent", !timedOut && "animate-hourglass")} aria-hidden />
+      <div className={cn("min-w-0", compact && "flex items-baseline gap-2 whitespace-nowrap")}>
         <p role="status" aria-live="polite" className="font-medium" data-testid="progress-status">
           {timedOut ? timeoutMessage ?? t("errors.generic") : step ?? t("common.loading")}
         </p>

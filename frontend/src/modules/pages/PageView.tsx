@@ -4,7 +4,7 @@ import { outline } from "@/shared/outline";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, LayoutDashboard } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, EmptyState, folderChain, ImageView, Page, ProgressIndicator, MultiChoiceField, MultiSegmented, useFolders } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, folderChain, ImageView, LoadingOver, Page, ProgressIndicator, MultiChoiceField, MultiSegmented, useFolders } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useFilterState } from "@/shared/filterState";
@@ -177,7 +177,7 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
   const [offset, setOffset] = useState(0);
   const paramsKey = JSON.stringify(params);
   useEffect(() => setOffset(0), [paramsKey]);
-  const { data, error } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type) && !OWN_API.has(c.type), c.type === "table" && c.paginate ? offset : 0, "", version);
+  const { data, error, refreshing } = useData<Record<string, unknown>>(pageId, c.id, params, !STATIC.has(c.type) && !OWN_API.has(c.type), c.type === "table" && c.paginate ? offset : 0, "", version);
   const title = c.title || t(`pages.type.${c.type}`);
   // przejście tylko na stronę, którą oglądający może zobaczyć
   const target = c.open_page_id && c.open_page_id in targets ? c.open_page_id : undefined;
@@ -212,78 +212,82 @@ export function Body({ pageId, c, params, setParam, setParams, targets, version,
   if (c.type === "calendar") return <Calendar pageId={pageId} c={c} params={params} target={target} version={version} label={title} onPick={setParams} />;
   if (c.type === "kanban") return <Kanban pageId={pageId} c={c} params={params} target={target} version={version} onChanged={changed} />;
   if (c.type === "image") return <ImageView imageId={c.image_id} crop={c.crop} width={c.width} alt={c.title} src={pages.image(pageId, c.image_id)} />;
-  if (error) return <Alert>{error}</Alert>;
-  if (!data) return <ProgressIndicator active step={t("pages.loading")} />;
-  if (c.type === "kpi") {
-    const value = data.value as number | null;
-    const text = value === null ? "—" : makeFormat(c, locale)(value);
+  const content = (): ReactNode => {
+    if (error) return <Alert>{error}</Alert>;
+    if (!data) return <ProgressIndicator active step={t("pages.loading")} />;
+    if (c.type === "kpi") {
+      const value = data.value as number | null;
+      const text = value === null ? "—" : makeFormat(c, locale)(value);
+      return (
+        <>
+          <p className="xp-kpi-value text-3xl font-semibold tabular-nums" aria-label={`${title}: ${text}`}>{text}</p>
+          {openLink({})}
+        </>
+      );
+    }
+    if (c.type === "chart") {
+      const points = (data.points as Point[]) ?? [];
+      if (points.length === 0) return <p className="text-sm text-muted">{t("pages.no_data")}</p>;
+      const cfg = { ...CHART_DEFAULTS, ...c };
+      const look: ChartLook = { kind: cfg.chart, stack: cfg.stack, palette: cfg.palette, legend: cfg.legend, show_values: cfg.show_values, grid: cfg.grid, x_title: cfg.x_title, y_title: cfg.y_title, target: cfg.target ?? null, target_label: cfg.target_label };
+      return <Chart points={points} series={(data.series as Series[] | undefined) ?? []} look={look} fmt={makeFormat(cfg, locale)} label={title} />;
+    }
+    if (c.type === "table") {
+      const d = data as unknown as TableData;
+      return (
+        <>
+          <DataTable columns={d.columns} rows={d.rows} label={title} open={target ? (id) => pages.link(target, { ...params, [RECORD_PARAM]: id }) : undefined} />
+          {c.paginate && d.total > c.limit ? (
+            <div className="flex items-center justify-end gap-2 text-xs text-muted">
+              <span>{t("picker.range", { from: offset + 1, to: offset + d.rows.length, total: d.total })}</span>
+              <Button variant="ghost" aria-label={t("pages.page_prev")} disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - c.limit))}>
+                <ChevronLeft size={14} aria-hidden />
+              </Button>
+              <Button variant="ghost" aria-label={t("pages.page_next")} disabled={offset + c.limit >= d.total} onClick={() => setOffset(offset + c.limit)}>
+                <ChevronRight size={14} aria-hidden />
+              </Button>
+            </div>
+          ) : (
+            d.total > d.rows.length && <p className="text-xs text-muted">{t("pages.shown", { shown: d.rows.length, total: d.total })}</p>
+          )}
+        </>
+      );
+    }
+    if (c.type === "filter") {
+      const options = (data.options as string[]) ?? [];
+      const labels = (data.labels as Record<string, string> | undefined) ?? {};
+      const value = params[c.param] ?? "";
+      const choices = options.map((o) => ({ value: o, label: labels[o] ?? o }));
+      return options.length <= 6 ? (
+        <MultiSegmented label={title} value={value} onChange={(v) => setParam(c.param, v)} allLabel={t("pages.all")} options={choices} />
+      ) : (
+        <div className="space-y-1">
+          <span className="block text-sm text-muted">{title}</span>
+          <MultiChoiceField label={title} value={value} onChange={(v) => setParam(c.param, v)} allLabel={t("pages.all")} choices={choices} />
+        </div>
+      );
+    }
+    // record: jeden rekord w układzie obiektu (sekcje i kolumny z definicji)
+    if (data.empty) return <p className="text-sm text-muted">{t(data.missing ? "pages.record_missing" : c.param === RECORD_PARAM ? "pages.record_link_empty" : "pages.record_pick")}</p>;
+    const fields = (data.fields as RecordField[]) ?? [];
+    const related = (data.related as (TableData & { title: string })[]) ?? [];
     return (
-      <>
-        <p className="xp-kpi-value text-3xl font-semibold tabular-nums" aria-label={`${title}: ${text}`}>{text}</p>
-        {openLink({})}
-      </>
-    );
-  }
-  if (c.type === "chart") {
-    const points = (data.points as Point[]) ?? [];
-    if (points.length === 0) return <p className="text-sm text-muted">{t("pages.no_data")}</p>;
-    const cfg = { ...CHART_DEFAULTS, ...c };
-    const look: ChartLook = { kind: cfg.chart, stack: cfg.stack, palette: cfg.palette, legend: cfg.legend, show_values: cfg.show_values, grid: cfg.grid, x_title: cfg.x_title, y_title: cfg.y_title, target: cfg.target ?? null, target_label: cfg.target_label };
-    return <Chart points={points} series={(data.series as Series[] | undefined) ?? []} look={look} fmt={makeFormat(cfg, locale)} label={title} />;
-  }
-  if (c.type === "table") {
-    const d = data as unknown as TableData;
-    return (
-      <>
-        <DataTable columns={d.columns} rows={d.rows} label={title} open={target ? (id) => pages.link(target, { ...params, [RECORD_PARAM]: id }) : undefined} />
-        {c.paginate && d.total > c.limit ? (
-          <div className="flex items-center justify-end gap-2 text-xs text-muted">
-            <span>{t("picker.range", { from: offset + 1, to: offset + d.rows.length, total: d.total })}</span>
-            <Button variant="ghost" aria-label={t("pages.page_prev")} disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - c.limit))}>
-              <ChevronLeft size={14} aria-hidden />
-            </Button>
-            <Button variant="ghost" aria-label={t("pages.page_next")} disabled={offset + c.limit >= d.total} onClick={() => setOffset(offset + c.limit)}>
-              <ChevronRight size={14} aria-hidden />
-            </Button>
+      <div className="space-y-4">
+        <RecordSections fields={fields} sections={data.sections as RecordSection[] | undefined} />
+        {openLink({ [RECORD_PARAM]: String(data.id) })}
+        {related.map((r) => (
+          <div key={r.title} className="space-y-1">
+            <h3 className="text-sm font-semibold">
+              {r.title} <span className="font-normal text-muted">({r.total})</span>
+            </h3>
+            <DataTable columns={r.columns} rows={r.rows} label={r.title} />
           </div>
-        ) : (
-          d.total > d.rows.length && <p className="text-xs text-muted">{t("pages.shown", { shown: d.rows.length, total: d.total })}</p>
-        )}
-      </>
-    );
-  }
-  if (c.type === "filter") {
-    const options = (data.options as string[]) ?? [];
-    const labels = (data.labels as Record<string, string> | undefined) ?? {};
-    const value = params[c.param] ?? "";
-    const choices = options.map((o) => ({ value: o, label: labels[o] ?? o }));
-    return options.length <= 6 ? (
-      <MultiSegmented label={title} value={value} onChange={(v) => setParam(c.param, v)} allLabel={t("pages.all")} options={choices} />
-    ) : (
-      <div className="space-y-1">
-        <span className="block text-sm text-muted">{title}</span>
-        <MultiChoiceField label={title} value={value} onChange={(v) => setParam(c.param, v)} allLabel={t("pages.all")} choices={choices} />
+        ))}
       </div>
     );
-  }
-  // record: jeden rekord w układzie obiektu (sekcje i kolumny z definicji)
-  if (data.empty) return <p className="text-sm text-muted">{t(data.missing ? "pages.record_missing" : c.param === RECORD_PARAM ? "pages.record_link_empty" : "pages.record_pick")}</p>;
-  const fields = (data.fields as RecordField[]) ?? [];
-  const related = (data.related as (TableData & { title: string })[]) ?? [];
-  return (
-    <div className="space-y-4">
-      <RecordSections fields={fields} sections={data.sections as RecordSection[] | undefined} />
-      {openLink({ [RECORD_PARAM]: String(data.id) })}
-      {related.map((r) => (
-        <div key={r.title} className="space-y-1">
-          <h3 className="text-sm font-semibold">
-            {r.title} <span className="font-normal text-muted">({r.total})</span>
-          </h3>
-          <DataTable columns={r.columns} rows={r.rows} label={r.title} />
-        </div>
-      ))}
-    </div>
-  );
+  };
+  // klocek wyboru zostaje bez loadera, jego opcje się nie zmieniają, a kolejne kliknięcie ma działać od razu
+  return c.type === "filter" ? content() : <LoadingOver active={refreshing} step={t("pages.loading")}>{content()}</LoadingOver>;
 }
 
 type Shared = Omit<BodyProps, "c"> & {

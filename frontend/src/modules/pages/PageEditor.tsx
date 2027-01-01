@@ -9,6 +9,7 @@ import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { PageServiceLink } from "./PageServiceLink";
 import { usePaletteHeight } from "./usePaletteHeight";
+import { ExternalBadge } from "@/modules/objects/ExternalBadge";
 import { layoutOf, type ObjectSection } from "@/modules/objects/layout";
 import { beforeLeading, COLUMNS_CLASS, duplicate, groupsOf, moveGroup, place, plainMarker, tidy, type Cell, type Group } from "./layout";
 import { CHART_DEFAULTS, COMPONENT_TYPES, LINKING, METRICS, newComponent, problem, GUEST_EMAIL_PARAM, GUEST_PARAM, RECORD_PARAM, SITE_TYPES, type Component, type ComponentType, type Metric, type PageDetail } from "./pagesApi";
@@ -38,6 +39,7 @@ interface ObjField {
 interface ObjItem {
   id: string;
   name: string;
+  external?: object | null;
 }
 const CONFIG = "/config/pages";
 
@@ -101,7 +103,7 @@ function ComponentSettings({ typeName, pageId, c, objects, params, onChange }: {
             {t("pages.c.object")}
             <InfoTip text={t(`pages.c.object_hint.${c.type}`)} label={t("pages.c.object")} />
           </span>
-          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", prefill: [], title_field: "", media_field: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [], layout: "", sections: [], param: c.type === "form" ? "" : c.param })} choices={objects.map((o) => ({ value: o.id, label: o.name }))} />
+          <ChoiceField modal label={t("pages.c.object")} value={c.object_id} onChange={(v) => onChange({ object_id: v, filters: emptyFilter(), columns: [], sort: "", prefill: [], title_field: "", media_field: "", field: "", group_by: "", series_by: "", by_month: false, date_unit: "none", key_field: "", related: [], start_field: "", end_field: "", color_field: "", box: [], detail_columns: [], layout: "", sections: [], param: c.type === "form" ? "" : c.param })} choices={objects.map((o) => ({ value: o.id, label: o.name, detail: o.external ? <ExternalBadge /> : undefined }))} />
           {!c.object_id && <p className="text-xs text-muted">{t("pages.c.object_pick")}</p>}
         </div>
       )}

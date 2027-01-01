@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
-import { Alert, Button } from "@/modules/design_system";
-import { api, humanMessage } from "@/shared/api";
+import { Alert, Button, LoadingOver, ProgressIndicator } from "@/modules/design_system";
 import { cn } from "@/shared/cn";
 import { useLocale, useT } from "@/shared/i18n";
 import { paletteColor } from "./charts";
 import { show } from "./RecordSections";
 import { APP_PAGES, usePageApi } from "./pageApi";
 import { CHART_DEFAULTS, RECORD_PARAM, TIMELINE_DEFAULTS, type Component } from "./pagesApi";
+import { useData } from "./useData";
 
 /** zakresy widoku od najkrótszego (przybliżanie idzie w lewo tej listy) */
 export const SCALES = ["day", "week", "month", "quarter", "year"] as const;
@@ -251,30 +251,12 @@ export function Timeline({ pageId, c, params, target, version = 0 }: { pageId: s
   const t = useT();
   const locale = useLocale();
   const pages = usePageApi();
-  const base = pages.base(pageId);
   const cfg = { ...CHART_DEFAULTS, ...TIMELINE_DEFAULTS, ...c };
   const now = useNow();
   const [range, setRange] = useState<Range | null>(() => (cfg.scale === "auto" ? null : rangeOf(cfg.scale, new Date())));
-  const [data, setData] = useState<TimelineData | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [ref, width] = useWidth();
-  const paramsKey = JSON.stringify(params);
-  const lo = range ? isoLocal(range.lo) : "";
-  const hi = range ? isoLocal(range.hi) : "";
-  useEffect(() => {
-    const ctrl = new AbortController();
-    const parts = [paramsKey === "{}" ? "" : `params=${encodeURIComponent(paramsKey)}`, lo ? `window_from=${encodeURIComponent(lo)}` : "", hi ? `window_to=${encodeURIComponent(hi)}` : ""].filter(Boolean);
-    api<TimelineData>(`${base}/components/${c.id}/data${parts.length ? `?${parts.join("&")}` : ""}`, { signal: ctrl.signal }).then(
-      (d) => {
-        setData(d);
-        setError(null);
-      },
-      (e: unknown) => {
-        if ((e as Error).name !== "AbortError") setError(humanMessage(e));
-      },
-    );
-    return () => ctrl.abort();
-  }, [base, c.id, paramsKey, lo, hi, version]);
+  const window_ = range ? `window_from=${encodeURIComponent(isoLocal(range.lo))}&window_to=${encodeURIComponent(isoLocal(range.hi))}` : "";
+  const { data, error, refreshing } = useData<TimelineData>(pageId, c.id, params, true, 0, window_, version);
 
   const view = useMemo(() => range ?? fitRange(data?.items ?? [], new Date()), [range, data]);
   const vertical = cfg.orientation === "vertical";
@@ -334,65 +316,67 @@ export function Timeline({ pageId, c, params, target, version = 0 }: { pageId: s
     <div className="space-y-2">
       {toolbar}
       {error && <Alert>{error}</Alert>}
-      {!data && !error && <p className="text-sm text-muted">{t("pages.loading")}</p>}
+      {!data && !error && <ProgressIndicator active step={t("pages.loading")} />}
       {data && (
-        <figure aria-label={label} className="space-y-2">
-          {vertical ? (
-            <div className="relative flex" style={{ height: VERTICAL_PX }}>
-              <div className="relative w-28 shrink-0 border-r border-border text-xs text-muted">
-                {ticks.map((tk) => (
-                  <span key={tk.at.getTime()} className="absolute right-2 -translate-y-1/2 whitespace-nowrap" style={{ top: `${pos(tk.at) * 100}%` }}>
-                    {tickLabel(tk.at, tk.unit, locale)}
-                  </span>
-                ))}
+        <LoadingOver active={refreshing} step={t("pages.loading")}>
+          <figure aria-label={label} className="space-y-2">
+            {vertical ? (
+              <div className="relative flex" style={{ height: VERTICAL_PX }}>
+                <div className="relative w-28 shrink-0 border-r border-border text-xs text-muted">
+                  {ticks.map((tk) => (
+                    <span key={tk.at.getTime()} className="absolute right-2 -translate-y-1/2 whitespace-nowrap" style={{ top: `${pos(tk.at) * 100}%` }}>
+                      {tickLabel(tk.at, tk.unit, locale)}
+                    </span>
+                  ))}
+                </div>
+                <div ref={ref} className="relative min-w-0 flex-1">
+                  {ticks.map((tk) => (
+                    <span key={tk.at.getTime()} aria-hidden className="absolute inset-x-0 border-t border-dashed border-border/70" style={{ top: `${pos(tk.at) * 100}%` }} />
+                  ))}
+                  <div className="absolute inset-y-0 left-1 right-1">{placed.map(box)}</div>
+                  {showNow && (
+                    <span role="img" aria-label={t("pages.timeline.now")} className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-danger" style={{ top: `${nowAt * 100}%` }}>
+                      <span className="absolute -top-2.5 right-0 rounded bg-danger px-1 text-[10px] font-semibold text-white">{t("pages.timeline.now")}</span>
+                    </span>
+                  )}
+                </div>
               </div>
-              <div ref={ref} className="relative min-w-0 flex-1">
-                {ticks.map((tk) => (
-                  <span key={tk.at.getTime()} aria-hidden className="absolute inset-x-0 border-t border-dashed border-border/70" style={{ top: `${pos(tk.at) * 100}%` }} />
-                ))}
-                <div className="absolute inset-y-0 left-1 right-1">{placed.map(box)}</div>
-                {showNow && (
-                  <span role="img" aria-label={t("pages.timeline.now")} className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-danger" style={{ top: `${nowAt * 100}%` }}>
-                    <span className="absolute -top-2.5 right-0 rounded bg-danger px-1 text-[10px] font-semibold text-white">{t("pages.timeline.now")}</span>
-                  </span>
-                )}
+            ) : (
+              <div ref={ref} className="relative">
+                <div className="relative h-6 border-b border-border text-xs text-muted">
+                  {ticks.map((tk) => (
+                    <span key={tk.at.getTime()} className={cn("absolute bottom-1 whitespace-nowrap pl-1 first-letter:uppercase", pos(tk.at) > 0.93 && "hidden")} style={{ left: `${pos(tk.at) * 100}%` }}>
+                      {tickLabel(tk.at, tk.unit, locale)}
+                    </span>
+                  ))}
+                </div>
+                <div className="relative" style={{ height: Math.max(1, lanes) * LANE_PX + 8 }}>
+                  {ticks.map((tk) => (
+                    <span key={tk.at.getTime()} aria-hidden className="absolute inset-y-0 border-l border-dashed border-border/70" style={{ left: `${pos(tk.at) * 100}%` }} />
+                  ))}
+                  <div className="absolute inset-x-0 top-1 bottom-0">{placed.map(box)}</div>
+                  {showNow && (
+                    <span role="img" aria-label={t("pages.timeline.now")} className="pointer-events-none absolute -top-6 bottom-0 z-20 border-l-2 border-danger" style={{ left: `${nowAt * 100}%` }}>
+                      <span className="absolute bottom-0 left-1 rounded bg-danger px-1 text-[10px] font-semibold text-white">{t("pages.timeline.now")}</span>
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div ref={ref} className="relative">
-              <div className="relative h-6 border-b border-border text-xs text-muted">
-                {ticks.map((tk) => (
-                  <span key={tk.at.getTime()} className={cn("absolute bottom-1 whitespace-nowrap pl-1 first-letter:uppercase", pos(tk.at) > 0.93 && "hidden")} style={{ left: `${pos(tk.at) * 100}%` }}>
-                    {tickLabel(tk.at, tk.unit, locale)}
-                  </span>
+            )}
+            {placed.length === 0 && <p className="text-sm text-muted">{t("pages.timeline.empty")}</p>}
+            {colors.length > 0 && (
+              <ul aria-label={t("pages.c.legend")} className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                {colors.map((name, i) => (
+                  <li key={name} className="flex items-center gap-1.5">
+                    <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: paletteColor(cfg.palette, i) }} />
+                    {name}
+                  </li>
                 ))}
-              </div>
-              <div className="relative" style={{ height: Math.max(1, lanes) * LANE_PX + 8 }}>
-                {ticks.map((tk) => (
-                  <span key={tk.at.getTime()} aria-hidden className="absolute inset-y-0 border-l border-dashed border-border/70" style={{ left: `${pos(tk.at) * 100}%` }} />
-                ))}
-                <div className="absolute inset-x-0 top-1 bottom-0">{placed.map(box)}</div>
-                {showNow && (
-                  <span role="img" aria-label={t("pages.timeline.now")} className="pointer-events-none absolute -top-6 bottom-0 z-20 border-l-2 border-danger" style={{ left: `${nowAt * 100}%` }}>
-                    <span className="absolute bottom-0 left-1 rounded bg-danger px-1 text-[10px] font-semibold text-white">{t("pages.timeline.now")}</span>
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-          {placed.length === 0 && <p className="text-sm text-muted">{t("pages.timeline.empty")}</p>}
-          {colors.length > 0 && (
-            <ul aria-label={t("pages.c.legend")} className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-              {colors.map((name, i) => (
-                <li key={name} className="flex items-center gap-1.5">
-                  <span aria-hidden className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: paletteColor(cfg.palette, i) }} />
-                  {name}
-                </li>
-              ))}
-            </ul>
-          )}
-          {data.truncated && <p className="text-xs text-muted">{t("pages.shown", { shown: data.items.length, total: data.total })}</p>}
-        </figure>
+              </ul>
+            )}
+            {data.truncated && <p className="text-xs text-muted">{t("pages.shown", { shown: data.items.length, total: data.total })}</p>}
+          </figure>
+        </LoadingOver>
       )}
     </div>
   );

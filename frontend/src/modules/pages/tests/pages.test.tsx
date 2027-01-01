@@ -111,6 +111,48 @@ describe("Strony", () => {
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/pages/p1/components/liczba/data?params=") && decodeURIComponent(c.path).includes('"segment":"A"'))).toBe(true));
   });
 
+  it("kolejna strona listy i wybór w filtrze pokazują loader nad dotychczasowymi danymi, aż przyjdą nowe", async () => {
+    const user = userEvent.setup();
+    const waiting: (() => void)[] = [];
+    const hold = () => new Promise<void>((resolve) => waiting.push(resolve));
+    const release = () => waiting.splice(0).forEach((go) => go());
+    const columns = [{ key: "nazwa", label: "Nazwa", type: "text" }];
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /pages/p1": () => ({ json: { ...PAGE, components: PAGE.components.map((c) => (c.id === "tab" ? { ...c, paginate: true, limit: 1 } : c)) } }),
+      "GET /pages/p1/components/wybor/data": () => ({ json: { param: "segment", options: ["A", "B"] } }),
+      "GET /pages/p1/components/liczba/data": async (_body, _init, url) => {
+        if (!url.search) return { json: { value: 3, metric: "count", count: 3 } };
+        await hold();
+        return { json: { value: 2, metric: "count", count: 2 } };
+      },
+      "GET /pages/p1/components/wykres/data": () => ({ json: { kind: "bar", points: [], truncated: false } }),
+      "GET /pages/p1/components/tab/data": async (_body, _init, url) => {
+        if (!url.searchParams.get("offset")) return { json: { columns, rows: [{ id: "r1", nazwa: "Acme" }], total: 2 } };
+        await hold();
+        return { json: { columns, rows: [{ id: "r2", nazwa: "Beta" }], total: 2 } };
+      },
+    });
+    renderApp(<App />, { route: "/pages/p1" });
+    await screen.findByRole("table", { name: "Najwięksi" });
+    await screen.findByLabelText("Klienci: 3");
+    await waitFor(() => expect(screen.queryByTestId("progress-status")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Następna strona" }));
+    expect(await screen.findByTestId("progress-status")).toHaveTextContent("Wczytywanie");
+    expect(within(screen.getByRole("table", { name: "Najwięksi" })).getByText("Acme")).toBeInTheDocument();
+    release();
+    expect(await within(screen.getByRole("table", { name: "Najwięksi" })).findByText("Beta")).toBeInTheDocument();
+    expect(screen.queryByTestId("progress-status")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "A" }));
+    expect(await screen.findByTestId("progress-status")).toBeInTheDocument();
+    expect(screen.getByLabelText("Klienci: 3")).toBeInTheDocument();
+    release();
+    expect(await screen.findByLabelText("Klienci: 2")).toBeInTheDocument();
+    expect(screen.queryByTestId("progress-status")).not.toBeInTheDocument();
+  });
+
   it("podgląd w Pracy nigdy nie ma edycji ani udostępniania, nawet dla administratora", async () => {
     mockApi({
       "GET /me": () => ({ json: ADMIN }),

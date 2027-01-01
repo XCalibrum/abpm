@@ -16,7 +16,7 @@ Jedno źródło kontrolek; moduły nie tworzą lokalnych kopii.
 `TileGrid`/`Tile`/`TileIcon`/`TileActions` (lista jako kafelki o identycznych wymiarach, akcja kafelka = ołówek i kosz z potwierdzeniem, metadane do dwóch wierszy, `variant="folder"` odróżnia folder od elementu, `TileIcon of={{ kind, id }}` pokazuje własną ikonę elementu, `version={…}` wyróżnia nieopublikowany element i szkic ze zmianami), `IconField` + `ImageCropper` (ikona elementu z obrazu: kadr, powiększenie, obrót, tło, zapis od razu do `/api/icons`), `Alert`, `ToggleList`
 (wybór wielu elementów przełącznikami, możliwość zablokowania pozycji); `Button`, `LinkButton`, `ConfirmDialog` (jedyne okno — potwierdzenie
 usunięcia), `FormPage` (formularz jako podwidok: Anuluj/Zapisz w nagłówku, pola w karcie), `EmptyState`, `ErrorBoundary`, `PageHeader` (ekran z menu: tytuł
-tylko dla czytników; podwidok: `crumbs` + widoczny tytuł), `ProgressIndicator`, `InputField`, `TextArea`, `ChoiceList`,
+tylko dla czytników; podwidok: `crumbs` + widoczny tytuł), `ProgressIndicator` (`compact`), `LoadingOver` (loader nad treścią odczytywaną od nowa), `InputField`, `TextArea`, `ChoiceList`,
 `Segmented` (wybór opcji zamiast `<select>`), `Switch`, `TextField` (zapis po wyjściu z pola/Enter; `rows` > 1 — wielowierszowe),
 `RelatedList` (powiązane encje jako linki w osobnej karcie); wspólna klasa `.link` (`index.css`) dla odnośników między elementami: tekst + cienka linia, akcent na najechaniu; `FormPage` może wyświetlić drugorzędną treść pod formularzem przez `below`,
 `HtmlEditor`/`HtmlView` (treść dla ludzi w HTML, zdjęcia jako `data:`, np. e-mail), `RichTextField` (WYSIWYG dla tekstów czytanych przez AI: wyróżnione sekcje, podsekcje,

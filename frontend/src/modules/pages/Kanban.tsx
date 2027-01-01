@@ -2,7 +2,7 @@
 /** Kanban: kolumny ze statusów. Karty przeciąga się myszą, a dotykiem i z klawiatury przenosi przyciskiem. */
 import { ArrowRightLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, ChoiceList, Modal, ProgressIndicator } from "@/modules/design_system";
+import { Alert, Button, ChoiceList, LoadingOver, Modal, ProgressIndicator } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -23,7 +23,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
   const t = useT();
   const pages = usePageApi();
   const base = pages.base(pageId);
-  const { data, error } = useData<{ columns: Column[]; movable: boolean }>(pageId, c.id, params, true, 0, "", version);
+  const { data, error, refreshing } = useData<{ columns: Column[]; movable: boolean }>(pageId, c.id, params, true, 0, "", version);
   const [columns, setColumns] = useState<Column[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
   return (
     <div className="space-y-2">
       {problem && <Alert>{problem}</Alert>}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] items-start gap-3">
+      <LoadingOver active={refreshing} step={t("pages.loading")} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] items-start gap-3">
         {columns.map((col) => (
           <section
             key={col.key}
@@ -131,7 +131,7 @@ export function Kanban({ pageId, c, params, target, version, onChanged }: AppPro
             )}
           </section>
         ))}
-      </div>
+      </LoadingOver>
       <ProgressIndicator active={busy} />
       {moving && (
         <Modal open onOpenChange={(o) => !o && setMoving(null)} title={t("pages.kanban.move_card", { name: moving.item.title })}>

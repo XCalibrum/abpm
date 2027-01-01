@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChoiceField, EmptyState, FormPage, InputField, LinkButton, Page as PageLayout, ProgressIndicator } from "@/modules/design_system";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
+import { choiceField, textField, useAssistantForm } from "@/shared/assistantForm";
 import { useLocale, useT } from "@/shared/i18n";
 import { ConnectorFields } from "./ConnectorFields";
 import { isComplete, say, useConnectors, withDefaults, type Options } from "./connectors";
@@ -28,8 +29,26 @@ export function ConnectorServicePage() {
   const [busy, setBusy] = useState(false);
   const crumbs = [{ label: t("nav.services"), to: SERVICES }];
 
+  const chosen = connectors?.find((c) => c.id === (id ?? (connectors.length === 1 ? connectors[0]!.id : null)));
+  const choose = (next: string) => {
+    setId(next);
+    setOptions({});
+    setCredential(null);
+    setIssues([]);
+    setErrors([]);
+  };
+  // adres systemu i poświadczenie wybiera człowiek
+  useAssistantForm(
+    connectors?.length
+      ? {
+          fields: [
+            choiceField("system", t("svc.connector.system"), chosen?.id ?? null, connectors.map((c) => ({ value: c.id, label: say(c.label, locale) })), choose),
+            chosen && textField("name", t("svc.name"), name, setName, { required: true }),
+          ],
+        }
+      : null,
+  );
   if (!connectors) return <ProgressIndicator active />;
-  const chosen = connectors.find((c) => c.id === (id ?? (connectors.length === 1 ? connectors[0]!.id : null)));
   if (!connectors.length)
     return (
       <PageLayout title={t("svc.connector.new")} crumbs={crumbs}>
@@ -66,13 +85,7 @@ export function ConnectorServicePage() {
         value={chosen?.id ?? null}
         buttonLabel={t("svc.connector.choose")}
         choices={connectors.map((c) => ({ value: c.id, label: say(c.label, locale) }))}
-        onChange={(next) => {
-          setId(next);
-          setOptions({});
-          setCredential(null);
-          setIssues([]);
-          setErrors([]);
-        }}
+        onChange={choose}
       />
       {chosen && (
         <>

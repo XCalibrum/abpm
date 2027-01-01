@@ -6,6 +6,7 @@ import { Alert, Card, EmptyState, FormPage, InputField, LinkButton, Page, Picker
 import { useConnectors } from "@/modules/services/connectors";
 import type { ServiceItem } from "@/modules/services/servicesApi";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
+import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { useT } from "@/shared/i18n";
 import { emptySource, type External, type SourcePreview } from "./external";
 import { SourceFields, useService } from "./SourceFields";
@@ -34,6 +35,8 @@ export function ExternalObjectPage() {
   const back = folder ? `${BASE}?folder=${folder}` : BASE;
   const crumbs = [{ label: t("nav.objects"), to: BASE }];
 
+  // usługę i tabelę wybiera człowiek w oknach
+  useAssistantForm(connectors?.length ? { fields: [textField("name", t("obj.name"), name, setName, { required: true })] } : null);
   if (!connectors) return <ProgressIndicator active />;
   if (!connectors.length)
     return (

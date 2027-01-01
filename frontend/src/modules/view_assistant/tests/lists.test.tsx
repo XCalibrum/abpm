@@ -97,7 +97,7 @@ const LISTS: Record<string, ListRoute[]> = {
 const OTHERS = new Set(
   (
     "AbpmToolsPage AbpmToolsetPage AddonPage AgentChildCreatePage AgentCreatePage AgentPage AppShell AutonomyPage BrokerServicePage ChatPage CheckpointFormPage " +
-    "CompilerPage ConsentPage CredentialFormPage DoctorPage FolderFormPage GroupPage GuestGroupPage GuidePage PeopleNewPage PersonPage Home KioskPage KnowledgeFilePage " +
+    "CompilerPage ConnectorServicePage ConsentPage CredentialFormPage DoctorPage ExternalObjectPage FolderFormPage GroupPage GuestGroupPage GuidePage PeopleNewPage PersonPage Home KioskPage KnowledgeFilePage " +
     "KnowledgeFormPage LibraryFilePage LiveDetailPage LogRedirect McpImportPage McpPackagePage McpServerFormPage MissingLinkPage " +
     "MySettingsPage Navigate ObjectFormPage OperationTryPage PackageBuilderPage PackageEditPage PackagePage PageDevicePage " +
     "PageEditorPage PageRecordPage PageRunPage PageSharePage PageViewPage PasswordPage PendingLinkPage PoolFormPage PortalPackPage " +

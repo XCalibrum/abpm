@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Alert, Button, Card, ConfirmDialog, Editing, FormPage, InputField, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
+import { flagField, textField, useAssistantForm } from "@/shared/assistantForm";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { ControlArgsField } from "./ControlArgsField";
@@ -101,6 +102,21 @@ export function QueryOperationForm({ service, operation }: { service: ServiceIte
     }
   };
 
+  useAssistantForm(
+    connectors
+      ? {
+          saves: !!operation,
+          fields: [
+            flagField("enabled", t("svc.operation.enabled"), enabled, setEnabled),
+            !operation && textField("identifier", t("svc.operation.identifier"), identifier, setIdentifier),
+            textField("title", t("svc.operation.title"), title, setTitle, { required: true }),
+            textField("description", t("svc.operation.description"), description, setDescription),
+            saved && !!connector && textField("text", t("svc.query.text"), text, setText),
+            textField("max_rows", t("svc.query.max_rows"), maxRows, setMaxRows, { type: "number" }),
+          ],
+        }
+      : null,
+  );
   if (!connectors) return <ProgressIndicator active />;
   // sam zapis treści w trakcie pisania nie ma sensu, dopóki ma błędy
   const ready = !saved || found?.ok === true;

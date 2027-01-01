@@ -5,20 +5,21 @@
  * Kierunek to kierunek ciągnięcia, obojętnie z której kropki. Klik w strzałkę pokazuje krzyżyk do usunięcia.
  * Bez myszy: klik w wartość dodaje ją, klik w dwa uchwyty po kolei łączy.
  */
-import { Background, BackgroundVariant, BaseEdge, ConnectionMode, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useConnection, useInternalNode, useNodesState, useReactFlow, type Connection, type Edge, type EdgeProps, type FinalConnectionState, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, BaseEdge, ConnectionMode, Controls, EdgeLabelRenderer, Handle, MarkerType, Panel, Position, ReactFlow, ReactFlowProvider, useConnection, useInternalNode, useNodesState, useReactFlow, type Connection, type Edge, type EdgeProps, type FinalConnectionState, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "@/modules/process_editor/canvas.css";
-import { Flag, GripVertical, X } from "lucide-react";
+import { Flag, GripVertical, LayoutGrid, X } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useMemo, useState } from "react";
+import { Button } from "@/modules/design_system/Button";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { useCanvasDirection } from "@/shared/look";
 import { useTheme } from "@/shared/theme";
+import { arrange, STEP } from "./flowLayout";
 import type { ObjectOption, Transitions } from "./ObjectsPage";
 import { usePointerDrag } from "./usePointerDrag";
 
 export const NO_FLOW: Transitions = { edges: [], start: [], positions: {} };
-const STEP = { x: 220, y: 110 };
 
 type ValueNode = Node<{ label: string; start: boolean; onlyStarts: boolean }, "value">;
 
@@ -98,24 +99,14 @@ const StraightLink = memo(function StraightLink({ id, source, target, style, mar
 
 const EDGE_TYPES = { link: StraightLink };
 
-/** Wartości na płótnie: te z położeniem albo w strzałkach. Bez położenia układają się warstwami. */
+/** Wartości na płótnie: te z położeniem albo w strzałkach. Bez położenia układają się same. */
 function placed(options: ObjectOption[], flow: Transitions, horizontal: boolean): Record<string, { x: number; y: number }> {
   const out = { ...flow.positions };
   const used = new Set(flow.edges.flatMap((e) => [e.source, e.target]));
-  const missing = options.map((o) => o.key).filter((k) => used.has(k) && !out[k]);
-  const depth = new Map<string, number>(missing.map((k) => [k, 0]));
-  for (let i = 0; i < missing.length; i++)
-    for (const e of flow.edges) {
-      const from = depth.get(e.source);
-      if (from !== undefined && depth.has(e.target) && from + 1 > depth.get(e.target)! && from + 1 < missing.length) depth.set(e.target, from + 1);
-    }
-  const filled = new Map<number, number>();
-  for (const key of missing) {
-    const d = depth.get(key)!;
-    const n = filled.get(d) ?? 0;
-    filled.set(d, n + 1);
-    out[key] = horizontal ? { x: d * STEP.x, y: n * STEP.y } : { x: n * STEP.x, y: d * STEP.y };
-  }
+  const keys = options.map((o) => o.key).filter((k) => used.has(k));
+  if (keys.every((k) => out[k])) return out;
+  const auto = arrange(keys, flow, horizontal);
+  for (const key of keys) out[key] ??= auto[key]!;
   return out;
 }
 
@@ -191,6 +182,12 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
     place(key, { x: Math.round(point.x - 88), y: Math.round(point.y - 25) });
   });
   const waiting = options.filter((o) => !positions[o.key]);
+  const autoLayout = () => {
+    const keys = options.map((o) => o.key).filter((k) => positions[k]);
+    change({ positions: arrange(keys, flow, horizontal) });
+    // dopasowanie po przerysowaniu kafelków w nowych miejscach
+    setTimeout(() => void rf.fitView({ maxZoom: 1, padding: 0.2 }), 50);
+  };
 
   return (
     <div className="space-y-3">
@@ -239,6 +236,13 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
           >
             <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} />
             <Controls showInteractive={false} />
+            {!readOnly && nodes.length > 1 && (
+              <Panel position="top-right">
+                <Button type="button" variant="secondary" className="shadow-md" onClick={autoLayout}>
+                  <LayoutGrid size={14} aria-hidden /> {t("obj.flow.arrange")}
+                </Button>
+              </Panel>
+            )}
           </ReactFlow>
         </Board.Provider>
       </div>

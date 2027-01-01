@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.29.0 (2027-01-01)
+- Diagram przejść: przycisk „Ułóż” układa wartości warstwami od startowych.
+
 ## 0.28.0 (2027-01-01)
 - Reguła walidacji: warunek budowany jak filtr danych, formuła tekstowa tylko w widoku zaawansowanym.
 - Tłumaczenia przy nazwach typów i przy komunikacie od razu po utworzeniu reguły.

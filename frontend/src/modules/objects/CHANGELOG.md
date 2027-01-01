@@ -1,5 +1,9 @@
 # Changelog: objects (F11)
 
+## 0.26.2 (2027-01-01)
+- Diagram przejść: kierunek strzałki to kierunek ciągnięcia, z dowolnej kropki. Klik w strzałkę pokazuje krzyżyk, działa też Delete.
+- Podstrony list wyboru bez tekstów o szkicu i wartościach początkowych.
+
 ## 0.26.1 (2027-01-01)
 - Diagram przejść: strzałkę można puścić na całym kafelku, nie tylko na kropce. Kafelek pod kursorem się podświetla.
 

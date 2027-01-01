@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /**
  * Diagram przejść wartości w stylu schematu procesu: wartości przeciąga się z listy na płótno i łączy strzałkami
- * (z uchwytu na uchwyt). Bez myszy: klik w wartość dodaje ją, klik w dwa uchwyty po kolei łączy.
+ *.
+ * Kierunek to kierunek ciągnięcia, obojętnie z której kropki. Klik w strzałkę pokazuje krzyżyk do usunięcia.
+ * Bez myszy: klik w wartość dodaje ją, klik w dwa uchwyty po kolei łączy.
  */
-import { Background, BackgroundVariant, BaseEdge, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useConnection, useInternalNode, useNodesState, useReactFlow, type Connection, type Edge, type EdgeProps, type FinalConnectionState, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, BaseEdge, ConnectionMode, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useConnection, useInternalNode, useNodesState, useReactFlow, type Connection, type Edge, type EdgeProps, type FinalConnectionState, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "@/modules/process_editor/canvas.css";
 import { Flag, GripVertical, X } from "lucide-react";
@@ -20,7 +22,7 @@ const STEP = { x: 220, y: 110 };
 
 type ValueNode = Node<{ label: string; start: boolean; onlyStarts: boolean }, "value">;
 
-const Board = createContext<{ readOnly: boolean; horizontal: boolean; toggleStart: (key: string) => void; remove: (key: string) => void } | null>(null);
+const Board = createContext<{ readOnly: boolean; horizontal: boolean; toggleStart: (key: string) => void; remove: (key: string) => void; disconnect: (source: string, target: string) => void } | null>(null);
 
 const ValueCard = memo(function ValueCard({ id, data }: NodeProps<ValueNode>) {
   const t = useT();
@@ -31,7 +33,7 @@ const ValueCard = memo(function ValueCard({ id, data }: NodeProps<ValueNode>) {
   return (
     <div className={cn("flex w-44 items-stretch overflow-hidden rounded-xl border bg-surface shadow-md", data.start ? "border-accent" : "border-border", aimable && "hover:border-accent hover:ring-2 hover:ring-accent")}>
       <span aria-hidden className="w-1.5 shrink-0 bg-accent" />
-      <Handle type="target" position={board.horizontal ? Position.Left : Position.Top} className={dot} aria-label={t("obj.flow.into", { name: data.label })} />
+      <Handle type="source" id="in" position={board.horizontal ? Position.Left : Position.Top} className={dot} aria-label={t("obj.flow.into", { name: data.label })} />
       <div className="flex min-w-0 flex-1 items-center gap-1 py-2 pl-2 pr-1">
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-medium">{data.label}</span>
@@ -48,7 +50,7 @@ const ValueCard = memo(function ValueCard({ id, data }: NodeProps<ValueNode>) {
           </span>
         )}
       </div>
-      <Handle type="source" position={board.horizontal ? Position.Right : Position.Bottom} className={dot} aria-label={t("obj.flow.from", { name: data.label })} />
+      <Handle type="source" id="out" position={board.horizontal ? Position.Right : Position.Bottom} className={dot} aria-label={t("obj.flow.from", { name: data.label })} />
     </div>
   );
 });
@@ -64,7 +66,9 @@ function border(at: { x: number; y: number }, size: { w: number; h: number }, to
 }
 
 /** Prosta strzałka od brzegu do brzegu, niezależnie od tego, gdzie leży cel. Para w obie strony to dwie linie. */
-const StraightLink = memo(function StraightLink({ id, source, target, style, markerEnd, data }: EdgeProps<Edge<{ both: boolean }>>) {
+const StraightLink = memo(function StraightLink({ id, source, target, style, markerEnd, data, selected }: EdgeProps<Edge<{ both: boolean; from: string; to: string }>>) {
+  const t = useT();
+  const board = useContext(Board)!;
   const ends = [useInternalNode(source), useInternalNode(target)].map((node) => {
     if (!node) return null;
     const size = { w: node.measured?.width ?? 176, h: node.measured?.height ?? 52 };
@@ -77,7 +81,19 @@ const StraightLink = memo(function StraightLink({ id, source, target, style, mar
   const side = { x: (-(to.at.y - from.at.y) / length) * shift, y: ((to.at.x - from.at.x) / length) * shift };
   const a = border(from.at, from.size, to.at);
   const b = border(to.at, to.size, from.at);
-  return <BaseEdge id={id} path={`M ${a.x + side.x} ${a.y + side.y} L ${b.x + side.x} ${b.y + side.y}`} style={style} markerEnd={markerEnd} interactionWidth={18} />;
+  const names = { from: data?.from ?? source, to: data?.to ?? target };
+  return (
+    <>
+      <BaseEdge id={id} path={`M ${a.x + side.x} ${a.y + side.y} L ${b.x + side.x} ${b.y + side.y}`} style={style} markerEnd={markerEnd} interactionWidth={18} />
+      {selected && !board.readOnly && (
+        <EdgeLabelRenderer>
+          <button type="button" aria-label={t("obj.flow.delete_picked", names)} title={t("obj.flow.delete_picked", names)} onClick={() => board.disconnect(source, target)} className="nodrag nopan pointer-events-auto absolute z-10 grid h-6 w-6 place-items-center rounded-full border border-danger bg-surface text-danger shadow-md hover:bg-danger/10" style={{ transform: `translate(-50%, -50%) translate(${(a.x + b.x) / 2 + side.x}px, ${(a.y + b.y) / 2 + side.y}px)` }}>
+            <X size={13} aria-hidden />
+          </button>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
 });
 
 const EDGE_TYPES = { link: StraightLink };
@@ -123,7 +139,7 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
         const id = `${e.source} ${e.target}`;
         const color = id === picked ? "rgb(var(--danger))" : "rgb(var(--accent))";
         const both = flow.edges.some((o) => o.source === e.target && o.target === e.source);
-        return { id, source: e.source, target: e.target, type: "link", data: { both }, selected: id === picked, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 }, ariaLabel: t("obj.flow.edge", { from: label(e.source), to: label(e.target) }) };
+        return { id, source: e.source, target: e.target, type: "link", data: { both, from: label(e.source), to: label(e.target) }, selected: id === picked, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 }, ariaLabel: t("obj.flow.edge", { from: label(e.source), to: label(e.target) }) };
       }),
     // etykiety bierze z `options`
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -141,14 +157,24 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
     if (!c.source || !c.target || c.source === c.target || flow.edges.some((e) => e.source === c.source && e.target === c.target)) return;
     change({ edges: [...flow.edges, { source: c.source, target: c.target }] });
   };
+  // Delete i Backspace usuwają wskazaną strzałkę
+  useEffect(() => {
+    if (!picked || readOnly) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      const edge = flow.edges.find((e) => `${e.source} ${e.target}` === picked);
+      if (edge) disconnect(edge.source, edge.target);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   /** Strzałka puszczona na kafelku obok kropki też łączy. */
   const connectOnCard = (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
     if (state.isValid || !state.fromNode) return;
     const at = "changedTouches" in event ? event.changedTouches[0]! : event;
     const over = document.elementFromPoint(at.clientX, at.clientY)?.closest(".react-flow__node")?.getAttribute("data-id");
     if (!over) return;
-    const from = state.fromNode.id;
-    connect({ source: state.fromHandle?.type === "target" ? over : from, target: state.fromHandle?.type === "target" ? from : over, sourceHandle: null, targetHandle: null });
+    connect({ source: state.fromNode.id, target: over, sourceHandle: null, targetHandle: null });
   };
   const disconnect = (source: string, target: string) => {
     setPicked(null);
@@ -188,7 +214,7 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
         </section>
       )}
       <div data-flow-canvas="board" className={cn("abpm-canvas h-[30rem] overflow-hidden rounded-lg border-2", drag.dragging && drag.over ? "border-accent" : "border-border")}>
-        <Board.Provider value={{ readOnly, horizontal, toggleStart, remove }}>
+        <Board.Provider value={{ readOnly, horizontal, toggleStart, remove, disconnect }}>
           <ReactFlow
             key={horizontal ? "h" : "v"}
             nodes={nodes}
@@ -201,6 +227,7 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
             onConnect={connect}
             onConnectEnd={connectOnCard}
             connectionRadius={40}
+            connectionMode={ConnectionMode.Loose}
             onEdgeClick={(_e, edge) => setPicked(edge.id)}
             onPaneClick={() => setPicked(null)}
             nodesDraggable={!readOnly}

@@ -6,7 +6,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Card, ChoiceField, ConfirmDialog, Editing, FormPage, InputField, Segmented, Switch, useReadOnly, VersionActions, VersionStatus, type VersionState } from "@/modules/design_system";
+import { Button, Card, ChoiceField, ConfirmDialog, Editing, FormPage, InputField, Segmented, Switch, useReadOnly, VersionActions, type VersionState } from "@/modules/design_system";
 import { slugify } from "@/modules/forms";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
@@ -82,7 +82,7 @@ function useDraft(objectId: string) {
   return { object, fields, setFields, patch, save, errors, busy, sync, touched };
 }
 
-function DraftPage({ objectId, draft, title, children, below, extra }: { objectId: string; draft: ReturnType<typeof useDraft>; title: string; children: ReactNode; below?: ReactNode; extra?: ReactNode }) {
+function DraftPage({ objectId, draft, title, children, below, extra, bare }: { objectId: string; draft: ReturnType<typeof useDraft>; title: string; children: ReactNode; below?: ReactNode; extra?: ReactNode; /** bez karty nad `below`, gdy nie ma w niej pól */ bare?: boolean }) {
   const t = useT();
   const { object, fields, sync, touched } = draft;
   const back = `${BASE}/${objectId}`;
@@ -107,9 +107,9 @@ function DraftPage({ objectId, draft, title, children, below, extra }: { objectI
           </>
         }
         below={object && below}
+        sections={bare}
       >
         <SyncNotice conflict={sync.conflict} stale={sync.stale} onLoad={() => void sync.reload()} onOverwrite={() => void overwrite()} />
-        {object && <VersionStatus state={object} />}
         {object && children}
       </FormPage>
     </div>
@@ -134,6 +134,7 @@ function FlowEditor({ objectId, fieldKey }: { objectId: string; fieldKey: string
     <DraftPage
       objectId={objectId}
       draft={draft}
+      bare
       title={field ? t("obj.flow.title", { name: field.label }) : "…"}
       below={
         field && (
@@ -144,7 +145,6 @@ function FlowEditor({ objectId, fieldKey }: { objectId: string; fieldKey: string
       }
     >
       {!field && <Missing />}
-      {field && <p className="text-sm text-muted">{flow.edges.length ? (flow.start.length ? t("obj.flow.starts_marked") : t("obj.flow.starts_any")) : t("obj.flow.off")}</p>}
       {outside.length > 0 && (
         <p role="status" className="text-sm text-warning">
           {t("obj.flow.outside", { names: outside.map((o) => o.label).join(", ") })}

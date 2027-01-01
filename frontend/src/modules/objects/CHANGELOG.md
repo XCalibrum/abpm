@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.30.0 (2027-01-01)
+- Diagram przejść: „Automatycznie” układa po każdej zmianie strzałek i wartości.
+
 ## 0.29.0 (2027-01-01)
 - Diagram przejść: przycisk „Ułóż” układa wartości warstwami od startowych.
 

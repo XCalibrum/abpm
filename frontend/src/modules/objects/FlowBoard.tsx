@@ -21,6 +21,9 @@ import { usePointerDrag } from "./usePointerDrag";
 
 export const NO_FLOW: Transitions = { edges: [], start: [], positions: {} };
 
+/** „Układaj automatycznie” to wybór użytkownika w tej przeglądarce, wspólny dla wszystkich diagramów. */
+const AUTO_KEY = "abpm.flow.auto";
+
 type ValueNode = Node<{ label: string; start: boolean; onlyStarts: boolean }, "value">;
 
 const Board = createContext<{ readOnly: boolean; horizontal: boolean; toggleStart: (key: string) => void; remove: (key: string) => void; disconnect: (source: string, target: string) => void } | null>(null);
@@ -116,6 +119,7 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
   const horizontal = useCanvasDirection() === "horizontal";
   const rf = useReactFlow();
   const [picked, setPicked] = useState<string | null>(null);
+  const [auto, setAuto] = useState(() => localStorage.getItem(AUTO_KEY) === "1");
   const positions = useMemo(() => placed(options, flow, horizontal), [options, flow, horizontal]);
   const label = (key: string) => options.find((o) => o.key === key)?.label ?? key;
   const shown = useMemo(
@@ -137,7 +141,16 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
     [flow.edges, picked, options, t],
   );
 
-  const change = (next: Partial<Transitions>) => onChange({ ...flow, positions, ...next });
+  // dopasowanie po przerysowaniu kafelków w nowych miejscach
+  const fit = () => setTimeout(() => void rf.fitView({ maxZoom: 1, padding: 0.2 }), 50);
+  const arranged = (next: Transitions) => arrange(options.map((o) => o.key).filter((k) => next.positions[k]), next, horizontal);
+  /** `moved` to ręczne przesunięcie: zostaje do następnej zmiany strzałek albo wartości. */
+  const change = (next: Partial<Transitions>, moved = false) => {
+    const merged = { ...flow, positions, ...next };
+    if (!auto || moved) return onChange(merged);
+    onChange({ ...merged, positions: arranged(merged) });
+    fit();
+  };
   const place = (key: string, at?: { x: number; y: number }) => {
     if (positions[key]) return;
     const n = Object.keys(positions).length;
@@ -183,10 +196,13 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
   });
   const waiting = options.filter((o) => !positions[o.key]);
   const autoLayout = () => {
-    const keys = options.map((o) => o.key).filter((k) => positions[k]);
-    change({ positions: arrange(keys, flow, horizontal) });
-    // dopasowanie po przerysowaniu kafelków w nowych miejscach
-    setTimeout(() => void rf.fitView({ maxZoom: 1, padding: 0.2 }), 50);
+    onChange({ ...flow, positions: arranged({ ...flow, positions }) });
+    fit();
+  };
+  const toggleAuto = (on: boolean) => {
+    setAuto(on);
+    localStorage.setItem(AUTO_KEY, on ? "1" : "0");
+    if (on) autoLayout();
   };
 
   return (
@@ -220,7 +236,7 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
             edgeTypes={EDGE_TYPES}
             colorMode={theme.resolved}
             onNodesChange={onNodesChange}
-            onNodeDragStop={(_e, node) => change({ positions: { ...positions, [node.id]: { x: Math.round(node.position.x), y: Math.round(node.position.y) } } })}
+            onNodeDragStop={(_e, node) => change({ positions: { ...positions, [node.id]: { x: Math.round(node.position.x), y: Math.round(node.position.y) } } }, true)}
             onConnect={connect}
             onConnectEnd={connectOnCard}
             connectionRadius={40}
@@ -236,8 +252,12 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
           >
             <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} />
             <Controls showInteractive={false} />
-            {!readOnly && nodes.length > 1 && (
-              <Panel position="top-right">
+            {!readOnly && (
+              <Panel position="top-right" className="flex items-center gap-2">
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm shadow-md">
+                  <input type="checkbox" checked={auto} onChange={(e) => toggleAuto(e.target.checked)} />
+                  {t("obj.flow.arrange_auto")}
+                </label>
                 <Button type="button" variant="secondary" className="shadow-md" onClick={autoLayout}>
                   <LayoutGrid size={14} aria-hidden /> {t("obj.flow.arrange")}
                 </Button>

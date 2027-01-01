@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Karty edytora obiektu: listy wyboru (przejścia i zależności), typy obiektu i reguły walidacji. */
-import { ArrowRightLeft, ListTree, Pencil, Plus, ShieldCheck, Shapes, Trash2, Workflow } from "lucide-react";
+import { ArrowRightLeft, Check, ListTree, Pencil, Plus, ShieldCheck, Shapes, Trash2, Workflow, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Card, ConfirmDialog, Editing, LinkButton } from "@/modules/design_system";
@@ -13,6 +13,18 @@ import { saveRules, useRuleOwner, type ValidationRule } from "./validationRules"
 const ICON_BTN = "grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-text";
 const ROW = "flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm";
 
+/** Wejście do przejść albo zależności pola. Zdefiniowane wyróżnia ptaszek i kolor. */
+export function ValueListLink({ to, icon: Icon, text, label, defined }: { to: string; icon: LucideIcon; text: string; label?: string; defined: boolean }) {
+  const t = useT();
+  const name = defined ? t("obj.lists.defined", { name: label ?? text }) : label;
+  return (
+    <LinkButton to={to} variant="ghost" aria-label={name} title={defined ? name : undefined} className={defined ? "bg-accent/10 text-accent" : undefined}>
+      {defined ? <Check size={14} aria-hidden /> : <Icon size={14} aria-hidden />}
+      {text}
+    </LinkButton>
+  );
+}
+
 /** Przejścia i zależność są częścią pól szkicu, więc karta pokazuje zapisane pola. */
 export function ValueListsCard({ objectId, fields }: { objectId: string; fields: ObjectField[] }) {
   const t = useT();
@@ -24,30 +36,13 @@ export function ValueListsCard({ objectId, fields }: { objectId: string; fields:
         <p className="text-sm text-muted">{t("obj.lists.empty")}</p>
       ) : (
         <ul className="space-y-1.5">
-          {lists.map((f) => {
-            const ctrl = fields.find((x) => x.key === f.controlled_by);
-            const notes = [ctrl && t("obj.lists.depends", { name: ctrl.label }), f.transitions?.edges.length && t("obj.lists.links", { n: f.transitions.edges.length })].filter(Boolean);
-            return (
+          {lists.map((f) => (
               <li key={f.key} className={ROW}>
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words font-medium">{f.label}</span>
-                  {notes.length > 0 && <span className="block text-xs text-muted">{notes.join(" · ")}</span>}
-                </span>
-                {f.type === "choice" && (
-                  <LinkButton to={`${base}/${f.key}/flow`} variant="ghost" aria-label={t("obj.lists.flow_of", { name: f.label })}>
-                    <Workflow size={14} aria-hidden />
-                    {t("obj.lists.flow")}
-                  </LinkButton>
-                )}
-                {!f.record_type && (
-                  <LinkButton to={`${base}/${f.key}/values`} variant="ghost" aria-label={t("obj.lists.dep_of", { name: f.label })}>
-                    <ArrowRightLeft size={14} aria-hidden />
-                    {t("obj.lists.dep")}
-                  </LinkButton>
-                )}
+                <span className="min-w-0 flex-1 break-words font-medium">{f.label}</span>
+                {f.type === "choice" && <ValueListLink to={`${base}/${f.key}/flow`} icon={Workflow} text={t("obj.lists.flow")} label={t("obj.lists.flow_of", { name: f.label })} defined={!!f.transitions?.edges.length} />}
+                {!f.record_type && <ValueListLink to={`${base}/${f.key}/values`} icon={ArrowRightLeft} text={t("obj.lists.dep")} label={t("obj.lists.dep_of", { name: f.label })} defined={!!f.controlled_by} />}
               </li>
-            );
-          })}
+          ))}
         </ul>
       )}
     </Card>

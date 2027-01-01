@@ -21,7 +21,7 @@ import type { ObjectSection } from "./layout";
 import { RecordLayoutsCard } from "./RecordLayoutsCard";
 import { FIELD_TYPES, NOT_UNIQUE, type ObjectField, type ObjectFieldType } from "./ObjectsPage";
 import { RecordFields } from "./RecordFields";
-import { RecordTypesCard, ValidationRulesCard, ValueListsCard } from "./ValueRulesCards";
+import { RecordTypesCard, ValidationRulesCard, ValueListsCard, ValueListLink } from "./ValueRulesCards";
 
 const BASE = "/config/objects";
 
@@ -92,18 +92,8 @@ function FieldSettings({ field, onChange, objectId, columns }: { field: FormFiel
       )}
       {objectId && field.saved && (type === "choice" || type === "multi") && (
         <div className="flex flex-wrap gap-2">
-          {type === "choice" && (
-            <LinkButton to={`${BASE}/${objectId}/fields/${field.key}/flow`} variant="ghost">
-              <Workflow size={14} aria-hidden />
-              {t("obj.lists.flow")}
-            </LinkButton>
-          )}
-          {!(field as unknown as ObjectField).record_type && (
-            <LinkButton to={`${BASE}/${objectId}/fields/${field.key}/values`} variant="ghost">
-              <ArrowRightLeft size={14} aria-hidden />
-              {t("obj.lists.dep")}
-            </LinkButton>
-          )}
+          {type === "choice" && <ValueListLink to={`${BASE}/${objectId}/fields/${field.key}/flow`} icon={Workflow} text={t("obj.lists.flow")} defined={!!(field as unknown as ObjectField).transitions?.edges.length} />}
+          {!(field as unknown as ObjectField).record_type && <ValueListLink to={`${BASE}/${objectId}/fields/${field.key}/values`} icon={ArrowRightLeft} text={t("obj.lists.dep")} defined={!!(field as unknown as ObjectField).controlled_by} />}
         </div>
       )}
       {type === "reference" && (

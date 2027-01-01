@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.26.3 (2027-01-01)
+- Listy wyboru: zdefiniowane przejścia i zależność oznaczone ptaszkiem i kolorem, bez liczb i opisów pod nazwą pola.
+
 ## 0.26.2 (2027-01-01)
 - Diagram przejść: kierunek strzałki to kierunek ciągnięcia, z dowolnej kropki. Klik w strzałkę pokazuje krzyżyk, działa też Delete.
 - Podstrony list wyboru bez tekstów o szkicu i wartościach początkowych.

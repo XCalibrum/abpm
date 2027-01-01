@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/shared/i18n";
 import { cn } from "@/shared/cn";
 import type { ChartKind, ChartLegend, ChartStack, NumberFormat, Palette } from "./pagesApi";
@@ -182,12 +183,32 @@ function BarChart({ points, series, look, fmt, label }: { points: Point[]; serie
   );
 }
 
-const W = 480;
-const H = 220;
+const MIN_W = 320;
+const DEFAULT_W = 480;
+
+/** Szerokość miejsca na wykres w pikselach. Rysunek w tej skali ma na szerokiej stronie te same litery co na wąskiej. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(DEFAULT_W);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      if (el.clientWidth > 0) setWidth(Math.max(MIN_W, Math.round(el.clientWidth)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
 /** Kolumny, linia i obszar na wspólnej osi: podziałki, siatka, etykiety grup, linia celu i tytuły osi. */
 function XYChart({ points, series, look, fmt, label }: { points: Point[]; series: Series[]; look: ChartLook; fmt: Fmt; label: string }) {
   const name = useLabel();
+  const [box, W] = useWidth();
+  const H = W > 700 ? 280 : 220;
   const p = prepare(points, series, look.kind === "line" ? "none" : look.stack, look.target);
   const ticks = niceTicks(p.min, p.max);
   const lo = ticks[0] ?? 0;
@@ -205,11 +226,12 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
   const cx = (i: number) => left + band * i + band / 2;
   const multi = p.series.length > 1;
   const grouped = look.kind === "column" && multi && look.stack === "none";
-  const every = Math.max(1, Math.ceil(n / 10));
+  const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(plotW / 48))));
   const showValues = look.show_values && n * (grouped ? p.series.length : 1) <= 40;
   const short = (s: string) => (s.length > 12 ? `${s.slice(0, 11)}…` : s);
   const valueOf = (k: number, i: number) => (p.percent ? `${Math.round((p.spans[k]?.[i]?.[1] ?? 0) - (p.spans[k]?.[i]?.[0] ?? 0))}%` : fmt(p.series[k]?.values[i] ?? 0));
   return (
+    <div ref={box}>
     <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${points.map((pt, i) => `${name(pt.label)} ${multi ? p.series.map((s) => `${name(s.label)} ${fmt(s.values[i] ?? 0)}`).join(", ") : fmt(pt.value)}`).join("; ")}`} className="h-auto w-full">
       {ticks.map((v) => (
         <g key={v}>
@@ -296,6 +318,7 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
         </text>
       )}
     </svg>
+    </div>
   );
 }
 

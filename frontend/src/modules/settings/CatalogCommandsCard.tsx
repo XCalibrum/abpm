@@ -54,7 +54,7 @@ export function CatalogCommandsCard() {
               info={say(item.hint, locale)}
               value={item.custom || item.default}
               mono
-              rows={item.language === "sql" ? 5 : undefined}
+              rows={item.language === "sql" || item.language === "json" ? 5 : 2}
               error={errors[slot]}
               onCommit={(text) => void put(item, text)}
             />

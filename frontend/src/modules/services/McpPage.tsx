@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, FolderView, FormPage, InputField, KeyValueField, LinkButton, RelatedList, Segmented, StringListField, type KeyValue, Tile, TileActions, TileIcon, type TileDnd, IconField, Page, Editing } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { api, ApiError, humanMessage, type ApiIssue, type Page as Paged } from "@/shared/api";
+import { KEYS, useSettings } from "@/modules/settings/api";
 import { useT } from "@/shared/i18n";
 import { McpTabs } from "./McpTabs";
 import { CredentialPicker } from "./CredentialPicker";
@@ -357,6 +358,8 @@ function ServerTile({ server, dnd, reload, fail }: { server: McpServerItem; dnd:
 
 export function McpPage() {
   const t = useT();
+  const { items } = useSettings();
+  const packsOn = items[KEYS.packsOnline]?.value === true;
   return (
     <FolderView<McpServerItem>
       base="/config/mcp"
@@ -373,10 +376,12 @@ export function McpPage() {
       metaPath={(x) => `/mcp/servers/${x.id}`}
       extraActions={() => (
         <>
-          <LinkButton to="/config/mcp/catalog">
-            <Plug size={14} aria-hidden />
-            {t("mcpcat.open")}
-          </LinkButton>
+          {packsOn && (
+            <LinkButton to="/config/mcp/catalog">
+              <Plug size={14} aria-hidden />
+              {t("mcpcat.open")}
+            </LinkButton>
+          )}
           <LinkButton to="/config/mcp/import">
             <Upload size={14} aria-hidden />
             {t("transfer.import")}

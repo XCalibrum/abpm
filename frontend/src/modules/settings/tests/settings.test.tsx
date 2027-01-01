@@ -48,16 +48,14 @@ const models = (runtime: string, items: unknown[], problem: string | null = null
 });
 
 describe("Ustawienia", () => {
-  it("karta Gotowe paczki i integracje: włącza pobieranie katalogu i pokazuje stan", async () => {
+  it("karta Gotowe paczki i integracje: sam przełącznik katalogu", async () => {
     const saved: unknown[] = [];
     api({
       "GET /addons": () => ({ json: { installed: [], available: [] } }),
-      "GET /mcp/portal?limit=1": () => ({ json: { items: [], total: 0, online: false, fetched_at: null, error: null, stale: false } }),
       "PUT /settings/packs.online": (b) => (saved.push(b), { json: { key: "packs.online", kind: "bool", value: true, default: false, advanced: false } }),
     });
     renderApp(<App />, { route: "/settings?tab=addons" });
     const card = await screen.findByRole("region", { name: "Gotowe paczki i integracje" });
-    expect(await within(card).findByTestId("packs-state")).toHaveTextContent("pobieranie wyłączone");
     await userEvent.click(within(card).getByRole("switch", { name: "Pobieraj katalog gotowych paczek z internetu" }));
     await waitFor(() => expect(saved).toEqual([{ value: true }]));
   });

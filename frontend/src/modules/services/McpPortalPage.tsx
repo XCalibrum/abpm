@@ -112,7 +112,7 @@ export function PortalCatalogPage() {
         {error && <Alert>{error}</Alert>}
         {data && !data.online && (
           <Alert>
-            {t("portal.offline")} <Link to="/settings?tab=system" className="link">{t("settings.packs")}</Link>
+            {t("portal.offline")} <Link to="/settings?tab=addons" className="link">{t("settings.packs")}</Link>
           </Alert>
         )}
         {data?.online && data.error && <Alert>{data.error}</Alert>}

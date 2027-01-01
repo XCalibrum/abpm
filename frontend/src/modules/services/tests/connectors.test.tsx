@@ -196,3 +196,41 @@ describe("Instrukcje AI w Ustawieniach", () => {
     await waitFor(() => expect(sent().at(-1)).toEqual({}));
   });
 });
+
+describe("Polecenia listy tabel w Ustawieniach", () => {
+  it("administrator zmienia polecenie systemu i przywraca domyślne", async () => {
+    const user = userEvent.setup();
+    const item = (custom: string) => ({ key: "tables", label: { pl: "Lista tabel", en: "List of tables" }, hint: { pl: "Kolumny wyniku.", en: "Result columns." }, language: "sql", default: "SELECT lista", custom });
+    const sent: string[] = [];
+    mockApi({
+      ...base,
+      "GET /settings": () => ({ json: { items: [] } }),
+      "GET /services/connectors": () => ({ json: { items: [{ ...SYSTEM, catalog: [item("")] }] } }),
+      "PUT /services/connectors/analyst.baza/catalog/tables": (body: unknown) => {
+        const text = (body as { text: string }).text.trim();
+        sent.push(text);
+        if (text.startsWith("DELETE")) return { status: 422, json: { error: { code: "validation", message: "Polecenie ma tylko czytać dane." } } };
+        return { json: { ...SYSTEM, commands: { resources: [text || "SELECT lista"], describe: [] }, catalog: [item(text === "SELECT lista" ? "" : text)] } };
+      },
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    const field = await screen.findByRole("textbox", { name: "Lista tabel" });
+    expect(field).toHaveValue("SELECT lista");
+    await user.clear(field);
+    await user.type(field, "DELETE x");
+    await user.tab();
+    expect(await screen.findByText("Polecenie ma tylko czytać dane.")).toBeInTheDocument();
+    await user.clear(field);
+    await user.type(field, "SELECT moje");
+    await user.tab();
+    await user.click(await screen.findByRole("button", { name: "Przywróć domyślną" }));
+    await waitFor(() => expect(sent).toEqual(["DELETE x", "SELECT moje", ""]));
+  });
+
+  it("operacja listy tabel prowadzi administratora do Ustawień", async () => {
+    mockApi({ ...base, "GET /services/connectors": () => ({ json: { items: [{ ...SYSTEM, catalog: [{ key: "tables", label: { pl: "Lista tabel" }, hint: {}, language: "sql", default: "SELECT lista", custom: "" }] }] } }) });
+    renderApp(<App />, { route: "/config/services/s1/operations/zasoby" });
+    expect(await screen.findByRole("link", { name: "Zmień polecenia w Ustawieniach" })).toBeInTheDocument();
+    expect(screen.getByText("SELECT lista")).toBeInTheDocument();
+  });
+});

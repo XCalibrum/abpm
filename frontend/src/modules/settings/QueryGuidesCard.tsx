@@ -5,10 +5,21 @@ import { Alert, Button, Card, ChoiceField, TextField } from "@/modules/design_sy
 import { say, useConnectors } from "@/modules/services/connectors";
 import { useLocale, useT } from "@/shared/i18n";
 import { KEYS } from "./api";
+import { CatalogCommandsCard } from "./CatalogCommandsCard";
 import type { PaneProps } from "./RuntimeTabs";
 
-/** Instrukcje dla pomocy AI przy zapytaniach, osobno dla każdego systemu. Bez zmian działa instrukcja z dodatku. */
-export function QueryGuidesCard({ items, errors, save }: PaneProps) {
+/** Instrukcje dla pomocy AI przy zapytaniach, osobno dla każdego systemu. Bez zmian działa instrukcja z dodatku. Pod
+ * nimi polecenia listy tabel i kolumn tych samych systemów. */
+export function QueryGuidesCard(props: PaneProps) {
+  return (
+    <>
+      <QueryGuides {...props} />
+      <CatalogCommandsCard />
+    </>
+  );
+}
+
+function QueryGuides({ items, errors, save }: PaneProps) {
   const t = useT();
   const locale = useLocale();
   const connectors = useConnectors();

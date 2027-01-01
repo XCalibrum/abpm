@@ -225,6 +225,8 @@ ASSIST_RUNTIME = "runtime.assist_runtime"
 ASSIST_MODEL = "runtime.assist_model"
 #: instrukcje pomocy AI przy zapytaniach zmienione przez administratora: łącznik -> tekst (brak = domyślna)
 QUERY_GUIDES = "services.query_guides"
+#: polecenia listy tabel i kolumn zmienione przez administratora: ``<łącznik>/<polecenie>`` -> treść (brak = domyślne)
+CATALOG_COMMANDS = "services.catalog_commands"
 #: AI poola systemowego (pola AI podglądu i zadania manualnego, streszczenie startu, parametry podprocesu):
 #: pusty wykonawca = jak Asystent AI, pusty model = domyślny wykonawcy
 PROCESS_RUNTIME = "processes.system_runtime"
@@ -359,6 +361,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(ASSIST_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),
         SettingDef(ASSIST_MODEL, "text", "haiku"),
         SettingDef(QUERY_GUIDES, "texts", {}),
+        SettingDef(CATALOG_COMMANDS, "texts", {}),
         SettingDef(PROCESS_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PROCESS_MODEL, "text", ""),
         SettingDef(STYLE_RUNTIME, "choice", "", choices=("", *RUNTIMES)),

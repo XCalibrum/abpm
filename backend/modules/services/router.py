@@ -230,16 +230,37 @@ async def list_connectors(
     """Systemy włączone w dodatkach, z którymi można założyć usługę. ``guide`` to domyślna instrukcja pomocy AI, a
     ``guide_custom`` wersja administratora."""
     custom = await settings.get_value(s, settings.QUERY_GUIDES)
+    commands = await settings.get_value(s, settings.CATALOG_COMMANDS)
     return {
         "items": [
             {
-                **connectors.to_dict(k, c),
+                **connectors.to_dict(k, c, commands),
                 "guide": query_help.guide_of(c),
                 "guide_custom": custom.get(k, ""),
             }
             for k, c in connectors.available().items()
         ]
     }
+
+
+class CatalogCommandIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field("", max_length=MAX_QUERY_CHARS * 2)
+
+
+@router.put("/connectors/{connector_id}/catalog/{name}")
+async def put_catalog_command(
+    connector_id: str,
+    name: str,
+    body: CatalogCommandIn,
+    p: Principal = Depends(require(Permission.SETTINGS_MANAGE)),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Polecenie listy tabel albo kolumn zmienione przez administratora, po sprawdzeniu przez łącznik. Pusta treść
+    przywraca domyślne. Obowiązuje we wszystkich usługach tego systemu."""
+    return await catalog.save_catalog_command(
+        s, connector_id, name, body.text, user_id=p.user_id, username=p.username
+    )
 
 
 @router.get("/object-interface")

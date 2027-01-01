@@ -289,3 +289,25 @@ async def test_guide_for_ai_is_set_per_system(client, sample, agent_reply):
         f"/api/services/{svc['id']}/assist-query", json={"instruction": "Jedynka", "text": ""}
     )
     assert "Zawsze sortuj po mieście." in (fake.specs[-1].system_prompt or "")
+
+
+async def test_admin_changes_catalog_command_for_all_services_of_system(client, sample):
+    listed = (await client.get("/api/services/connectors")).json()["items"][0]
+    assert listed["catalog"][0]["key"] == "tables" and listed["catalog"][0]["custom"] == ""
+    assert listed["commands"]["resources"] == [sample.TABLES]
+    url = "/api/services/connectors/demo.sample/catalog"
+    bad = await client.put(f"{url}/tables", json={"text": "DELETE FROM orders"})
+    assert bad.status_code == 422 and "tylko czytać" in bad.text
+    assert (await client.put(f"{url}/inne", json={"text": "SELECT 1"})).status_code == 404
+    own = "SELECT name FROM sqlite_master WHERE name LIKE 'o%'"
+    r = await client.put(f"{url}/tables", json={"text": f"  {own} "})
+    assert r.status_code == 200, r.text
+    assert r.json()["catalog"][0]["custom"] == own and r.json()["commands"]["resources"] == [own]
+    svc = await _service(client)
+    assert (await _call(client, svc, "zasoby", {})).status_code == 200
+    assert sample.seen[-1].extra["catalog"] == {"tables": own}
+    # ta sama treść co domyślna albo pusta przywraca domyślne
+    r = await client.put(f"{url}/tables", json={"text": sample.TABLES})
+    assert r.json()["catalog"][0]["custom"] == ""
+    await client.get(f"/api/services/{svc['id']}/resources")
+    assert sample.seen[-1].extra["catalog"] == {}

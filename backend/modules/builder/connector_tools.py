@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import DomainError
 from app.core.redaction import redact
-from modules import identity, mcp_gateway, services
+from modules import identity, mcp_gateway, services, settings
 from modules.builder.helpers import actor_for, audit_write, explain, parse
 
 CONNECTOR_TOOLS = (
@@ -22,6 +22,7 @@ CONNECTOR_TOOLS = (
     "builder_check_query",
     "builder_list_object_interfaces",
     "builder_save_object_interface",
+    "builder_set_catalog_command",
 )
 MAX_LIMIT = 50
 MAX_ROWS = 50
@@ -66,11 +67,12 @@ def connector_tools(
     async def list_connectors(grant: mcp_gateway.Grant, _args: dict[str, Any]) -> Any:
         async with sessionmaker() as s:
             await actor_for(s, grant, _PERM)
+            custom = await settings.get_value(s, settings.CATALOG_COMMANDS)
         return {
             "items": [
                 {
                     k: v
-                    for k, v in services.connectors.to_dict(key, c).items()
+                    for k, v in services.connectors.to_dict(key, c, custom).items()
                     if k not in ("keywords", "credentials")
                 }
                 # redakcja maskuje klucze „credential*”, a agent musi wiedzieć, jakiego rodzaju poświadczenie wybrać
@@ -171,6 +173,32 @@ def connector_tools(
             await s.commit()
             return next(i for i in services.to_dict(svc)["interfaces"] if i["id"] == saved["id"])
 
+    async def set_catalog_command(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        connector_id, name = _text(args, "connector_id"), _text(args, "name")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, identity.Permission.SETTINGS_MANAGE)
+            audit_write(
+                s,
+                grant,
+                "builder.settings.catalog",
+                "setting",
+                settings.CATALOG_COMMANDS,
+                connector=connector_id,
+                command=name,
+            )
+            try:
+                found = await services.save_catalog_command(
+                    s,
+                    connector_id,
+                    name,
+                    _text(args, "text", required=False),
+                    user_id=actor.user_id,
+                    username=actor.username,
+                )
+            except DomainError as exc:
+                raise explain(exc) from None
+        return {"catalog": found["catalog"], "commands": found["commands"]}
+
     text = {"type": "string"}
     environment = {"type": "string", "enum": ["", *services.ENVIRONMENTS]}
 
@@ -254,6 +282,16 @@ def connector_tools(
                 },
                 ["service_id", "interface"],
                 save_interface,
+                read_only=False,
+            ),
+            tool(
+                "builder_set_catalog_command",
+                "Zmienia polecenie, którym operacja „Lista tabel i kolumn” czyta system (catalog z "
+                "builder_list_connectors, np. zapytanie listy tabel SQL albo wzorzec kluczy Redis). Zmiana obowiązuje "
+                "we wszystkich usługach tego systemu i wymaga prawa do ustawień. Pusty text przywraca domyślne.",
+                {"connector_id": text, "name": text, "text": text},
+                ["connector_id", "name"],
+                set_catalog_command,
                 read_only=False,
             ),
         )

@@ -19,6 +19,7 @@ TOOLS = [
     "builder_preview_external",
     "builder_create_object",
     "builder_set_object_source",
+    "builder_set_catalog_command",
 ]
 
 
@@ -140,3 +141,18 @@ async def test_queries_need_edit_right(client, container, shop):  # noqa: F811
     ):
         err, _ = await _call(client, h, tool, service_id=shop.service_id, **args)
         assert err
+
+
+async def test_agent_changes_catalog_command(client, container, shop):  # noqa: F811
+    h = await _headers(container, await _admin(container, client))
+    err, systems = await _call(client, h, "builder_list_connectors")
+    assert not err and systems["items"][0]["catalog"][0]["key"] == "tables"
+    args = {"connector_id": "demo.sample", "name": "tables"}
+    err, text = await _call(client, h, "builder_set_catalog_command", **args, text="DROP TABLE x")
+    assert err and "tylko czytać" in text
+    own = "SELECT name FROM sqlite_master"
+    err, found = await _call(client, h, "builder_set_catalog_command", **args, text=own)
+    assert not err and found["commands"]["resources"] == [own]
+    items = (await client.get("/api/settings")).json()["items"]
+    found = next(i for i in items if i["key"] == "services.catalog_commands")
+    assert found["value"] == {"demo.sample/tables": own}

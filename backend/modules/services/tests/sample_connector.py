@@ -69,7 +69,24 @@ class SqliteConnector:
         rows = [dict(zip(names, r, strict=True)) for r in cur.fetchmany(max_rows + 1)]
         return {"columns": [{"name": n, "type": "text"} for n in names], "rows": rows}
 
+    TABLES = "SELECT name FROM sqlite_master WHERE type = 'table'"
+    catalog: ClassVar = [
+        {
+            "key": "tables",
+            "label": {"pl": "Lista tabel", "en": "List of tables"},
+            "language": "sql",
+            "default": TABLES,
+        }
+    ]
+
+    def check_catalog(self, key: str, text: str) -> str | None:
+        return None if text.lower().startswith("select") else "Polecenie ma tylko czytać."
+
+    def commands(self, values: dict[str, str]) -> dict[str, list[str]]:
+        return {"resources": [values.get("tables") or self.TABLES], "describe": []}
+
     async def resources(self, conn, q, limit, offset):
+        self.seen.append(conn)
         return {"items": [{"name": "orders", "kind": "table", "description": ""}], "total": 1}
 
     async def describe(self, conn, name):

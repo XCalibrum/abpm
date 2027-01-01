@@ -22,7 +22,12 @@ skutków, poczekalnię, MOCK i wystawienie operacji jako narzędzi MCP oraz krok
 - ``async describe(conn, name) -> {"columns": [{"name", "type", "nullable"}], "key": [..]}``, opcjonalnie
   ``writes`` (które z ``insert``, ``update``, ``delete`` działają, brak = wszystkie),
 - ``commands() -> {"resources": [..], "describe": [..]}``: opcjonalnie polecenia, które naprawdę idą do systemu przy
-  liście tabel i przy kolumnach tabeli (ekran operacji pokazuje je człowiekowi),
+  liście tabel i przy kolumnach tabeli (ekran operacji pokazuje je człowiekowi). Łącznik z ``catalog`` dostaje tu
+  ``commands(values)`` z poleceniami zmienionymi przez administratora,
+- ``catalog``: opcjonalne polecenia listy tabel i kolumn, które administrator może zmienić w Ustawieniach
+  ``[{key, label: {pl, en}, hint: {pl, en}, language: sql|json|command|text, default}]``. Zmienione wartości łącznik
+  dostaje w ``conn.extra["catalog"]`` (brak klucza = ``default``), a ``check_catalog(key, text) -> str | None`` opisuje
+  błąd treści, zanim trafi do zapisu,
 - ``async hints(conn, known) -> str``: opcjonalny dopisek do opisu danych dla pomocy AI (np. indeksy), bez wartości
   z danych. ``known`` to zapytania tej usługi, które już istnieją,
 
@@ -126,8 +131,64 @@ def get(key: str) -> Any:
     return found
 
 
-def to_dict(key: str, connector: Any) -> dict[str, Any]:
-    commands = connector.commands() if hasattr(connector, "commands") else {}
+def catalog_items(connector: Any) -> list[dict[str, Any]]:
+    """Polecenia listy tabel i kolumn, które administrator może zmienić."""
+    return [
+        {
+            "key": str(item["key"]),
+            "label": item["label"],
+            "hint": item.get("hint") or {},
+            "language": item.get("language") or "text",
+            "default": str(item.get("default") or ""),
+        }
+        for item in getattr(connector, "catalog", None) or []
+    ]
+
+
+def catalog_values(key: str, connector: Any, custom: dict[str, Any]) -> dict[str, str]:
+    """Zmienione polecenia tego łącznika z ustawienia ``services.catalog_commands`` (``<łącznik>/<polecenie>``)."""
+    known = {item["key"] for item in catalog_items(connector)}
+    prefix = f"{key}/"
+    return {
+        name[len(prefix) :]: str(text)
+        for name, text in custom.items()
+        if name.startswith(prefix) and name[len(prefix) :] in known and str(text).strip()
+    }
+
+
+def check_catalog(connector: Any, name: str, text: str) -> str:
+    """Treść zmienionego polecenia po sprawdzeniu przez łącznik. Pusta znaczy powrót do domyślnego."""
+    items = {item["key"]: item for item in catalog_items(connector)}
+    if name not in items:
+        raise DomainError(
+            "services.catalog_unknown",
+            f"Ten system nie ma polecenia „{name}” do zmiany.",
+            status_code=404,
+        )
+    text = text.strip()
+    if not text or text == items[name]["default"].strip():
+        return ""
+    problem = (
+        f"Polecenie ma najwyżej {MAX_QUERY_CHARS} znaków."
+        if len(text) > MAX_QUERY_CHARS
+        else connector.check_catalog(name, text)
+        if hasattr(connector, "check_catalog")
+        else None
+    )
+    if problem:
+        raise ValidationFailed(
+            str(problem)[:500], [Issue("services.catalog", str(problem)[:500], "text")]
+        )
+    return text
+
+
+def to_dict(key: str, connector: Any, custom: dict[str, Any] | None = None) -> dict[str, Any]:
+    items = catalog_items(connector)
+    values = catalog_values(key, connector, custom or {})
+    if not hasattr(connector, "commands"):
+        commands: dict[str, Any] = {}
+    else:
+        commands = connector.commands(values) if items else connector.commands()
     return {
         "id": key,
         "label": connector.label,
@@ -135,6 +196,7 @@ def to_dict(key: str, connector: Any) -> dict[str, Any]:
         "example": getattr(connector, "example", ""),
         "keywords": [str(k) for k in getattr(connector, "keywords", [])][:500],
         "commands": {k: [str(x) for x in commands.get(k) or []] for k in ("resources", "describe")},
+        "catalog": [{**item, "custom": values.get(item["key"], "")} for item in items],
         "fields": connector.fields,
         "credentials": list(connector.credentials),
         "credential_required": bool(getattr(connector, "credential_required", False)),
@@ -396,8 +458,10 @@ async def connect(
     timeout: float,
     run_id: str | None = None,
     audit_in: AsyncSession | None = None,
+    catalog: dict[str, str] | None = None,
 ) -> Connection:
-    """Sprawdza adresy i poświadczenie. Samo połączenie otwiera łącznik przy pierwszym użyciu."""
+    """Sprawdza adresy i poświadczenie. Samo połączenie otwiera łącznik przy pierwszym użyciu. ``catalog`` to polecenia
+    listy tabel i kolumn zmienione przez administratora."""
     if cred_id is None and getattr(connector, "credential_required", False):
         raise ServiceCallError(
             "Wybierz poświadczenie dla tego środowiska usługi.", code="service.credential_missing"
@@ -416,7 +480,7 @@ async def connect(
         raise ServiceCallError(
             "Ten system nie przyjmuje poświadczenia tego rodzaju.", code="service.credential_kind"
         )
-    return Connection(options, cred, http, tokens, timeout)
+    return Connection(options, cred, http, tokens, timeout, {"catalog": dict(catalog or {})})
 
 
 def _clean_error(exc: BaseException, conn: Connection) -> str:

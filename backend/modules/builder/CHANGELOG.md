@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.95.0 (2027-01-01)
+- `builder_set_catalog_command`: zmiana polecenia listy tabel i kolumn systemu (prawo do ustawień), `builder_list_connectors` pokazuje `catalog`.
+
 ## 0.94.0 (2027-01-01)
 - `builder_list_object_interfaces`, `builder_save_object_interface`: zwykła usługa jako źródło obiektów zewnętrznych.
 

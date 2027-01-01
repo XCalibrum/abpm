@@ -19,6 +19,15 @@ export interface ConnectorField {
   multiline?: boolean;
 }
 
+export interface CatalogCommand {
+  key: string;
+  label: Localized;
+  hint: Localized;
+  language: QueryLanguage | "text";
+  default: string;
+  custom: string;
+}
+
 export interface Connector {
   id: string;
   label: Localized;
@@ -28,6 +37,8 @@ export interface Connector {
   keywords: string[];
   /** polecenia, które naprawdę idą do systemu przy liście tabel i przy kolumnach tabeli */
   commands?: { resources: string[]; describe: string[] };
+  /** polecenia listy tabel i kolumn, które administrator zmienia w Ustawieniach (`custom` puste = domyślne) */
+  catalog?: CatalogCommand[];
   /** instrukcja dla pomocy AI: domyślna i zmieniona w Ustawieniach (puste = domyślna) */
   guide?: Localized;
   guide_custom?: string;

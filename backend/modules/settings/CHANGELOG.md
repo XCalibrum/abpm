@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.34.0 (2027-01-01)
+- Ustawienie `services.catalog_commands`: zmienione polecenia listy tabel i kolumn (`<system>/<polecenie>` i treść).
+
 ## 0.33.0 (2027-01-01)
 - Ustawienie `ui.page_style`: styl graficzny wszystkich stron (zwykły, aurora, szkic, neon, gazeta, bryły), także w `GET /api/settings/public` jako `page_style`.
 

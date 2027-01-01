@@ -28,7 +28,7 @@ from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFa
 from app.core.outbound import HttpFactory, OutboundDenied
 from app.core.redaction import redact_message, url_secret_params
 from app.core.text import contains
-from modules import audit, files
+from modules import audit, files, settings
 from modules.credentials import Credential, CredentialStore, UsageRef
 from modules.identity import Principal, access
 from modules.identity import library as shared
@@ -304,6 +304,21 @@ def _connector_address(
             ],
         ) from None
     return address, options
+
+
+async def save_catalog_command(
+    s: AsyncSession, connector_id: str, name: str, text: str, *, user_id: str, username: str
+) -> dict[str, Any]:
+    """Polecenie listy tabel albo kolumn dla wszystkich usług systemu, po sprawdzeniu przez łącznik. Pusta treść
+    przywraca domyślne. Oddaje system z poleceniami po zmianie."""
+    connector = connectors.get(connector_id)
+    clean = connectors.check_catalog(connector, name, text)
+    custom = dict(await settings.get_value(s, settings.CATALOG_COMMANDS))
+    custom.pop(f"{connector_id}/{name}", None)
+    if clean:
+        custom[f"{connector_id}/{name}"] = clean
+    await settings.put(s, settings.CATALOG_COMMANDS, custom, user_id=user_id, username=username)
+    return connectors.to_dict(connector_id, connector, custom)
 
 
 async def _normalize_settings(
@@ -1431,7 +1446,13 @@ class ServiceGateway:
         timeout: float,
         run_id: str | None = None,
         audit_in: AsyncSession | None = None,
+        connector_id: str = "",
     ) -> connectors.Connection:
+        catalog: dict[str, str] = {}
+        if connectors.catalog_items(connector):
+            async with self.sessionmaker() as s:
+                custom = await settings.get_value(s, settings.CATALOG_COMMANDS)
+            catalog = connectors.catalog_values(connector_id, connector, custom)
         return await connectors.connect(
             connector,
             options,
@@ -1442,6 +1463,7 @@ class ServiceGateway:
             timeout=float(timeout),
             run_id=run_id,
             audit_in=audit_in,
+            catalog=catalog,
         )
 
     async def connection(
@@ -1472,7 +1494,7 @@ class ServiceGateway:
         options = cfg["environments"][environment or cfg["active_environment"]]["options"]
         connector = connectors.get(cfg["connector"])
         return connector, await self._connect(
-            connector, options, cred_id, svc.timeout_seconds, run_id, audit_in
+            connector, options, cred_id, svc.timeout_seconds, run_id, audit_in, cfg["connector"]
         )
 
     async def _interface(
@@ -1760,8 +1782,11 @@ class ServiceGateway:
                 cred = None
                 if op.query is not None:
                     connectors.check_args(op, args)
-                    connector = connectors.get(str(cfg.get("connector") or ""))
-                    connection = await self._connect(connector, options, cred_id, timeout, run_id)
+                    key = str(cfg.get("connector") or "")
+                    connector = connectors.get(key)
+                    connection = await self._connect(
+                        connector, options, cred_id, timeout, run_id, connector_id=key
+                    )
                 elif cred_id:
                     cred = await self.credentials.resolve(cred_id, run_id=run_id)
                 await self._claim(release)

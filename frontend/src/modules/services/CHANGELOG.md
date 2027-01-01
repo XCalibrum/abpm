@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.31.0 (2027-01-01)
+- „Co robi ta operacja” przy liście tabel mówi, że polecenia są wspólne dla systemu, i prowadzi administratora do Ustawień.
+
 ## 0.30.0 (2027-01-01)
 - „Interfejs obiektu zewnętrznego” przy operacjach usługi: przypisanie metod, strony, pola wyszukiwania i próba listy.
 

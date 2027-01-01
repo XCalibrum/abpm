@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.37.0 (2027-01-01)
+- Karta „Polecenia listy tabel” pod „Pomocą AI w zapytaniach”: administrator zmienia polecenia, którymi operacja „Lista tabel i kolumn” czyta system, i przywraca domyślne.
+
 ## 0.36.0 (2027-01-01)
 - Ustawienie „Styl graficzny stron”. Dotychczasowy „Styl graficzny” nazywa się „Motyw i maskotki”.
 - Karta „Wygląd” w dwóch kolumnach: po prawej przykład z walką agenta, logowaniem w wybranym motywie i wykresem w stylu stron.

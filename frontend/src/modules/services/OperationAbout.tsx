@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Link } from "react-router-dom";
 import { Card } from "@/modules/design_system";
+import { useCurrentUser } from "@/modules/shell";
 import { useT } from "@/shared/i18n";
 import type { Connector } from "./connectors";
 import type { Operation, ServiceItem } from "./servicesApi";
@@ -20,6 +21,7 @@ function Commands({ title, items }: { title: string; items: string[] }) {
 /** Co operacja naprawdę robi: polecenia listy tabel z łącznika albo skąd bierze się treść dowolnego zapytania. */
 export function OperationAbout({ service, operation, connector }: { service: ServiceItem; operation: Operation; connector: Connector | undefined }) {
   const t = useT();
+  const { can } = useCurrentUser();
   const mode = operation.query?.mode;
   if (!mode) return null;
   return (
@@ -28,9 +30,16 @@ export function OperationAbout({ service, operation, connector }: { service: Ser
         <Commands title={t("svc.about.saved")} items={[operation.query?.text ?? ""]} />
       ) : mode === "catalog" ? (
         <>
-          <p className="text-sm">{t("svc.about.catalog")}</p>
+          <p className="text-sm">{t(connector?.catalog?.length ? "svc.about.catalog.editable" : "svc.about.catalog")}</p>
           <Commands title={t("svc.about.catalog.tables")} items={connector?.commands?.resources ?? []} />
           <Commands title={t("svc.about.catalog.columns")} items={connector?.commands?.describe ?? []} />
+          {!!connector?.catalog?.length && can("settings.manage") && (
+            <p className="text-sm">
+              <Link to="/settings?tab=system" className="link">
+                {t("svc.about.catalog.change")}
+              </Link>
+            </p>
+          )}
         </>
       ) : (
         <>

@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.29.0 (2027-01-01)
+- Łącznik może podać `catalog` i `check_catalog`: polecenia listy tabel i kolumn, które administrator zmienia dla całego systemu (`PUT /services/connectors/{id}/catalog/{polecenie}`, wartości w `conn.extra["catalog"]`).
+
 ## 0.28.0 (2027-01-01)
 - Interfejs obiektu zewnętrznego (`interfaces.py`): operacje zwykłej usługi przypisane do metod (lista ze stronami, wyszukiwanie, CRUD). API `/services/object-interface`, `/services/{id}/interfaces`, filtr `format=object_source`.
 - Port `object_interface` dodatku, `save_interface`, `ServiceGateway.connection` także dla usługi z interfejsem.

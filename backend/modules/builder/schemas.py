@@ -165,10 +165,10 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "Można łańcuchowo. Wartości podajesz jako etykiety albo klucze opcji.",
         "typ_obiektu": 'Typy rekordów to jedno pole systemowe: {label: "Typ obiektu", type: "choice", '
         'record_type: true, options: [{label: "Firma"}, {label: "Osoba"}], type_values: {"Firma": {"segment": ["Duży klient"]}}}. '
-        'Przy required: true pole default_type wskazuje typ nowego rekordu (domyślnie pierwszy). '
+        "Przy required: true pole default_type wskazuje typ nowego rekordu (domyślnie pierwszy). "
         "Pole listy bez wpisu dla typu pokazuje wszystkie wartości. Przejścia, listy zależne i typy działają po publikacji.",
         "reguly_walidacji": 'Zamiast formula można dać when: {op: "and"|"or", items: [{field, op: eq|ne|gt|gte|lt|lte|contains|empty|filled, value}, grupy]} '
-        '(tak buduje ją człowiek na ekranie, formula jest do rzeczy, których warunki nie wyrażą). '
+        "(tak buduje ją człowiek na ekranie, formula jest do rzeczy, których warunki nie wyrażą). "
         'rules = lista {name, formula, message, field, active}, np. [{name: "Obrót", formula: "obrot < 0", '
         'message: "Obrót nie może być ujemny.", field: "obrot"}]. formula to warunek BŁĘDU: gdy jest prawdziwa, rekord się nie '
         "zapisuje z komunikatem message. Działają od razu, bez publikacji. Tłumaczenia komunikatu wpisuje człowiek przy regule, a "
@@ -370,7 +370,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
     "process": {
         "uwaga": "Kroki object_save i object_read stoją w poolu systemowym. object_save: object_id, record_mode "
         "(create|upsert), record_key (pole unikalne dla upsert) i opcjonalnie record_keys (kolejne pola dopasowania, np. telefon, potem e-mail; pola unikalne albo filtrowalne, pierwszy trafiony aktualizuje), record_map {klucz_pola_obiektu: źródło}, opcjonalnie "
-        "record_rows (step:<id> z tabelą agenta albo field:<id>.<klucz> z tabelą formularza, jeden rekord na wiersz). "
+        "record_rows (step:<id> z tabelą agenta, field:<id>.<klucz> z tabelą formularza albo data:<id>.<ścieżka do listy> z kroku service_call lub script, "
+        "przy zapytaniu do bazy data:<id>.rows, jeden rekord na wiersz, w record_map row:<kolumna>). Zapytanie, zapis upsert po kluczu i start z harmonogramu "
+        "dają podsumowanie odświeżane co jakiś czas, z którego strony czytają szybciej niż z dużej bazy. "
         "Źródła: input:<parametr procesu> albo input:<ścieżka w JSON zdarzenia, np. customer.company.companyNumber> (tylko start ze zdarzenia, tablica jako record_rows: input:customer.orderCase.caseItem, w wierszu row:cardAction albo row:a.b), step:<id kroku>, field:<id kroku>.<klucz pola formularza albo pola obiektu zapisanego krokiem object_save>, "
         "row:<kolumna wiersza>, const:<tekst>. object_read: object_id, record_filters (drzewo filtra jak w stronach, wartość warunku może być źródłem), "
         "record_limit (≤200); wynik kroku to tabela, którą kolejny formularz wiąże jak tabelę z agenta. "

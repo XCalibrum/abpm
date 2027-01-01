@@ -156,3 +156,49 @@ async def test_service_call_write_lands_in_effect_journal(client, container):
     [effect] = listed["items"]
     assert (effect["step_id"], effect["operation"]) == ("kredyt", "credit")
     assert (effect["outcome"], effect["agent_run_id"]) == ("done", None)
+
+
+async def test_rows_of_service_response_refresh_summary_records(client, container):
+    """Widok zmaterializowany: wiersze odpowiedzi usługi prosto do rekordów, drugi przebieg aktualizuje te same."""
+    rows = [{"miasto": "Łódź", "a.b": 2, "suma": 10.5}, {"miasto": "Radom", "a.b": 0, "suma": 3}]
+    sid = await _service(client, [{"name": "ok", "body": {"rows": rows}}])
+    fields = [
+        {"label": "Klucz", "type": "text", "unique": True},
+        {"label": "Suma", "type": "number"},
+        {"label": "Liczba", "type": "number"},
+    ]
+    oid = (await client.post("/api/objects", json={"name": "Suma", "fields": fields})).json()["id"]
+    await client.post(f"/api/objects/{oid}/publish", json={})
+    call = _spec("x", sid, {**PARAMS, "city": "const:x", "body.AmountCreditLimit": "const:1"})
+    save = {
+        "id": "zapis",
+        "pool": "system",
+        "kind": "object_save",
+        "title": "Zapisz",
+        "object_id": oid,
+        "record_mode": "upsert",
+        "record_key": "klucz",
+        "record_rows": "data:kredyt.rows",
+        "record_map": {"klucz": "row:miasto", "suma": "row:suma", "liczba": "row:a.b"},
+    }
+    end = {"id": "end", "pool": "system", "kind": "end", "title": "Koniec"}
+    spec = {
+        **call,
+        "pools": [{"id": "system", "system": True}],
+        "steps": [call["steps"][1], save, end],
+        "edges": [_edge(1, "kredyt", "zapis"), _edge(2, "zapis", "end")],
+        "start": "kredyt",
+    }
+    saved = await _put(client, spec)
+    assert saved["ready"], saved["issues"]
+    await _pub(client, saved["id"])
+    for _ in range(2):
+        run = await _run(client, await _start(client, container, saved["id"]))
+        assert run["status"] == "succeeded", run
+    found = (await client.get(f"/api/objects/{oid}/records")).json()
+    assert sorted(
+        (x["data"]["klucz"], x["data"]["suma"], x["data"]["liczba"]) for x in found["items"]
+    ) == [
+        ("Radom", 3, 0),
+        ("Łódź", 10.5, 2),
+    ]

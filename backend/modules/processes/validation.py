@@ -719,10 +719,10 @@ def _object_step(v: _V, s: Step, path: str) -> None:
             check(expr, f"{path}.record_map.{key}", f"Pole „{key}”")
         if s.record_rows:
             check(s.record_rows, f"{path}.record_rows", "Wiersze")
-            if not s.record_rows.startswith(("step:", "field:", "input:")):
+            if not s.record_rows.startswith(("step:", "field:", "input:", "data:", "tool:")):
                 v.err(
                     "object_source",
-                    "Wiersze mogą pochodzić z kroku, z pola tabeli albo z tablicy zdarzenia.",
+                    "Wiersze mogą pochodzić z kroku, z pola tabeli, z listy w danych kroku albo z tablicy zdarzenia.",
                     f"{path}.record_rows",
                     s,
                 )

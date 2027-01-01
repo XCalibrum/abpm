@@ -2,12 +2,13 @@
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, ChoiceList, conditionsOf, emptyFilter, FieldPickerDialog, FilterBuilder, InputField, PickerChoiceField, pruneFilter, Segmented, toFilterTree, type Choice, type FilterGroup, type PickerSource } from "@/modules/design_system";
-import { allFields } from "@/modules/forms";
+import { allFields, type StepSamples } from "@/modules/forms";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import type { MatchRule, ProcessSpec, Step } from "./processApi";
-import { describeSource, parseExpr } from "./sourceExpr";
-import { SourceButton } from "./SourcePicker";
+import { describeSource, parseExpr, pathLabel } from "./sourceExpr";
+import { listsIn, rowKeys } from "./listSources";
+import { SourceButton, useSourceScope } from "./SourcePicker";
 
 export interface ObjectField {
   key: string;
@@ -74,7 +75,28 @@ export function applyDraft(step: Step, d: ObjectDraft): Step {
 }
 
 /** Kolumny wierszy do wyboru „Kolumna wiersza”: kolumny pola typu tabela albo pola obiektu z kroku odczytu. */
-function useRowColumns(spec: ProcessSpec, rows: string): { key: string; label: string }[] {
+/** Dane kroków, które oddają listy (usługa, skrypt), z ostatniego przebiegu albo z przykładu odpowiedzi. */
+function useListSamples(spec: ProcessSpec, stepId: string, on: boolean): Record<string, unknown> {
+  const processId = useSourceScope()?.process.id;
+  const [found, setFound] = useState<Record<string, unknown>>({});
+  const ids = on ? spec.steps.filter((s) => s.id !== stepId && (s.kind === "service_call" || s.kind === "script")).map((s) => s.id).join(" ") : "";
+  useEffect(() => {
+    if (!processId || !ids) return setFound({});
+    let live = true;
+    const one = (id: string) =>
+      api<StepSamples>(`/process-runs/step-samples?process_id=${encodeURIComponent(processId)}&step_id=${encodeURIComponent(id)}`).then(
+        (r) => [id, r.data ?? r.tools[0]?.response] as const,
+        () => [id, null] as const,
+      );
+    void Promise.all(ids.split(" ").map(one)).then((all) => live && setFound(Object.fromEntries(all)));
+    return () => {
+      live = false;
+    };
+  }, [processId, ids]);
+  return found;
+}
+
+function useRowColumns(spec: ProcessSpec, rows: string, samples: Record<string, unknown>): { key: string; label: string }[] {
   const [objectColumns, setObjectColumns] = useState<{ key: string; label: string }[]>([]);
   const p = parseExpr(rows);
   const readStep = p?.kind === "result" ? spec.steps.find((s) => s.id === p.step && s.kind === "object_read") : undefined;
@@ -90,6 +112,10 @@ function useRowColumns(spec: ProcessSpec, rows: string): { key: string; label: s
     const s = spec.steps.find((x) => x.id === p.step);
     const f = s?.form ? allFields(s.form).find((x) => x.key === p.key) : undefined;
     return (f?.columns ?? []).map((c) => ({ key: c.key, label: c.label }));
+  }
+  if (p?.kind === "data") {
+    const list = listsIn(samples[p.step]).find((l) => l.path === p.path);
+    return rowKeys(list?.rows ?? []).map((k) => ({ key: k, label: k }));
   }
   return objectColumns;
 }
@@ -258,7 +284,8 @@ export function ObjectStepFields({ spec, step, draft, setDraft }: { spec: Proces
   const [extra, setExtra] = useState<string[]>([]);
   const [pickingValue, setPickingValue] = useState(false);
   const save = step.kind === "object_save";
-  const rowColumns = useRowColumns(spec, save ? draft.record_rows : "");
+  const listSamples = useListSamples(spec, step.id, save && rowsMode);
+  const rowColumns = useRowColumns(spec, save ? draft.record_rows : "", listSamples);
   const cardKey = `step.${step.kind}`;
   useEffect(() => {
     if (!draft.object_id) {
@@ -285,11 +312,12 @@ export function ObjectStepFields({ spec, step, draft, setDraft }: { spec: Proces
     for (const s of spec.steps) {
       if (s.id === step.id) continue;
       if (s.kind === "object_read") out.push({ value: `step:${s.id}`, label: t("obj.step.rows_table", { name: s.title }) });
+      for (const l of listsIn(listSamples[s.id])) out.push({ value: `data:${s.id}${l.path ? `.${l.path}` : ""}`, label: t("obj.step.rows_table", { name: [s.title, ...pathLabel(l.path)].join(" > ") }) });
       if (s.form) for (const f of allFields(s.form)) if (f.type === "table" && f.key) out.push({ value: `field:${s.id}.${f.key}`, label: t("obj.step.rows_table", { name: `${s.title}: ${f.label}` }) });
     }
     if (draft.record_rows && !out.some((c) => c.value === draft.record_rows)) out.push({ value: draft.record_rows, label: t("obj.step.rows_table", { name: describeSource(draft.record_rows, spec, t) }) });
     return out;
-  }, [spec, step.id, draft.record_rows, t]);
+  }, [spec, step.id, draft.record_rows, listSamples, t]);
   const rowsLabel = rowChoices.find((c) => c.value === draft.record_rows)?.label;
 
   const ruleFields = new Set(draft.record_match.flatMap((r) => conditionsOf(r.filters).map((c) => c.field)));

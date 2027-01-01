@@ -1,5 +1,10 @@
 # Changelog: objects (F11)
 
+## 0.25.0 (2027-01-01)
+- Diagram przejść wartości (przeciąganie, jak schemat procesu), lista zależna i typy obiektu na pulach wartości.
+- Reguły walidacji: karta i podstrona z formułą, komunikatem i tłumaczeniami.
+- Formularze rekordu pokazują tylko dozwolone wartości. Wyczyszczone pole przy edycji rekordu teraz się zapisuje.
+
 ## 2026-12-31
 - Kłódka udostępniania na kafelku obiektu, filtr „Moje / Publiczne”. Cudzy obiekt otwiera się jako podgląd pól.
 - Z edytora obiektu zniknęła karta „Rezerwacje”. Nakładanie ustawia się w komponencie kalendarza na stronie.

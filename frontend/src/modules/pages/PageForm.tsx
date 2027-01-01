@@ -54,6 +54,8 @@ export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string
   const [view, setView] = useState<FormView | null>(null);
   const [recordId, setRecordId] = useState("");
   const [values, setValues] = useState<Values>({});
+  /** wartości zapisane w rekordzie: od nich zależą dozwolone przejścia */
+  const [stored, setStored] = useState<Values>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -75,6 +77,7 @@ export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string
         if (turn !== wanted.current) return;
         setView(v);
         setValues(v.values ?? {});
+        setStored(v.mode === "create" ? {} : (v.values ?? {}));
         setErrors({});
         setError(null);
       } catch (e) {
@@ -127,6 +130,7 @@ export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string
         setDone(true);
       } else if (target) {
         await api(`${base}/${target}${q}`, { method: "PUT", body: { data } });
+        setStored(values);
       }
       setSaved(true);
       onSaved?.();
@@ -194,7 +198,7 @@ export function PageForm({ pageId, c, params, label, onSaved }: { pageId: string
               ))}
             </dl>
           )}
-          <RecordFields fields={texts.fields} sections={texts.sections} values={values} onChange={setValues} errors={errors} label={label} refOptions={NO_OPTIONS} custom={custom} />
+          <RecordFields fields={texts.fields} sections={texts.sections} values={values} onChange={setValues} errors={errors} label={label} refOptions={NO_OPTIONS} custom={custom} original={stored} />
           {error && <Alert>{error}</Alert>}
           {saved && (
             <p role="status" className="text-sm text-success">

@@ -57,6 +57,8 @@ import { ObjectDataPage, RecordFormPage } from "@/modules/objects/ObjectDataPage
 import { ViewFormPage } from "@/modules/objects/ViewFormPage";
 import { RecordLayoutPage } from "@/modules/objects/RecordLayoutPage";
 import { RelatedFormPage } from "@/modules/objects/RelatedFormPage";
+import { FieldFlowPage, FieldValuesPage, RecordTypesPage } from "@/modules/objects/FieldRulesPages";
+import { ValidationRulePage } from "@/modules/objects/ValidationRulePage";
 import { QuickActionFormPage } from "@/modules/objects/QuickActionFormPage";
 import { RecordTriggerFormPage } from "@/modules/objects/RecordTriggerFormPage";
 import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
@@ -249,6 +251,10 @@ export function App() {
           <Route path="config/objects/:objectId/views/:viewId" element={<ViewFormPage />} />
           <Route path="config/objects/:objectId/layouts/:layoutKey" element={<RecordLayoutPage />} />
           <Route path="config/objects/:objectId/related/:relatedId" element={<RelatedFormPage />} />
+          <Route path="config/objects/:objectId/fields/:fieldKey/flow" element={<FieldFlowPage />} />
+          <Route path="config/objects/:objectId/fields/:fieldKey/values" element={<FieldValuesPage />} />
+          <Route path="config/objects/:objectId/types" element={<RecordTypesPage />} />
+          <Route path="config/objects/:objectId/rules/:ruleKey" element={<ValidationRulePage />} />
           <Route path="config/objects/:objectId/quick-actions/:actionId" element={<QuickActionFormPage />} />
           <Route path="config/objects/:objectId/record-triggers/:triggerId" element={<RecordTriggerFormPage />} />
           <Route path="config/triggers" element={<TriggersPage />} />

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { textField, useAssistantForm } from "@/shared/assistantForm";
 import type { AuditInfo, VersionState } from "@/modules/design_system";
-import { Database, Download, Table2, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Database, Download, Table2, Trash2, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon, Editing } from "@/modules/design_system";
@@ -19,6 +19,7 @@ import type { ObjectSection } from "./layout";
 import { RecordLayoutsCard } from "./RecordLayoutsCard";
 import { FIELD_TYPES, NOT_UNIQUE, type ObjectField, type ObjectFieldType } from "./ObjectsPage";
 import { RecordFields } from "./RecordFields";
+import { RecordTypesCard, ValidationRulesCard, ValueListsCard } from "./ValueRulesCards";
 
 const BASE = "/config/objects";
 
@@ -54,7 +55,7 @@ function ApiName({ value, locked, onChange, error }: { value: string; locked: bo
 }
 
 /** Ustawienia pola obiektu w oknie kreatora: ApiName, typ, cel odwołania i flagi. */
-function FieldSettings({ field, onChange }: { field: FormField; onChange: (patch: Partial<FormField>) => void }) {
+function FieldSettings({ field, onChange, objectId }: { field: FormField; onChange: (patch: Partial<FormField>) => void; objectId?: string }) {
   const t = useT();
   const type = field.type as ObjectFieldType;
   const [targets, setTargets] = useState<{ id: string; name: string }[]>([]);
@@ -78,6 +79,22 @@ function FieldSettings({ field, onChange }: { field: FormField; onChange: (patch
       <Segmented<ObjectFieldType> label={t("obj.field_type")} value={type} onChange={setType} options={FIELD_TYPES.map((v) => ({ value: v, label: t(`obj.type.${v}`) }))} />
       {type === "date" && (
         <Segmented<"date" | "datetime" | "time"> label={t("form.date.format")} value={field.date_format ?? "date"} onChange={(date_format) => onChange({ date_format })} options={(["date", "datetime", "time"] as const).map((v) => ({ value: v, label: t(`form.date.format.${v}`) }))} />
+      )}
+      {objectId && field.saved && (type === "choice" || type === "multi") && (
+        <div className="flex flex-wrap gap-2">
+          {type === "choice" && (
+            <LinkButton to={`${BASE}/${objectId}/fields/${field.key}/flow`} variant="ghost">
+              <Workflow size={14} aria-hidden />
+              {t("obj.lists.flow")}
+            </LinkButton>
+          )}
+          {!(field as unknown as ObjectField).record_type && (
+            <LinkButton to={`${BASE}/${objectId}/fields/${field.key}/values`} variant="ghost">
+              <ArrowRightLeft size={14} aria-hidden />
+              {t("obj.lists.dep")}
+            </LinkButton>
+          )}
+        </div>
       )}
       {type === "reference" && (
         <fieldset className="space-y-2">
@@ -292,9 +309,12 @@ export function ObjectFormPage() {
                 translateScope={editing ? `object:${objectId}` : undefined}
                 form={form}
                 onChange={setForm}
-                record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
+                record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} objectId={editing ? objectId : undefined} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
               />
               {dialogs}
+              {editing && audit && <ValueListsCard objectId={objectId} fields={audit.fields} />}
+              {editing && audit && <RecordTypesCard objectId={objectId} fields={audit.fields} />}
+              {editing && <ValidationRulesCard objectId={objectId} />}
               {editing && <RecordLayoutsCard objectId={objectId} />}
               {editing && <QuickActionsCard objectId={objectId} />}
               {editing && <RecordTriggersCard objectId={objectId} />}

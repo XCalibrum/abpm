@@ -321,7 +321,7 @@ const isTextEntry = (el: EventTarget) => el instanceof HTMLTextAreaElement || (e
  * Pola rekordu w układzie dobranym do wartości. Podczas pisania układ czeka na wyjście z pola, żeby formularz nie
  * przestawiał się po każdym znaku.
  */
-function LaidRecordFields({ objectId, object, values, onChange, errors, label }: { objectId: string; object: ObjectDetail | null; values: Values; onChange: (v: Values) => void; errors: Record<string, string>; label: string }) {
+function LaidRecordFields({ objectId, object, values, onChange, errors, label, original }: { original: Values; objectId: string; object: ObjectDetail | null; values: Values; onChange: (v: Values) => void; errors: Record<string, string>; label: string }) {
   const typing = useRef(false);
   const [settled, setSettled] = useState(values);
   useEffect(() => {
@@ -340,7 +340,7 @@ function LaidRecordFields({ objectId, object, values, onChange, errors, label }:
         setSettled(values);
       }}
     >
-      <RecordFields objectId={objectId} fields={laid.fields} sections={laid.sections} values={values} onChange={onChange} errors={errors} label={label} collapseScope={`object.${objectId}`} />
+      <RecordFields objectId={objectId} fields={laid.fields} sections={laid.sections} values={values} onChange={onChange} errors={errors} label={label} collapseScope={`object.${objectId}`} original={original} />
     </div>
   );
 }
@@ -357,6 +357,8 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
   const editing = recordId !== "new";
   const { object, raw, error: loadError } = useObject(objectId);
   const [values, setValues] = useState<Values>({});
+  /** wartości zapisane na serwerze: od nich zależą dozwolone przejścia */
+  const [stored, setStored] = useState<Values>({});
   // pola pokazujemy po wczytaniu rekordu: edytor tekstu wybiera tryb po treści, z którą startuje
   const [loaded, setLoaded] = useState(!editing);
   const [errors, setErrors] = useState<string[]>([]);
@@ -368,6 +370,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
     api<{ data: Record<string, unknown> }>(`/objects/${objectId}/records/${recordId}`).then(
       (r) => {
         setValues(r.data);
+        setStored(r.data as Values);
         setLoaded(true);
       },
       (e: unknown) => setErrors([humanMessage(e)]),
@@ -420,6 +423,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
               (r) => {
                 auto.accept(r.data);
                 setValues(r.data);
+                setStored(r.data as Values);
                 setErrors([]);
               },
               // usunięty rekord: z powrotem na listę
@@ -434,9 +438,12 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
     setFieldErrors({});
     setErrors([]);
     try {
-      const data = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "" && v !== undefined));
-      if (editing) await api(`/objects/${objectId}/records/${recordId}`, { method: "PUT", body: { data } });
-      else {
+      // puste pole idzie tylko wtedy, gdy czyści zapisaną wartość
+      const data = Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== undefined && (v !== "" || (stored[k] ?? "") !== "")));
+      if (editing) {
+        await api(`/objects/${objectId}/records/${recordId}`, { method: "PUT", body: { data } });
+        setStored(values);
+      } else {
         await api(`/objects/${objectId}/records`, { method: "POST", body: { data } });
         navigate(back, { replace: true });
       }
@@ -483,7 +490,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
           ) : undefined
         }
       >
-        {loaded && <LaidRecordFields objectId={objectId} object={raw} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} />}
+        {loaded && <LaidRecordFields objectId={objectId} object={raw} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} original={stored} />}
         {editing && <RecordRuns objectId={objectId} recordId={recordId} />}
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />

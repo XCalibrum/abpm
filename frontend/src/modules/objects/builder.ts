@@ -10,6 +10,16 @@ export function toForm(fields: ObjectField[], sections: ObjectSection[] | null |
   return { sections: laid.map((s, si) => ({ title: s.title, columns: s.columns, halign: s.halign, valign: s.valign, fields: [...(s.images ?? []).map((img, n): FormField => ({ key: `grafika_${si}_${n}`, label: img.alt ?? "", type: "image", required: false, help: "", options: [], image_id: img.image_id, crop: img.crop ?? null, width: img.width ?? 0 })), ...s.fields.map((f) => ({ ...f, help: "", saved: true }) as FormField)] })) };
 }
 
+/** Ustawienia list z podstron (kreator ich nie zmienia, ale nie może ich zgubić przy zapisie). */
+function valueSettings(f: ObjectField, type: ObjectFieldType): Partial<ObjectField> {
+  const list = type === "choice" || type === "multi";
+  return {
+    ...(type === "choice" && f.transitions ? { transitions: f.transitions } : {}),
+    ...(list && f.controlled_by ? { controlled_by: f.controlled_by, dependency: f.dependency ?? {} } : {}),
+    ...(type === "choice" && f.record_type ? { record_type: true, type_values: f.type_values ?? {} } : {}),
+  };
+}
+
 /**
  * Pola w kolejności płótna i układ sekcji. Pole przypisuje się do sekcji po nazwie, więc bez nazwy może zostać tylko
  * jedna sekcja: kolejne dostają nazwę domyślną. `keepKeys` (podgląd) zostawia tymczasowe klucze nowych pól.
@@ -44,6 +54,7 @@ export function fromForm(form: Form, defaultTitle: (n: number) => string, keepKe
         section: sections[i]!.title,
         ...(f.confidential ? { confidential: true } : {}),
         ...(type === "date" && f.date_format && f.date_format !== "date" ? { date_format: f.date_format } : {}),
+        ...valueSettings(f as unknown as ObjectField, type),
       };
     }),
   );

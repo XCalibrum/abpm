@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Klient API: jednolity format błędów (komunikat ludzki + lista problemów). Źródło: xbpm `shared/api.ts`. */
 
-import { hasKey, t } from "./i18n";
+import { getLocale, hasKey, t } from "./i18n";
 import { isTrackedSave, saveFinished, saveStarted } from "./saveStatus";
 
 export interface ApiIssue {
@@ -100,7 +100,7 @@ export function scopeRequests(prefix: string, scope: PathScope): () => void {
 async function request<T>(path: string, opts: RequestOptions): Promise<T> {
   // sesja w ciasteczku HttpOnly (ten sam adres), więc nagłówek Authorization nie jest potrzebny
   const scope = [...scopes].find(([prefix]) => path.startsWith(prefix))?.[1];
-  const headers: Record<string, string> = { Accept: "application/json", ...scope?.headers(), ...opts.headers };
+  const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": getLocale(), ...scope?.headers(), ...opts.headers };
   let body: BodyInit | undefined;
   if (opts.body instanceof FormData) body = opts.body;
   else if (opts.body !== undefined) {

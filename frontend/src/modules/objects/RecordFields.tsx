@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FormFill, formOf, type CustomInput, type Form, type FormField, type Values } from "@/modules/forms";
 import { api } from "@/shared/api";
 import { layoutOf, type ObjectSection } from "./layout";
+import { narrowFields, pruneValues } from "./valueRules";
 import { FileFieldInput } from "@/modules/forms";
 import { asFileRef, type ObjectField, type ObjectOption } from "./ObjectsPage";
 
@@ -73,13 +74,15 @@ export function useRefOptions(fields: ObjectField[], enabled = true): Record<str
  * Pola rekordu obiektu: te same kontrolki co formularz rekordu w Danych obiektu (z polem Plik i Odwołanie).
  * Używane w formularzu rekordu i w zadaniu manualnym z formularzem obiektu.
  */
-export function RecordFields({ objectId, fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope, refOptions: given, custom }: { /** zapisany obiekt: etykiety pól i sekcji w języku użytkownika */ objectId?: string; fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string; /** gotowe opcje odwołań (np. z serwera strony), bez pobierania rekordów obiektów docelowych */ refOptions?: Record<string, ObjectOption[]>; custom?: Record<string, CustomInput> }) {
+export function RecordFields({ objectId, fields, sections, values, onChange, errors = {}, label, readOnly = false, collapseScope, refOptions: given, custom, original }: { /** zapisany obiekt: etykiety pól i sekcji w języku użytkownika */ objectId?: string; fields: ObjectField[]; sections?: ObjectSection[] | null; values: Values; onChange: (v: Values) => void; errors?: Record<string, string>; label: string; readOnly?: boolean; collapseScope?: string; /** gotowe opcje odwołań (np. z serwera strony), bez pobierania rekordów obiektów docelowych */ refOptions?: Record<string, ObjectOption[]>; custom?: Record<string, CustomInput>; /** zapisane wartości rekordu (`{}` dla nowego): wybór pokazuje tylko dozwolone przejścia */ original?: Values }) {
   const fetched = useRefOptions(fields, !given);
   const refOptions = given ?? fetched;
-  const form = useMemo(() => formFor(fields, refOptions, sections), [fields, refOptions, sections]);
+  const narrowed = useMemo(() => narrowFields(fields, values, original), [fields, values, original]);
+  const form = useMemo(() => formFor(narrowed, refOptions, sections), [narrowed, refOptions, sections]);
+  const change = (next: Values) => onChange(pruneValues(fields, values, next));
   return (
     <>
-      <FormFill form={form} translateScope={objectId ? `object:${objectId}` : undefined} values={values} onChange={onChange} errors={errors} label={label} readOnly={readOnly} collapseScope={collapseScope} custom={custom} />
+      <FormFill form={form} translateScope={objectId ? `object:${objectId}` : undefined} values={values} onChange={change} errors={errors} label={label} readOnly={readOnly} collapseScope={collapseScope} custom={custom} />
       {fields
         .filter((f) => f.type === "file")
         .map((f) =>

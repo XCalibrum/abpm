@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: LicenseRef-ABPM
+/**
+ * Diagram przejść wartości w stylu schematu procesu: wartości przeciąga się z listy na płótno i łączy strzałkami
+ * (z uchwytu na uchwyt). Bez myszy: klik w wartość dodaje ją, klik w dwa uchwyty po kolei łączy.
+ */
+import { Background, BackgroundVariant, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, type Connection, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import "@/modules/process_editor/canvas.css";
+import { Flag, GripVertical, X } from "lucide-react";
+import { createContext, memo, useContext, useEffect, useMemo, useState } from "react";
+import { cn } from "@/shared/cn";
+import { useT } from "@/shared/i18n";
+import { useCanvasDirection } from "@/shared/look";
+import { useTheme } from "@/shared/theme";
+import type { ObjectOption, Transitions } from "./ObjectsPage";
+import { usePointerDrag } from "./usePointerDrag";
+
+export const NO_FLOW: Transitions = { edges: [], start: [], positions: {} };
+const STEP = { x: 220, y: 110 };
+
+type ValueNode = Node<{ label: string; start: boolean; onlyStarts: boolean }, "value">;
+
+const Board = createContext<{ readOnly: boolean; horizontal: boolean; toggleStart: (key: string) => void; remove: (key: string) => void } | null>(null);
+
+const ValueCard = memo(function ValueCard({ id, data }: NodeProps<ValueNode>) {
+  const t = useT();
+  const board = useContext(Board)!;
+  const dot = "!h-3.5 !w-3.5 !border-2 !border-surface !bg-accent";
+  return (
+    <div className={cn("flex w-44 items-stretch overflow-hidden rounded-xl border bg-surface shadow-md", data.start ? "border-accent" : "border-border")}>
+      <span aria-hidden className="w-1.5 shrink-0 bg-accent" />
+      <Handle type="target" position={board.horizontal ? Position.Left : Position.Top} className={dot} aria-label={t("obj.flow.into", { name: data.label })} />
+      <div className="flex min-w-0 flex-1 items-center gap-1 py-2 pl-2 pr-1">
+        <span className="min-w-0 flex-1">
+          <span className="block break-words text-sm font-medium">{data.label}</span>
+          {data.start && <span className="block text-xs text-accent">{t("obj.flow.start")}</span>}
+        </span>
+        {!board.readOnly && (
+          <span className="nodrag flex flex-col">
+            <button type="button" aria-pressed={data.start} aria-label={t("obj.flow.start_toggle", { name: data.label })} title={t("obj.flow.start_toggle", { name: data.label })} onClick={() => board.toggleStart(id)} className={cn("grid h-6 w-6 place-items-center rounded hover:bg-raised", data.start ? "text-accent" : "text-muted")}>
+              <Flag size={13} aria-hidden />
+            </button>
+            <button type="button" aria-label={t("obj.flow.remove_value", { name: data.label })} title={t("obj.flow.remove_value", { name: data.label })} onClick={() => board.remove(id)} className="grid h-6 w-6 place-items-center rounded text-muted hover:bg-raised hover:text-danger">
+              <X size={13} aria-hidden />
+            </button>
+          </span>
+        )}
+      </div>
+      <Handle type="source" position={board.horizontal ? Position.Right : Position.Bottom} className={dot} aria-label={t("obj.flow.from", { name: data.label })} />
+    </div>
+  );
+});
+
+const NODE_TYPES = { value: ValueCard };
+
+/** Wartości na płótnie: te z położeniem albo w strzałkach. Bez położenia układają się warstwami. */
+function placed(options: ObjectOption[], flow: Transitions, horizontal: boolean): Record<string, { x: number; y: number }> {
+  const out = { ...flow.positions };
+  const used = new Set(flow.edges.flatMap((e) => [e.source, e.target]));
+  const missing = options.map((o) => o.key).filter((k) => used.has(k) && !out[k]);
+  const depth = new Map<string, number>(missing.map((k) => [k, 0]));
+  for (let i = 0; i < missing.length; i++)
+    for (const e of flow.edges) {
+      const from = depth.get(e.source);
+      if (from !== undefined && depth.has(e.target) && from + 1 > depth.get(e.target)! && from + 1 < missing.length) depth.set(e.target, from + 1);
+    }
+  const filled = new Map<number, number>();
+  for (const key of missing) {
+    const d = depth.get(key)!;
+    const n = filled.get(d) ?? 0;
+    filled.set(d, n + 1);
+    out[key] = horizontal ? { x: d * STEP.x, y: n * STEP.y } : { x: n * STEP.x, y: d * STEP.y };
+  }
+  return out;
+}
+
+function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]; flow: Transitions; onChange: (next: Transitions) => void; readOnly: boolean }) {
+  const t = useT();
+  const theme = useTheme();
+  const horizontal = useCanvasDirection() === "horizontal";
+  const rf = useReactFlow();
+  const [picked, setPicked] = useState<string | null>(null);
+  const positions = useMemo(() => placed(options, flow, horizontal), [options, flow, horizontal]);
+  const label = (key: string) => options.find((o) => o.key === key)?.label ?? key;
+  const shown = useMemo(
+    (): ValueNode[] => options.filter((o) => positions[o.key]).map((o) => ({ id: o.key, type: "value", position: positions[o.key]!, data: { label: o.label, start: flow.start.includes(o.key), onlyStarts: flow.start.length > 0 } })),
+    [options, positions, flow.start],
+  );
+  const [nodes, setNodes, onNodesChange] = useNodesState<ValueNode>(shown);
+  useEffect(() => setNodes(shown), [shown, setNodes]);
+  const edges = useMemo(
+    (): Edge[] =>
+      flow.edges.map((e) => {
+        const id = `${e.source} ${e.target}`;
+        const color = id === picked ? "rgb(var(--danger))" : "rgb(var(--accent))";
+        // strzałka w obie strony: dwie linie obok siebie
+        return { id, source: e.source, target: e.target, type: flow.edges.some((o) => o.source === e.target && o.target === e.source) ? "default" : "smoothstep", selected: id === picked, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 }, ariaLabel: t("obj.flow.edge", { from: label(e.source), to: label(e.target) }) };
+      }),
+    // etykiety bierze z `options`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [flow.edges, picked, options, t],
+  );
+
+  const change = (next: Partial<Transitions>) => onChange({ ...flow, positions, ...next });
+  const place = (key: string, at?: { x: number; y: number }) => {
+    if (positions[key]) return;
+    const n = Object.keys(positions).length;
+    const free = horizontal ? { x: Math.floor(n / 3) * STEP.x, y: (n % 3) * STEP.y } : { x: (n % 3) * STEP.x, y: Math.floor(n / 3) * STEP.y };
+    change({ positions: { ...positions, [key]: at ?? free } });
+  };
+  const connect = (c: Connection) => {
+    if (!c.source || !c.target || c.source === c.target || flow.edges.some((e) => e.source === c.source && e.target === c.target)) return;
+    change({ edges: [...flow.edges, { source: c.source, target: c.target }] });
+  };
+  const disconnect = (source: string, target: string) => {
+    setPicked(null);
+    change({ edges: flow.edges.filter((e) => e.source !== source || e.target !== target) });
+  };
+  const remove = (key: string) => {
+    const rest = { ...positions };
+    delete rest[key];
+    change({ positions: rest, edges: flow.edges.filter((e) => e.source !== key && e.target !== key), start: flow.start.filter((k) => k !== key) });
+  };
+  const toggleStart = (key: string) => change({ start: flow.start.includes(key) ? flow.start.filter((k) => k !== key) : [...flow.start, key] });
+  const drag = usePointerDrag<string>("[data-flow-canvas]", (key, _target, at) => {
+    const point = rf.screenToFlowPosition(at);
+    place(key, { x: Math.round(point.x - 88), y: Math.round(point.y - 25) });
+  });
+  const waiting = options.filter((o) => !positions[o.key]);
+
+  return (
+    <div className="space-y-3">
+      {!readOnly && (
+        <section aria-label={t("obj.flow.values")} className="space-y-1.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{t("obj.flow.values")}</h3>
+          {waiting.length === 0 ? (
+            <p className="text-sm text-muted">{t("obj.flow.all_placed")}</p>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {waiting.map((o) => (
+                <li key={o.key}>
+                  <button type="button" aria-label={t("obj.flow.place", { name: o.label })} onPointerDown={(e) => drag.arm(e, o.key, o.label)} onClick={() => place(o.key)} className="flex touch-none cursor-grab select-none items-center gap-1.5 rounded-md border border-border bg-raised px-2 py-1.5 text-sm shadow-sm hover:border-accent">
+                    <GripVertical size={14} aria-hidden className="text-muted" />
+                    <span className="break-words">{o.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <div data-flow-canvas="board" className={cn("abpm-canvas h-[30rem] overflow-hidden rounded-lg border-2", drag.dragging && drag.over ? "border-accent" : "border-border")}>
+        <Board.Provider value={{ readOnly, horizontal, toggleStart, remove }}>
+          <ReactFlow
+            key={horizontal ? "h" : "v"}
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={NODE_TYPES}
+            colorMode={theme.resolved}
+            onNodesChange={onNodesChange}
+            onNodeDragStop={(_e, node) => change({ positions: { ...positions, [node.id]: { x: Math.round(node.position.x), y: Math.round(node.position.y) } } })}
+            onConnect={connect}
+            onEdgeClick={(_e, edge) => setPicked(edge.id)}
+            onPaneClick={() => setPicked(null)}
+            nodesDraggable={!readOnly}
+            nodesConnectable={!readOnly}
+            deleteKeyCode={null}
+            fitView
+            fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
+            minZoom={0.3}
+          >
+            <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} />
+            <Controls showInteractive={false} />
+          </ReactFlow>
+        </Board.Provider>
+      </div>
+      <section aria-label={t("obj.flow.links")} className="space-y-1.5">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{t("obj.flow.links")}</h3>
+        {flow.edges.length === 0 ? (
+          <p className="text-sm text-muted">{t("obj.flow.no_links")}</p>
+        ) : (
+          <ul className="flex flex-wrap gap-1.5">
+            {flow.edges.map((e) => {
+              const id = `${e.source} ${e.target}`;
+              return (
+                <li key={id} className={cn("flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1 text-sm", id === picked ? "border-danger bg-danger/10" : "border-border")}>
+                  <span className="break-words">
+                    {label(e.source)} → {label(e.target)}
+                  </span>
+                  {!readOnly && (
+                    <button type="button" aria-label={t("obj.flow.remove_link", { from: label(e.source), to: label(e.target) })} onClick={() => disconnect(e.source, e.target)} className="grid h-5 w-5 place-items-center rounded-full text-muted hover:bg-raised hover:text-danger">
+                      <X size={12} aria-hidden />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      {drag.ghost}
+    </div>
+  );
+}
+
+export function FlowBoard(props: { options: ObjectOption[]; flow: Transitions; onChange: (next: Transitions) => void; readOnly?: boolean }) {
+  return (
+    <ReactFlowProvider>
+      <Canvas {...props} readOnly={!!props.readOnly} />
+    </ReactFlowProvider>
+  );
+}

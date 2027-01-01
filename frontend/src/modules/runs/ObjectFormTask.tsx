@@ -63,7 +63,7 @@ export function ObjectFormTask({ payload, title, edits, onChange }: { payload: O
         </p>
       )}
       {payload.records.length === 0 && <p className="text-sm text-muted">{t("task.object.empty")}</p>}
-      {payload.records.length === 1 && <RecordFields fields={fields} sections={payload.sections} readOnly={readOnly} values={edits[payload.records[0]!.id] ?? {}} onChange={(v) => set(payload.records[0]!.id, v)} label={payload.object} />}
+      {payload.records.length === 1 && <RecordFields fields={fields} sections={payload.sections} readOnly={readOnly} values={edits[payload.records[0]!.id] ?? {}} original={payload.records[0]!.data as Values} onChange={(v) => set(payload.records[0]!.id, v)} label={payload.object} />}
       {payload.records.length > 1 && (
         <ul aria-label={t("task.object.records")} className="divide-y divide-border rounded-md border border-border">
           {payload.records.map((r, i) => {
@@ -85,7 +85,7 @@ export function ObjectFormTask({ payload, title, edits, onChange }: { payload: O
                 </div>
                 {open === r.id && (
                   <div className="mt-2 space-y-3 rounded-md bg-raised p-3">
-                    <RecordFields fields={fields} sections={payload.sections} readOnly={readOnly} values={edits[r.id] ?? {}} onChange={(v) => set(r.id, v)} label={name} />
+                    <RecordFields fields={fields} sections={payload.sections} readOnly={readOnly} values={edits[r.id] ?? {}} original={r.data as Values} onChange={(v) => set(r.id, v)} label={name} />
                   </div>
                 )}
               </li>

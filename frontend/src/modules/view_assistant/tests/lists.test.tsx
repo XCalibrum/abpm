@@ -106,7 +106,8 @@ const OTHERS = new Set(
     "RecordLayoutPage RecordTriggerFormPage RelatedFormPage RelationFormPage ResourceVersionPage ResultPage RoleCreatePage RolePage " +
     "PublicAddonPage RunPage RunStartPage ServiceDetailPage ServiceOperationFormPage ServiceWizardPage SetPasswordPage SetUserPasswordPage " +
     "SettingsPage SkillFormPage SourceDocumentPage StepFormBuilderPage StepFormPage SubRunPage TaskGroupPage TemplatePage " +
-    "TriggerFormPage TriggerHookPage TriggerTestPage UserCreatePage UserPage ViewFormPage"
+    "TriggerFormPage TriggerHookPage TriggerTestPage UserCreatePage UserPage ViewFormPage " +
+    "FieldFlowPage FieldValuesPage RecordTypesPage ValidationRulePage"
   ).split(" "),
 );
 

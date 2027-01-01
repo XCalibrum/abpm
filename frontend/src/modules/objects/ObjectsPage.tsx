@@ -56,6 +56,20 @@ export interface ObjectField {
   section?: string;
   /** wartość szyfrowana w bazie, bez filtrowania, unikalności i wyszukiwania, agent widzi [POUFNE] */
   confidential?: boolean;
+  /** pole wyboru: przejścia wartości (zmiana tylko po strzałce) */
+  transitions?: Transitions | null;
+  /** lista zależna: klucz pola sterującego i `{wartość sterująca: dozwolone wartości}` */
+  controlled_by?: string;
+  dependency?: Record<string, string[]>;
+  /** systemowe pole „Typ obiektu”: opcje to typy, `type_values` zawęża inne listy */
+  record_type?: boolean;
+  type_values?: Record<string, Record<string, string[]>>;
+}
+export interface Transitions {
+  edges: { source: string; target: string }[];
+  /** wartości, od których można zacząć (puste = dowolna) */
+  start: string[];
+  positions: Record<string, { x: number; y: number }>;
 }
 export interface ObjectSummary extends AuditInfo, VersionState {
   id: string;

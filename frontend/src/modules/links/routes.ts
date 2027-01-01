@@ -276,6 +276,10 @@ export const ROUTES: readonly RouteEntry[] = [
   ...objectPart("related", "relatedId", "related", "liste-powiazana", "liste-powiazana", "related-list"),
   ...objectPart("quick-actions", "actionId", "quick_action", "szybka-akcje", "szybka-akcje", "quick-action"),
   ...objectPart("record-triggers", "triggerId", "record_trigger", "wyzwalacz-rekordu", "wyzwalacz-rekordu", "record-trigger"),
+  r("config/objects/:objectId/fields/:fieldKey/flow", "edytuje/przejscia/:fieldKey/w-obiekcie/:objectId", "editing/transitions/:fieldKey/in-object/:objectId", { kinds: OBJECT }),
+  r("config/objects/:objectId/fields/:fieldKey/values", "edytuje/zaleznosc/:fieldKey/w-obiekcie/:objectId", "editing/dependency/:fieldKey/in-object/:objectId", { kinds: OBJECT }),
+  r("config/objects/:objectId/types", "edytuje/typy/w-obiekcie/:objectId", "editing/types/in-object/:objectId", { kinds: OBJECT }),
+  ...objectPart("rules", "ruleKey", "view", "regule", "regule", "rule", "_new").map((e) => ({ ...e, kinds: OBJECT })),
   ...folderRoutes("config/objects", "obiektow", "object"),
 
   // goście

@@ -75,6 +75,7 @@ describe("każdy formularz zgłasza pola czatowi", () => {
   /** wspólne kontrolki, edytory z własnym czatem albo płótnem, kreatory z sekretami i importy */
   const EXCEPTIONS = [
     "design_system/VersionKit",
+    "objects/FieldRulesPages",
     "objects/RecordLayoutPage",
     "objects/RelatedFormPage",
     "pages/Devices",

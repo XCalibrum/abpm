@@ -14,6 +14,9 @@ const SYSTEM = {
   language: "sql",
   example: "SELECT 1",
   keywords: [],
+  commands: { resources: ["SELECT lista"], describe: ["SELECT kolumny"] },
+  guide: { pl: "Pisz w dialekcie próbnym.", en: "Write in the sample dialect." },
+  guide_custom: "",
   fields: [
     { key: "host", label: { pl: "Serwer", en: "Server" }, type: "text", required: true },
     { key: "port", label: { pl: "Port", en: "Port" }, type: "number", required: true, default: 5432 },
@@ -139,5 +142,57 @@ describe("Usługa: system z dodatku", () => {
     await waitFor(() => expect(calls.find((c) => c.path.endsWith("/call"))?.body).toEqual({ args: { query: "SELECT * FROM a WHERE nr = :nr", params: { nr: 7 } } }));
     await user.click(screen.getByRole("button", { name: "Zapisz jako operację" }));
     expect(await screen.findByDisplayValue("SELECT * FROM a WHERE nr = :nr")).toBeInTheDocument();
+  });
+});
+
+describe("Pomoc AI i opis operacji", () => {
+  it("AI pisze zapytanie, okno pokazuje instrukcję systemu, a Cofnij przywraca poprzednią treść", async () => {
+    const user = userEvent.setup();
+    const calls = mockApi({ ...base, "POST /services/s1/assist-query": () => ({ json: { text: "SELECT miasto FROM zamowienia", problems: [] } }) });
+    renderApp(<App />, { route: "/config/services/s1/operations/new" });
+    await user.click(await screen.findByRole("button", { name: "Asystent AI: Zapytanie" }));
+    expect(await screen.findByText("Pisz w dialekcie próbnym.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Zmień instrukcję w Ustawieniach" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Polecenie dla AI"), "pokaż miasta{Enter}");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Zapytanie" })).toHaveValue("SELECT miasto FROM zamowienia"));
+    expect(calls.find((c) => c.path === "/services/s1/assist-query")!.body).toEqual({ instruction: "pokaż miasta", text: "", locale: "pl", read_only: false, no_params: false });
+    await user.click(screen.getByRole("button", { name: "Cofnij" }));
+    expect(screen.getByRole("textbox", { name: "Zapytanie" })).toHaveValue("");
+  });
+
+  it("operacja bez własnego zapytania mówi, co robi, i pokazuje prawdziwe polecenia", async () => {
+    mockApi(base);
+    renderApp(<App />, { route: "/config/services/s1/operations/zasoby/edit" });
+    expect(await screen.findByText("SELECT lista")).toBeInTheDocument();
+    expect(screen.getByText("SELECT kolumny")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wypróbuj" })).toHaveAttribute("href", "/config/services/s1/operations/zasoby");
+  });
+
+  it("kafelek usługi mówi, jaki to system", async () => {
+    mockApi({ ...base, "GET /services": () => ({ json: { items: [SERVICE], total: 1 } }) });
+    renderApp(<App />, { route: "/config/services" });
+    expect(await screen.findByText("Baza próbna")).toBeInTheDocument();
+  });
+});
+
+describe("Instrukcje AI w Ustawieniach", () => {
+  it("instrukcję zmienia się osobno dla systemu i można przywrócić domyślną", async () => {
+    const user = userEvent.setup();
+    const item = (value: object) => ({ key: "services.query_guides", kind: "texts", value, default: {}, advanced: false });
+    const calls = mockApi({
+      ...base,
+      "GET /settings": () => ({ json: { items: [item({})] } }),
+      "PUT /settings/services.query_guides": (body: unknown) => ({ json: item((body as { value: object }).value) }),
+    });
+    renderApp(<App />, { route: "/settings?tab=system" });
+    const field = await screen.findByLabelText("Instrukcja dla AI");
+    expect(field).toHaveValue("Pisz w dialekcie próbnym.");
+    await user.clear(field);
+    await user.type(field, "Zawsze sortuj.");
+    await user.tab();
+    const sent = () => calls.filter((c) => c.method === "PUT").map((c) => (c.body as { value: object }).value);
+    await waitFor(() => expect(sent()).toEqual([{ "analyst.baza": "Zawsze sortuj." }]));
+    await user.click(await screen.findByRole("button", { name: "Przywróć domyślną" }));
+    await waitFor(() => expect(sent().at(-1)).toEqual({}));
   });
 });

@@ -8,7 +8,8 @@ skutków, poczekalnię, MOCK i wystawienie operacji jako narzędzi MCP oraz krok
 Łącznik to obiekt z polami i metodami (sprawdzanymi przy użyciu, bez dziedziczenia):
 
 - ``label`` ``{"pl", "en"}``, ``language`` (``sql``, ``json``, ``command``: jak edytor koloruje treść), ``example``,
-  ``keywords`` (opcjonalne słowa języka do podpowiedzi w edytorze),
+  ``keywords`` (opcjonalne słowa języka do podpowiedzi w edytorze), ``ai_guide`` (opcjonalna instrukcja ``{"pl", "en"}``
+  dla pomocy AI przy zapytaniach, administrator może ją zmienić w Ustawieniach),
 - ``fields``: pola połączenia ``{key, label, type: text|number|boolean|choice, required, default, choices, hint}``,
 - ``credentials``: dozwolone rodzaje poświadczeń z sejfu, ``credential_required``,
 - ``clean(options) -> (options, address)``: sprawdzone pola i adres dla ludzi (bez sekretów),
@@ -19,6 +20,10 @@ skutków, poczekalnię, MOCK i wystawienie operacji jako narzędzi MCP oraz krok
   "affected"}``,
 - ``async resources(conn, q, limit, offset) -> {"items": [{"name", "kind", "description"}], "total"}``,
 - ``async describe(conn, name) -> {"columns": [{"name", "type", "nullable"}], "key": [..]}``,
+- ``commands() -> {"resources": [..], "describe": [..]}``: opcjonalnie polecenia, które naprawdę idą do systemu przy
+  liście tabel i przy kolumnach tabeli (ekran operacji pokazuje je człowiekowi),
+- ``async hints(conn, known) -> str``: opcjonalny dopisek do opisu danych dla pomocy AI (np. indeksy), bez wartości
+  z danych. ``known`` to zapytania tej usługi, które już istnieją,
 
 a dla obiektów zewnętrznych (``source`` to ``{"resource": nazwa}`` albo ``{"query": treść}``, ``where`` to ``None`` albo drzewo
 ``{"op": "and"|"or", "items": [..]}`` z liśćmi ``{"column", "type", "op", "value"}``, ``op``: eq, ne, gt, gte, lt, lte, contains,
@@ -119,12 +124,14 @@ def get(key: str) -> Any:
 
 
 def to_dict(key: str, connector: Any) -> dict[str, Any]:
+    commands = connector.commands() if hasattr(connector, "commands") else {}
     return {
         "id": key,
         "label": connector.label,
         "language": connector.language,
         "example": getattr(connector, "example", ""),
         "keywords": [str(k) for k in getattr(connector, "keywords", [])][:500],
+        "commands": {k: [str(x) for x in commands.get(k) or []] for k in ("resources", "describe")},
         "fields": connector.fields,
         "credentials": list(connector.credentials),
         "credential_required": bool(getattr(connector, "credential_required", False)),

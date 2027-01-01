@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Forbidden, NotFound
 from app.deps import db_session, get_container, page_params
-from modules import audit
+from modules import audit, settings
 from modules.identity import (
     Permission,
     Principal,
@@ -21,7 +21,7 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import require, resource_guard
-from modules.services import OperationDef, catalog, connectors, templates
+from modules.services import OperationDef, catalog, connectors, query_help, templates
 from modules.services.models import Service
 from modules.services.spec import MAX_QUERY_CHARS, Environment
 
@@ -111,6 +111,17 @@ class QueryTryIn(QueryTextIn):
     params: dict[str, Any] = Field(default_factory=dict, max_length=100)
     environment: Environment | None = None
     max_rows: int = Field(default=50, ge=1, le=500)
+
+
+class QueryAssistIn(QueryTextIn):
+    """Polecenie do AI przy edytorze zapytania i obecna treść."""
+
+    instruction: str = Field(min_length=2, max_length=1000)
+    environment: Environment | None = None
+    #: obiekt zewnętrzny przyjmuje tylko odczyt bez parametrów
+    read_only: bool = False
+    no_params: bool = False
+    locale: str = Field(default="pl", max_length=10)
 
 
 class CreateIn(BaseModel):
@@ -206,9 +217,22 @@ async def create_from_template(
 
 
 @router.get("/connectors")
-async def list_connectors(_: Principal = Depends(view)) -> dict[str, Any]:
-    """Systemy włączone w dodatkach, z którymi można założyć usługę."""
-    return {"items": [connectors.to_dict(k, c) for k, c in connectors.available().items()]}
+async def list_connectors(
+    _: Principal = Depends(view), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Systemy włączone w dodatkach, z którymi można założyć usługę. ``guide`` to domyślna instrukcja pomocy AI, a
+    ``guide_custom`` wersja administratora."""
+    custom = await settings.get_value(s, settings.QUERY_GUIDES)
+    return {
+        "items": [
+            {
+                **connectors.to_dict(k, c),
+                "guide": query_help.guide_of(c),
+                "guide_custom": custom.get(k, ""),
+            }
+            for k, c in connectors.available().items()
+        ]
+    }
 
 
 @router.post("/connectors/{connector_id}/check")
@@ -458,6 +482,47 @@ async def try_query(
     connector, conn = await get_container(request).services.connection(svc, body.environment or "")
     return await connectors.run_text(
         connector, conn, body.text, body.params, max_rows=body.max_rows, read_only=True
+    )
+
+
+@router.post("/{svc_id}/assist-query")
+async def assist_query(
+    svc_id: str,
+    body: QueryAssistIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """AI pisze albo poprawia zapytanie. Dostaje nazwy tabel i kolumn, bez danych, a wynik trafia tylko do edytora."""
+    svc = await _editable(s, p, svc_id)
+    custom = (await settings.get_value(s, settings.QUERY_GUIDES)).get(
+        svc.settings.get("connector"), ""
+    )
+    saved = [
+        op.query.text
+        for op in catalog.operations_of(svc).values()
+        if op.query is not None and op.query.mode == "saved"
+    ]
+    await s.close()
+    c = get_container(request)
+    connector, conn = await c.services.connection(svc, body.environment or "")
+    default = query_help.guide_of(connector)
+    described = await query_help.schema(connector, conn, body.text, body.instruction, saved)
+
+    async def ask(instruction: str, text: str, *, context: str, system: str) -> str:
+        return await c.runs.assist_text(
+            instruction, text, "plain", p.user_id, context=context, system=system
+        )
+
+    return await query_help.write(
+        connector,
+        described,
+        ask,
+        guide=custom.strip() or default.get(body.locale) or next(iter(default.values())),
+        instruction=body.instruction,
+        text=body.text,
+        read_only=body.read_only,
+        no_params=body.no_params,
     )
 
 

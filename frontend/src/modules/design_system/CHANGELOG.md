@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.59.0 (2027-01-01)
+- `AiAssist`: własne wywołanie AI (`ask`), opis w oknie (`intro`) i napis przy przycisku (`triggerText`).
+
 ## 0.58.0 (2027-01-01)
 - `LoadingOver`: loader nad przygaszoną treścią odczytywaną od nowa. `ProgressIndicator` ma `compact` (jedna niska linia).
 

@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.35.0 (2027-01-01)
+- Karta „Pomoc AI w zapytaniach”: osobna instrukcja dla każdego systemu, z przywracaniem domyślnej.
+
 ## 0.34.0 (2027-01-01)
 - Karta „Baza danych aplikacji” (System, tylko administrator): obecna baza, skrypt SQL i podwidok zmiany bazy ze sprawdzeniem, przeniesieniem danych i postępem.
 

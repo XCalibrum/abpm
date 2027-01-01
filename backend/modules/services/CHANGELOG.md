@@ -1,5 +1,9 @@
 # CHANGELOG — A07 services
 
+## 0.27.0 (2027-01-01)
+- `POST /services/{id}/assist-query`: AI pisze zapytanie z nazw tabel i kolumn, bez danych, a łącznik sprawdza wynik (`query_help.py`).
+- Łącznik może podać `ai_guide`, `commands` i `hints`.
+
 ## 0.26.1 (2027-01-01)
 - Dowolne zapytanie i spis tabel (`/query`, `/resources`) tylko dla osoby, która może edytować usługę.
 

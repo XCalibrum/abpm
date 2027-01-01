@@ -12,7 +12,7 @@ from pathlib import PurePath
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-Kind = Literal["choice", "bool", "int", "path", "url", "text", "longtext", "urls"]
+Kind = Literal["choice", "bool", "int", "path", "url", "text", "longtext", "urls", "texts"]
 
 #: nazwy pliku wykonywalnego Claude CLI, które wolno wskazać ścieżką (ochrona przed uruchomieniem
 #: dowolnego programu przez ustawienie)
@@ -31,6 +31,8 @@ MAX_PATH = 400
 MAX_LONGTEXT = 4000
 #: najwięcej adresów w ustawieniu rodzaju ``urls`` (po jednym w wierszu)
 MAX_URLS = 20
+#: najwięcej wpisów w ustawieniu rodzaju ``texts`` (nazwa -> tekst)
+MAX_TEXTS = 100
 
 
 def url_lines(value: Any) -> list[str]:
@@ -50,6 +52,17 @@ def _urls_problem(value: Any) -> str | None:
             return f"„{line[:80]}” nie jest pełnym adresem http:// albo https:// (bez #)."
         if any(ch.isspace() for ch in line):
             return f"„{line[:80]}” zawiera spację."
+    return None
+
+
+def _texts_problem(value: Any) -> str | None:
+    if not isinstance(value, dict) or len(value) > MAX_TEXTS:
+        return f"Podaj najwyżej {MAX_TEXTS} tekstów z nazwami."
+    for name, text in value.items():
+        if not isinstance(name, str) or not name or len(name) > MAX_PATH:
+            return "Nazwa tekstu jest niepoprawna."
+        if not isinstance(text, str) or len(text) > MAX_LONGTEXT:
+            return f"Podaj tekst (do {MAX_LONGTEXT} znaków)."
     return None
 
 
@@ -86,6 +99,8 @@ class SettingDef:
             if not isinstance(value, str) or len(value) > MAX_LONGTEXT:
                 return f"Podaj tekst (do {MAX_LONGTEXT} znaków)."
             return None
+        if self.kind == "texts":
+            return _texts_problem(value)
         if self.kind == "urls":
             return _urls_problem(value)
         if self.kind in ("url", "text"):
@@ -208,6 +223,8 @@ ASSIST_MODEL = "runtime.assist_model"
 #: pusty wykonawca = jak Asystent AI, pusty model = domyślny wykonawcy
 PROCESS_RUNTIME = "processes.system_runtime"
 PROCESS_MODEL = "processes.system_model"
+#: instrukcje pomocy AI przy zapytaniach zmienione przez administratora: łącznik -> tekst (brak = domyślna)
+QUERY_GUIDES = "services.query_guides"
 #: agent od stylów stron (systemowy): pusty wykonawca = jak „Asystent AI”, pusty model = domyślny wykonawcy
 STYLE_RUNTIME = "pages.style_runtime"
 STYLE_MODEL = "pages.style_model"
@@ -341,6 +358,7 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(STYLE_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(STYLE_MODEL, "text", ""),
         SettingDef(STYLE_EFFORT, "choice", "", choices=EFFORTS),
+        SettingDef(QUERY_GUIDES, "texts", {}),
         SettingDef(PAGE_HELPER_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PAGE_HELPER_MODEL, "text", ""),
         SettingDef(PAGE_HELPER_EFFORT, "choice", "", choices=EFFORTS),

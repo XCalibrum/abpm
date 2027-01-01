@@ -1,5 +1,8 @@
 # CHANGELOG — A09 runtime
 
+## 0.39.0 (2027-01-01)
+- Asystent AI podaje powód, gdy model nie odpowiada.
+
 ## 0.38.0 (2026-12-30)
 - Przebieg z obcą treścią nie dostaje powłoki. Claude CLI, który zaczyna bez obcej treści, dostaje hak `PreToolUse` (`shell_hook.py`), który blokuje powłokę po jej przeczytaniu. Inni wykonawcy tracą powłokę, gdy mają WWW albo zewnętrzne MCP, a bez nich nie dostają obcych wyników z bramy.
 

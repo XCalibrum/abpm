@@ -28,9 +28,9 @@ export function AiAssist(props: AiAssistProps) {
 /** Gotowa propozycja w oknie asystenta: jeden przycisk wysyła `instruction` razem z tłem z `getContext` (np. ustawienia sub-agenta). */
 export interface AiSuggestion { label: string; instruction: string; getContext: () => Promise<string> | string }
 
-interface AiAssistProps { label: string; value: string; format?: "plain" | "markdown"; suggestion?: AiSuggestion; /** pole samo umieszcza przycisk (np. w wierszu etykiety obok przełącznika) */ inline?: boolean; /** klasa układu pola (np. `flex-1`) trafia na opakowanie */ className?: string; onApply: (text: string) => void; children: (busy: boolean, trigger: ReactNode) => ReactNode }
+interface AiAssistProps { label: string; value: string; format?: "plain" | "markdown"; suggestion?: AiSuggestion; /** pole samo umieszcza przycisk (np. w wierszu etykiety obok przełącznika) */ inline?: boolean; /** napis przy ikonie przycisku (w pasku akcji) */ triggerText?: string; /** własne wywołanie AI zamiast zwykłej poprawy tekstu (np. zapytanie do bazy) */ ask?: (instruction: string, text: string) => Promise<string>; /** co AI wie z góry, pod polem polecenia */ intro?: ReactNode; placeholder?: string; /** klasa układu pola (np. `flex-1`) trafia na opakowanie */ className?: string; onApply: (text: string) => void; children: (busy: boolean, trigger: ReactNode) => ReactNode }
 
-function Assist({ label, value, format = "plain", suggestion, inline, className, onApply, children }: AiAssistProps) {
+function Assist({ label, value, format = "plain", suggestion, inline, triggerText, ask, intro, placeholder, className, onApply, children }: AiAssistProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -47,10 +47,10 @@ function Assist({ label, value, format = "plain", suggestion, inline, className,
     const before = value;
     try {
       const context = preset ? await preset.getContext() : "";
-      const r = await api<{ text: string }>("/forms/assist-text", { method: "POST", body: { instruction: text, text: value, format, ...(context ? { context } : {}) } });
+      const answer = ask ? await ask(text, value) : (await api<{ text: string }>("/forms/assist-text", { method: "POST", body: { instruction: text, text: value, format, ...(context ? { context } : {}) } })).text;
       setPrevious(before);
       setInstruction("");
-      onApply(r.text);
+      onApply(answer);
     } catch (e) {
       setError(humanMessage(e));
     } finally {
@@ -66,9 +66,10 @@ function Assist({ label, value, format = "plain", suggestion, inline, className,
       title={busy ? t("ai.assist.busy") : name}
       disabled={busy}
       onClick={() => setOpen(true)}
-      className={`${inline ? "relative z-10 shrink-0" : "absolute right-1.5 top-0"} grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-accent/10 hover:text-accent disabled:cursor-wait`}
+      className={`${triggerText ? "relative z-10 inline-flex shrink-0 items-center gap-2 px-3 py-1.5 text-sm font-medium" : inline ? "relative z-10 grid h-6 w-6 shrink-0 place-items-center" : "absolute right-1.5 top-0 grid h-6 w-6 place-items-center"} rounded-md text-muted hover:bg-accent/10 hover:text-accent disabled:cursor-wait`}
     >
       {busy ? <Hourglass size={14} aria-hidden className="animate-pulse motion-reduce:animate-none" /> : <Sparkles size={14} aria-hidden />}
+      {triggerText}
     </button>
   );
   return (
@@ -106,7 +107,7 @@ function Assist({ label, value, format = "plain", suggestion, inline, className,
               {/* Radix ustawia fokus na pierwszym polu okna */}
               <input
                 aria-label={t("ai.assist.instruction")}
-                placeholder={t("ai.assist.placeholder")}
+                placeholder={placeholder ?? t("ai.assist.placeholder")}
                 value={instruction}
                 maxLength={1000}
                 onChange={(e) => setInstruction(e.target.value)}
@@ -119,6 +120,7 @@ function Assist({ label, value, format = "plain", suggestion, inline, className,
                 className="w-full rounded-md border border-field bg-surface px-3 py-2 text-sm"
               />
               <p className="mt-1.5 text-xs text-muted">{t("ai.assist.enter")}</p>
+              {intro}
               {suggestion && (
                 <button type="button" onClick={() => void send(suggestion)} className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm hover:border-accent hover:text-accent">
                   <Sparkles size={14} aria-hidden />

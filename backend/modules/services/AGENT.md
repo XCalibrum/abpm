@@ -84,3 +84,6 @@ poświadczenie → operacje gotowe do wywołania przez agentów.
 
 ## Przykłady MOCK
 Import swaggera buduje przykłady odpowiedzi (`examples.py`), nazwane przykłady MOCK (`mock_examples`, `settings.mock_active`), wynik MOCK jest oznaczony.
+
+**Pomoc AI przy zapytaniach** (`query_help.py`, `POST /services/{id}/assist-query`): AI dostaje instrukcję systemu (`ai_guide`
+łącznika albo ustawienie `services.query_guides`, osobno dla każdego systemu), nazwy tabel i kolumn. Nigdy nie dostaje wierszy z bazy ani poświadczeń i niczego nie uruchamia. Łącznik sprawdza odpowiedź, a błąd wraca do AI raz.

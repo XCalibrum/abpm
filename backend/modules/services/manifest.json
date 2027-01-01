@@ -1,7 +1,7 @@
 {
   "id": "A07",
   "name": "services",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "status": "DONE",
   "source": "adaptacja: xbpm modules/integration_api (catalog: import/CRUD/test/credential_usage, auth.py 1:1, pomocnicy client.py) + app/core/outbound.py 1:1",
   "provides": [
@@ -16,7 +16,7 @@
     "encja `Service` (Owned)",
     "API (service.manage): POST /api/services/import/preview, GET/POST /api/services, GET/PATCH/DELETE /api/services/{id}, POST /api/services/{id}/test, CRUD /api/services/{id}/operations, POST /api/services/{id}/operations/{op}/call"
   ],
-  "requires": ["A03", "A04", "A06", "A25", "core (outbound, errors, redaction, text, taint)"],
+  "requires": ["A03", "A04", "A05", "A06", "A25", "core (outbound, errors, redaction, text, taint)"],
   "api_requires": ["A03 (deps: require)"],
   "tests": "pytest modules/services"
 }

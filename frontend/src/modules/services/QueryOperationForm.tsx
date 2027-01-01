@@ -2,7 +2,7 @@
 import { Play, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Alert, Button, Card, ConfirmDialog, Editing, FormPage, InputField, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, Editing, FormPage, InputField, LinkButton, ProgressIndicator, Switch, TextArea } from "@/modules/design_system";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { flagField, textField, useAssistantForm } from "@/shared/assistantForm";
 import { useLocalized } from "@/shared/fieldTranslations";
@@ -14,6 +14,7 @@ import { FreshField } from "./FreshField";
 import { HoldField, holdMinutes } from "./HoldField";
 import { matchParams, QueryParamsFields } from "./QueryParams";
 import { paramBody, paramDraft, type ParamDraft } from "./paramDraft";
+import { OperationAbout } from "./OperationAbout";
 import { QueryEditor } from "./QueryEditor";
 import { ResultTable } from "./ResultTable";
 import { slugifyOperation } from "./ServiceOperationFormPage";
@@ -136,6 +137,10 @@ export function QueryOperationForm({ service, operation }: { service: ServiceIte
       extraActions={
         operation && (
           <Editing>
+            <LinkButton to={`${back}/operations/${operation}`}>
+              <Play size={14} aria-hidden />
+              {t("svc.try.open")}
+            </LinkButton>
             <Button variant="ghost" aria-label={t("svc.operation.delete")} onClick={() => setDeleting(true)}>
               <Trash2 size={14} aria-hidden />
             </Button>
@@ -150,6 +155,7 @@ export function QueryOperationForm({ service, operation }: { service: ServiceIte
         <TextArea label={t("svc.operation.description")} translateRef={operation ? `service:${service.id}:op:${operation}:description` : undefined} value={description} onChange={setDescription} rows={3} />
       </Card>
 
+      {!saved && existing && <OperationAbout service={service} operation={existing} connector={connector} />}
       {saved && !connector && <Alert>{t("svc.connector.off")}</Alert>}
       {saved && connector && <QueryEditor serviceId={service.id} connector={connector} value={text} onChange={setText} onChecked={setFound} />}
       {saved && connector && params.length > 0 && (

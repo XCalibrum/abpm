@@ -67,6 +67,7 @@ export const KEYS = {
   bridgeUrl: "triggers.bridge_url",
   assistRuntime: "runtime.assist_runtime",
   assistModel: "runtime.assist_model",
+  queryGuides: "services.query_guides",
   processRuntime: "processes.system_runtime",
   processModel: "processes.system_model",
   defaultEffort: "agents.default_effort",

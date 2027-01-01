@@ -2,8 +2,10 @@
 import { Globe, KeyRound, Plug, Wrench } from "lucide-react";
 import { FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { api, type Page } from "@/shared/api";
-import { useT } from "@/shared/i18n";
+import { useLocale, useT } from "@/shared/i18n";
 import { LocalizedText } from "@/shared/LocalizedText";
+import { isConnector, say, useConnectors } from "./connectors";
+import { SystemBadge } from "./SystemBadge";
 import { hostOf, type Environment, type ServiceItem } from "./servicesApi";
 
 export const SERVICES = "/config/services";
@@ -13,6 +15,8 @@ export const serviceKind = (format: string) => (format === "wsdl" ? "soap" : for
 
 export function ServicesPage() {
   const t = useT();
+  const locale = useLocale();
+  const connectors = useConnectors();
   return (
     <FolderView<ServiceItem>
       base={SERVICES}
@@ -23,12 +27,13 @@ export function ServicesPage() {
       emptyText={t("empty.services")}
       searchLabel={t("svc.search")}
       kinds={{
-        of: (s) => serviceKind(s.format),
+        of: (s) => (isConnector(s) && connectors?.some((c) => c.id === s.settings.connector) ? s.settings.connector! : serviceKind(s.format)),
         options: [
           { value: "rest", label: "REST" },
           { value: "soap", label: "SOAP" },
           { value: "kafka", label: t("trigger.kind.kafka") },
           { value: "rabbitmq", label: t("trigger.kind.rabbitmq") },
+          ...(connectors ?? []).map((c) => ({ value: c.id, label: say(c.label, locale) })),
           { value: "system", label: t("svc.source.system") },
         ],
       }}
@@ -48,6 +53,7 @@ export function ServicesPage() {
           audit={s}
           action={<TileActions sharing={{ visibility: s.visibility, path: `/services/${s.id}`, onChanged: reload }} editTo={`${SERVICES}/${s.id}`} name={s.name} deletePath={`/services/${s.id}`} deleteTitle={t("svc.delete_title")} deleteMessage={t("svc.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           meta={[
+            <SystemBadge key="system" service={s} connectors={connectors} />,
             <EnvironmentBadge key="env" environment={s.settings.mock ? "local" : s.settings.active_environment} />,
             <>
               <Wrench size={12} aria-hidden />

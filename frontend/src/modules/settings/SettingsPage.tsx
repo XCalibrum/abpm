@@ -23,6 +23,7 @@ import { AboutCard } from "./AboutCard";
 import { AutostartCard } from "./AutostartCard";
 import { AiModelsCard } from "./AiModelsCard";
 import { DatabaseCard, DatabasePage } from "./DatabaseCard";
+import { QueryGuidesCard } from "./QueryGuidesCard";
 import { DomainLoginCard } from "./DomainLoginCard";
 import { ApiClientFormPage, ApiClientsCard } from "./ApiClientsCard";
 import { ExtAppsCard } from "./ExtAppsCard";
@@ -329,6 +330,7 @@ export function SettingsPage() {
               {items[KEYS.bridgeEnabled]?.value === true && (
                 <>
                   <TextField label={t("settings.bridge.url")} placeholder="https://hooks.firma.pl" value={String(items[KEYS.bridgeUrl]?.value ?? "")} onCommit={(v) => void save(KEYS.bridgeUrl, v.trim())} error={errors[KEYS.bridgeUrl]} />
+          {can("settings.manage") && <QueryGuidesCard {...pane} />}
                   <p className="text-xs text-muted">{t("settings.bridge.url.hint")}</p>
                 </>
               )}

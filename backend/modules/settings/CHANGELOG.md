@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.32.0 (2027-01-01)
+- Rodzaj ustawienia `texts` (nazwa i tekst) oraz `services.query_guides`.
+
 ## 0.31.0 (2027-01-01)
 - Postać w tekstach nazywa się „maskotka” (dawniej „ośmiornica”), bo zależy od stylu.
 

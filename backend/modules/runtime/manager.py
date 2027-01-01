@@ -420,12 +420,13 @@ class RunManager:
         context_ref: str | None = None,
         choice: tuple[str, str | None] | None = None,
         effort: str | None = None,
+        problems: list[str] | None = None,
     ) -> str:
         """Jednorazowe krótkie zapytanie do AI (bez narzędzi). Zostawia wiersz w dzienniku (``ai_calls``).
         Pusty tekst przy porażce. Po przekroczeniu limitu tokenów zgłasza ``limits.LimitExceeded`` i nie pyta modelu,
         żeby wołający pokazał powód zamiast pracować na pustej odpowiedzi. Bez ``owner_id`` obowiązuje limit systemowy.
         ``process``: praca poola systemowego w przebiegu, wykonawca i model z ustawienia „AI poola systemowego”,
-        a gdy wykonawca jest pusty, z „Asystenta AI”. ``style``: agent od stylów stron, tak samo z zapasem na Asystenta."""
+        a gdy wykonawca jest pusty, z „Asystenta AI”. ``problems`` zbiera powód porażki dla człowieka. ``style``: agent od stylów stron, tak samo z zapasem na Asystenta."""
         world.forbid("runtime.complete", "Bliźniak nie pyta modelu AI.")
         started = time.monotonic()
         runtime, model = "", None
@@ -466,6 +467,8 @@ class RunManager:
         text = ""
         if outcome.status == "succeeded" and outcome.result:
             text = str(outcome.result.get("result") or "").strip()
+        elif problems is not None and outcome.result and outcome.result.get("result"):
+            problems.append(redact_message(str(outcome.result["result"]), limit=300))
         status = (
             "succeeded" if text else ("cancelled" if outcome.status == "cancelled" else "failed")
         )
@@ -621,23 +624,36 @@ class RunManager:
         return result
 
     async def assist_text(
-        self, instruction: str, text: str, fmt: str, owner_id: str, context: str = ""
+        self,
+        instruction: str,
+        text: str,
+        fmt: str,
+        owner_id: str,
+        context: str = "",
+        system: str = "",
     ) -> str:
         """Asystent pola tekstowego: poprawia tekst według polecenia (domyślny model z Ustawień). Widoczny na zatoce
-        jako krótki przebieg agenta „Asystent tekstu”. Odpowiedź w formacie pola: Markdown edytora albo czysty tekst."""
+        jako krótki przebieg agenta „Asystent tekstu”. Odpowiedź w formacie pola: Markdown edytora albo czysty tekst.
+        ``system`` zastępuje zwykłe zasady (np. pisanie zapytań)."""
         run_id = f"assist-{uuid.uuid4()}"
         self.live.track_ephemeral(run_id, owner_id)
         self.live.started(run_id, None, None)
         start = time.monotonic()
-        system = ASSIST_SYSTEM + (ASSIST_MARKDOWN if fmt == "markdown" else ASSIST_PLAIN)
+        system = system or ASSIST_SYSTEM + (ASSIST_MARKDOWN if fmt == "markdown" else ASSIST_PLAIN)
         background = ""
         if context.strip():
             background = f"Kontekst (tylko do wykorzystania, nie przepisuj go):\n<<<\n{context.strip()}\n>>>\n\n"
         prompt = f"{background}Polecenie:\n{instruction.strip()}\n\nObecny tekst:\n<<<\n{text}\n>>>"
         cleaned = ""
+        problems: list[str] = []
         try:
             result = await self.complete(
-                prompt, system=system, timeout=120.0, kind="text_assist", owner_id=owner_id
+                prompt,
+                system=system,
+                timeout=120.0,
+                kind="text_assist",
+                owner_id=owner_id,
+                problems=problems,
             )
             cleaned = _strip_fence(result)
         finally:
@@ -650,7 +666,9 @@ class RunManager:
         if not cleaned:
             raise DomainError(
                 "runs.assist_failed",
-                "AI nie zwróciła tekstu. Spróbuj ponownie albo zmień polecenie.",
+                f"AI nie odpowiedziała. {problems[0]}"
+                if problems
+                else "AI nie zwróciła tekstu. Spróbuj ponownie albo zmień polecenie.",
                 status_code=422,
             )
         return cleaned

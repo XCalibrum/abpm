@@ -1,5 +1,11 @@
 # CHANGELOG — services
 
+## 0.29.0 (2027-01-01)
+- „Pomoc AI” przy edytorze zapytania: pisze i poprawia zapytanie w języku systemu, także w źródle obiektu zewnętrznego.
+- Kafelek i filtr usług pokazują system, np. PostgreSQL albo Redis.
+- Operacja mówi, co robi, i pokazuje polecenia, które idą do systemu. „Wypróbuj” jest w samej operacji.
+- „Argumenty sterujące” to teraz „Ochrona przed obcymi danymi” z wyjaśnieniem i skutkiem obecnego ustawienia.
+
 ## 0.28.0 (2027-01-01)
 - Usługa systemu z dodatku, np. bazy danych (`/config/services/new-system`): pola połączenia osobno dla każdego środowiska, poświadczenie tylko pasującego rodzaju.
 - Edytor zapytania: kolory, podpowiedzi, wybór tabeli, sprawdzanie w locie, formatowanie, parametry z treści i próba z wynikiem w tabeli. Treść dowolnego zapytania zapisuje się jako operację.

@@ -103,7 +103,7 @@ export function SourceFields({ service, value, columns, busy = false, onChange }
         </div>
       ) : (
         <div className="space-y-2">
-          <QueryEditor serviceId={service.id} connector={connector} value={text} onChange={setText} onChecked={setChecked} environment={value.environment || undefined} />
+          <QueryEditor serviceId={service.id} connector={connector} value={text} onChange={setText} onChecked={setChecked} environment={value.environment || undefined} plainRead />
           {problem && <Alert>{t(problem)}</Alert>}
           {fresh && (
             <Editing>

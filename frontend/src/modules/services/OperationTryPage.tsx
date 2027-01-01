@@ -5,8 +5,9 @@ import { FormPage, Segmented, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
-import { isConnector, type QueryResult } from "./connectors";
+import { isConnector, useConnectors, type QueryResult } from "./connectors";
 import { FreeQueryPage } from "./FreeQueryPage";
+import { OperationAbout } from "./OperationAbout";
 import { ResultTable } from "./ResultTable";
 import { ENVIRONMENTS, type ServiceItem } from "./servicesApi";
 import { TryFields } from "./TryFields";
@@ -26,6 +27,7 @@ export function OperationTryPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [environment, setEnvironment] = useState("");
+  const connectors = useConnectors();
   useEffect(() => {
     api<ServiceItem>(`/services/${serviceId}`).then(setSvc, (e: unknown) => setErrors([humanMessage(e)]));
   }, [serviceId]);
@@ -117,6 +119,7 @@ export function OperationTryPage() {
       busy={busy}
       errors={errors}
     >
+      {svc && op?.query && <OperationAbout service={svc} operation={op} connector={connectors?.find((c) => c.id === svc.settings.connector)} />}
       {active.length > 1 && !svc?.settings.mock && (
         <div className="flex flex-col gap-1">
           <span className="text-sm text-muted">{t("svc.call.environment")}</span>

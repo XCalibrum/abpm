@@ -219,3 +219,73 @@ async def test_list_by_format(client, sample):
     found = (await client.get("/api/services?format=connector")).json()
     assert [s["id"] for s in found["items"]] == [svc["id"]]
     assert (await client.get("/api/services?format=manual")).json()["total"] == 0
+
+
+# ---------------------------------------------------------------- pomoc AI przy zapytaniu
+
+
+async def test_ai_writes_a_query_from_table_names_and_the_answer_is_checked(
+    client, sample, agent_reply
+):
+    svc = await _service(client)
+    answers = iter(["```sql\nBREDZI o orders\n```", "SELECT city FROM orders"])
+    fake = agent_reply(lambda prompt: next(answers))
+    r = await client.post(
+        f"/api/services/{svc['id']}/assist-query",
+        json={"instruction": "Pokaż miasta z tabeli orders", "text": "", "read_only": True},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {"text": "SELECT city FROM orders", "problems": []}
+    first, second = fake.specs[-2:]
+    assert "- orders: id (integer)" in first.prompt
+    # dane z tabeli nie wychodzą do AI
+    assert "Gdynia" not in first.prompt and "tajne-haslo" not in first.prompt
+    assert "Nieznane polecenie" in second.prompt
+
+
+async def test_ai_keeps_the_query_reading_only(client, sample, agent_reply):
+    svc = await _service(client)
+    agent_reply(lambda prompt: "DELETE FROM orders")
+    r = await client.post(
+        f"/api/services/{svc['id']}/assist-query",
+        json={"instruction": "Usuń wszystko", "text": "", "read_only": True},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["problems"] == ["Zapytanie ma tylko czytać dane."]
+
+
+async def test_ai_helps_without_a_working_system(client, sample, agent_reply):
+    svc = await _service(client)
+
+    async def down(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("brak połączenia")
+
+    sample.resources = down
+    agent_reply(lambda prompt: "SELECT 1")
+    r = await client.post(
+        f"/api/services/{svc['id']}/assist-query", json={"instruction": "Jedynka", "text": ""}
+    )
+    assert r.status_code == 200 and r.json()["text"] == "SELECT 1", r.text
+
+
+async def test_guide_for_ai_is_set_per_system(client, sample, agent_reply):
+    listed = (await client.get("/api/services/connectors")).json()["items"][0]
+    assert listed["guide"]["pl"].startswith("Pisz jedno polecenie SQL")
+    assert listed["guide_custom"] == ""
+    bad = await client.put(
+        "/api/settings/services.query_guides", json={"value": {"demo.sample": 1}}
+    )
+    assert bad.status_code == 422
+    r = await client.put(
+        "/api/settings/services.query_guides",
+        json={"value": {"demo.sample": "Zawsze sortuj po mieście."}},
+    )
+    assert r.status_code == 200, r.text
+    listed = (await client.get("/api/services/connectors")).json()["items"][0]
+    assert listed["guide_custom"] == "Zawsze sortuj po mieście."
+    svc = await _service(client)
+    fake = agent_reply(lambda prompt: "SELECT 1")
+    await client.post(
+        f"/api/services/{svc['id']}/assist-query", json={"instruction": "Jedynka", "text": ""}
+    )
+    assert "Zawsze sortuj po mieście." in (fake.specs[-1].system_prompt or "")

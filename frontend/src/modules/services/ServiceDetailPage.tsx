@@ -303,7 +303,9 @@ export function ServiceDetailPage() {
                 <span className="inline-block w-14 shrink-0 rounded bg-raised px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-muted">{op.protocol === "kafka" || op.protocol === "amqp" ? t(`svc.broker.badge.${op.protocol}`) : op.query ? t(queryBadge(op)) : op.method}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm"><LocalizedText refKey={`service:${svc.id}:op:${op.name}:title`} fallback={op.title} /></p>
-                  {op.broker ? (
+                  {op.query ? (
+                    <p className="truncate font-mono text-xs text-muted" title={op.query.text || op.description}>{op.query.text.replace(/\s+/g, " ") || t(op.query.mode === "catalog" ? "svc.about.catalog_short" : "svc.about.free_short")}</p>
+                  ) : op.broker ? (
                     <p className="truncate font-mono text-xs text-muted">{op.broker.topic || [op.broker.exchange || t("svc.broker.exchange_default"), op.broker.routing_key].filter(Boolean).join(" → ")}</p>
                   ) : (
                     <AdvancedOnly inline>
@@ -320,11 +322,11 @@ export function ServiceDetailPage() {
                 <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}/edit`} aria-label={t("svc.operation.edit", { name: op.title })}>
                   <Pencil size={14} aria-hidden />
                 </LinkButton></Editing>
-                <AdvancedOnly inline>
+                {(system || advanced) && (
                   <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/${op.name}`} aria-label={t("svc.try", { name: op.title })}>
                     <Play size={14} aria-hidden />
                   </LinkButton></Editing>
-                </AdvancedOnly>
+                )}
                 <Editing><Switch checked={op.enabled} onChange={(on) => void patch({ operations: { [op.name]: { enabled: on } } })} label={t("svc.op_toggle", { name: op.title })} className="[&>label]:sr-only" /></Editing>
               </li>
             ))}

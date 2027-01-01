@@ -26,6 +26,11 @@ export interface Connector {
   example: string;
   /** słowa języka do podpowiedzi w edytorze */
   keywords: string[];
+  /** polecenia, które naprawdę idą do systemu przy liście tabel i przy kolumnach tabeli */
+  commands?: { resources: string[]; describe: string[] };
+  /** instrukcja dla pomocy AI: domyślna i zmieniona w Ustawieniach (puste = domyślna) */
+  guide?: Localized;
+  guide_custom?: string;
   fields: ConnectorField[];
   credentials: string[];
   credential_required: boolean;

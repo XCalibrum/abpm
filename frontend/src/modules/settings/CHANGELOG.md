@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.34.0 (2027-01-01)
+- Karta „Baza danych aplikacji” (System, tylko administrator): obecna baza, skrypt SQL i podwidok zmiany bazy ze sprawdzeniem, przeniesieniem danych i postępem.
+
 ## 0.33.0 (2026-12-31)
 - Komendy lokalne: argumenty, parametry i zmienne środowiska jako listy z oknem dodawania i edycji. Parametr ma gotowe rodzaje wartości (liczba, identyfikator, z listy), zmiana jego nazwy poprawia argumenty.
 

@@ -14,6 +14,7 @@ from modules.knowledge.service import (
     to_dict,
     tools_for,
 )
+from modules.knowledge.store import rebuild_search
 
 __all__ = [
     "MEMORY_TOOLS",
@@ -23,6 +24,7 @@ __all__ = [
     "collector",
     "delete_item",
     "list_items",
+    "rebuild_search",
     "remember",
     "search",
     "to_dict",

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Środowisko migracji (async). URL: ABPM_DATABASE_URL albo -x url=..."""
+"""Środowisko migracji (async). URL: -x url=..., baza wybrana w Ustawieniach albo ABPM_DATABASE_URL."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from sqlalchemy.engine import Connection
 import app.models  # noqa: F401  — rejestruje tabele modułów
 from app.core.config import get_settings
 from app.core.db import Base, create_engine
+from app.core.db_target import effective_url
 
 config = context.config
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
@@ -21,7 +22,12 @@ target_metadata = Base.metadata
 
 
 def _url() -> str:
-    return context.get_x_argument(as_dictionary=True).get("url") or get_settings().database_url
+    # wprost podany adres, potem baza wybrana w Ustawieniach, na końcu ABPM_DATABASE_URL
+    return (
+        config.attributes.get("url")
+        or context.get_x_argument(as_dictionary=True).get("url")
+        or effective_url(get_settings())
+    )
 
 
 from modules.knowledge.store import include_object  # noqa: E402

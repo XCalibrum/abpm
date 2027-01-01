@@ -16,6 +16,8 @@ Przed replikami stoi nginx z adresem `api:8000`, który pyta DNS Dockera co 5 s 
 nowa albo odtworzona replika dostaje ruch bez restartu nginx. Po 3 s bez połączenia żądanie idzie do następnej repliki.
 Most kieruje ruch tak samo.
 
+Zmiana bazy działającego klastra: [`BAZA-DANYCH.md`](BAZA-DANYCH.md).
+
 ## Jak to działa
 
 | Zagadnienie | Mechanizm |

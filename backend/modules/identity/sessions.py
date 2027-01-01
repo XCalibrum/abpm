@@ -11,6 +11,7 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import maintenance
 from app.core.config import Settings
 from app.core.db import utcnow
 from app.core.errors import DomainError
@@ -105,9 +106,8 @@ async def authenticate(s: AsyncSession, settings: Settings, token: str | None) -
     if row is None or row.expires_at <= now:
         raise AuthRequired("Sesja wygasła. Zaloguj się ponownie.")
     later = _next_expiry(settings, row.created_at, now)
-    if (
-        later - row.expires_at
-    ).total_seconds() > IDLE_WRITE_SECONDS:  # zapis najwyżej raz na minutę
+    # zapis najwyżej raz na minutę, a w przerwie na przeniesienie bazy wcale
+    if (later - row.expires_at).total_seconds() > IDLE_WRITE_SECONDS and not maintenance.frozen():
         row.expires_at = later
         await s.commit()
     user = await s.get(User, row.user_id)

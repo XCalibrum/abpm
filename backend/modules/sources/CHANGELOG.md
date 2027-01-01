@@ -1,6 +1,7 @@
 # CHANGELOG: A27 sources
 
 ## Niewydane
+- 0.18.3: `rebuild_search`, czyli indeks słów od nowa po przeniesieniu danych do SQLite.
 - 0.18.2: strona pobrana przez kilka nakładających się pozycji jest raz w wynikach wyszukiwania, na liście dokumentów i w liczniku.
 - 0.18.1: praca agenta systemowego przy źródłach jest widoczna w dzienniku na żywo („Pobieranie wiedzy”). Przepis przeglądania ma listować tylko bezpośrednie podelementy.
 - 0.18.0: `config.agent_hint`: wskazówki człowieka dla agenta układającego przepis MCP i usługi. Zmiana wskazówek kasuje zapisany przepis. Bez migracji.

@@ -126,6 +126,9 @@ cp .env.example .env    # set POSTGRES_PASSWORD
 npm run docker:up       # UI: http://localhost:8180
 ```
 
+An administrator can move a running installation to another database (SQLite or PostgreSQL) in Settings → System →
+Application database. Details (in Polish): [`docs/BAZA-DANYCH.md`](docs/BAZA-DANYCH.md).
+
 ## Triggers from the internet
 
 XBPM usually sits on an internal network. When webhooks come from a cloud service, you expose only

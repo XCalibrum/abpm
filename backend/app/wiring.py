@@ -14,7 +14,7 @@ from pathlib import Path
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import command_tools, cooperation, deletes, graphics, icon_access, mail_tools
-from app.core import crypto, local_dirs
+from app.core import crypto, db_target, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
 from app.core.outbound import HttpFactory, OutboundPolicy
@@ -150,7 +150,7 @@ def merge_builtins(
 def build_container(settings: Settings) -> Container:
     crypto.configure(settings.resolved_secret_key(), settings.previous_secret_keys())
     local_dirs.configure(settings.data_dir, settings.knowledge_dirs)
-    db = Database(settings.database_url)
+    db = Database(db_target.effective_url(settings))
     policy = OutboundPolicy(
         allow_private=settings.outbound_allow_private,
         allow_loopback=settings.outbound_allow_loopback,

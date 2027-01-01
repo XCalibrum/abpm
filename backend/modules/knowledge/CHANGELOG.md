@@ -1,5 +1,8 @@
 # CHANGELOG — A12 knowledge
 
+## 0.2.3 (2027-01-01)
+- `rebuild_search`: indeks słów od nowa po przeniesieniu danych do SQLite.
+
 ## 0.2.2 (2026-12-28)
 - Poprawka: indeks wyszukiwania powstaje ponownie, gdy transakcja z jego pierwszym użyciem się nie udała (wcześniej zapis pamięci zwracał błąd do restartu).
 

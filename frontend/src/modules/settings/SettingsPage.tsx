@@ -22,6 +22,7 @@ import { AbpmDataCard } from "./AbpmDataCard";
 import { AboutCard } from "./AboutCard";
 import { AutostartCard } from "./AutostartCard";
 import { AiModelsCard } from "./AiModelsCard";
+import { DatabaseCard, DatabasePage } from "./DatabaseCard";
 import { DomainLoginCard } from "./DomainLoginCard";
 import { ApiClientFormPage, ApiClientsCard } from "./ApiClientsCard";
 import { ExtAppsCard } from "./ExtAppsCard";
@@ -97,6 +98,9 @@ export function SettingsPage() {
   const tab: Tab = TABS.includes(requested as Tab) && gated[requested as Tab] !== false ? (requested as Tab) : "cli";
   const commandId = tab === "system" && can("command.manage") ? params.get("command") : null;
   const apiClientId = tab === "system" && can("settings.manage") ? params.get("api_client") : null;
+  // baza to wszystkie dane naraz: tylko rola administratora, nie samo prawo do ustawień
+  const admin = user?.roles?.includes("administrator") ?? false;
+  const databaseOpen = tab === "system" && admin && params.get("database") === "change";
   const mailTab: MailTab = params.get("mail") === "templates" ? "templates" : "account";
   const openTemplate = tab === "mail" && isTemplate(params.get("template")) ? params.get("template") : null;
   const tabs: TabItem<Tab>[] = [
@@ -116,7 +120,7 @@ export function SettingsPage() {
 
   // czat na ekranie widzi sekcje i listy otwartej zakładki, przełącza zakładki, ale ustawień nie zmienia
   useAssistantList(
-    apiClientId || commandId || openTemplate || (tab === "languages" && params.get("lang") === "new")
+    apiClientId || commandId || openTemplate || databaseOpen || (tab === "languages" && params.get("lang") === "new")
       ? null
       : {
           params: [
@@ -132,6 +136,7 @@ export function SettingsPage() {
   const saveInt = (key: string) => (value: string) => void save(key, Number.parseInt(value, 10));
 
   if (apiClientId) return <ApiClientFormPage clientId={apiClientId} onCreated={(id) => setParams({ tab: "system", api_client: id }, { replace: true })} />;
+  if (databaseOpen) return <DatabasePage />;
   if (commandId) return <CommandFormPage commandId={commandId} onDone={() => setParams({ tab: "system" })} />;
   if (tab === "languages" && params.get("lang") === "new") return <AddLanguagePage />;
   if (isTemplate(openTemplate)) return <MailTemplatePage template={openTemplate} />;
@@ -302,6 +307,7 @@ export function SettingsPage() {
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}
           <AutostartCard />
+          {admin && <DatabaseCard />}
           <AboutCard>
             <AdvancedOnly>
               <Row label={t("settings.version")}>

@@ -81,6 +81,14 @@ def _sqlite_ddl(ix: _Index) -> tuple[str, ...]:
     )
 
 
+def pg_index_ddl() -> list[str]:
+    """Indeksy szukania w PostgreSQL jako polecenia SQL (skrypt zakładający bazę)."""
+    return [
+        f"CREATE INDEX {name} ON {table} USING gin (({expression}) gin_trgm_ops)"
+        for name, table, expression in PG_INDEXES
+    ]
+
+
 def install(conn: Connection) -> None:
     """Zakłada indeksy i obejmuje nimi istniejące przebiegi i kroki (migracja 0123)."""
     if conn.dialect.name == "sqlite":
@@ -103,10 +111,8 @@ def install(conn: Connection) -> None:
             point.rollback()
             return
         point.commit()
-        for name, table, expression in PG_INDEXES:
-            conn.execute(
-                text(f"CREATE INDEX {name} ON {table} USING gin (({expression}) gin_trgm_ops)")
-            )
+        for statement in pg_index_ddl():
+            conn.execute(text(statement))
 
 
 def remove(conn: Connection) -> None:

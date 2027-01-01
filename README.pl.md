@@ -119,6 +119,9 @@ cp .env.example .env    # ustaw POSTGRES_PASSWORD
 npm run docker:up       # UI: http://localhost:8180
 ```
 
+Administrator może przenieść działającą instalację na inną bazę (SQLite albo PostgreSQL): Ustawienia → System →
+Baza danych aplikacji. Szczegóły: [`docs/BAZA-DANYCH.md`](docs/BAZA-DANYCH.md).
+
 ## Wyzwalacze z internetu
 
 XBPM zwykle stoi w sieci wewnętrznej. Gdy webhooki wysyła usługa w chmurze, na świat wystawiasz tylko

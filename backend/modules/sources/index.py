@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote
 
 from sqlalchemy import bindparam, delete, or_, select, text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
@@ -66,6 +67,21 @@ async def _ensure_fts(s: AsyncSession) -> None:
     conn = await s.connection()
     if not await conn.scalar(text(FTS_EXISTS)):
         await conn.execute(text(FTS_DDL))
+
+
+def rebuild_search(conn: Connection) -> None:
+    """Indeks słów od nowa po przeniesieniu danych do SQLite (``text`` fragmentu to nagłówki, koniec linii, treść)."""
+    if conn.dialect.name != "sqlite":
+        return
+    conn.execute(text(FTS_DDL))
+    conn.execute(text("DELETE FROM source_fts"))
+    conn.execute(
+        text(
+            "INSERT INTO source_fts(title, text, chunk_id, knowledge_id) "
+            "SELECT substr(text, 1, instr(text, char(10)) - 1), substr(text, instr(text, char(10)) + 1), "
+            "id, knowledge_id FROM source_chunks"
+        )
+    )
 
 
 async def delete_documents(s: AsyncSession, document_ids: list[str]) -> None:

@@ -16,8 +16,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import Receive, Scope, Send
 
 import app.models  # noqa: F401  — rejestruje tabele modułów
-from app import first_admin, seed_dev
+from app import database_move, first_admin, seed_dev
 from app.api.autostart import router as autostart_router
+from app.api.database import router as database_router
 from app.api.health import router as health_router
 from app.api.internal import router as internal_router
 from app.api.internal import start_background, stop_background
@@ -29,6 +30,7 @@ from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfGuardMiddleware
 from app.core.errors import install_error_handlers
 from app.core.locale import LocaleMiddleware
+from app.core.maintenance import MaintenanceMiddleware
 from app.core.nulguard import NulGuardMiddleware
 from app.leader import leader_loop
 from app.version import VERSION
@@ -200,6 +202,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
             asyncio.create_task(c.runs.lease_loop()),
             asyncio.create_task(c.engine.lease_loop()),
         ]
+        # baza wybrana w Ustawieniach: przełączenie na innym węźle i przerwa na przenoszenie
+        app.state.lease_tasks.append(asyncio.create_task(database_move.watch_loop(app.state)))
         if settings.node_role == "primary":
             await elected()
             # uruchomienia sprzed restartu nie mają już procesu; zegar budzi przebiegi po czasie oczekiwania
@@ -236,6 +240,10 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         container.app_ref[:] = [app]
     app.add_middleware(LocaleMiddleware)
     app.add_middleware(NulGuardMiddleware)
+    # przenoszenie bazy (app.database_move): odczyt działa, zapis dostaje 503. Przerwanie przenoszenia też.
+    app.add_middleware(
+        MaintenanceMiddleware, exempt=(f"{API_PREFIX}/database", f"{API_PREFIX}/internal")
+    )
     # paczka aktualizacji ma własny limit liczony w trakcie odbioru (app.updates.MAX_UPLOAD_BYTES)
     app.add_middleware(BodyLimitMiddleware, exempt=(f"{API_PREFIX}/update/archive",))
     # bez logowania każde żądanie ma prawa administratora: obca strona ani obca domena wskazująca na ten
@@ -283,6 +291,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     for r in (
         health_router,
         update_router,
+        database_router,
         autostart_router,
         logs_router,
         internal_router,

@@ -215,6 +215,23 @@ test("aktualizacja: podmiana kodu usuwa stare pliki, zostawia środowiska, kopia
   assert.equal(readFileSync(dbFile, "utf8"), "dane1");
 });
 
+test("kopia obejmuje bazę wybraną w Ustawieniach", () => {
+  const dir = mkdtempSync(join(tmpdir(), "xbpm-db-"));
+  const put = (name, text) => (mkdirSync(join(dir, name, ".."), { recursive: true }), writeFileSync(join(dir, name), text));
+  put("app/backend/a.py", "kod");
+  put("data/abpm.db", "stara");
+  put("data/nowa.db", "nowa");
+  const env = { ABPM_DATA_DIR: join(dir, "data"), ABPM_DATABASE_URL: `sqlite+aiosqlite:///${join(dir, "data", "abpm.db").replaceAll("\\", "/")}` };
+  put("data/database.json", JSON.stringify({ kind: "sqlite", file: join(dir, "data", "nowa.db"), sealed: {} }));
+  assert.equal(backup(join(dir, "app"), join(dir, "kopia"), env).database, "sqlite");
+  put("data/nowa.db", "po migracji");
+  restore(join(dir, "app"), join(dir, "kopia"), env);
+  assert.equal(readFileSync(join(dir, "data", "nowa.db"), "utf8"), "nowa");
+  assert.equal(readFileSync(join(dir, "data", "abpm.db"), "utf8"), "stara");
+  put("data/database.json", JSON.stringify({ kind: "postgresql", file: null, sealed: {} }));
+  assert.equal(backup(join(dir, "app"), join(dir, "kopia2"), env).database, "external");
+});
+
 test("suma kontrolna archiwum", async () => {
   const { createHash } = await import("node:crypto");
   const file = join(mkdtempSync(join(tmpdir(), "xbpm-sum-")), "a.zip");

@@ -110,16 +110,19 @@ async def rotate_all(sessionmaker: async_sessionmaker[AsyncSession]) -> dict[str
 
 
 async def _main() -> None:
+    from app.core import db_target
     from app.core.config import Settings
     from app.core.db import Database
 
     settings = Settings()
     crypto.configure(settings.resolved_secret_key(), settings.previous_secret_keys())
-    db = Database(settings.database_url)
+    db = Database(db_target.effective_url(settings))
     try:
         counts = await rotate_all(db.sessionmaker)
     finally:
         await db.dispose()
+    if db_target.reseal(settings):
+        counts["database_target"] = 1
     for name, count in counts.items():
         print(f"{name}: przeszyfrowano {count}")
 

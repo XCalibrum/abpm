@@ -4,6 +4,7 @@
 from modules.engine import checkpoints, excerpts, history, provenance, visibility
 from modules.engine.holds import EffectState, Holds
 from modules.engine.models import OPEN_STATUSES, ProcessRun, StepRun
+from modules.engine.search import pg_index_ddl
 from modules.engine.service import (
     MAX_REPAIR_RESUMES,
     Engine,
@@ -29,6 +30,7 @@ __all__ = [
     "excerpts",
     "history",
     "list_runs",
+    "pg_index_ddl",
     "provenance",
     "result_keeper",
     "step_problem",

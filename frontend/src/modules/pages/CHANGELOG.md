@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.34.1 (2027-01-01)
+- Wykresy: stała wielkość liter na każdej szerokości, etykiety osi nie nachodzą na siebie.
+
 ## 0.34.0 (2026-12-31)
 - Szukanie komponentu w palecie i w oknie dodawania (bez względu na polskie znaki).
 - Wysokość palety dopasowuje się do wolnego miejsca, więc sama nie dokłada paska przewijania całej strony.

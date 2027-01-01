@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.67.1 (2027-01-01)
+- `pg_index_ddl`: indeksy szukania jako polecenia SQL (skrypt zakładający bazę).
+
 ## 0.67.0 (2027-01-01)
 - Zapis i odczyt rekordów obiektu zewnętrznego. Ślad po każdym zapisanym wierszu zostaje także wtedy, gdy krok kończy się błędem.
 

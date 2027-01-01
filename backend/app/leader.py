@@ -12,6 +12,7 @@ import asyncio
 import logging
 from typing import Any
 
+from app import database_move
 from app.api.internal import start_background, stop_background
 from app.core import nodes
 from app.core.config import Settings
@@ -23,6 +24,9 @@ async def leader_loop(app_state: Any, settings: Settings, on_elected: Any = None
     c = app_state.container
     elected_once = False
     while True:
+        if database_move.paused(app_state):  # przenoszenie bazy: nikt nie prowadzi pracy w tle
+            await asyncio.sleep(1)
+            continue
         try:
             leader = await nodes.try_acquire(c.db.sessionmaker)
         except Exception:

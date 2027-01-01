@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Protocol
 
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _TOKEN = re.compile(r"[\wąćęłńóśźż]{2,}", re.IGNORECASE)
@@ -49,6 +50,14 @@ def include_object(
         type_ == "foreign_key_constraint"
         and (name is None or name.endswith(("_folder_id_folders", "_parent_id_agents")))
     )
+
+
+def rebuild_search(conn: Connection) -> None:
+    """Indeks słów od nowa po przeniesieniu danych do SQLite. PostgreSQL nie ma osobnej tabeli."""
+    if conn.dialect.name == "sqlite":
+        conn.execute(text(FTS_DDL))
+        conn.execute(text("DELETE FROM memory_fts"))
+        conn.execute(text(FTS_BACKFILL))
 
 
 def fts_query(query: str) -> str:

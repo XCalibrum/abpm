@@ -34,17 +34,38 @@ export function sqliteFile(databaseUrl) {
   return found ? found[1] : null;
 }
 
+/** Pliki baz SQLite do kopii: z konfiguracji i z bazy wybranej w Ustawieniach (`database.json`). `external`, gdy
+ * aplikacja pracuje na bazie spoza tego komputera, której instalator nie kopiuje. */
+export function databases(env) {
+  const files = [sqliteFile(env.ABPM_DATABASE_URL)];
+  let external = !files[0];
+  const choice = env.ABPM_DATA_DIR ? join(env.ABPM_DATA_DIR, "database.json") : "";
+  if (choice && existsSync(choice)) {
+    try {
+      const { kind, file } = JSON.parse(readFileSync(choice, "utf8"));
+      external = kind !== "sqlite";
+      files.push(file);
+    } catch {
+      external = true;
+    }
+  }
+  return { files: [...new Set(files.filter(Boolean).map((f) => resolve(f)))], external };
+}
+
 /** Kopia kodu (katalogi i wskazane pliki główne), konfiguracji i (dla SQLite) bazy do `dest`. Zwraca opis kopii. */
 export function backup(root, dest, env, topFiles = []) {
   mkdirSync(dest, { recursive: true });
   for (const dir of CODE_DIRS) if (existsSync(join(root, dir))) copyDir(join(root, dir), join(dest, "code", dir));
   for (const name of topFiles) if (existsSync(join(root, name))) cpSync(join(root, name), join(dest, "code", name));
   if (existsSync(join(root, "xbpm.env"))) cpSync(join(root, "xbpm.env"), join(dest, "xbpm.env"));
-  const file = sqliteFile(env.ABPM_DATABASE_URL);
-  const result = { dest, database: file ? "sqlite" : "external" };
-  if (file) for (const suffix of ["", "-wal", "-shm"]) if (existsSync(file + suffix)) cpSync(file + suffix, join(dest, `db${suffix}`));
-  return result;
+  const { files, external } = databases(env);
+  files.forEach((file, i) => {
+    for (const suffix of ["", "-wal", "-shm"]) if (existsSync(file + suffix)) cpSync(file + suffix, join(dest, `${dbName(i)}${suffix}`));
+  });
+  return { dest, database: external ? "external" : "sqlite" };
 }
+
+const dbName = (i) => (i ? `db${i + 1}` : "db");
 
 /** Podmiana kodu: usuwa stare pliki (poza `KEEP`) i kopiuje nowe, więc nie zostają śmieci po usuniętych modułach. */
 export function replaceCode(root, source) {
@@ -61,13 +82,13 @@ export function replaceCode(root, source) {
 export function restore(root, dest, env) {
   replaceCode(root, join(dest, "code"));
   if (existsSync(join(dest, "xbpm.env"))) cpSync(join(dest, "xbpm.env"), join(root, "xbpm.env"));
-  const file = sqliteFile(env.ABPM_DATABASE_URL);
-  if (file && existsSync(join(dest, "db"))) {
+  databases(env).files.forEach((file, i) => {
+    if (!existsSync(join(dest, dbName(i)))) return;
     for (const suffix of ["", "-wal", "-shm"]) {
       rmSync(file + suffix, { force: true });
-      if (existsSync(join(dest, `db${suffix}`))) cpSync(join(dest, `db${suffix}`), file + suffix);
+      if (existsSync(join(dest, `${dbName(i)}${suffix}`))) cpSync(join(dest, `${dbName(i)}${suffix}`), file + suffix);
     }
-  }
+  });
 }
 
 /** Plik lokalny albo pobranie z adresu do katalogu `dir`. Zwraca ścieżkę archiwum. */

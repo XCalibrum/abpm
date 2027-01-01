@@ -10,7 +10,7 @@ from modules.sources.connectors import (
     Source,
     SourceError,
 )
-from modules.sources.index import Viewer
+from modules.sources.index import Viewer, rebuild_search
 from modules.sources.mcp import gateway_ports
 from modules.sources.models import (
     KnowledgeFile,
@@ -49,6 +49,7 @@ __all__ = [
     "extract",
     "gateway_ports",
     "prompt_for",
+    "rebuild_search",
     "relations",
     "tools_for",
     "uploads",

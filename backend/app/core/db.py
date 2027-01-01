@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import JSON, DateTime, MetaData, TypeDecorator, event
 from sqlalchemy.engine import Dialect
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -114,16 +115,36 @@ async def begin_write(s: AsyncSession) -> None:
         await conn.exec_driver_sql("BEGIN IMMEDIATE")
 
 
+def _retire(engine: AsyncEngine) -> None:
+    """Stara baza po przełączeniu: zapis, który czekał na jej blokadę, kończy się błędem zamiast zniknąć po cichu."""
+
+    @event.listens_for(engine.sync_engine, "commit")
+    def _refuse(_conn: Any) -> None:
+        raise OperationalError("COMMIT", None, Exception("baza danych została przełączona"))
+
+
 class Database:
     """Właściciel silnika i fabryki sesji; jeden na proces."""
 
     def __init__(
         self, url: str, *, pool_size: int = 10, max_overflow: int = 20, pool_timeout: float = 30
     ) -> None:
-        self.engine = create_engine(
-            url, pool_size=pool_size, max_overflow=max_overflow, pool_timeout=pool_timeout
-        )
+        self.url = url
+        self._pool: dict[str, Any] = {
+            "pool_size": pool_size,
+            "max_overflow": max_overflow,
+            "pool_timeout": pool_timeout,
+        }
+        self.engine = create_engine(url, **self._pool)
         self.sessionmaker = async_sessionmaker(self.engine, expire_on_commit=False)
+
+    async def swap(self, url: str) -> None:
+        """Przełącza proces na inną bazę bez restartu. Fabryka sesji zostaje ta sama (mają ją wszystkie moduły),
+        więc każda następna sesja idzie już do nowej bazy."""
+        old, self.engine, self.url = self.engine, create_engine(url, **self._pool), url
+        self.sessionmaker.configure(bind=self.engine)
+        _retire(old)
+        await old.dispose()
 
     async def session(self) -> AsyncIterator[AsyncSession]:
         async with self.sessionmaker() as s:

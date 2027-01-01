@@ -1,5 +1,8 @@
 # addons
 
+## 0.9.0 (2027-01-01)
+- Pod ustawieniami dodatku z systemami (np. Analyst) platforma pokazuje ich pomoc AI w zapytaniach i polecenia listy tabel.
+
 ## 0.8.0 (2026-12-31)
 
 - `panels.FieldLayout` dla dodatków: układ gotowych pól w sekcjach i kolumnach, tym samym kreatorem co układ rekordu.

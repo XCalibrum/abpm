@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.38.0 (2027-01-01)
+- Karty „Pomoc AI w zapytaniach” i „Polecenia listy tabel” przeniesione do ustawień dodatku, który daje systemy.
+
 ## 0.37.0 (2027-01-01)
 - Karta „Polecenia listy tabel” pod „Pomocą AI w zapytaniach”: administrator zmienia polecenia, którymi operacja „Lista tabel i kolumn” czyta system, i przywraca domyślne.
 

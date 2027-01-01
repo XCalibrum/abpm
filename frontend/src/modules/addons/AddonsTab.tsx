@@ -2,6 +2,7 @@
 import { Download, Github, Power, PowerOff, Puzzle, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, ConfirmDialog, ProgressIndicator } from "@/modules/design_system";
+import { ConnectorSettings } from "@/modules/services/ConnectorSettings";
 import { useCurrentUser } from "@/modules/shell";
 import { humanMessage } from "@/shared/api";
 import { useLocale, useT } from "@/shared/i18n";
@@ -130,7 +131,14 @@ export function AddonsTab() {
               {update && !update.newer && `, ${t("addons.current")}`}
             </p>
             {update?.newer && <p className="text-sm font-medium text-accent">{t("addons.newer", { version: update.latest })}</p>}
-            {a.enabled === false ? <p className="text-sm text-muted">{t("addons.disabled_text")}</p> : <AddonSlot addon={a} part="Settings" />}
+            {a.enabled === false ? (
+              <p className="text-sm text-muted">{t("addons.disabled_text")}</p>
+            ) : (
+              <>
+                <AddonSlot addon={a} part="Settings" />
+                {can("settings.manage") && <ConnectorSettings addonId={a.id} />}
+              </>
+            )}
           </Card>
           <ProgressIndicator active={[a.id, `file-${a.id}`, `switch-${a.id}`].includes(busy)} step={work?.step} />
         </div>

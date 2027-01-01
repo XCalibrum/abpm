@@ -72,7 +72,7 @@ export function QueryEditor({ serviceId, connector, value, onChange, onChecked, 
       <p className="max-h-40 overflow-x-hidden overflow-y-auto whitespace-pre-wrap break-words">{connector.guide_custom || say(connector.guide, locale)}</p>
       <p>{t("svc.query.ai.schema")}</p>
       {can("settings.manage") && (
-        <Link to="/settings?tab=system" className="link">
+        <Link to="/settings?tab=addons" className="link">
           {t("svc.query.ai.change")}
         </Link>
       )}

@@ -35,7 +35,7 @@ export function OperationAbout({ service, operation, connector }: { service: Ser
           <Commands title={t("svc.about.catalog.columns")} items={connector?.commands?.describe ?? []} />
           {!!connector?.catalog?.length && can("settings.manage") && (
             <p className="text-sm">
-              <Link to="/settings?tab=system" className="link">
+              <Link to="/settings?tab=addons" className="link">
                 {t("svc.about.catalog.change")}
               </Link>
             </p>

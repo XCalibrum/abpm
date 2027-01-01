@@ -24,6 +24,7 @@ const SYSTEM = {
   credentials: ["basic"],
   credential_required: false,
 };
+const ANALYST = { id: "analyst", name: "Analyst", version: "0.1.0", description: { pl: "Bazy danych" } };
 const op = (name: string, title: string, mode: string, extra = {}) => ({
   name, title, description: "", method: "GET", path: "", protocol: "query", read_only: true, enabled: true, input_schema: {}, params: [], body_schema: null, body_required: false,
   response_schema: null, response_example: null, error_schema: null, error_example: null, query: { mode, text: "", max_rows: 200 }, ...extra,
@@ -175,16 +176,17 @@ describe("Pomoc AI i opis operacji", () => {
   });
 });
 
-describe("Instrukcje AI w Ustawieniach", () => {
+describe("Instrukcje AI w ustawieniach dodatku", () => {
   it("instrukcję zmienia się osobno dla systemu i można przywrócić domyślną", async () => {
     const user = userEvent.setup();
     const item = (value: object) => ({ key: "services.query_guides", kind: "texts", value, default: {}, advanced: false });
     const calls = mockApi({
       ...base,
       "GET /settings": () => ({ json: { items: [item({})] } }),
+      "GET /addons": () => ({ json: { installed: [ANALYST], available: [] } }),
       "PUT /settings/services.query_guides": (body: unknown) => ({ json: item((body as { value: object }).value) }),
     });
-    renderApp(<App />, { route: "/settings?tab=system" });
+    renderApp(<App />, { route: "/settings?tab=addons" });
     const field = await screen.findByLabelText("Instrukcja dla AI");
     expect(field).toHaveValue("Pisz w dialekcie próbnym.");
     await user.clear(field);
@@ -197,7 +199,7 @@ describe("Instrukcje AI w Ustawieniach", () => {
   });
 });
 
-describe("Polecenia listy tabel w Ustawieniach", () => {
+describe("Polecenia listy tabel w ustawieniach dodatku", () => {
   it("administrator zmienia polecenie systemu i przywraca domyślne", async () => {
     const user = userEvent.setup();
     const item = (custom: string) => ({ key: "tables", label: { pl: "Lista tabel", en: "List of tables" }, hint: { pl: "Kolumny wyniku.", en: "Result columns." }, language: "sql", default: "SELECT lista", custom });
@@ -205,7 +207,8 @@ describe("Polecenia listy tabel w Ustawieniach", () => {
     mockApi({
       ...base,
       "GET /settings": () => ({ json: { items: [] } }),
-      "GET /services/connectors": () => ({ json: { items: [{ ...SYSTEM, catalog: [item("")] }] } }),
+      "GET /addons": () => ({ json: { installed: [ANALYST], available: [] } }),
+      "GET /services/connectors": () => ({ json: { items: [{ ...SYSTEM, catalog: [item("")] }, { ...SYSTEM, id: "inny.baza", label: { pl: "Obca baza" } }] } }),
       "PUT /services/connectors/analyst.baza/catalog/tables": (body: unknown) => {
         const text = (body as { text: string }).text.trim();
         sent.push(text);
@@ -213,7 +216,7 @@ describe("Polecenia listy tabel w Ustawieniach", () => {
         return { json: { ...SYSTEM, commands: { resources: [text || "SELECT lista"], describe: [] }, catalog: [item(text === "SELECT lista" ? "" : text)] } };
       },
     });
-    renderApp(<App />, { route: "/settings?tab=system" });
+    renderApp(<App />, { route: "/settings?tab=addons" });
     const field = await screen.findByRole("textbox", { name: "Lista tabel" });
     expect(field).toHaveValue("SELECT lista");
     await user.clear(field);
@@ -225,6 +228,8 @@ describe("Polecenia listy tabel w Ustawieniach", () => {
     await user.tab();
     await user.click(await screen.findByRole("button", { name: "Przywróć domyślną" }));
     await waitFor(() => expect(sent).toEqual(["DELETE x", "SELECT moje", ""]));
+    // systemy innego dodatku nie stoją w sekcji Analyst
+    expect(screen.queryByText("Obca baza")).toBeNull();
   });
 
   it("operacja listy tabel prowadzi administratora do Ustawień", async () => {

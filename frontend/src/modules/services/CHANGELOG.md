@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.32.0 (2027-01-01)
+- `ConnectorSettings`: pomoc AI i polecenia listy tabel systemów jednego dodatku. Odnośniki z edytora zapytań i „Co robi ta operacja” prowadzą do zakładki Dodatki.
+
 ## 0.31.0 (2027-01-01)
 - „Co robi ta operacja” przy liście tabel mówi, że polecenia są wspólne dla systemu, i prowadzi administratora do Ustawień.
 

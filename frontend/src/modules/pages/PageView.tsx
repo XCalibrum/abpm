@@ -4,7 +4,7 @@ import { outline } from "@/shared/outline";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, LayoutDashboard } from "lucide-react";
-import { Alert, Button, Card, ConfirmDialog, EmptyState, ImageView, Page, ProgressIndicator, MultiChoiceField, MultiSegmented } from "@/modules/design_system";
+import { Alert, Button, Card, ConfirmDialog, EmptyState, folderChain, ImageView, Page, ProgressIndicator, MultiChoiceField, MultiSegmented, useFolders } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useFilterState } from "@/shared/filterState";
@@ -455,6 +455,7 @@ export function PageViewPage() {
   const { params, keep } = usePageParams(pageId, raw);
   const nav = useNav(pageId);
   const css = usePageCss(pageId);
+  const { folders } = useFolders("pages");
   useEffect(() => {
     setError(null);
     api<PageDetail>(`/pages/${pageId}`).then(setPage, (e: unknown) => setError(humanMessage(e)));
@@ -484,7 +485,7 @@ export function PageViewPage() {
   return (
     <Page
       title={page?.name ?? t("nav.pages")}
-      crumbs={[{ label: t("nav.pages"), to: "/pages" }]}
+      crumbs={[{ label: t("nav.pages"), to: "/pages" }, ...folderChain(folders, page?.folder_id).map((f) => ({ label: f.name, to: `/pages?folder=${f.id}` }))]}
     >
       {error && <Alert>{error}</Alert>}
       {!page && !error && <ProgressIndicator active step={t("pages.loading")} />}

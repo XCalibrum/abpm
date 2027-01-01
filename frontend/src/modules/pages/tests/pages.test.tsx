@@ -49,6 +49,35 @@ describe("Strony", () => {
     expect(screen.queryByRole("link", { name: /^Pusta/ })).not.toBeInTheDocument();
   });
 
+  it("oglądanie ma te same foldery co edycja, bez pustych i bez zmieniania, a strona prowadzi z powrotem do folderu", async () => {
+    const folder = (id: string, name: string, parent_id: string | null = null) => ({ id, name, parent_id, editable: true });
+    const page = (n: number, folder_id: string | null, component_count = 1) => ({ id: `p${n}`, name: `Strona ${n}`, description: "", version: 1, component_count, folder_id });
+    // ponad 100 stron: lista pobiera resztę kolejnym zapytaniem
+    const many = [page(1, "f2"), page(2, "f3", 0), page(3, "cudzy"), ...Array.from({ length: 99 }, (_, i) => page(i + 10, "f4"))];
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /folders": () => ({ json: { items: [folder("f1", "Analityka"), folder("f2", "Sklep", "f1"), folder("f3", "Tylko puste"), folder("f4", "Duży")] } }),
+      "GET /pages": (_b, _i, url) => {
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        return { json: { items: many.slice(offset, offset + 100), total: many.length } };
+      },
+      "GET /pages/p1": () => ({ json: { ...page(1, "f2"), components: [], can_edit: true } }),
+    });
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/pages" });
+    // strona z folderu, którego ta osoba nie widzi, leży na wierzchu
+    expect(await screen.findByRole("link", { name: /^Strona 3/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Duży/ })).toHaveTextContent("99");
+    expect(screen.queryByText("Tylko puste")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Strona 1$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Nowy folder" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Edytuj folder/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: /^Analityka/ }));
+    await user.click(await screen.findByRole("link", { name: /^Sklep/ }));
+    await user.click(await screen.findByRole("link", { name: /^Strona 1/ }));
+    expect(await screen.findByRole("link", { name: "Sklep" })).toHaveAttribute("href", "/pages?folder=f2");
+  });
+
   it("w Konfiguracji widać stronę bez komponentów, bo tam ją uzupełniasz albo usuwasz", async () => {
     mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /pages": () => ({ json: { items: [{ id: "p2", name: "Pusta", description: "", version: 1, component_count: 0 }], total: 1 } }) });
     renderApp(<App />, { route: "/config/pages" });

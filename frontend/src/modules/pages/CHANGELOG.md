@@ -1,5 +1,9 @@
 # Changelog: pages (F12)
 
+## 0.35.0 (2027-01-01)
+- „Strony” pokazują te same foldery co „Edycja stron”, tylko do oglądania i bez pustych. Otwarta strona ma folder w ścieżce powrotu.
+- Obie listy pokazują wszystkie strony, także ponad 100.
+
 ## 0.34.1 (2027-01-01)
 - Wykresy: stała wielkość liter na każdej szerokości, etykiety osi nie nachodzą na siebie.
 

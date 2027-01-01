@@ -102,6 +102,8 @@ export interface FolderViewProps<T> {
   newItem: { to: string; label: string };
   /** tylko oglądanie: bez dodawania, importu, edycji i usuwania folderów */
   readOnly?: boolean;
+  /** ukrywa foldery, w których (razem z podfolderami) nie ma żadnego elementu; tylko z `fetchItems` */
+  hideEmpty?: boolean;
   /** akcje do samego oglądania, widoczne także bez uprawnienia do zmiany */
   viewActions?: ReactNode;
   /** rodzaj elementu z eksportem i importem: na liście pojawia się „Importuj” */
@@ -143,7 +145,7 @@ const folderUrl = (base: string, id: string | null) => (id ? `${base}?folder=${i
  * prowadzi wyżej, „Wyżej” cofa o poziom. Jedna rzecz naraz — dodawanie folderu i zasobu to osobne podwidoki.
  * Przeciągnięcie kafelka na folder (albo „Wyżej”) przenosi go; szukanie przeszukuje wszystkie foldery.
  */
-export function FolderView<T>({ base, scope: folderScope, title, visibility = true, header, folders: withFolders = true, footer, transfer, extraActions, viewActions, emptyIcon, emptyText, searchLabel, newItem, readOnly: viewOnly = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
+export function FolderView<T>({ base, scope: folderScope, title, visibility = true, header, folders: withFolders = true, footer, transfer, extraActions, viewActions, emptyIcon, emptyText, searchLabel, newItem, readOnly: viewOnly = false, hideEmpty = false, fetchItems, fetchPage, filters, columns, idOf, nameOf, folderOf, metaPath, renderTile, refreshMs, toggles, kinds }: FolderViewProps<T>) {
   const t = useT();
   const readOnly = useReadOnly() || viewOnly;
   const [items, setItems] = useState<T[] | null>(null);
@@ -170,7 +172,13 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
       },
       { replace: true },
     );
-  const { folders, reload: reloadFolders, loaded: foldersLoaded } = useFolders(withFolders ? folderScope : null);
+  const { folders: allFolders, reload: reloadFolders, loaded: foldersLoaded } = useFolders(withFolders ? folderScope : null);
+  const folders = useMemo(() => {
+    if (!hideEmpty) return allFolders;
+    const used = new Set((items ?? []).flatMap((i) => folderChain(allFolders, folderOf(i)).map((f) => f.id)));
+    return allFolders.filter((f) => used.has(f.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allFolders, items, hideEmpty]);
   const current = params.get("folder");
   const [filterValues, setFilterValues] = useFilterState<Record<string, string>>("filters", {});
   const [savedColumns, setColumns] = useListColumns();
@@ -528,7 +536,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         </>
       )}
       <ProgressIndicator active={!error && (listed === null || stale)} />
-      {nothing && <EmptyState icon={emptyIcon} text={readOnly ? t("folder.empty_view") : emptyText} />}
+      {nothing && <EmptyState icon={emptyIcon} text={readOnly && !hideEmpty ? t("folder.empty_view") : emptyText} />}
       {listed && !nothing && (
         <TileGrid label={here?.name ?? title} sort={headerSort} columns={columns}>
           {!flat && here && <Tile variant="folder" to={folderUrl(base, here.parent_id)} mark={<TileIcon icon={FolderUp} />} title={t("folder.up")} subtitle={here.parent_id ? folders.find((f) => f.id === here.parent_id)?.name : title} dnd={readOnly ? {} : { onDropItem: (d) => void move(d, here.parent_id) }} />}

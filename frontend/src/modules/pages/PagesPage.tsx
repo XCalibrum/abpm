@@ -2,87 +2,106 @@
 import { Eye, LayoutDashboard, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Card, EmptyState, FileImportButton, FilterBar, FolderView, FormPage, Page, LinkButton, PERSON_SOURCE, PickerField, Tile, TileActions, TileGrid, TileIcon, useClientList } from "@/modules/design_system";
+import { Card, FileImportButton, FolderView, FormPage, LinkButton, PERSON_SOURCE, PickerField, Tile, TileActions, TileIcon } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import { useRoleSource } from "@/modules/users/roles";
 import { api, humanMessage } from "@/shared/api";
-import { useAssistantList } from "@/shared/assistantList";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import type { PageSummary } from "./pagesApi";
-import { useFilterState } from "@/shared/filterState";
 
-/** Strony widoczne dla zalogowanego (własne, udostępnione, a dla zarządzających wszystkie). W edycji ułożone w foldery. */
+/** Wszystkie strony widoczne dla zalogowanego (serwer oddaje najwyżej 100 naraz). */
+async function allPages(): Promise<PageSummary[]> {
+  const out: PageSummary[] = [];
+  for (;;) {
+    const r = await api<{ items: PageSummary[]; total?: number }>(`/pages?limit=100${out.length ? `&offset=${out.length}` : ""}`);
+    out.push(...r.items);
+    if (r.items.length === 0 || out.length >= (r.total ?? 0)) return out;
+  }
+}
+
+/** Strony widoczne dla zalogowanego (własne, udostępnione, a dla zarządzających wszystkie), w tych samych folderach
+ * w oglądaniu („Strony”) i w edycji. */
 export function PagesPage({ config = false }: { config?: boolean }) {
   const t = useT();
   const { can } = useCurrentUser();
   const navigate = useNavigate();
-  const [items, setItems] = useState<PageSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useFilterState("pages.query", "");
-  // strona bez komponentów nie ma czego pokazać, więc w „Pracy" nie widać jej kafelka (w Konfiguracji zostaje, bo tam ją uzupełniasz albo usuwasz)
-  const visible = (items ?? []).filter((p) => p.component_count > 0 && p.name.toLocaleLowerCase("pl").includes(query.trim().toLocaleLowerCase("pl")));
-  const list = useClientList({ key: "pages", items: visible, nameOf: (p) => p.name, query, onQuery: setQuery });
-  useEffect(() => {
-    if (config) return;
-    api<{ items: PageSummary[] }>("/pages?limit=100").then(
-      (r) => setItems(r.items),
-      (e: unknown) => setError(humanMessage(e)),
-    );
-  }, [config]);
-  // w konfiguracji listę zgłasza `FolderView`
-  useAssistantList(config ? null : { params: list.params, total: list.total, items: list.shown.map((p) => ({ id: p.id, name: p.name })), open: "/pages/{id}", ready: items !== null });
-  const tileMeta = (p: PageSummary) => [t("pages.component_count", { count: p.component_count })];
-  if (config) {
-    return (
-      <FolderView<PageSummary>
-        base="/config/pages"
-        scope="pages"
-        visibility={false}
-        title={t("nav.pages_config")}
-        emptyIcon={LayoutDashboard}
-        emptyText={t(can("object.manage") ? "empty.pages" : "empty.pages_shared")}
-        searchLabel={t("pages.search")}
-        newItem={{ to: "/config/pages/new", label: t("pages.new") }}
-        fetchItems={() => api<{ items: PageSummary[] }>("/pages?limit=100").then((r) => r.items)}
-        idOf={(p) => p.id}
-        nameOf={(p) => p.name}
-        folderOf={(p) => p.folder_id}
-        metaPath={(p) => `/pages/${p.id}`}
-        extraActions={({ fail }) =>
-          can("object.manage") ? (
-            <FileImportButton
-              onLoad={(data) =>
-                api<PageSummary>("/pages/import", { method: "POST", body: data }).then(
-                  (p) => navigate(`/config/pages/${p.id}`),
-                  (e: unknown) => fail(humanMessage(e)),
-                )
-              }
-              onError={(key) => fail(t(key))}
-            >
-              {t("pages.import")}
-            </FileImportButton>
-          ) : undefined
-        }
-        renderTile={(p, { dnd, reload, fail }) => <Tile subtitleRef={`page:${p.id}:description`} to={`/config/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} main={{ text: t("pages.preview"), name: p.name, icon: Eye, to: `/pages/${p.id}` }} dnd={dnd} audit={p} version={p} meta={tileMeta(p)} action={<TileActions editTo={`/config/pages/${p.id}`} name={p.name} deletePath={`/pages/${p.id}`} deleteTitle={t("pages.delete_title")} deleteMessage={t("pages.delete_confirm", { name: p.name })} onDeleted={reload} onError={fail} extra={can("object.manage") ? <LinkButton to={`/config/pages/${p.id}/share`} variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("pages.share")}: ${p.name}`} title={`${t("pages.share")}: ${p.name}`}><Users size={14} aria-hidden /></LinkButton> : undefined} />} />}
-      />
-    );
-  }
+  const manage = can("object.manage");
+  const meta = (p: PageSummary) => [t("pages.component_count", { count: p.component_count })];
+  const tile = (p: PageSummary) => ({
+    subtitleRef: `page:${p.id}:description`,
+    mark: <TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />,
+    title: <LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />,
+    subtitle: p.description,
+    main: { text: t("pages.preview"), name: p.name, icon: Eye, to: `/pages/${p.id}` },
+    audit: p,
+    version: p,
+    meta: meta(p),
+  });
   return (
-    <Page title={t("nav.pages")}>
-      {error && <Alert>{error}</Alert>}
-      {items && items.some((p) => p.component_count > 0) && <FilterBar viewToggle extra={list.views} search={query} onSearch={setQuery} searchLabel={t("pages.search")} label={t("filters.title")} active={[]} />}
-      {list.bar}
-      {items && visible.length === 0 && <EmptyState icon={LayoutDashboard} text={t(can("object.manage") ? "empty.pages" : "empty.pages_shared")} />}
-      {items && visible.length > 0 && (
-        <TileGrid label={t("nav.pages")}>
-          {list.shown.map((p) => (
-            <Tile subtitleRef={`page:${p.id}:description`} key={p.id} to={`/pages/${p.id}`} mark={<TileIcon icon={LayoutDashboard} of={{ kind: "page", id: p.id }} />} title={<LocalizedText refKey={`page:${p.id}:name`} fallback={p.name} />} subtitle={p.description} main={{ text: t("pages.preview"), name: p.name, icon: Eye, to: `/pages/${p.id}` }} audit={p} version={p} meta={tileMeta(p)} />
-          ))}
-        </TileGrid>
-      )}
-      {list.pager}
-    </Page>
+    <FolderView<PageSummary>
+      key={config ? "config" : "view"}
+      base={config ? "/config/pages" : "/pages"}
+      scope="pages"
+      visibility={false}
+      readOnly={!config}
+      hideEmpty={!config}
+      title={t(config ? "nav.pages_config" : "nav.pages")}
+      emptyIcon={LayoutDashboard}
+      emptyText={t(manage ? "empty.pages" : "empty.pages_shared")}
+      searchLabel={t("pages.search")}
+      newItem={{ to: "/config/pages/new", label: t("pages.new") }}
+      // strona bez komponentów nie ma czego pokazać, więc w oglądaniu jej nie widać (w edycji zostaje, bo tam ją uzupełniasz albo usuwasz)
+      fetchItems={() => allPages().then((all) => (config ? all : all.filter((p) => p.component_count > 0)))}
+      idOf={(p) => p.id}
+      nameOf={(p) => p.name}
+      folderOf={(p) => p.folder_id}
+      metaPath={(p) => `/pages/${p.id}`}
+      extraActions={({ fail }) =>
+        manage ? (
+          <FileImportButton
+            onLoad={(data) =>
+              api<PageSummary>("/pages/import", { method: "POST", body: data }).then(
+                (p) => navigate(`/config/pages/${p.id}`),
+                (e: unknown) => fail(humanMessage(e)),
+              )
+            }
+            onError={(key) => fail(t(key))}
+          >
+            {t("pages.import")}
+          </FileImportButton>
+        ) : undefined
+      }
+      renderTile={(p, { dnd, reload, fail }) =>
+        config ? (
+          <Tile
+            {...tile(p)}
+            to={`/config/pages/${p.id}`}
+            dnd={dnd}
+            action={
+              <TileActions
+                editTo={`/config/pages/${p.id}`}
+                name={p.name}
+                deletePath={`/pages/${p.id}`}
+                deleteTitle={t("pages.delete_title")}
+                deleteMessage={t("pages.delete_confirm", { name: p.name })}
+                onDeleted={reload}
+                onError={fail}
+                extra={
+                  manage ? (
+                    <LinkButton to={`/config/pages/${p.id}/share`} variant="ghost" className="h-7 w-7 p-0" aria-label={`${t("pages.share")}: ${p.name}`} title={`${t("pages.share")}: ${p.name}`}>
+                      <Users size={14} aria-hidden />
+                    </LinkButton>
+                  ) : undefined
+                }
+              />
+            }
+          />
+        ) : (
+          <Tile {...tile(p)} to={`/pages/${p.id}`} />
+        )
+      }
+    />
   );
 }
 

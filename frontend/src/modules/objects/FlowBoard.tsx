@@ -3,7 +3,7 @@
  * Diagram przejść wartości w stylu schematu procesu: wartości przeciąga się z listy na płótno i łączy strzałkami
  * (z uchwytu na uchwyt). Bez myszy: klik w wartość dodaje ją, klik w dwa uchwyty po kolei łączy.
  */
-import { Background, BackgroundVariant, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, type Connection, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, BaseEdge, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useInternalNode, useNodesState, useReactFlow, type Connection, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "@/modules/process_editor/canvas.css";
 import { Flag, GripVertical, X } from "lucide-react";
@@ -53,6 +53,33 @@ const ValueCard = memo(function ValueCard({ id, data }: NodeProps<ValueNode>) {
 
 const NODE_TYPES = { value: ValueCard };
 
+/** Punkt na brzegu kafelka w stronę drugiego końca strzałki. */
+function border(at: { x: number; y: number }, size: { w: number; h: number }, to: { x: number; y: number }) {
+  const dx = to.x - at.x;
+  const dy = to.y - at.y;
+  const scale = Math.min(size.w / 2 / Math.abs(dx || 1e-6), size.h / 2 / Math.abs(dy || 1e-6), 1);
+  return { x: at.x + dx * scale, y: at.y + dy * scale };
+}
+
+/** Prosta strzałka od brzegu do brzegu, niezależnie od tego, gdzie leży cel. Para w obie strony to dwie linie. */
+const StraightLink = memo(function StraightLink({ id, source, target, style, markerEnd, data }: EdgeProps<Edge<{ both: boolean }>>) {
+  const ends = [useInternalNode(source), useInternalNode(target)].map((node) => {
+    if (!node) return null;
+    const size = { w: node.measured?.width ?? 176, h: node.measured?.height ?? 52 };
+    return { size, at: { x: node.internals.positionAbsolute.x + size.w / 2, y: node.internals.positionAbsolute.y + size.h / 2 } };
+  });
+  const [from, to] = ends;
+  if (!from || !to) return null;
+  const length = Math.hypot(to.at.x - from.at.x, to.at.y - from.at.y) || 1;
+  const shift = data?.both ? 9 : 0;
+  const side = { x: (-(to.at.y - from.at.y) / length) * shift, y: ((to.at.x - from.at.x) / length) * shift };
+  const a = border(from.at, from.size, to.at);
+  const b = border(to.at, to.size, from.at);
+  return <BaseEdge id={id} path={`M ${a.x + side.x} ${a.y + side.y} L ${b.x + side.x} ${b.y + side.y}`} style={style} markerEnd={markerEnd} interactionWidth={18} />;
+});
+
+const EDGE_TYPES = { link: StraightLink };
+
 /** Wartości na płótnie: te z położeniem albo w strzałkach. Bez położenia układają się warstwami. */
 function placed(options: ObjectOption[], flow: Transitions, horizontal: boolean): Record<string, { x: number; y: number }> {
   const out = { ...flow.positions };
@@ -93,8 +120,8 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
       flow.edges.map((e) => {
         const id = `${e.source} ${e.target}`;
         const color = id === picked ? "rgb(var(--danger))" : "rgb(var(--accent))";
-        // strzałka w obie strony: dwie linie obok siebie
-        return { id, source: e.source, target: e.target, type: flow.edges.some((o) => o.source === e.target && o.target === e.source) ? "default" : "smoothstep", selected: id === picked, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 }, ariaLabel: t("obj.flow.edge", { from: label(e.source), to: label(e.target) }) };
+        const both = flow.edges.some((o) => o.source === e.target && o.target === e.source);
+        return { id, source: e.source, target: e.target, type: "link", data: { both }, selected: id === picked, style: { stroke: color, strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 }, ariaLabel: t("obj.flow.edge", { from: label(e.source), to: label(e.target) }) };
       }),
     // etykiety bierze z `options`
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,6 +183,7 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
             nodes={nodes}
             edges={edges}
             nodeTypes={NODE_TYPES}
+            edgeTypes={EDGE_TYPES}
             colorMode={theme.resolved}
             onNodesChange={onNodesChange}
             onNodeDragStop={(_e, node) => change({ positions: { ...positions, [node.id]: { x: Math.round(node.position.x), y: Math.round(node.position.y) } } })}

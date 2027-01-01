@@ -5,7 +5,8 @@
 
 /* Motyw jasny (domyślny); ciemny pod klasą .dark. Pary tekst/tło spełniają WCAG AA (≥ 4.5:1),
    obramowania pól ≥ 3:1. Tokeny przeniesione z xbpm (src/index.css). */
-:root {
+:root,
+.preview-light {
   --bg: 248 249 250;     /* #f8f9fa */
   --surface: 255 255 255;/* #ffffff */
   --raised: 241 243 244; /* #f1f3f4 */
@@ -36,7 +37,8 @@
   color-scheme: light;
 }
 
-:root.dark {
+:root.dark,
+.preview-dark {
   --bg: 13 15 21;        /* #0d0f15 */
   --surface: 21 24 33;   /* #151821 */
   --raised: 30 34 46;    /* #1e222e */

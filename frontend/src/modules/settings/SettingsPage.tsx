@@ -30,6 +30,7 @@ import { ApiClientFormPage, ApiClientsCard } from "./ApiClientsCard";
 import { ExtAppsCard } from "./ExtAppsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
 import { LogoCard } from "./LogoCard";
+import { LookPreview } from "./LookPreview";
 import { OptimizationTab } from "./OptimizationTab";
 import { AddLanguagePage, LanguagesTab } from "./LanguagesTab";
 import { LogsCard } from "./LogsCard";
@@ -274,7 +275,8 @@ export function SettingsPage() {
       {tab === "system" && (
         <>
           <Card title={t("settings.look")} icon={Palette} collapseKey="settings-look">
-            <div className="space-y-4">
+            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="min-w-0 space-y-4">
               <Row label={t("settings.theme_default")}>
                 <Segmented<ThemePreference>
                   label={t("settings.theme_default")}
@@ -313,6 +315,8 @@ export function SettingsPage() {
               </Row>
               {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
               <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} info={t("shell.advanced.info")} />
+            </div>
+            <LookPreview theme={theme} pageLook={toPageLook(items[PAGE_LOOK_KEY]?.value)} />
             </div>
           </Card>
           {can("settings.manage") && <LogoCard current={String(items[KEYS.logo]?.value ?? "")} error={errors[KEYS.logo]} onSave={async (id) => void (await save(KEYS.logo, id))} />}

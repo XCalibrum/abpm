@@ -16,6 +16,7 @@ from modules.identity import (
     Permission,
     Principal,
     ResourceMeta,
+    access,
     audited_route,
     move_to_folder,
 )
@@ -400,6 +401,13 @@ async def call_operation(
     )
 
 
+async def _editable(s: AsyncSession, p: Principal, svc_id: str) -> Service:
+    """Dowolne zapytanie idzie z poświadczeniem usługi i omija wyłączone operacje, więc tylko dla jej właściciela."""
+    svc = await catalog.get(s, svc_id)
+    access.ensure_edit(p, svc, "usługa")
+    return svc
+
+
 @router.get("/{svc_id}/resources")
 async def list_resources(
     svc_id: str,
@@ -408,12 +416,12 @@ async def list_resources(
     limit: int = 50,
     offset: int = 0,
     environment: Environment | None = None,
-    _: Principal = Depends(manage),
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Tabele, widoki, kolekcje albo indeksy systemu."""
     limit, offset = page_params(limit, offset, 100)
-    svc = await catalog.get(s, svc_id)
+    svc = await _editable(s, p, svc_id)
     await s.close()
     connector, conn = await get_container(request).services.connection(svc, environment or "")
     return await connectors.resources(connector, conn, q, limit, offset)
@@ -425,11 +433,11 @@ async def describe_resource(
     request: Request,
     name: str,
     environment: Environment | None = None,
-    _: Principal = Depends(manage),
+    p: Principal = Depends(manage),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Kolumny i klucz tabeli."""
-    svc = await catalog.get(s, svc_id)
+    svc = await _editable(s, p, svc_id)
     await s.close()
     connector, conn = await get_container(request).services.connection(svc, environment or "")
     return await connectors.describe(connector, conn, name)
@@ -444,7 +452,7 @@ async def try_query(
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     """Próba zapytania z edytora, zanim stanie się operacją. Tylko odczyt: zmiany danych próbuje się na operacji."""
-    svc = await catalog.get(s, svc_id)
+    svc = await _editable(s, p, svc_id)
     _audit_try(s, p, svc, body)
     await s.commit()
     connector, conn = await get_container(request).services.connection(svc, body.environment or "")

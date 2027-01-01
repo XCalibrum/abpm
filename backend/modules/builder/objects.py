@@ -20,6 +20,8 @@ OBJECT_TOOLS = (
     "builder_update_object",
     "builder_publish_object",
     "builder_set_object_api",
+    "builder_preview_external",
+    "builder_set_object_source",
     "builder_query_records",
     "builder_record_access",
     "builder_save_record",
@@ -37,6 +39,13 @@ _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": [
 _SPEC = {
     "type": "object",
     "description": "pełna definicja obiektu, zob. builder_get_schema(object)",
+}
+
+
+_EXTERNAL = {
+    "type": "object",
+    "description": "{service_id, environment, source: table albo query, resource, query, key: [kolumny klucza], "
+    "allow_create, allow_update, allow_delete}",
 }
 
 
@@ -372,6 +381,42 @@ def object_tools(
             saved = await quick_actions.record_triggers.describe(s, actor, obj, item)
             return {**saved, "link": f"{link_for('object', obj.id)}/record-triggers/{item.id}"}
 
+    async def preview_external(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        given = args.get("external")
+        if not isinstance(given, dict):
+            raise DomainError("builder.bad_args", "external to obiekt {service_id, resource}.")
+        # klucz proponuje odpowiedź, więc w pytaniu może go nie być
+        source = parse(
+            objects.External, {**given, "key": given.get("key") or ["?"]}, "źródło obiektu"
+        )
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            try:
+                columns, key = await objects.external.columns_of(s, actor, source)
+            except DomainError as exc:
+                raise explain(exc) from None
+            await s.commit()
+        return {"columns": columns, "key": key, "fields": objects.external.suggest(columns)}
+
+    async def set_source(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        object_id = _id(args)
+        source = parse(objects.External, args.get("external"), "źródło obiektu")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            await ensure_quota(s, grant)
+            try:
+                obj = await objects.set_external(s, actor, object_id, source)
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.object.source", "object", obj.id)
+            await s.commit()
+            return {
+                "id": obj.id,
+                "link": link_for("object", obj.id),
+                "external": obj.external,
+            }
+
     page = {
         "type": "object",
         "properties": {
@@ -423,6 +468,35 @@ def object_tools(
                     "required": ["id", "enabled"],
                 },
                 handler=set_object_api,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_preview_external",
+                description=(
+                    "Kolumny źródła obiektu zewnętrznego, proponowany klucz i gotowe fields do "
+                    "builder_create_object. Źródło to tabela (source table, resource z builder_list_tables) albo "
+                    "zapytanie tylko do odczytu i bez parametrów (source query, query). Nic nie zapisuje."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {"external": _EXTERNAL},
+                    "required": ["external"],
+                },
+                handler=preview_external,
+                read_only=True,
+            ),
+            mcp_gateway.BuiltinTool(
+                name="builder_set_object_source",
+                description=(
+                    "Zmienia źródło i prawa zapisu obiektu zewnętrznego (external zawsze w całości). Działa od "
+                    "razu. allow_create, allow_update i allow_delete włączaj tylko na wyraźną prośbę człowieka: "
+                    "zapis trafia prosto do systemu źródłowego i nie da się go cofnąć."
+                ),
+                input_schema={
+                    "type": "object",
+                    "properties": {"id": {"type": "string"}, "external": _EXTERNAL},
+                    "required": ["id", "external"],
+                },
+                handler=set_source,
             ),
             mcp_gateway.BuiltinTool(
                 name="builder_query_records",
@@ -617,7 +691,8 @@ def object_tools(
                     "Tworzy obiekt jako SZKIC (nazwa, pola). Klucze pól powstają z etykiet. Rekordy i strony "
                     "zaczną go używać dopiero po builder_publish_object. Pole daty może mieć date_format datetime, a "
                     "booking pilnuje, żeby rezerwacje się nie nakładały. Listy wyboru mogą mieć przejścia wartości, "
-                    "zależności i typy obiektu, a spec.rules to reguły walidacji."
+                    "zależności i typy obiektu, a spec.rules to reguły walidacji. Obiekt zewnętrzny (rekordy zostają w "
+                    "bazie usługi): spec.external i pola z builder_preview_external."
                 ),
                 input_schema={
                     "type": "object",

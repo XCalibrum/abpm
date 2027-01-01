@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.26.1 (2027-01-01)
+- Dowolne zapytanie i spis tabel (`/query`, `/resources`) tylko dla osoby, która może edytować usługę.
+
 ## 0.26.0 (2027-01-01)
 - `GET /services?format=`: usługi jednego rodzaju. Łącznik może podać `keywords`, czyli słowa języka do podpowiedzi w edytorze.
 

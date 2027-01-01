@@ -15,6 +15,7 @@ from modules.builder.activity import ACTIVITY_TOOLS, activity_tools
 from modules.builder.autonomy import AUTONOMY_TOOL, autonomy_tool
 from modules.builder.comments_tools import COMMENT_TOOLS, comment_tools
 from modules.builder.compiler import COMPILER_TOOL, compiler_tool
+from modules.builder.connector_tools import CONNECTOR_TOOLS, connector_tools
 from modules.builder.delete import DELETE_TOOLS, delete_tools
 from modules.builder.doctor import DOCTOR_TOOL, doctor_tool
 from modules.builder.folders import FOLDER_TOOL, move_tool
@@ -63,6 +64,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
     "services": (
         *READ_TOOLS["services"],
         *SERVICE_WRITE_TOOLS,
+        *CONNECTOR_TOOLS,
         VISIBILITY_TOOL,
         SHARE_USERS_TOOL,
     ),
@@ -87,7 +89,7 @@ SCOPE_TOOLS: dict[str, tuple[str, ...]] = {
         SHARE_USERS_TOOL,
     ),
     "triggers": TRIGGER_TOOLS,
-    "objects": OBJECT_TOOLS,
+    "objects": (*OBJECT_TOOLS, *CONNECTOR_TOOLS),
     "pages": PAGE_TOOLS,
     "guides": GUIDE_TOOLS,
     "packages": (*PACKAGE_TOOLS, ACCESS_TOOL, *ROLE_TOOLS),
@@ -174,6 +176,7 @@ def builtins(
         **run_tools(sessionmaker, runner),
         **activity_tools(sessionmaker),
         **delete_tools(sessionmaker),
+        **connector_tools(sessionmaker, gateway),
         **mcp_tools(sessionmaker, gateway),
         **mcp_package_tools(sessionmaker, gateway),
         SESSION_TOOL: session_tool(sessionmaker),

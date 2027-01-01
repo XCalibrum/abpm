@@ -72,6 +72,9 @@ def write_tools(
                 raise DomainError(
                     "builder.bad_args", "broker to obiekt {kind, tls, sasl_mechanism}."
                 )
+            connector = args.get("connector")
+            if connector is not None and not isinstance(connector, dict):
+                raise DomainError("builder.bad_args", "connector to obiekt {id, options}.")
             try:
                 definition = (
                     await services.load_definition(text, url, gateway.http) if text or url else None
@@ -85,6 +88,7 @@ def write_tools(
                     source_url=url or None,
                     credential_id=cred_id,
                     broker=broker,
+                    connector=connector,
                     external_data=args.get("external_data") is True,
                     headers=_headers(args.get("headers")),
                 )
@@ -196,6 +200,14 @@ def write_tools(
         "type": "object",
         "description": "OperationDef, zob. builder_get_schema(service_operation)",
         "properties": {
+            "protocol": {
+                "type": "string",
+                "description": "query dla zapytania usługi z connector, puste dla REST.",
+            },
+            "query": {
+                "type": "object",
+                "description": "{mode: saved, text, max_rows}: zapisane zapytanie. Najpierw builder_check_query.",
+            },
             "method": {
                 "type": "string",
                 "enum": list(get_args(services.HttpMethod)),
@@ -255,7 +267,9 @@ def write_tools(
                 "base_url to serwery Kafki host:port (po przecinku) albo adres amqp:// lub amqps://. "
                 "broker.destination (temat albo kolejka) od razu zakłada operację publikuj. Operacje "
                 "mają protocol kafka (broker.topic) albo amqp (broker.exchange, broker.routing_key), opcjonalnie "
-                "broker.key_field i body_schema wiadomości. Agent wywołuje je z argumentami body i key.",
+                "broker.key_field i body_schema wiadomości. Agent wywołuje je z argumentami body i key. "
+                "System z dodatku, np. baza danych: connector {id, options} z builder_list_connectors (bez "
+                "base_url), a zapytania sprawdzaj przez builder_check_query.",
                 {
                     "name": text,
                     "base_url": text,
@@ -277,6 +291,11 @@ def write_tools(
                             },
                         },
                         "required": ["kind"],
+                    },
+                    "connector": {
+                        "type": "object",
+                        "properties": {"id": text, "options": {"type": "object"}},
+                        "required": ["id"],
                     },
                     "operations": {
                         "type": "object",
@@ -300,7 +319,8 @@ def write_tools(
             tool(
                 "builder_add_operation",
                 "Dodaje operację do usługi (nazwa: małe litery, cyfry, _): REST w usłudze HTTP, publikację "
-                "(protocol kafka albo amqp z polem broker) w usłudze brokera.",
+                "(protocol kafka albo amqp z polem broker) w usłudze brokera, zapisane zapytanie (protocol query "
+                "z polem query) w usłudze systemu z dodatku.",
                 {"service_id": text, "name": text, "operation": op_schema},
                 ["service_id", "name", "operation"],
                 add_operation,

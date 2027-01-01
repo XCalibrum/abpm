@@ -1,5 +1,9 @@
 # CHANGELOG — A21 builder
 
+## 0.92.0 (2027-01-01)
+- Systemy z dodatków (np. bazy danych): `builder_list_connectors`, `builder_list_tables`, `builder_check_query`, pole `connector` w `builder_create_service` i operacje `protocol: query`.
+- Obiekty zewnętrzne: `builder_preview_external`, `builder_set_object_source` i `external` w `builder_create_object`.
+
 ## 0.91.0 (2027-01-01)
 - Obiekty: schemat opisuje przejścia wartości, listy zależne, typy obiektu i reguły walidacji.
 

@@ -170,6 +170,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'message: "Obrót nie może być ujemny.", field: "obrot"}]. formula to warunek BŁĘDU: gdy jest prawdziwa, rekord się nie '
         "zapisuje z komunikatem message. Działają od razu, bez publikacji. Tłumaczenia komunikatu wpisuje człowiek przy regule, a "
         "builder_ui_languages z ref object:<id>:rule:<key> je pokazuje. Pominięte rules = bez zmiany, [] usuwa reguły.",
+        "obiekt_zewnetrzny": "Rekordy mogą zostać w bazie albo innym systemie usługi z builder_list_connectors: external {service_id, "
+        "resource (tabela z builder_list_tables) albo source query i query, key: [kolumny klucza]}. Pola z column weź z "
+        "builder_preview_external. Typy: text, textarea, number, date, boolean, choice, reference. Bez unique, filterable, rezerwacji, "
+        "typów obiektu i wyzwalaczy rekordów. Strony, procesy i formularze używają go jak zwykłego obiektu. Domyślnie tylko odczyt, "
+        "allow_create, allow_update i allow_delete włączaj tylko na prośbę człowieka. Źródło po utworzeniu zmienia "
+        "builder_set_object_source, a external w builder_update_object jest pomijane.",
         "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, when, sections: "
         '[{title, columns 1 do 4, fields: klucze pól w kolejności}]}, np. [{name: "Krótki", default: true, sections: '
         '[{title: "Firma", columns: 2, fields: ["nazwa_firmy", "obrot"]}]}]. Klucz układu (key) powstaje z nazwy i jest stały. '
@@ -562,6 +568,10 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "name": "get_rates",
         "method": "GET",
         "path": "/rates/{table}",
+        "zapytanie": 'W usłudze systemu z dodatku (np. bazy danych) operacja to zapytanie: {protocol: "query", title, read_only: true, '
+        'query: {mode: "saved", text: "SELECT miasto, suma FROM zamowienia WHERE rok = :rok", max_rows: 200}}. Parametr w SQL to :nazwa, a w '
+        "JSON i poleceniach {{nazwa}}, XBPM przekazuje wartość osobno. Zapytanie, z którego skorzystasz ponownie, zapisz jako operację: "
+        "wtedy wywoła je agent (narzędzie) i krok service_call. Zawsze najpierw builder_check_query.",
         "uwaga": "effect_class mówi, czy skutek operacji zapisu da się cofnąć: reversible (jest operacja odwrotna, np. "
         "DELETE po utworzeniu), restorable (da się przywrócić poprzednią wartość), compensable (np. wysłany mail albo "
         "faktura, zostaje korekta), irreversible (np. przelew, usunięcie bez kosza), unknown (nie wiadomo, domyślnie). "

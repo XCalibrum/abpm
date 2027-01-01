@@ -140,6 +140,7 @@ def read_tools(
                         "input_schema",
                     )
                 }
+                | ({"protocol": op["protocol"], "query": op["query"]} if op.get("query") else {})
                 for op in full["operations"]
             ]
             return out

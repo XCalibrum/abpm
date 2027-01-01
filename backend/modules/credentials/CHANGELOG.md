@@ -1,5 +1,8 @@
 # CHANGELOG — A06 credentials
 
+## 0.10.0 (2027-01-01)
+- Rodzaj `key_pair`: użytkownik z kluczem prywatnym (także zaszyfrowanym hasłem), np. do baz danych.
+
 ## 0.9.4 (2026-12-31)
 - Obok `used_by` odpowiedź ma `used_to`: adresy widoków, w których poświadczenie jest używane (`UsageRef`).
 

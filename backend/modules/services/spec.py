@@ -37,6 +37,9 @@ KEY_ARG = "key"
 #: argument narzędzia agenta z pominięciem śladu (przy kolizji z parametrem operacji z podkreśleniem na początku)
 FRESH_ARG = "fresh"
 BROKER_PROTOCOLS = ("kafka", "amqp")
+#: najdłuższe zapytanie operacji łącznika i najwięcej wierszy jednego wyniku
+MAX_QUERY_CHARS = 50_000
+MAX_QUERY_ROWS = 10_000
 #: czy i jak da się cofnąć skutek operacji zapisu na zewnątrz (dziennik skutków A41)
 #: najdłuższe czekanie w poczekalni (doba)
 MAX_HOLD_MINUTES = 1440
@@ -113,7 +116,8 @@ class ParamDef(_Strict):
             "Wywołanie i kroki procesu używają name (nazwa API)."
         ),
     )
-    location: Literal["path", "query", "header"]
+    #: ``bind``: wartość parametru zapytania (operacja ``query``)
+    location: Literal["path", "query", "header", "bind"]
     required: bool = False
     description: str = Field(default="", max_length=1000)
     schema_: dict[str, Any] = Field(default_factory=lambda: {"type": "string"}, alias="schema")
@@ -166,13 +170,35 @@ class BrokerDef(_Strict):
     headers: dict[str, str] = Field(default_factory=dict, max_length=20)
 
 
+class QueryDef(_Strict):
+    """Zapytanie usługi z łącznikiem (np. baza danych), w języku tego systemu."""
+
+    mode: Literal["saved", "free", "catalog"] = Field(
+        default="saved",
+        description=(
+            "saved: stałe zapytanie z text, free: treść podaje wywołujący w argumencie query, "
+            "catalog: lista tabel i kolumn."
+        ),
+    )
+    text: str = Field(
+        default="",
+        max_length=MAX_QUERY_CHARS,
+        description=(
+            "Treść zapytania. Wartości zmienne zapisuj jako parametry (w SQL :nazwa, w JSON i poleceniach "
+            "{{nazwa}}), XBPM przekazuje je osobno, nie wkleja w treść."
+        ),
+    )
+    max_rows: int = Field(default=200, ge=1, le=MAX_QUERY_ROWS, description="Najwięcej wierszy.")
+
+
 class OperationDef(_Strict):
     """Operacja usługi = jedno narzędzie MCP agenta (A08). Protokoły ``kafka`` i ``amqp`` publikują wiadomość
-    (treść = argument ``body`` zgodny z ``body_schema``) w miejscu z ``broker``."""
+    (treść = argument ``body`` zgodny z ``body_schema``) w miejscu z ``broker``, a ``query`` wykonuje zapytanie
+    z ``query`` przez łącznik usługi."""
 
     title: str = Field(default="", max_length=200)
     description: str = Field(default="", max_length=2000)
-    protocol: Literal["rest", "soap", "kafka", "amqp"] = "rest"
+    protocol: Literal["rest", "soap", "kafka", "amqp", "query"] = "rest"
     method: HttpMethod = "GET"
     #: stałe nagłówki żądania (nadpisują nagłówki usługi)
     headers: dict[str, str] = Field(default_factory=dict, max_length=MAX_HEADERS)
@@ -188,6 +214,7 @@ class OperationDef(_Strict):
     mock_examples: list[MockExample] = Field(default_factory=list, max_length=10)
     soap: SoapDef | None = None
     broker: BrokerDef | None = None
+    query: QueryDef | None = None
     #: operacja tylko czyta dane — agent może jej używać bez osobnej zgody (A10)
     read_only: bool = False
     effect_class: EffectClass = Field(
@@ -277,10 +304,41 @@ class OperationDef(_Strict):
                 raise ValueError("Nazwa nagłówka: litery, cyfry i myślniki")
             self.body_required = True
             self.read_only = False
+        if (self.protocol == "query") != (self.query is not None):
+            raise ValueError("Treść zapytania (query) ma tylko operacja z protokołem query")
+        if any((p.location == "bind") != (self.protocol == "query") for p in self.params):
+            raise ValueError("Parametry zapytania mają miejsce bind, a pozostałych operacji inne")
         return self
+
+    def _query_schema(self, query: QueryDef) -> dict[str, Any]:
+        """Argumenty zapytania podawanego przy wywołaniu i listy tabel."""
+        if query.mode == "catalog":
+            return {
+                "type": "object",
+                "properties": {
+                    "search": {"type": "string", "description": "Fragment nazwy tabeli."},
+                    "resource": {
+                        "type": "string",
+                        "description": "Nazwa tabeli z listy: odpowiedź to wtedy jej kolumny i klucz.",
+                    },
+                },
+            }
+        return {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Treść w języku tego systemu."},
+                "params": {
+                    "type": "object",
+                    "description": 'Wartości parametrów użytych w treści, np. {"miasto": "Kraków"}.',
+                },
+            },
+            "required": ["query"],
+        }
 
     def input_schema(self) -> dict[str, Any]:
         """JSON Schema argumentów narzędzia (parametry + ``body``)."""
+        if self.query is not None and self.query.mode != "saved":
+            return self._query_schema(self.query)
         props: dict[str, Any] = {}
         required: list[str] = []
         for p in self.params:

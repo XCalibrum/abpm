@@ -30,7 +30,7 @@ from modules import audit, files
 from modules.credentials import Credential, CredentialStore, UsageRef
 from modules.identity import Principal, access
 from modules.identity import library as shared
-from modules.services import brokers, client, trace
+from modules.services import brokers, client, connectors, trace
 from modules.services.auth import TokenCache, credential_headers
 from modules.services.control import ToolWatch, operation_shape, schema_controls
 from modules.services.effect import (
@@ -261,6 +261,11 @@ def settings_of(svc: Service) -> dict[str, Any]:
         out["broker"] = brokers.clean_broker_settings(
             svc.format, raw.get("broker") if isinstance(raw, dict) else None
         )
+    if svc.format == connectors.FORMAT:
+        out["connector"] = str(raw.get("connector") or "") if isinstance(raw, dict) else ""
+        for name, config in normalized.items():
+            given = environments.get(name, {}).get("options")
+            config["options"] = dict(given) if isinstance(given, dict) else {}
     return out
 
 
@@ -276,6 +281,25 @@ def _clean_address(url: str, fmt: str) -> str:
     return _clean_base_url(url)
 
 
+def _connector_address(
+    key: str, config: dict[str, Any], environment: str
+) -> tuple[str | None, dict[str, Any]]:
+    given = config.get("options")
+    if not isinstance(given, dict) or not given:
+        return None, {}
+    try:
+        options, address = connectors.clean_options(connectors.get(key), given)
+    except ValidationFailed as exc:
+        raise ValidationFailed(
+            exc.message,
+            [
+                Issue(i.code, i.message, f"settings.environments.{environment}.{i.path}")
+                for i in exc.issues
+            ],
+        ) from None
+    return address, options
+
+
 async def _normalize_settings(
     s: AsyncSession,
     settings: dict[str, Any] | None,
@@ -283,6 +307,7 @@ async def _normalize_settings(
     fallback_url: str,
     fallback_credential: str | None,
     fmt: str = "manual",
+    connector: str | None = None,
     fallback_broker: Any = None,
     fallback_external: bool = False,
     fallback_headers: dict[str, str] | None = None,
@@ -314,10 +339,14 @@ async def _normalize_settings(
             )
         base = config.get("base_url")
         credential = config.get("credential_id")
-        if name == "test":
+        options: dict[str, Any] = {}
+        if fmt == connectors.FORMAT:
+            # adres usługi z łącznikiem wynika z pól połączenia, środowisko bez pól jest puste
+            base, options = _connector_address(str(connector or ""), config, name)
+        elif name == "test":
             base = fallback_url if base is None else base
             credential = fallback_credential if "credential_id" not in config else credential
-        if base is not None:
+        if base is not None and fmt != connectors.FORMAT:
             if not isinstance(base, str):
                 raise ValidationFailed(
                     "Popraw adres usługi.",
@@ -367,6 +396,8 @@ async def _normalize_settings(
             "credential_id": credential,
             "enabled": bool(base) and enabled is not False,
         }
+        if fmt == connectors.FORMAT:
+            normalized[name]["options"] = options
 
     active_config = normalized[active]
     if active_config["base_url"] is None:
@@ -417,6 +448,8 @@ async def _normalize_settings(
         out["broker"] = brokers.clean_broker_settings(
             fmt, given if isinstance(given, dict) else fallback_broker
         )
+    if fmt == connectors.FORMAT:
+        out["connector"] = str(connector or "")
     return out, active_config["base_url"], active_config["credential_id"]
 
 
@@ -470,6 +503,7 @@ def _sending_scope(
     op: OperationDef,
     broker: Any,
     headers: dict[str, str] | None = None,
+    options: dict[str, Any] | None = None,
 ) -> str:
     """Odcisk tego, dokąd i czym wychodzi operacja. Zmiana w czasie czekania zatrzymuje wysyłkę."""
     sent = op.model_dump(
@@ -477,8 +511,17 @@ def _sending_scope(
     )
     # nagłówki tylko gdy są, żeby nie zmienić odcisku operacji już czekających
     extra = [h for h in (op.headers, headers) if h]
+    if op.query is not None:
+        extra += [op.query.model_dump(), options]  # type: ignore[list-item]
     text = json.dumps([base_url, cred_id, sent, broker, *extra], sort_keys=True, default=str)
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _check_args(base_url: str, op: OperationDef, args: dict[str, Any]) -> None:
+    if op.query is not None:
+        connectors.check_args(op, args)
+    else:
+        client.build_request(base_url, op, args)
 
 
 def pick_mock(op: OperationDef, args: dict[str, Any], chosen: str | None) -> MockExample | None:
@@ -544,7 +587,9 @@ def _bindings(
     """Pary (adres, poświadczenie) wszystkich środowisk usługi."""
     pairs = {(url, active)}
     for env in settings["environments"].values():
-        pairs.add((env.get("base_url"), env.get("credential_id")))
+        # usługa z łącznikiem: o tym, dokąd idzie hasło, decydują też pola połączenia (np. wyłączony TLS)
+        options = json.dumps(env["options"], sort_keys=True) if env.get("options") else ""
+        pairs.add((f"{env.get('base_url')}{options}", env.get("credential_id")))
     return {pair for pair in pairs if pair[1]}
 
 
@@ -585,6 +630,7 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
                 "error_example": op.error_example,
                 "mock_examples": [m.model_dump() for m in op.mock_examples],
                 "broker": op.broker.model_dump() if op.broker else None,
+                "query": op.query.model_dump() if op.query else None,
                 "read_only": op.read_only,
                 "effect_class": op.effect_class,
                 "fresh_seconds": op.fresh_seconds,
@@ -654,11 +700,25 @@ async def create(
     broker: dict[str, Any] | None = None,
     external_data: bool = False,
     headers: dict[str, str] | None = None,
+    connector: dict[str, Any] | None = None,
 ) -> Service:
     """Usługa z definicji (import), ręczna REST albo, z ``broker`` = ``{kind, tls, ca_pem, sasl_mechanism}``,
-    usługa publikująca do tematu Kafki lub exchange RabbitMQ (adres w ``base_url``)."""
+    usługa publikująca do tematu Kafki lub exchange RabbitMQ (adres w ``base_url``). ``connector`` =
+    ``{id, options}`` zakłada usługę systemu z dodatku (np. bazy danych) z gotowymi operacjami."""
     broker_settings: dict[str, Any] | None = None
-    if broker is not None:
+    connector_id: str | None = None
+    if connector is not None:
+        connector_id = str(connector.get("id") or "")
+        found = connectors.get(connector_id)
+        options, clean_url = connectors.clean_options(found, dict(connector.get("options") or {}))
+        clean_name = _clean_name(name or "")
+        operations: dict[str, Any] = connectors.default_operations()
+        service_format = connectors.FORMAT
+        settings = settings or {
+            "active_environment": "test",
+            "environments": {"test": {"options": options, "credential_id": credential_id}},
+        }
+    elif broker is not None:
         kind = str(broker.get("kind") or "")
         if kind not in brokers.BROKER_FORMATS:
             raise ValidationFailed(
@@ -673,7 +733,7 @@ async def create(
         broker_settings = brokers.clean_broker_settings(kind, broker)
         clean_name = _clean_name(name)
         clean_url = _clean_address(base_url, kind)
-        operations: dict[str, Any] = {}
+        operations = {}
         destination = str(broker.get("destination") or "").strip()
         if destination:
             operations[DEFAULT_PUBLISH_OP] = _publish_operation(kind, destination)
@@ -694,12 +754,16 @@ async def create(
         service_format = "manual"
     else:
         clean_name = _clean_name(name or definition["title"] or "Usługa")
-        clean_url = _clean_base_url(base_url or definition["base_url"])
+        service_format = definition["format"]
+        if service_format == connectors.FORMAT:  # paczka z eksportu
+            connector_id = str((settings or {}).get("connector") or "")
+            clean_url = str(base_url or definition["base_url"])
+        else:
+            clean_url = _clean_base_url(base_url or definition["base_url"])
         off = set(disabled or [])
         operations = {
             n: {**op, "enabled": n not in off} for n, op in definition["operations"].items()
         }
-        service_format = definition["format"]
     await _check_name_free(s, clean_name)
     normalized, active_url, active_credential = await _normalize_settings(
         s,
@@ -707,6 +771,7 @@ async def create(
         fallback_url=clean_url,
         fallback_credential=credential_id,
         fmt=service_format,
+        connector=connector_id,
         fallback_broker=broker_settings,
         fallback_external=external_data,
         fallback_headers=headers,
@@ -771,12 +836,15 @@ async def update(
                     and old["base_url"]
                 ):
                     config["enabled"] = old["enabled"]
+                if isinstance(config, dict) and config.get("options") is None and old:
+                    config["options"] = old.get("options")
         normalized, active_url, active_credential = await _normalize_settings(
             s,
             settings,
             fallback_url=svc.base_url,
             fallback_credential=svc.credential_id,
             fmt=svc.format,
+            connector=settings_of(svc).get("connector"),
             fallback_broker=settings_of(svc).get("broker"),
             fallback_external=settings_of(svc)["external_data"],
             fallback_headers=settings_of(svc)["headers"],
@@ -790,6 +858,9 @@ async def update(
         active = normalized["active_environment"]
         environment = dict(normalized["environments"][active])
         if base_url is not None:
+            if svc.format == connectors.FORMAT:
+                message = "Adres tej usługi wynika z ustawień połączenia środowiska."
+                raise ValidationFailed(message, [Issue("services.base_url", message, "base_url")])
             environment["base_url"] = _clean_address(base_url, svc.format)
             svc.base_url = environment["base_url"]
             changed.append("base_url")
@@ -812,6 +883,10 @@ async def update(
         for op_name, flags in operations.items():
             if op_name not in ops:
                 raise NotFound("operacja usługi", op_name)
+            query = ops[op_name].get("query")
+            if query and query["mode"] != "free":
+                # o tym, czy zapytanie tylko czyta, decyduje jego treść, nie przełącznik
+                flags = {k: v for k, v in flags.items() if k != "read_only"}
             ops[op_name] = {
                 **ops[op_name],
                 **{k: bool(v) for k, v in flags.items() if k in ("enabled", "read_only")},
@@ -836,7 +911,7 @@ async def add_operation(
     svc = await get(s, svc_id)
     if name in svc.operations:
         raise Conflict("services.operation_exists", "Operacja o tym identyfikatorze już istnieje.")
-    _check_protocol(svc, operation)
+    operation = _check_protocol(svc, operation)
     svc.operations = {**svc.operations, name: operation.model_dump(by_alias=True)}
     _audit(s, actor, "service.operation_create", svc, operation=name)
     return svc
@@ -849,7 +924,7 @@ async def update_operation(
     svc = await get(s, svc_id)
     if name not in svc.operations:
         raise NotFound("operacja usługi", name)
-    _check_protocol(svc, operation)
+    operation = _check_protocol(svc, operation)
     svc.operations = {**svc.operations, name: operation.model_dump(by_alias=True)}
     _audit(s, actor, "service.operation_update", svc, operation=name)
     return svc
@@ -870,8 +945,16 @@ def _check_hold(operation: OperationDef) -> None:
         )
 
 
-def _check_protocol(svc: Service, operation: OperationDef) -> None:
-    """Ręczna operacja: REST w usłudze HTTP, publikacja (``kafka``/``amqp``) w usłudze brokera tego rodzaju."""
+def _check_protocol(svc: Service, operation: OperationDef) -> OperationDef:
+    """Ręczna operacja: REST w usłudze HTTP, publikacja (``kafka``/``amqp``) w usłudze brokera tego rodzaju, zapytanie
+    w usłudze z łącznikiem (wraca z parametrami i znacznikiem odczytu ustalonymi z treści)."""
+    if svc.format == connectors.FORMAT:
+        if operation.protocol != connectors.PROTOCOL:
+            message = "Operacja tej usługi to zapytanie (protocol query)."
+            raise ValidationFailed(
+                message, [Issue("services.operation_protocol", message, "protocol")]
+            )
+        return connectors.settle(connectors.get(settings_of(svc)["connector"]), operation)
     wanted = brokers.BROKER_PROTOCOLS.get(svc.format, "rest")
     if operation.protocol != wanted:
         message = (
@@ -880,6 +963,7 @@ def _check_protocol(svc: Service, operation: OperationDef) -> None:
             else "Operacja tej usługi publikuje wiadomość do brokera."
         )
         raise ValidationFailed(message, [Issue("services.operation_protocol", message, "protocol")])
+    return operation
 
 
 async def delete_operation(s: AsyncSession, svc_id: str, actor: Principal, name: str) -> None:
@@ -1043,7 +1127,7 @@ class ServiceGateway:
             if problem := _message_problem(op, call.args):
                 raise DomainError("service.bad_args", f"Wiadomość: {problem}", status_code=422)
         else:
-            client.build_request(base_url, op, call.args)
+            _check_args(base_url, op, call.args)
         try:
             if self.waiting is None:
                 raise RuntimeError("Poczekalnia nie jest wpięta")
@@ -1225,6 +1309,65 @@ class ServiceGateway:
                 )
                 await s.commit()
 
+    async def _connect(
+        self,
+        connector: Any,
+        options: dict[str, Any],
+        cred_id: str | None,
+        timeout: float,
+        run_id: str | None = None,
+    ) -> connectors.Connection:
+        return await connectors.connect(
+            connector,
+            options,
+            cred_id,
+            credentials=self.credentials,
+            http=self.http,
+            tokens=self.tokens,
+            timeout=float(timeout),
+            run_id=run_id,
+        )
+
+    async def connection(
+        self, svc: Service, environment: str = "", run_id: str | None = None
+    ) -> tuple[Any, connectors.Connection]:
+        """Łącznik i połączenie usługi dla pracy poza operacjami: lista tabel, kolumny, obiekty zewnętrzne."""
+        connectors.closed_in_twin()
+        if svc.format != connectors.FORMAT:
+            raise DomainError(
+                "services.not_connector",
+                f"Usługa „{svc.name}” nie ma tabel do przeglądania.",
+                status_code=409,
+            )
+        cfg = settings_of(svc)
+        if cfg["mock"]:
+            raise DomainError(
+                "services.connector_mock",
+                f"Usługa „{svc.name}” działa w trybie MOCK, więc nie łączy się z systemem.",
+                status_code=409,
+            )
+        _address, cred_id = environment_of(svc, cfg, environment)
+        options = cfg["environments"][environment or cfg["active_environment"]]["options"]
+        connector = connectors.get(cfg["connector"])
+        return connector, await self._connect(
+            connector, options, cred_id, svc.timeout_seconds, run_id
+        )
+
+    async def _test_connector(self, svc: Service, environment: str) -> dict[str, Any]:
+        started = time.monotonic()
+        try:
+            connector, conn = await self.connection(svc, environment)
+            conn.timeout = min(conn.timeout, TEST_TIMEOUT)
+            version = await connectors.guarded(conn, connector.test(conn))
+        except DomainError as exc:
+            return {"ok": False, "message": exc.message, "status": None, "latency_ms": None}
+        return {
+            "ok": True,
+            "message": f"Połączenie działa. {str(version)[:200]}".strip(),
+            "status": None,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+        }
+
     async def test(self, svc: Service, environment: str = "") -> dict[str, Any]:
         """GET na adres bazowy z poświadczeniem: czy serwer odpowiada i przyjmuje dane logowania. Usługa brokera:
         połączenie i istnienie tematów albo exchange operacji."""
@@ -1249,6 +1392,8 @@ class ServiceGateway:
             address, cred_id = config["base_url"], config["credential_id"]
         if svc.format in brokers.BROKER_FORMATS:
             return await self._test_broker(svc, address, cred_id)
+        if svc.format == connectors.FORMAT:
+            return await self._test_connector(svc, environment)
         op = OperationDef(method="GET", path="")
         started = time.monotonic()
         try:
@@ -1356,7 +1501,8 @@ class ServiceGateway:
             f"Usługa „{name}”, operacja „{op.title or op_name}”: nieznane w bliźniaku.",
             code=world.UNKNOWN,
         )
-        scope = _sending_scope(base_url, cred_id, op, cfg.get("broker"), cfg["headers"])
+        options = cfg["environments"][used].get("options") or {}
+        scope = _sending_scope(base_url, cred_id, op, cfg.get("broker"), cfg["headers"], options)
         if release is not None:
             if mock or scope != release.scope:
                 raise Conflict(
@@ -1411,7 +1557,7 @@ class ServiceGateway:
                 picked = pick_mock(op, args, chosen)
                 if picked is not None:
                     mock_name = picked.name
-                    client.build_request(base_url, op, args)
+                    _check_args(base_url, op, args)
                     result = client.CallResult(
                         status=picked.status,
                         ok=picked.status < 400,
@@ -1427,9 +1573,8 @@ class ServiceGateway:
                         status_code=409,
                     )
                 else:
-                    client.build_request(
-                        base_url, op, args
-                    )  # kontrola argumentów jak przy prawdziwym wywołaniu
+                    # kontrola argumentów jak przy prawdziwym wywołaniu
+                    _check_args(base_url, op, args)
                     result = client.CallResult(
                         status=200,
                         ok=True,
@@ -1438,20 +1583,31 @@ class ServiceGateway:
                         elapsed_ms=0,
                     )
             else:
-                cred = await self.credentials.resolve(cred_id, run_id=run_id) if cred_id else None
+                connection: connectors.Connection | None = None
+                cred = None
+                if op.query is not None:
+                    connectors.check_args(op, args)
+                    connector = connectors.get(str(cfg.get("connector") or ""))
+                    connection = await self._connect(connector, options, cred_id, timeout, run_id)
+                elif cred_id:
+                    cred = await self.credentials.resolve(cred_id, run_id=run_id)
                 await self._claim(release)
                 write_id = await trace.begin_write(self.traces, svc_id, op, operations, timeout)
                 effect_id = await note_begin(self.effects, effect)
                 sent_at = utcnow()
-                result = await client.call(
-                    base_url=base_url,
-                    op=op,
-                    args=args,
-                    http=self.http,
-                    timeout=float(timeout),
-                    credential=cred,
-                    tokens=self.tokens,
-                    service_headers=cfg["headers"],
+                result = (
+                    await connectors.execute(connector, connection, op, args)
+                    if connection is not None
+                    else await client.call(
+                        base_url=base_url,
+                        op=op,
+                        args=args,
+                        http=self.http,
+                        timeout=float(timeout),
+                        credential=cred,
+                        tokens=self.tokens,
+                        service_headers=cfg["headers"],
+                    )
                 )
             status, accepted = result.status, result.ok
             if not result.ok:

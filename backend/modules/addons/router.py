@@ -22,6 +22,7 @@ from modules.addons.public import dispatch_public
 from modules.addons.service import CATALOG, MAX_ZIP_BYTES, Addons
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
+from modules.services import connectors as service_connectors
 
 __all__ = ["connect_servers", "connect_triggers", "dispatch", "dispatch_public", "router"]
 router = APIRouter(prefix="/addons", tags=["addons"])
@@ -48,6 +49,7 @@ def connect_servers(state: Any) -> None:
     state.container.guest_subjects.addon_subject = addons.guest_subject
     state.container.addon_field_owner = addons.field_owner
     pages.ADDON_BLOCKS[:] = [addons]
+    service_connectors.PROVIDERS[:] = [addons]
 
 
 def _public(addons: Addons, manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:

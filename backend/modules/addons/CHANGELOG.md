@@ -1,5 +1,8 @@
 # addons
 
+## 0.17.0 (2027-01-01)
+- `router.connectors()`: dodatek dokłada systemy, z którymi można założyć usługę zewnętrzną.
+
 ## 0.16.0 (2026-12-31)
 - Klocki stron: `router.page_blocks` dodatku z publiczną stroną trafia do palety edytora stron, `Host.pages_with` podaje strony z danym elementem.
 

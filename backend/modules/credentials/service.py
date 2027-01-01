@@ -53,6 +53,8 @@ KINDS: dict[str, tuple[set[str], set[str], set[str], set[str]]] = {
         {"token_url"},
         {"grant", "algorithm", "key_id", "scope", "audience", "subject"},
     ),
+    # użytkownik z parą kluczy (np. bazy danych). Klucz może być zaszyfrowany hasłem
+    "key_pair": ({"username", "private_key"}, {"passphrase"}, set(), set()),
     # podpis każdego żądania (``modules/services/sigv4.py``)
     "sigv4": (
         {"access_key_id", "secret_access_key"},
@@ -174,6 +176,15 @@ def _validate(
                     "secret.private_key",
                 )
             )
+    if kind == "key_pair" and with_secret and secret.get("private_key"):
+        if not _private_key_ok(str(secret["private_key"]), str(secret.get("passphrase") or "")):
+            issues.append(
+                Issue(
+                    "credential.private_key",
+                    "Klucz prywatny nie jest poprawnym PEM albo hasło do klucza nie pasuje.",
+                    "secret.private_key",
+                )
+            )
     if kind == "sigv4":
         meta = {**meta, "path_encoding": meta.get("path_encoding") or SIGV4_PATH_ENCODINGS[0]}
         if meta["path_encoding"] not in SIGV4_PATH_ENCODINGS:
@@ -204,11 +215,11 @@ def _validate(
     return {k: str(v) for k, v in meta.items()}
 
 
-def _private_key_ok(pem: str) -> bool:
+def _private_key_ok(pem: str, passphrase: str = "") -> bool:
     from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
     try:
-        load_pem_private_key(pem.strip().encode(), password=None)
+        load_pem_private_key(pem.strip().encode(), password=passphrase.encode() or None)
     except (ValueError, TypeError):
         return False
     return True

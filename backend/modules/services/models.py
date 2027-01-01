@@ -20,7 +20,7 @@ class Service(Audited, Owned, Shared, Foldered, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     base_url: Mapped[str] = mapped_column(String(2000), nullable=False)
-    #: openapi | swagger2 | wsdl
+    #: openapi | swagger2 | wsdl | manual | kafka | rabbitmq | connector
     format: Mapped[str] = mapped_column(String(16), nullable=False)
     source_url: Mapped[str | None] = mapped_column(String(2000))
     credential_id: Mapped[str | None] = mapped_column(

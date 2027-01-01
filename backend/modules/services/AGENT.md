@@ -58,6 +58,10 @@ poświadczenie → operacje gotowe do wywołania przez agentów.
 12. **Pochodzenie danych** (`control.py`). `control_args` zgaduje, które argumenty sterują narzędziem. Port `ToolWatch`
    (`gateway.watch`, A46) dostaje wywołania z etykietami. `settings.external_data` oznacza odpowiedzi usługi jako obce.
    Nic tu nie blokuje wywołania.
+13. **Łączniki** (`connectors.py`, kontrakt w opisie modułu). Usługa `format="connector"` rozmawia zapytaniami przez obiekt
+   z dodatku (`settings.connector` = `<dodatek>.<rodzaj>`). Platforma sprawdza adresy z `targets`, rozwiązuje poświadczenie,
+   pilnuje limitów i zapisuje audyt. Treść jest sprawdzana przy zapisie i przy każdym wywołaniu, a niepewna liczy się jako zapis.
+   `gateway.connection(svc, environment)` daje łącznik i połączenie modułom platformy (np. obiekty zewnętrzne).
 
 ## (d) Granice — czego moduł NIE robi
 - Nie publikuje narzędzi MCP (A08) i nie decyduje, który agent może wołać operację (A10).

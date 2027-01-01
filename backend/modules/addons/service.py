@@ -537,6 +537,22 @@ class Addons:
         token: str | None = await self._page_block(addon_id, block)["open"](s, item_id)
         return token
 
+    # -------------------------------------------------------- łączniki usług (moduł ``services``)
+
+    def connectors(self) -> dict[str, Any]:
+        """``router.connectors()`` włączonych dodatków: systemy, z którymi można założyć usługę zewnętrzną
+        (opis: ``modules/services/connectors.py``). Klucz to ``<dodatek>.<rodzaj>``."""
+        out: dict[str, Any] = {}
+        for manifest in self.installed():
+            addon_id = str(manifest["id"])
+            try:
+                declared = getattr(self.load(addon_id).router, "connectors", None)
+            except DomainError:
+                continue
+            if declared is not None:
+                out.update({f"{addon_id}.{kind}": c for kind, c in declared().items()})
+        return out
+
     async def credential_usage(self, s: Any, credential_id: str) -> list[str]:
         """``router.credential_usage(s, id)`` włączonych dodatków: gdzie poświadczenie jest używane
         (blokuje usunięcie)."""

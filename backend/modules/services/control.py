@@ -119,6 +119,8 @@ def _words(name: str) -> list[str]:
 def operation_shape(service: Service, name: str, op: OperationDef) -> ToolShape:
     """Operacja usługi. GET bez znacznika „tylko odczyt” też liczymy jako odczyt."""
     reads = op.read_only or (op.protocol == "rest" and op.method in READ_METHODS)
+    # treść polecenia podana przy wywołaniu decyduje, na czym ono działa
+    aimed = frozenset({"query"}) if op.query is not None and op.query.mode == "free" else None
     return ToolShape(
         name=name,
         title=op.title or name,
@@ -126,7 +128,7 @@ def operation_shape(service: Service, name: str, op: OperationDef) -> ToolShape:
         read_only=reads,
         targets=frozenset()
         if reads
-        else frozenset(p.name for p in op.params if p.location == "path"),
+        else aimed or frozenset(p.name for p in op.params if p.location == "path"),
         destructive=op.method == "DELETE",
         service_id=service.id,
         service_name=service.name,

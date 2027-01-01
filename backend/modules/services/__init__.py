@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A07 — usługi zewnętrzne: import OpenAPI/WSDL, katalog, wywołania z ochroną SSRF. Publiczne API."""
 
+from modules.services import connectors
 from modules.services.auth import TokenCache
 from modules.services.brokers import (
     BROKER_FORMATS,
@@ -64,6 +65,7 @@ from modules.services.spec import (
     HttpMethod,
     OperationDef,
     ParamDef,
+    QueryDef,
     environment_name,
 )
 from modules.services.trace import BUSY, Found, Question, Seen, Ticket, TraceStore
@@ -88,6 +90,7 @@ __all__ = [
     "HttpMethod",
     "OperationDef",
     "ParamDef",
+    "QueryDef",
     "Question",
     "Release",
     "Seen",
@@ -103,6 +106,7 @@ __all__ = [
     "Via",
     "add_operation",
     "check_broker_targets",
+    "connectors",
     "control_args",
     "create_service",
     "credential_usage",

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Forbidden, NotFound
 from app.deps import db_session, get_container, page_params
+from modules import audit
 from modules.identity import (
     Permission,
     Principal,
@@ -19,9 +20,9 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import require, resource_guard
-from modules.services import OperationDef, catalog, templates
+from modules.services import OperationDef, catalog, connectors, templates
 from modules.services.models import Service
-from modules.services.spec import Environment
+from modules.services.spec import MAX_QUERY_CHARS, Environment
 
 router = APIRouter(
     prefix="/services",
@@ -54,6 +55,8 @@ class EnvironmentConfigIn(BaseModel):
     credential_id: str | None = Field(default=None, max_length=36)
     #: brak = aktywne, gdy ma adres
     enabled: bool | None = None
+    #: pola połączenia usługi z łącznikiem (adres wynika z nich)
+    options: dict[str, Any] | None = Field(default=None, max_length=40)
 
 
 class BrokerSettingsIn(BaseModel):
@@ -90,6 +93,25 @@ class ServiceSettingsIn(BaseModel):
     broker: BrokerSettingsIn | None = None
 
 
+class ConnectorCreateIn(BaseModel):
+    """Nowa usługa systemu z dodatku: identyfikator z ``GET /services/connectors`` i pola połączenia."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=3, max_length=80)
+    options: dict[str, Any] = Field(default_factory=dict, max_length=40)
+
+
+class QueryTextIn(BaseModel):
+    text: str = Field(max_length=MAX_QUERY_CHARS)
+
+
+class QueryTryIn(QueryTextIn):
+    params: dict[str, Any] = Field(default_factory=dict, max_length=100)
+    environment: Environment | None = None
+    max_rows: int = Field(default=50, ge=1, le=500)
+
+
 class CreateIn(BaseModel):
     source: Source | None = None
     name: str | None = Field(default=None, max_length=200)
@@ -99,6 +121,8 @@ class CreateIn(BaseModel):
     settings: ServiceSettingsIn | None = None
     #: usługa publikująca do tematu Kafki albo exchange RabbitMQ (adres brokera w ``base_url``)
     broker: BrokerCreateIn | None = None
+    #: usługa systemu z dodatku (np. baza danych)
+    connector: ConnectorCreateIn | None = None
 
 
 class OperationFlags(BaseModel):
@@ -180,6 +204,20 @@ async def create_from_template(
     return catalog.to_dict(svc, with_operations=True)
 
 
+@router.get("/connectors")
+async def list_connectors(_: Principal = Depends(view)) -> dict[str, Any]:
+    """Systemy włączone w dodatkach, z którymi można założyć usługę."""
+    return {"items": [connectors.to_dict(k, c) for k, c in connectors.available().items()]}
+
+
+@router.post("/connectors/{connector_id}/check")
+async def check_query(
+    connector_id: str, body: QueryTextIn, _: Principal = Depends(view)
+) -> dict[str, Any]:
+    """Sprawdzenie treści zapytania bez łączenia się z systemem."""
+    return connectors.check(connectors.get(connector_id), body.text)
+
+
 @router.post("/import/preview")
 async def preview(body: Source, request: Request, _: Principal = Depends(manage)) -> dict[str, Any]:
     http = get_container(request).services.http
@@ -225,6 +263,7 @@ async def create_service(
         disabled=body.disabled,
         settings=body.settings.model_dump() if body.settings else None,
         broker=body.broker.model_dump() if body.broker else None,
+        connector=body.connector.model_dump() if body.connector else None,
     )
     await s.commit()
     return catalog.to_dict(svc, with_operations=True)
@@ -355,4 +394,69 @@ async def call_operation(
         actor_type="user",
         actor_id=p.user_id,
         environment=body.environment or "",
+    )
+
+
+@router.get("/{svc_id}/resources")
+async def list_resources(
+    svc_id: str,
+    request: Request,
+    q: str = "",
+    limit: int = 50,
+    offset: int = 0,
+    environment: Environment | None = None,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Tabele, widoki, kolekcje albo indeksy systemu."""
+    limit, offset = page_params(limit, offset, 100)
+    svc = await catalog.get(s, svc_id)
+    await s.close()
+    connector, conn = await get_container(request).services.connection(svc, environment or "")
+    return await connectors.resources(connector, conn, q, limit, offset)
+
+
+@router.get("/{svc_id}/resources/describe")
+async def describe_resource(
+    svc_id: str,
+    request: Request,
+    name: str,
+    environment: Environment | None = None,
+    _: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Kolumny i klucz tabeli."""
+    svc = await catalog.get(s, svc_id)
+    await s.close()
+    connector, conn = await get_container(request).services.connection(svc, environment or "")
+    return await connectors.describe(connector, conn, name)
+
+
+@router.post("/{svc_id}/query")
+async def try_query(
+    svc_id: str,
+    body: QueryTryIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Próba zapytania z edytora, zanim stanie się operacją. Tylko odczyt: zmiany danych próbuje się na operacji."""
+    svc = await catalog.get(s, svc_id)
+    _audit_try(s, p, svc, body)
+    await s.commit()
+    connector, conn = await get_container(request).services.connection(svc, body.environment or "")
+    return await connectors.run_text(
+        connector, conn, body.text, body.params, max_rows=body.max_rows, read_only=True
+    )
+
+
+def _audit_try(s: AsyncSession, p: Principal, svc: Service, body: QueryTryIn) -> None:
+    audit.record(
+        s,
+        action="service.query_try",
+        actor_type=audit.ActorType.USER,
+        actor_id=p.user_id,
+        target_type="service",
+        target_id=svc.id,
+        data={"service": svc.name, "query": body.text[:2000], "environment": body.environment},
     )

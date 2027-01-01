@@ -2,7 +2,7 @@
   "id": "/desktop/",
   "name": "XBPM Desktop",
   "short_name": "XBPM",
-  "description": "Ośmiornica XBPM: uruchamiaj procesy, zadania i rozmowy z agentami. Run XBPM processes, tasks and agent chats.",
+  "description": "Maskotka XBPM: uruchamiaj procesy, zadania i rozmowy z agentami. Run XBPM processes, tasks and agent chats.",
   "lang": "pl",
   "start_url": "/desktop/?source=pwa",
   "scope": "/desktop/",

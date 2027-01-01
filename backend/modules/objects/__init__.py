@@ -26,12 +26,13 @@ from modules.objects.service import (
     search,
     set_api,
     set_booking,
+    set_rules,
     summary,
     to_dict,
     to_spec,
     update,
 )
-from modules.objects.spec import Booking, ObjectField, ObjectSpec, RecordLayout
+from modules.objects.spec import Booking, ObjectField, ObjectSpec, RecordLayout, ValidationRule
 from modules.objects.vectors import VectorIndex, public_data
 from modules.objects.views import ListViewSpec
 
@@ -49,6 +50,7 @@ __all__ = [
     "ObjectSpec",
     "RecordLayout",
     "RelatedListSpec",
+    "ValidationRule",
     "VectorIndex",
     "abpm_data",
     "access",
@@ -72,6 +74,7 @@ __all__ = [
     "search",
     "set_api",
     "set_booking",
+    "set_rules",
     "summary",
     "to_dict",
     "to_spec",

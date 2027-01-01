@@ -1,10 +1,11 @@
 {
   "id": "A22",
   "name": "objects",
-  "version": "0.30.0",
+  "version": "0.32.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md; typy pól i slugify z A20 forms)",
   "provides": [
+    "reguły wartości: listy zależne, typy obiektu, przejścia (`ObjectField`) i reguły walidacji (`ValidationRule`, `set_rules`, API PUT /api/objects/{id}/rules, POST …/rules/check)",
     "`records.mark_origin`, `records.origin`: pochodzenie danych rekordu",
     "`ObjectSpec`/`ObjectField`, `create`, `update`, `get`, `search`, `delete`, `to_dict`, `to_spec`, `summary`, `ids_by_key` (ApiName obecny i dawne → id), `layout_sections`, `layout_keys`, `RecordLayout` (nazwane układy rekordu)",
     "encje `ObjectDef` (Owned), `ObjectDefVersion`",
@@ -22,6 +23,7 @@
     "A10",
     "A20",
     "A25",
+    "A36",
     "core (db, errors, text, taint)"
   ],
   "api_requires": [

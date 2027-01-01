@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.91.0 (2027-01-01)
+- Obiekty: schemat opisuje przejścia wartości, listy zależne, typy obiektu i reguły walidacji.
+
 ## 0.90.0 (2026-12-31)
 - `builder_check_script`: sprawdzenie i próbne uruchomienie kodu kroku „Skrypt”.
 

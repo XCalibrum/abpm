@@ -7,6 +7,7 @@ from modules.translations.service import (
     field_values,
     forget_fields,
     prefix_values,
+    resolve_fields,
     snapshot,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "field_values",
     "forget_fields",
     "prefix_values",
+    "resolve_fields",
     "snapshot",
 ]

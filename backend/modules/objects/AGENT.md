@@ -35,6 +35,13 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
 - Pochodzenie rekordu (`object_records.taint`): `foreign`, gdy zapisano w nim wartość spoza firmy. Zapisuje je silnik
   (`records.mark_origin`), odczytuje `records.origin`. Dotyczy całego rekordu i nie znika po poprawce.
 
+## Reguły wartości (`values.py`)
+
+Przejścia, listy zależne i typ obiektu to właściwości pól, więc działają od publikacji. Reguły walidacji (`ObjectDef.rules`)
+działają od razu. Sprawdza je `create_record` i `update_record`, tylko dla tego, co zapis zmienia (reguły walidacji zawsze).
+Dozwolone wartości i strzałki liczy też przeglądarka (`frontend/src/modules/objects/valueRules.ts`), zmiany w obu miejscach.
+Formuły to wyrażenia w składni Pythona z własnym, ograniczonym interpreterem (`formula.py`), nie Starlark.
+
 ## Dostęp
 
 Dwie warstwy: uprawnienie roli (`object.*`, `record.*`) i widoczność obiektu (`access.py`). Widoczny obiekt pozwala

@@ -28,6 +28,7 @@ from app.core.bodylimit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
 from app.core.csrf import CsrfGuardMiddleware
 from app.core.errors import install_error_handlers
+from app.core.locale import LocaleMiddleware
 from app.core.nulguard import NulGuardMiddleware
 from app.leader import leader_loop
 from app.version import VERSION
@@ -233,6 +234,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     install_error_handlers(app)
     if container is not None:
         container.app_ref[:] = [app]
+    app.add_middleware(LocaleMiddleware)
     app.add_middleware(NulGuardMiddleware)
     # paczka aktualizacji ma własny limit liczony w trakcie odbioru (app.updates.MAX_UPLOAD_BYTES)
     app.add_middleware(BodyLimitMiddleware, exempt=(f"{API_PREFIX}/update/archive",))

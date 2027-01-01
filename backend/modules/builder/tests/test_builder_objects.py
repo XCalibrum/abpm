@@ -307,3 +307,29 @@ async def test_agent_builds_a_website_page(client, container):
     schema = json.dumps(builder.schema_for("page"), ensure_ascii=False)
     for key in ("navbar", "hero", "cards", "faq", "footer", "background", "anchor"):
         assert key in schema
+
+
+async def test_agent_sets_picklist_flow_and_validation_rules(client, container):
+    h = await _headers(container, client)
+    spec = {
+        "name": "Zgłoszenie",
+        "fields": [
+            {
+                "label": "Status",
+                "type": "choice",
+                "options": [{"label": "Nowe"}, {"label": "Gotowe"}],
+                "transitions": {"edges": [{"source": "Nowe", "target": "Gotowe"}]},
+            }
+        ],
+        "rules": [{"name": "Stop", "formula": 'status == "gotowe"', "message": "Nie."}],
+    }
+    err, text = await _call(client, h, "builder_create_object", spec=spec)
+    assert not err, text
+    out = json.loads(text)
+    err, text = await _call(client, h, "builder_get_object", id=out["id"])
+    got = json.loads(text)
+    assert got["fields"][0]["transitions"]["edges"] == [{"source": "nowe", "target": "gotowe"}]
+    # odesłana definicja z dopiskiem ``problem`` przy regule zapisuje się bez błędu
+    again = {"name": got["name"], "fields": got["fields"], "rules": got["rules"]}
+    err, text = await _call(client, h, "builder_update_object", id=out["id"], spec=again)
+    assert not err, text

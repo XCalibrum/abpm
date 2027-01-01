@@ -25,7 +25,9 @@ from modules.objects.spec import (
     Booking,
     ObjectSpec,
     RecordLayout,
+    ValidationRule,
     booking_problem,
+    rule_problem,
 )
 
 
@@ -40,8 +42,40 @@ def to_spec(obj: ObjectDef) -> ObjectSpec:
             "sections": obj.sections,
             "layouts": _pruned(obj.layouts, fields),
             "booking": booking_of(obj, fields),
+            # reguła wskazująca usunięte pole nie działa, więc wraca jako wyłączona
+            "rules": [
+                {
+                    **{k: v for k, v in r.items() if k != "problem"},
+                    "active": r["active"] and not r["problem"],
+                }
+                for r in rules_of(obj, fields)
+            ]
+            if obj.rules
+            else [],
         }
     )
+
+
+def rules_of(obj: ObjectDef, fields: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Reguły walidacji z dopiskiem ``problem``: dlaczego reguła nie działa na tych polach (pusty = działa)."""
+    keys = {f["key"] for f in fields}
+    rules = [ValidationRule.model_validate(r) for r in obj.rules or []]
+    return [{**r.model_dump(), "problem": rule_problem(r, keys) or ""} for r in rules]
+
+
+def _check_rules(spec: ObjectSpec, keys: set[str]) -> None:
+    """Włączona reguła musi wskazywać istniejące pola."""
+    issues = [
+        Issue("objects.bad_rule", problem, f"rules.{i}")
+        for i, r in enumerate(spec.rules or [])
+        if r.active and (problem := rule_problem(r, keys))
+    ]
+    if issues:
+        raise ValidationFailed(issues[0].message, issues)
+
+
+def _rules(spec: ObjectSpec) -> list[dict[str, Any]] | None:
+    return [x.model_dump() for x in spec.rules] if spec.rules else None
 
 
 def booking_of(obj: ObjectDef, fields: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -155,6 +189,10 @@ def layouts_content(obj: ObjectDef) -> Any:
     return obj.layouts or []
 
 
+def rules_content(obj: ObjectDef) -> Any:
+    return obj.rules or []
+
+
 def to_dict(obj: ObjectDef) -> dict[str, Any]:
     return {
         "id": obj.id,
@@ -167,6 +205,7 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "sections": obj.sections,
         "layouts": _pruned(obj.layouts, [f for f in obj.fields if not f.get("hidden")]),
         "booking": booking_of(obj, [f for f in obj.fields if not f.get("hidden")]),
+        "rules": rules_of(obj, [f for f in obj.fields if not f.get("hidden")]),
         "version": obj.version,
         "published_version": obj.published_version,
         "has_unpublished_changes": has_unpublished_changes(obj),
@@ -176,6 +215,7 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "updated_at": obj.updated_at.isoformat(),
         "revision": revision(content(obj)),
         "layouts_revision": revision(layouts_content(obj)),
+        "rules_revision": revision(rules_content(obj)),
     }
 
 
@@ -340,6 +380,7 @@ def live(obj: ObjectDef) -> ObjectDef:
         sections=obj.sections,
         layouts=obj.layouts,
         booking=obj.booking,
+        rules=obj.rules,
         version=obj.published_version or obj.version,
         owner_id=obj.owner_id,
         visibility=obj.visibility,
@@ -355,6 +396,7 @@ async def get_live(s: AsyncSession, object_id: str) -> ObjectDef:
 async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectDef:
     """Nowy obiekt to szkic bez wersji. Rekordy przyjmuje dopiero po publikacji."""
     await _check_references(s, actor, spec, None)
+    _check_rules(spec, {f.key for f in spec.fields})
     if (await s.scalar(select(func.count()).select_from(ObjectDef)) or 0) >= MAX_OBJECTS:
         raise Conflict("objects.limit", f"Najwyżej {MAX_OBJECTS} obiektów.")
     await _check_name(s, spec, None)
@@ -370,6 +412,7 @@ async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectD
         sections=_sections(spec),
         layouts=_layouts(spec),
         booking=_booking(spec.booking),
+        rules=_rules(spec),
         owner_id=actor.user_id,
         version=0,
     )
@@ -395,6 +438,8 @@ async def update(s: AsyncSession, actor: Principal, object_id: str, spec: Object
     await _check_name(s, spec, obj.id)
     before = [f.get("ref_object") for f in obj.fields]
     await _check_references(s, actor, spec, obj.id, before)
+    if spec.rules is not None:
+        _check_rules(spec, {f.key for f in spec.fields})
     visible = [f for f in obj.fields if not f.get("hidden")]
     new_fields = [f.model_dump() for f in spec.fields]
     changed = new_fields != visible
@@ -413,6 +458,8 @@ async def update(s: AsyncSession, actor: Principal, object_id: str, spec: Object
         obj.layouts = _layouts(spec)
     if spec.booking is not None:
         obj.booking = _booking(spec.booking)
+    if spec.rules is not None:
+        obj.rules = _rules(spec)
     await s.flush()
     moved = {"key_from": old_key, "key_to": obj.key} if obj.key != old_key else {}
     _audit(s, actor, "object.update", obj, changed_fields=changed, **moved)
@@ -436,6 +483,28 @@ async def set_layouts(
     obj.layouts = _layouts(spec)
     await s.flush()
     _audit(s, actor, "object.update", obj, layouts=len(spec.layouts or []))
+    return obj
+
+
+async def set_rules(
+    s: AsyncSession, actor: Principal, object_id: str, rules: list[ValidationRule]
+) -> ObjectDef:
+    """Zapis samych reguł walidacji: działają od razu, bez wersji i bez zmian szkicu."""
+    obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
+    try:
+        spec = ObjectSpec.model_validate(
+            {"name": obj.name, "rules": [x.model_dump() for x in rules]}
+        )
+    except ValidationError as e:
+        message = e.errors()[0]["msg"].removeprefix("Value error, ")
+        raise ValidationFailed(message, [Issue("objects.bad_rule", message, "rules")]) from None
+    # pola szkicu i opublikowane: reguła może wskazywać pole dodane przed publikacją
+    every = [*obj.fields, *(obj.published_fields or [])]
+    _check_rules(spec, {f["key"] for f in every if not f.get("hidden")})
+    obj.rules = _rules(spec)
+    await s.flush()
+    _audit(s, actor, "object.update", obj, rules=len(spec.rules or []))
     return obj
 
 

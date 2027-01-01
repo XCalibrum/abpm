@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -10,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.core import filter_expr
 from app.core.filter_expr import FilterGroup
 from modules import forms
+from modules.objects import formula as formulas
 
 MAX_FIELDS = 50
 MAX_OBJECTS = 200
@@ -34,6 +36,32 @@ COMPATIBLE: dict[str, frozenset[str]] = {
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+MAX_EDGES = 500
+MAX_RULES = 30
+
+
+class Edge(_Strict):
+    """Dozwolona zmiana wartości: z ``source`` na ``target`` (klucze opcji)."""
+
+    source: str = Field(max_length=200)
+    target: str = Field(max_length=200)
+
+
+class Point(_Strict):
+    x: float = Field(ge=-100_000, le=100_000)
+    y: float = Field(ge=-100_000, le=100_000)
+
+
+class Transitions(_Strict):
+    """Przejścia wartości pola wyboru. Zmiana wartości w rekordzie tylko po strzałce."""
+
+    edges: list[Edge] = Field(default_factory=list, max_length=MAX_EDGES)
+    #: wartości, z którymi można zacząć (pusty rekord). Brak = dowolna
+    start: list[str] = Field(default_factory=list, max_length=forms.MAX_OPTIONS)
+    #: położenie wartości na diagramie (tylko wygląd)
+    positions: dict[str, Point] = Field(default_factory=dict, max_length=forms.MAX_OPTIONS)
 
 
 class ObjectField(_Strict):
@@ -64,6 +92,50 @@ class ObjectField(_Strict):
         ),
     )
 
+    transitions: Transitions | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description=(
+            "Tylko pole choice. Przejścia wartości: {edges: [{source, target}], start: [wartości początkowe, puste = "
+            "dowolna]}. Wartości to klucze albo etykiety opcji. Serwer odrzuca zmianę wartości bez strzałki."
+        ),
+    )
+    controlled_by: str = Field(
+        default="",
+        max_length=40,
+        exclude_if=lambda v: not v,
+        description=(
+            "Pole choice albo multi: klucz pola choice, które steruje dostępnymi wartościami (lista zależna). "
+            "Działa razem z dependency, także łańcuchowo (A steruje B, B steruje C)."
+        ),
+    )
+    dependency: dict[str, list[str]] = Field(
+        default_factory=dict,
+        max_length=forms.MAX_OPTIONS,
+        exclude_if=lambda v: not v,
+        description=(
+            "Lista zależna: {wartość pola sterującego: [dozwolone wartości tego pola]}. Wartość sterująca bez wpisu "
+            "nie daje żadnej opcji."
+        ),
+    )
+    record_type: bool = Field(
+        default=False,
+        exclude_if=lambda v: not v,
+        description=(
+            "Systemowe pole „Typ obiektu” (najwyżej jedno, type choice): options to typy rekordów. "
+            "type_values zawęża wartości pozostałych list dla typu."
+        ),
+    )
+    type_values: dict[str, dict[str, list[str]]] = Field(
+        default_factory=dict,
+        max_length=forms.MAX_OPTIONS,
+        exclude_if=lambda v: not v,
+        description=(
+            "Tylko pole record_type: {typ: {klucz pola choice/multi: [dozwolone wartości]}}. Pole bez wpisu dla typu "
+            "ma wszystkie wartości."
+        ),
+    )
+
     @field_validator("options", mode="before")
     @classmethod
     def _legacy_options(cls, raw: Any) -> Any:
@@ -80,6 +152,13 @@ class ObjectField(_Strict):
             self._normalize_options()
         elif self.options:
             raise ValueError("Opcje mają tylko pola wyboru.")
+        if self.type != "choice":
+            self.transitions = None
+            self.record_type, self.type_values = False, {}
+        if self.type not in forms.OPTION_TYPES or self.record_type:
+            self.controlled_by = ""
+        if not self.controlled_by:
+            self.dependency = {}
         if self.type == "reference":
             if not self.ref_object:
                 raise ValueError("Wskaż obiekt, do którego odwołuje się pole.")
@@ -182,6 +261,43 @@ class RecordLayout(_Strict):
 MAX_FREE_VALUES = 20
 
 
+class ValidationRule(_Strict):
+    """Reguła walidacji: gdy ``formula`` jest prawdziwa, rekord się nie zapisuje i pokazuje ``message``."""
+
+    key: str = Field(default="", pattern=LAYOUT_KEY)
+    name: str = Field(min_length=1, max_length=80)
+    formula: str = Field(min_length=1, max_length=formulas.MAX_CHARS)
+    #: komunikat w języku podstawowym, inne języki: tłumaczenia ``object:<id>:rule:<key>``
+    message: str = Field(min_length=1, max_length=500)
+    #: pole, przy którym pokazać błąd (puste = nad formularzem)
+    field: str = Field(default="", max_length=40)
+    active: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_problem(cls, raw: Any) -> Any:
+        """Odczyt dopisuje ``problem``, więc odesłana definicja nie może się na nim wywrócić."""
+        if isinstance(raw, dict):
+            return {k: v for k, v in raw.items() if k != "problem"}
+        return raw
+
+    @field_validator("formula")
+    @classmethod
+    def _syntax(cls, value: str) -> str:
+        formulas.parse(value)
+        return value
+
+
+def rule_problem(rule: ValidationRule, keys: set[str]) -> str | None:
+    """Dlaczego reguła nie pasuje do pól (``None`` = pasuje)."""
+    unknown = sorted(formulas.parse(rule.formula).names - keys)
+    if unknown:
+        return f"Reguła „{rule.name}”: nie ma pola „{unknown[0]}”."
+    if rule.field and rule.field not in keys:
+        return f"Reguła „{rule.name}”: nie ma pola „{rule.field}”."
+    return None
+
+
 class Booking(_Strict):
     """Rezerwacje: dwa rekordy tego samego zasobu nie mogą zajmować tego samego czasu. Pilnuje tego serwer przy
     każdym zapisie (formularz, strona, proces, agent, API). Pusty ``start_field`` = wyłączone."""
@@ -250,6 +366,19 @@ class ObjectSpec(_Strict):
         ),
     )
 
+    rules: list[ValidationRule] | None = Field(
+        default=None,
+        max_length=MAX_RULES,
+        description=(
+            "Reguły walidacji, działają od razu: {key (puste = z nazwy), name, formula, message (komunikat dla "
+            "użytkownika), field (przy którym polu pokazać błąd, opcjonalnie), active}. formula to warunek BŁĘDU "
+            'w składni Pythona na kluczach pól, np. status == "zamkniete" and blank(powod). Wartości wyboru to klucze '
+            "opcji, daty to tekst RRRR-MM-DD. Funkcje: blank, len, lower, number, contains, starts_with, "
+            "days(od, do), today(), now(), old(pole), changed(pole), a is_new oznacza nowy rekord. "
+            "Pominięte = bez zmiany, [] = bez reguł."
+        ),
+    )
+
     booking: Booking | None = Field(
         default=None,
         description=(
@@ -265,6 +394,27 @@ class ObjectSpec(_Strict):
             problem = booking_problem(self.booking, [f.model_dump() for f in self.fields])
             if problem:
                 raise ValueError(problem)
+        return self
+
+    @model_validator(mode="after")
+    def _rules(self) -> Self:
+        """Klucze reguł z nazw, unikalne nazwy i klucze."""
+        if not self.rules:
+            return self
+        names = [r.name.lower() for r in self.rules]
+        if len(set(names)) != len(names):
+            raise ValueError("Nazwy reguł walidacji nie mogą się powtarzać.")
+        used = {r.key for r in self.rules if r.key}
+        if len(used) != sum(1 for r in self.rules if r.key):
+            raise ValueError("Klucze reguł walidacji się powtarzają.")
+        for rule in self.rules:
+            if not rule.key:
+                base = forms.slugify(rule.name, "regula")[:36]
+                key, n = base, 2
+                while key in used:
+                    key, n = f"{base}_{n}", n + 1
+                rule.key = key
+                used.add(key)
         return self
 
     @model_validator(mode="after")
@@ -325,3 +475,77 @@ class ObjectSpec(_Strict):
                 raise ValueError(f"Klucz pola „{f.key}” się powtarza.")
             seen.add(f.key)
         return self
+
+    @model_validator(mode="after")
+    def _values(self) -> Self:
+        """Przejścia, zależności i typy: tylko istniejące pola i opcje (etykieta opcji zamienia się na klucz),
+        to, co wskazywało usunięte, znika."""
+        if sum(1 for f in self.fields if f.record_type) > 1:
+            raise ValueError("Obiekt może mieć tylko jedno pole typu obiektu.")
+        by_key = {f.key: f for f in self.fields}
+        keys_of = {
+            f.key: {**{o.label: o.key for o in f.options}, **{o.key: o.key for o in f.options}}
+            for f in self.fields
+        }
+
+        def known(field: str, values: list[str]) -> list[str]:
+            found = keys_of.get(field, {})
+            return list(dict.fromkeys(found[v] for v in values if v in found))
+
+        for f in self.fields:
+            if f.transitions is not None:
+                f.transitions = _transitions(f, keys_of[f.key])
+            ctrl = by_key.get(f.controlled_by)
+            if f.controlled_by and (ctrl is None or ctrl.type != "choice"):
+                f.controlled_by, f.dependency = "", {}
+            if f.controlled_by:
+                source = keys_of[f.controlled_by]
+                f.dependency = {
+                    source[v]: known(f.key, got) for v, got in f.dependency.items() if v in source
+                }
+            if f.record_type:
+                f.type_values = _type_values(f, keys_of, by_key, known)
+        for f in self.fields:
+            seen = {f.key}
+            current = f
+            while current.controlled_by:
+                if current.controlled_by in seen:
+                    raise ValueError(f"Pole „{f.label}”: listy zależne tworzą pętlę.")
+                seen.add(current.controlled_by)
+                current = by_key[current.controlled_by]
+        return self
+
+
+def _transitions(field: ObjectField, keys: dict[str, str]) -> Transitions | None:
+    assert field.transitions is not None
+    pairs = dict.fromkeys(
+        (keys[e.source], keys[e.target])
+        for e in field.transitions.edges
+        if e.source in keys and e.target in keys and keys[e.source] != keys[e.target]
+    )
+    if not pairs:
+        return None
+    return Transitions(
+        edges=[Edge(source=a, target=b) for a, b in pairs],
+        start=list(dict.fromkeys(keys[v] for v in field.transitions.start if v in keys)),
+        positions={keys[v]: p for v, p in field.transitions.positions.items() if v in keys},
+    )
+
+
+def _type_values(
+    field: ObjectField,
+    keys_of: dict[str, dict[str, str]],
+    by_key: dict[str, ObjectField],
+    known: Callable[[str, list[str]], list[str]],
+) -> dict[str, dict[str, list[str]]]:
+    types = keys_of[field.key]
+    out: dict[str, dict[str, list[str]]] = {}
+    for kind, narrowed in field.type_values.items():
+        entry = {
+            name: known(name, values)
+            for name, values in narrowed.items()
+            if name != field.key and name in by_key and by_key[name].type in forms.OPTION_TYPES
+        }
+        if kind in types and entry:
+            out[types[kind]] = entry
+    return out

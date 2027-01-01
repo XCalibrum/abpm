@@ -19,9 +19,16 @@ from app.deps import db_session, get_container, page_params
 from modules import audit
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
-from modules.objects import access, portable, records, related, service, views
+from modules.objects import access, formula, portable, records, related, service, views
 from modules.objects.models import ObjectDef
-from modules.objects.spec import MAX_LAYOUTS, Booking, ObjectSpec, RecordLayout
+from modules.objects.spec import (
+    MAX_LAYOUTS,
+    MAX_RULES,
+    Booking,
+    ObjectSpec,
+    RecordLayout,
+    ValidationRule,
+)
 
 router = APIRouter(prefix="/objects", tags=["objects"], route_class=audited_route(ObjectDef))
 manage = require(Permission.OBJECT_MANAGE)
@@ -236,6 +243,56 @@ async def update_layouts(
         obj = await service.set_layouts(s, p, object_id, body.layouts)
     await s.commit()
     return _out(p, obj, service.to_dict(obj))
+
+
+class RulesIn(BaseModel):
+    rules: list[ValidationRule] = Field(max_length=MAX_RULES)
+
+
+@router.put("/{object_id}/rules")
+async def update_rules(
+    object_id: str,
+    body: RulesIn,
+    base: str | None = Query(default=None, max_length=32),
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Reguły walidacji (działają od razu, bez publikacji). ``base`` to ``rules_revision``."""
+    access.ensure_edit(p, await service.get(s, object_id))
+    async with guarded(
+        s,
+        ObjectDef,
+        object_id,
+        base,
+        service.rules_content,
+        kind="objects",
+        what="obiekt",
+        subject="Reguły walidacji zmieniły się",
+    ):
+        obj = await service.set_rules(s, p, object_id, body.rules)
+    await s.commit()
+    return _out(p, obj, service.to_dict(obj))
+
+
+class FormulaIn(BaseModel):
+    formula: str = Field(max_length=formula.MAX_CHARS)
+
+
+@router.post("/{object_id}/rules/check")
+async def check_formula(
+    object_id: str,
+    body: FormulaIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, str]:
+    """Czy formuła jest poprawna na polach obiektu (pusty ``error`` = tak)."""
+    obj = await access.load(s, p, object_id)
+    try:
+        names = formula.parse(body.formula).names
+    except formula.FormulaError as exc:
+        return {"error": str(exc)}
+    unknown = sorted(names - {f["key"] for f in obj.fields if not f.get("hidden")})
+    return {"error": f"Nie ma pola „{unknown[0]}”." if unknown else ""}
 
 
 @router.delete("/{object_id}", status_code=204)

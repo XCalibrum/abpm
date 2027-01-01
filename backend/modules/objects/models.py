@@ -52,6 +52,8 @@ class ObjectDef(Audited, Owned, Shared, Foldered, Base):
     sections: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     #: nazwane układy widoku rekordu ``[{key, name, default, sections: [{title, columns, fields}]}]`` (wygląd, bez wersji)
     layouts: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    #: reguły walidacji (``ValidationRule``), działają od razu, bez wersji. ``null`` = brak
+    rules: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     #: reguła rezerwacji bez nakładania (``Booking``), działa od razu, bez wersji. ``null`` = brak
     booking: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)

@@ -222,7 +222,8 @@ def activity_tools(
                 "Z field_ref (np. agent:<id>:name, process:<id>:description, service:<id>:name, "
                 "process:<id>:in:f:<klucz pola>:label dla parametrów procesu, "
                 "process:<id>:step:<krok>:f:<klucz pola>:label dla formularza kroku, "
-                "trigger:<id>:f:<klucz pola>:label dla formularza publicznego) zwraca też wartości tego pola "
+                "trigger:<id>:f:<klucz pola>:label dla formularza publicznego, object:<id>:rule:<klucz reguły> dla komunikatu "
+                "reguły walidacji) zwraca też wartości tego pola "
                 "w innych językach, które autor wpisuje lub tłumaczy automatycznie ikoną języków przy polu."
             ),
             input_schema={"type": "object", "properties": {"field_ref": {"type": "string"}}},

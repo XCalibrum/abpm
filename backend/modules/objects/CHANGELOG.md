@@ -1,5 +1,11 @@
 # Changelog: objects (A22)
 
+## 0.32.0 (2027-01-01)
+- Pole wyboru: przejścia wartości (`transitions`), lista zależna (`controlled_by`, `dependency`, także łańcuchowo).
+- Typ obiektu: pole `record_type` z `type_values` (wartości list dostępne dla typu).
+- Reguły walidacji (`rules`, migracja 0151): formuła własnym interpreterem (`formula.py`), komunikat z tłumaczeniami
+  (`object:<id>:rule:<klucz>`, język z `Accept-Language`). API PUT …/rules i POST …/rules/check.
+
 ## 0.31.0 (2026-12-31)
 - Udostępnianie obiektów jak innych zasobów: prywatny (domyślnie dla nowych), publiczny, wskazani użytkownicy i grupy. Migracja 0148, obiekty sprzed niej zostają publiczne.
 - Definicję zmienia tylko właściciel albo administrator (dotąd każdy z `object.manage`).

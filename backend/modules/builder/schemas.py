@@ -159,6 +159,17 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'nakładania: spec.booking = {start_field: "od", end_field: "do", resource_field: "lekarz", free_field: '
         '"status", free_values: ["odwołana"]}. Serwer odrzuca wtedy zapis na zajęty termin z każdego źródła. Pominięte '
         "booking = bez zmiany, {start_field: ''} wyłącza. Reguła działa po publikacji obiektu z tymi polami.",
+        "listy_wyboru": 'Przejścia wartości pola choice: transitions: {edges: [{source: "Nowe", target: "W toku"}], '
+        'start: ["Nowe"]}. Serwer pozwala zmienić wartość tylko po strzałce, a nowy rekord zaczyna od start (puste = dowolnie). '
+        'Lista zależna: na polu zależnym controlled_by: "kraj" (klucz pola choice) i dependency: {"Polska": ["Warszawa", "Kraków"]}. '
+        "Można łańcuchowo. Wartości podajesz jako etykiety albo klucze opcji.",
+        "typ_obiektu": 'Typy rekordów to jedno pole systemowe: {key: "object_type", label: "Typ obiektu", type: "choice", '
+        'record_type: true, options: [{label: "Firma"}, {label: "Osoba"}], type_values: {"Firma": {"segment": ["Duży klient"]}}}. '
+        "Pole listy bez wpisu dla typu pokazuje wszystkie wartości. Przejścia, listy zależne i typy działają po publikacji.",
+        "reguly_walidacji": 'rules = lista {name, formula, message, field, active}, np. [{name: "Obrót", formula: "obrot < 0", '
+        'message: "Obrót nie może być ujemny.", field: "obrot"}]. formula to warunek BŁĘDU: gdy jest prawdziwa, rekord się nie '
+        "zapisuje z komunikatem message. Działają od razu, bez publikacji. Tłumaczenia komunikatu wpisuje człowiek przy regule, a "
+        "builder_ui_languages z ref object:<id>:rule:<key> je pokazuje. Pominięte rules = bez zmiany, [] usuwa reguły.",
         "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, when, sections: "
         '[{title, columns 1 do 4, fields: klucze pól w kolejności}]}, np. [{name: "Krótki", default: true, sections: '
         '[{title: "Firma", columns: 2, fields: ["nazwa_firmy", "obrot"]}]}]. Klucz układu (key) powstaje z nazwy i jest stały. '

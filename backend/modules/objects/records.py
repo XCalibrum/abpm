@@ -23,7 +23,7 @@ from app.core.filter_expr import Condition, FilterGroup
 from app.core.text import ulower
 from modules import audit, files, forms
 from modules.identity import new_id
-from modules.objects import indexing, locks, overlay, scan
+from modules.objects import indexing, locks, overlay, scan, values
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.spec import MAX_RECORDS, ObjectField
 
@@ -81,13 +81,17 @@ def _visible(obj: ObjectDef) -> list[dict[str, Any]]:
     return [f for f in obj.fields if not f.get("hidden")]
 
 
-def to_form(obj: ObjectDef) -> forms.Form:
+def to_form(obj: ObjectDef, data: dict[str, Any] | None = None) -> forms.Form:
     """Definicja obiektu jako formularz: walidacja wartości idzie tą samą drogą co odpowiedzi człowieka."""
     sections: dict[str, list[forms.FormField]] = {}
     for f in _visible(obj):
         if f["type"] == "file":
             continue  # pliki sprawdza ``_files`` (opis i prawo do pliku)
-        sections.setdefault(str(f.get("section") or ""), []).append(_form_field(f))
+        field = _form_field(f)
+        # lista zależna albo typ nie zostawia żadnej opcji: nie ma czego wymagać
+        if field.required and data is not None and values.allowed(obj, f["key"], data) == set():
+            field.required = False
+        sections.setdefault(str(f.get("section") or ""), []).append(field)
     ordered = [(title, fields) for title, fields in sections.items()]
     return forms.Form(
         sections=[
@@ -253,7 +257,7 @@ def _validated(obj: ObjectDef, data: dict[str, Any], base: dict[str, Any] | None
                 for k in sorted(unknown)
             ],
         )
-    clean, issues = forms.validate_values(to_form(obj), merged)
+    clean, issues = forms.validate_values(to_form(obj, merged), merged)
     all_issues = [Issue(i.code, i.message, i.path or "data") for i in issues]
     for f in _visible(obj):
         if f["type"] != "file":
@@ -532,6 +536,7 @@ async def create_record(
     if (count or 0) >= MAX_RECORDS:
         raise Conflict("objects.records_limit", f"Najwyżej {MAX_RECORDS} rekordów w obiekcie.")
     clean = _validated(obj, data, None)
+    await values.check(s, obj, clean, None)
     await _check_references(s, obj, clean)
     await _resolve_files(s, obj, clean)
     await _check_unique(s, obj, clean, None)
@@ -567,6 +572,7 @@ async def update_record(
         await locks.ensure_free(s, rec.id, run_id)
     before = dict(rec.data or {})
     clean = _validated(obj, data, rec.data)
+    await values.check(s, obj, clean, before)
     await _check_references(s, obj, clean)
     await _resolve_files(s, obj, clean)
     await _check_unique(s, obj, clean, rec.id)

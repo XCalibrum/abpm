@@ -17,7 +17,7 @@ from app.core.errors import Issue, ValidationFailed
 from modules import translations
 from modules.objects import formula as formulas
 from modules.objects.models import ObjectDef
-from modules.objects.spec import ValidationRule, rule_problem
+from modules.objects.spec import RuleCondition, RuleGroup, ValidationRule, rule_problem
 
 
 def _visible(obj: ObjectDef) -> list[dict[str, Any]]:
@@ -111,6 +111,18 @@ def _transition_problem(field: dict[str, Any], old: Any, new: Any, creating: boo
     return f"{field['label']}: z {_labels(field, [old])} można przejść tylko na {_labels(field, targets)}."
 
 
+def _holds(item: RuleCondition | RuleGroup, data: Mapping[str, Any]) -> bool:
+    if isinstance(item, RuleGroup):
+        test = all if item.op == "and" else any
+        return test(_holds(i, data) for i in item.items)
+    value = data.get(item.field)
+    if item.op in ("empty", "filled"):
+        return _empty(value) == (item.op == "empty")
+    from modules.objects.records import _match  # lokalnie: records importuje ten moduł
+
+    return _match(value, item)  # type: ignore[arg-type]
+
+
 async def _rule_issues(
     s: AsyncSession, obj: ObjectDef, data: dict[str, Any], before: dict[str, Any] | None
 ) -> list[Issue]:
@@ -128,7 +140,11 @@ async def _rule_issues(
         if not rule.active or rule_problem(rule, keys):
             continue  # reguła wskazująca usunięte pole nie działa
         try:
-            if formulas.evaluate(formulas.parse(rule.formula), context):
+            if (
+                _holds(rule.when, context.data)
+                if rule.when
+                else formulas.evaluate(formulas.parse(rule.formula), context)
+            ):
                 hit.append((rule, ""))
         except formulas.FormulaError:
             hit.append(

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -275,12 +275,40 @@ class RecordLayout(_Strict):
 MAX_FREE_VALUES = 20
 
 
+RuleOp = Literal["eq", "ne", "gt", "gte", "lt", "lte", "contains", "empty", "filled"]
+
+
+class RuleCondition(_Strict):
+    field: str = Field(min_length=1, max_length=40)
+    op: RuleOp = "eq"
+    value: Any = None
+
+
+class RuleGroup(_Strict):
+    """Warunki jak w filtrze rekordów, dodatkowo ``empty`` i ``filled`` (bez wartości)."""
+
+    op: Literal["and", "or"] = "and"
+    items: list[RuleCondition | RuleGroup] = Field(default_factory=list, max_length=50)
+
+
+def rule_conditions(group: RuleGroup, depth: int = 1) -> Iterator[RuleCondition]:
+    if depth > 4:
+        raise ValueError("Warunek może mieć najwyżej 4 poziomy grup.")
+    for item in group.items:
+        if isinstance(item, RuleGroup):
+            yield from rule_conditions(item, depth + 1)
+        else:
+            yield item
+
+
 class ValidationRule(_Strict):
-    """Reguła walidacji: gdy ``formula`` jest prawdziwa, rekord się nie zapisuje i pokazuje ``message``."""
+    """Reguła walidacji: gdy warunek błędu (``when`` albo ``formula``) jest spełniony, rekord się nie zapisuje
+    i pokazuje ``message``."""
 
     key: str = Field(default="", pattern=LAYOUT_KEY)
     name: str = Field(min_length=1, max_length=80)
-    formula: str = Field(min_length=1, max_length=formulas.MAX_CHARS)
+    formula: str = Field(default="", max_length=formulas.MAX_CHARS)
+    when: RuleGroup | None = Field(default=None, exclude_if=lambda v: v is None)
     #: komunikat w języku podstawowym, inne języki: tłumaczenia ``object:<id>:rule:<key>``
     message: str = Field(min_length=1, max_length=500)
     #: pole, przy którym pokazać błąd (puste = nad formularzem)
@@ -298,13 +326,27 @@ class ValidationRule(_Strict):
     @field_validator("formula")
     @classmethod
     def _syntax(cls, value: str) -> str:
-        formulas.parse(value)
+        if value.strip():
+            formulas.parse(value)
         return value
+
+    @model_validator(mode="after")
+    def _one_condition(self) -> Self:
+        if self.formula.strip():
+            self.when = None
+        elif self.when is None or not list(rule_conditions(self.when)):
+            raise ValueError(f"Reguła „{self.name}” nie ma warunku.")
+        return self
 
 
 def rule_problem(rule: ValidationRule, keys: set[str]) -> str | None:
     """Dlaczego reguła nie pasuje do pól (``None`` = pasuje)."""
-    unknown = sorted(formulas.parse(rule.formula).names - keys)
+    names = (
+        {c.field for c in rule_conditions(rule.when)}
+        if rule.when
+        else formulas.parse(rule.formula).names
+    )
+    unknown = sorted(names - keys)
     if unknown:
         return f"Reguła „{rule.name}”: nie ma pola „{unknown[0]}”."
     if rule.field and rule.field not in keys:
@@ -601,7 +643,9 @@ def _default_type(field: ObjectField, keys: dict[str, str]) -> str:
     """Wymagany typ ma zawsze domyślny, przy diagramie przejść spośród wartości początkowych."""
     if not field.required:
         return ""
-    allowed = (field.transitions.start if field.transitions else []) or [o.key for o in field.options]
+    allowed = (field.transitions.start if field.transitions else []) or [
+        o.key for o in field.options
+    ]
     given = keys.get(field.default_type, "")
     return given if given in allowed else allowed[0]
 

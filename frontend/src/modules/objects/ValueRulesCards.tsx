@@ -3,10 +3,11 @@
 import { ArrowRightLeft, Check, ListTree, Pencil, Plus, ShieldCheck, Shapes, Trash2, Workflow, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card, ConfirmDialog, Editing, LinkButton } from "@/modules/design_system";
+import { Alert, Card, ConfirmDialog, describeFilter, Editing, LinkButton, type FilterGroup } from "@/modules/design_system";
 import { humanMessage } from "@/shared/api";
 import { useElementLive } from "@/shared/live";
 import { useT } from "@/shared/i18n";
+import { useFilterValues } from "./filterValues";
 import type { ObjectField } from "./ObjectsPage";
 import { saveRules, useRuleOwner, type ValidationRule } from "./validationRules";
 
@@ -85,6 +86,9 @@ export function ValidationRulesCard({ objectId }: { objectId: string }) {
   const { object, error, setError, load } = useRuleOwner(objectId);
   const [deleting, setDeleting] = useState<ValidationRule | null>(null);
   useElementLive("object", objectId, load);
+  const fields = object?.fields ?? [];
+  const { valueText } = useFilterValues(fields);
+  const describe = (when: FilterGroup) => describeFilter(when, (k) => fields.find((f) => f.key === k)?.label ?? k, valueText, { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: "", ops: { empty: t("filter.op.empty"), filled: t("filter.op.filled") } });
   const rules = object?.rules ?? [];
   const base = `/config/objects/${objectId}/rules`;
   const remove = async (gone: ValidationRule) => {
@@ -125,7 +129,11 @@ export function ValidationRulesCard({ objectId }: { objectId: string }) {
                   {!r.active && <span className="ml-2 text-xs font-normal text-muted">{t("obj.rule.off")}</span>}
                 </span>
                 <span className="block break-words text-xs text-muted">{r.message}</span>
-                <code className="block break-all font-mono text-xs text-muted">{r.formula}</code>
+                {r.formula ? (
+                  <code className="block break-all font-mono text-xs text-muted">{r.formula}</code>
+                ) : (
+                  r.when && <span className="block break-words text-xs text-muted">{describe(r.when)}</span>
+                )}
                 {r.problem && <span className="block text-xs text-danger">{r.problem}</span>}
               </Link>
               <Editing>

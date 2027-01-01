@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.35.0 (2027-01-01)
+- Reguła walidacji może mieć warunki (`when`, jak filtr, z `empty` i `filled`) zamiast formuły.
+
 ## 0.34.0 (2027-01-01)
 - Typ obiektu: klucz pola zawsze `object_type`, wymagany typ ma `default_type` dla nowych rekordów.
 

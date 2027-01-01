@@ -15,6 +15,7 @@ import {
   MAX_CONDITIONS,
   opsFor,
   OP_SYMBOLS,
+  UNARY_OPS,
   MAX_DEPTH,
   type FilterCondition,
   type FilterGroup,
@@ -33,6 +34,7 @@ export type FilterValueEditor = (c: FilterCondition, set: (value: unknown) => vo
 
 const RECENT_MAX = 5;
 const FIELDS_SHOWN = 50;
+const NO_OPS: string[] = [];
 
 function readRecent(key: string): string[] {
   try {
@@ -115,6 +117,7 @@ interface Ctx {
   typeOf: (key: string) => string | undefined;
   describe: (g: FilterGroup) => string;
   renderValue?: FilterValueEditor;
+  extraOps: string[];
   set: (path: number[], fn: (item: FilterItem) => FilterItem | null) => void;
   pickField: (path: number[]) => void;
   full: boolean;
@@ -126,7 +129,7 @@ function ConditionRow({ ctx, c, path, no, groupNo }: { ctx: Ctx; c: FilterCondit
   const t = useT();
   const name = t("filter.condition_in", { n: no, group: groupNo });
   const setCond = (patch: Partial<FilterCondition>) => ctx.set(path, (i) => ({ ...(i as FilterCondition), ...patch }));
-  const ops = opsFor(c.field ? ctx.typeOf(c.field) : undefined);
+  const ops: string[] = [...opsFor(c.field ? ctx.typeOf(c.field) : undefined), ...ctx.extraOps];
   return (
     <li role="group" aria-label={name} className="space-y-2 rounded-md border border-border bg-surface p-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -139,8 +142,8 @@ function ConditionRow({ ctx, c, path, no, groupNo }: { ctx: Ctx; c: FilterCondit
           <Trash2 size={14} aria-hidden />
         </Button>
       </div>
-      {c.field && <Segmented<string> label={`${t("filter.op")}: ${name}`} value={c.op} onChange={(op) => setCond({ op })} options={(ops.includes(c.op as never) ? ops : [...ops, c.op as never]).map((o) => ({ value: o, label: o === "contains" ? t("obj.op.contains") : OP_SYMBOLS[o] ?? o }))} />}
-      {ctx.renderValue ? ctx.renderValue(c, (value) => setCond({ value }), `${t("filter.value")}: ${name}`) : <InputField label={`${t("filter.value")}: ${name}`} value={String(c.value ?? "")} onChange={(value) => setCond({ value })} />}
+      {c.field && <Segmented<string> label={`${t("filter.op")}: ${name}`} value={c.op} onChange={(op) => setCond({ op })} options={(ops.includes(c.op) ? ops : [...ops, c.op]).map((o) => ({ value: o, label: o === "contains" ? t("obj.op.contains") : UNARY_OPS.includes(o) ? t(`filter.op.${o}`) : (OP_SYMBOLS[o] ?? o) }))} />}
+      {UNARY_OPS.includes(c.op) ? null : ctx.renderValue ? ctx.renderValue(c, (value) => setCond({ value }), `${t("filter.value")}: ${name}`) : <InputField label={`${t("filter.value")}: ${name}`} value={String(c.value ?? "")} onChange={(value) => setCond({ value })} />}
     </li>
   );
 }
@@ -225,6 +228,7 @@ export function FilterBuilder({
   valueText = (v) => String(v ?? ""),
   recentKey = "default",
   empty,
+  extraOps = NO_OPS,
 }: {
   label: string;
   fields: FilterField[];
@@ -235,6 +239,8 @@ export function FilterBuilder({
   /** klucz listy ostatnio używanych pól (np. id obiektu) */
   recentKey?: string;
   empty?: string;
+  /** dodatkowe porównania, np. „puste” i „niepuste” w regułach */
+  extraOps?: string[];
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -242,7 +248,7 @@ export function FilterBuilder({
   const labels = useMemo(() => new Map(fields.map((f) => [f.key, f.label])), [fields]);
   const labelOf = (key: string) => labels.get(key) ?? key;
   const types = useMemo(() => new Map(fields.map((f) => [f.key, f.type])), [fields]);
-  const describe = (g: FilterGroup) => describeFilter(g, labelOf, valueText, { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: t("filter.choose_field") });
+  const describe = (g: FilterGroup) => describeFilter(g, labelOf, valueText, { and: t("filter.word.and"), or: t("filter.word.or"), contains: t("obj.op.contains"), missing: t("filter.choose_field"), ops: Object.fromEntries(extraOps.map((o) => [o, t(`filter.op.${o}`)])) });
   const text = describe(value);
   const groupNo = new Map<FilterGroup, number>();
   const number = (g: FilterGroup) => {
@@ -256,6 +262,7 @@ export function FilterBuilder({
     typeOf: (key) => types.get(key),
     describe,
     renderValue,
+    extraOps,
     groupNo,
     full: conditionsOf(value).length >= MAX_CONDITIONS,
     set: (path, fn) => onChange(updateAt(value, path, fn)),

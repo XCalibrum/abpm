@@ -93,15 +93,27 @@ describe("podstrony list wyboru", () => {
     await waitFor(() => expect(put(calls)?.fields[0]).toMatchObject({ key: "object_type", record_type: true, options: [{ key: "firma", label: "Firma" }] }));
   });
 
-  it("reguła walidacji: wstawia pole i zapisuje całą listę reguł", async () => {
+  it("reguła walidacji z formułą: wstawia pole i zapisuje całą listę reguł", async () => {
+    localStorage.setItem("abpm.advanced", "1");
     const calls = mock();
     const user = userEvent.setup();
     renderApp(<App />, { route: "/config/objects/o1/rules/_new" });
     await user.type(await screen.findByLabelText(/^Nazwa reguły/), "Stop");
+    await user.click(screen.getByRole("radio", { name: "Formuła" }));
     await user.click(screen.getByRole("button", { name: "Wstaw pole STATUS" }));
     await user.type(screen.getByLabelText("Błąd, gdy"), ' == "C"');
     await user.type(screen.getByLabelText(/^Komunikat błędu/), "Nie.");
     await user.click(screen.getByRole("button", { name: "Utwórz" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ rules: [{ key: "", name: "Stop", formula: 'status == "C"', message: "Nie.", field: "", active: true }] }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ rules: [{ key: "", name: "Stop", formula: 'status == "C"', when: null, message: "Nie.", field: "", active: true }] }));
+    localStorage.removeItem("abpm.advanced");
+  });
+
+  it("reguła walidacji: warunek buduje się jak filtr, bez pola na tekst formuły", async () => {
+    mock();
+    const user = userEvent.setup();
+    renderApp(<App />, { route: "/config/objects/o1/rules/_new" });
+    await user.click(await screen.findByRole("button", { name: "Edytuj filtr: Błąd, gdy" }));
+    expect(screen.getByRole("button", { name: /^Dodaj warunek/ })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Formuła" })).not.toBeInTheDocument();
   });
 });

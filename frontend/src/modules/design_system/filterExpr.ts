@@ -25,6 +25,8 @@ export function opsFor(type?: string): FilterOp[] {
       return FILTER_OPS;
   }
 }
+/** Porównania bez wartości (reguły walidacji). */
+export const UNARY_OPS: string[] = ["empty", "filled"];
 export const MAX_DEPTH = 4;
 export const MAX_CONDITIONS = 50;
 
@@ -105,11 +107,11 @@ export function describeFilter(
   g: FilterGroup,
   labelOf: (field: string) => string,
   valueText: (v: unknown) => string,
-  words: { and: string; or: string; contains: string; missing: string },
+  words: { and: string; or: string; contains: string; missing: string; ops?: Record<string, string> },
 ): string {
   const cond = (c: FilterCondition) => {
-    const op = c.op === "contains" ? words.contains : (OP_SYMBOLS[c.op] ?? c.op);
-    return `${c.field ? labelOf(c.field) : words.missing} ${op} ${valueText(c.value)}`.trim();
+    const op = c.op === "contains" ? words.contains : (words.ops?.[c.op] ?? OP_SYMBOLS[c.op] ?? c.op);
+    return `${c.field ? labelOf(c.field) : words.missing} ${op} ${UNARY_OPS.includes(c.op) ? "" : valueText(c.value)}`.trim();
   };
   const walk = (grp: FilterGroup, nested: boolean): string => {
     const parts = grp.items.map((i) => (isGroup(i) ? walk(i, true) : cond(i))).filter(Boolean);

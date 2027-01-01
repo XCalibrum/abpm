@@ -296,3 +296,27 @@ async def test_record_type_key_is_fixed_and_required_type_has_a_default(client):
     assert chosen["fields"][0]["default_type"] == "osoba"
     optional = await _object(client, [{**kind, "required": False}], "Trzeci")
     assert "default_type" not in optional["fields"][0]
+
+
+async def test_rule_built_from_conditions(client):
+    obj = await _object(
+        client,
+        [{"label": "Status", "type": "choice", "options": ["A", "D"]}, {"label": "Opis"}],
+    )
+    when = {
+        "op": "and",
+        "items": [
+            {"field": "status", "op": "eq", "value": "D"},
+            {"field": "opis", "op": "empty"},
+        ],
+    }
+    rule = {"name": "Opis przy D", "message": "Podaj opis.", "when": when}
+    r = await client.put(f"/api/objects/{obj['id']}/rules", json={"rules": [rule]})
+    assert r.status_code == 200, r.text
+    bad = await _save(client, obj, {"status": "D"})
+    assert bad.status_code == 422 and _codes(bad) == ["objects.rule"]
+    assert (await _save(client, obj, {"status": "D", "opis": "x"})).status_code == 201
+    assert (await _save(client, obj, {"status": "A"})).status_code == 201
+    none = {"name": "Pusta", "message": "x", "when": {"op": "and", "items": []}}
+    r = await client.put(f"/api/objects/{obj['id']}/rules", json={"rules": [none]})
+    assert r.status_code == 422

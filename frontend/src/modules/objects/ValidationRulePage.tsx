@@ -2,11 +2,13 @@
 /** Reguła walidacji (`/config/objects/:objectId/rules/_new|:ruleKey`): warunek błędu, komunikat i pole. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Card, ChoiceField, FormPage, InputField, Switch, TextArea, useReadOnly } from "@/modules/design_system";
+import { Card, ChoiceField, emptyFilter, FilterBuilder, FormPage, InputField, pruneFilter, Segmented, Switch, TextArea, useReadOnly } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
+import { useAdvancedView } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { textField, useAssistantForm } from "@/shared/assistantForm";
 import { useT } from "@/shared/i18n";
+import { useFilterValues } from "./filterValues";
 import { checkFormula, saveRules, useRuleOwner, type RuleOwner, type ValidationRule } from "./validationRules";
 
 const NEW = "_new";
@@ -53,6 +55,10 @@ function RuleEditor({ objectId, ruleKey }: { objectId: string; ruleKey: string }
   }, [object, ruleKey, creating, t, seen]);
 
   const formula = rule?.formula ?? "";
+  const { advanced } = useAdvancedView();
+  const [wantFormula, setWantFormula] = useState(false);
+  const asFormula = wantFormula || !!formula;
+  const { renderValue, valueText } = useFilterValues(object?.fields ?? []);
   useEffect(() => {
     if (!formula.trim() || readOnly) return setProblem("");
     let stale = false;
@@ -74,7 +80,7 @@ function RuleEditor({ objectId, ruleKey }: { objectId: string; ruleKey: string }
       saves: !creating,
       fields: [
         textField("name", t("obj.rule.name"), rule.name, (v) => set({ name: v }), { required: true }),
-        textField("formula", t("obj.rule.formula"), rule.formula, (v) => set({ formula: v }), { required: true }),
+        textField("formula", t("obj.rule.formula"), rule.formula, (v) => set({ formula: v }), { required: asFormula }),
         textField("message", t("obj.rule.message"), rule.message, (v) => set({ message: v }), { required: true }),
       ],
     },
@@ -82,7 +88,7 @@ function RuleEditor({ objectId, ruleKey }: { objectId: string; ruleKey: string }
   const insert = (text: string) => set({ formula: formula && !/[\s(]$/.test(formula) ? `${formula} ${text}` : `${formula}${text}` });
   const submit = async (list: ValidationRule[] = written.current ?? object?.rules ?? []) => {
     if (!rule) return false;
-    if (!rule.name.trim() || !rule.formula.trim() || !rule.message.trim()) {
+    if (!rule.name.trim() || !(rule.formula.trim() || (rule.when && pruneFilter(rule.when).items.length)) || !rule.message.trim()) {
       setErrors([t("obj.rule.incomplete")]);
       return false;
     }
@@ -91,10 +97,13 @@ function RuleEditor({ objectId, ruleKey }: { objectId: string; ruleKey: string }
     try {
       const found = !creating && list.some((r) => r.key === ruleKey);
       const next = found ? list.map((r) => (r.key === ruleKey ? rule : r)) : [...list, rule];
-      if (!(await sync.write((query) => saveRules(objectId, next, query)))) return false;
+      const saved = await sync.write((query) => saveRules(objectId, next, query));
+      if (!saved) return false;
       written.current = next;
       touched.reset();
-      if (creating) navigate(back, { replace: true });
+      // zostaje na nowej regule: dopiero zapisana ma tłumaczenia komunikatu
+      const made = creating ? saved.rules?.at(-1)?.key : undefined;
+      if (creating) navigate(made ? `${back}/rules/${made}` : back, { replace: true });
       return true;
     } catch (e) {
       setErrors([humanMessage(e)]);
@@ -122,7 +131,7 @@ function RuleEditor({ objectId, ruleKey }: { objectId: string; ruleKey: string }
         errors={loadError ? [loadError, ...errors] : errors}
         extraActions={<PresenceMark kind="object" id={objectId} />}
         below={
-          rule && (
+          rule && asFormula && (
             <Card title={t("obj.rule.insert")} info={t("obj.rule.help")} collapseKey="object.rule.insert">
               <ul className="space-y-2">
                 {fields.map((f) => (
@@ -147,7 +156,29 @@ function RuleEditor({ objectId, ruleKey }: { objectId: string; ruleKey: string }
         {rule && (
           <>
             <InputField label={t("obj.rule.name")} value={rule.name} onChange={(v) => set({ name: v.slice(0, 80) })} required />
-            <TextArea label={t("obj.rule.formula")} value={rule.formula} onChange={(v) => set({ formula: v })} rows={3} mono error={problem || rule.problem || null} placeholder='status == "zamkniete" and blank(powod)' />
+            {(advanced || asFormula) && (
+              <Segmented<"when" | "formula">
+                label={t("obj.rule.how")}
+                value={asFormula ? "formula" : "when"}
+                onChange={(how) => {
+                  if (readOnly) return;
+                  setWantFormula(how === "formula");
+                  set(how === "formula" ? { when: null } : { formula: "" });
+                }}
+                options={[
+                  { value: "when", label: t("obj.rule.how_when") },
+                  { value: "formula", label: t("obj.rule.how_formula") },
+                ]}
+              />
+            )}
+            {asFormula ? (
+              <TextArea label={t("obj.rule.formula")} value={rule.formula} onChange={(v) => set({ formula: v })} rows={3} mono error={problem || rule.problem || null} placeholder='status == "zamkniete" and blank(powod)' />
+            ) : (
+              <>
+                <FilterBuilder label={t("obj.rule.formula")} fields={fields.filter((f) => f.type !== "file")} value={rule.when ?? emptyFilter()} onChange={(when) => !readOnly && set({ when })} renderValue={renderValue} valueText={valueText} recentKey={objectId} extraOps={["empty", "filled"]} />
+                {rule.problem && <p className="text-sm text-danger">{rule.problem}</p>}
+              </>
+            )}
             <InputField label={t("obj.rule.message")} translateRef={creating ? undefined : `object:${objectId}:rule:${ruleKey}`} value={rule.message} onChange={(v) => set({ message: v.slice(0, 500) })} required />
             <fieldset className="space-y-1">
               <legend className="text-sm text-muted">{t("obj.rule.field")}</legend>

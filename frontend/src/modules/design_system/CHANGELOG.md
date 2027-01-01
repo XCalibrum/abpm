@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.57.0 (2027-01-01)
+- `FilterBuilder`: `extraOps` (np. „puste” i „niepuste” bez pola wartości).
+
 ## 0.56.1 (2027-01-01)
 - `FolderView.extraActions` dostaje `withFolder`: własny przycisk tworzenia zakłada element w otwartym folderze.
 

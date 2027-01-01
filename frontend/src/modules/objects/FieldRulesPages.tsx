@@ -7,7 +7,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button, Card, ChoiceField, ConfirmDialog, Editing, FormPage, InputField, Segmented, Switch, useReadOnly, VersionActions, type VersionState } from "@/modules/design_system";
-import { slugify } from "@/modules/forms";
+import { fieldRef, slugify } from "@/modules/forms";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -275,7 +275,7 @@ function TypesEditor({ objectId }: { objectId: string }) {
                 <ul className="space-y-2">
                   {field.options.map((o, i) => (
                     <li key={o.key} className="flex items-end gap-2">
-                      <InputField className="min-w-0 flex-1" label={t("obj.types.name", { n: i + 1 })} value={o.label} onChange={(v) => draft.patch(field.key, { options: field.options.map((x) => (x.key === o.key ? { ...x, label: v } : x)) })} />
+                      <InputField className="min-w-0 flex-1" label={t("obj.types.name", { n: i + 1 })} translateRef={fieldRef(`object:${objectId}`, field.key, `o:${o.key}`)} value={o.label} onChange={(v) => draft.patch(field.key, { options: field.options.map((x) => (x.key === o.key ? { ...x, label: v } : x)) })} />
                       <Editing>
                         <Button variant="ghost" aria-label={t("obj.types.remove", { name: o.label })} disabled={field.options.length === 1} onClick={() => draft.patch(field.key, { options: field.options.filter((x) => x.key !== o.key) })}>
                           <Trash2 size={14} aria-hidden />

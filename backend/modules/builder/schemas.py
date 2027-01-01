@@ -167,7 +167,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'record_type: true, options: [{label: "Firma"}, {label: "Osoba"}], type_values: {"Firma": {"segment": ["Duży klient"]}}}. '
         'Przy required: true pole default_type wskazuje typ nowego rekordu (domyślnie pierwszy). '
         "Pole listy bez wpisu dla typu pokazuje wszystkie wartości. Przejścia, listy zależne i typy działają po publikacji.",
-        "reguly_walidacji": 'rules = lista {name, formula, message, field, active}, np. [{name: "Obrót", formula: "obrot < 0", '
+        "reguly_walidacji": 'Zamiast formula można dać when: {op: "and"|"or", items: [{field, op: eq|ne|gt|gte|lt|lte|contains|empty|filled, value}, grupy]} '
+        '(tak buduje ją człowiek na ekranie, formula jest do rzeczy, których warunki nie wyrażą). '
+        'rules = lista {name, formula, message, field, active}, np. [{name: "Obrót", formula: "obrot < 0", '
         'message: "Obrót nie może być ujemny.", field: "obrot"}]. formula to warunek BŁĘDU: gdy jest prawdziwa, rekord się nie '
         "zapisuje z komunikatem message. Działają od razu, bez publikacji. Tłumaczenia komunikatu wpisuje człowiek przy regule, a "
         "builder_ui_languages z ref object:<id>:rule:<key> je pokazuje. Pominięte rules = bez zmiany, [] usuwa reguły.",

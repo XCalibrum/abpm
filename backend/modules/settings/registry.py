@@ -126,7 +126,20 @@ CLAUDE_CLI_PATH = "runtime.claude_cli_path"
 LIVE_AGENT_LOG = "ui.live_agent_log"
 #: styl graficzny całej aplikacji (logowanie, Zatoka, scena w czacie): morski, neuronowy albo drony; widoczny też przed zalogowaniem
 LOOK = "ui.look"
-LOOKS = ("sea", "neuro", "drones", "penguins", "egypt", "volcano", "space", "dungeon", "elves", "cats", "dogs", "christmas")
+LOOKS = (
+    "sea",
+    "neuro",
+    "drones",
+    "penguins",
+    "egypt",
+    "volcano",
+    "space",
+    "dungeon",
+    "elves",
+    "cats",
+    "dogs",
+    "christmas",
+)
 #: styl schematu procesu (kanwy) dla wszystkich użytkowników
 CANVAS_STYLE = "ui.canvas_style"
 CANVAS_STYLES = ("standard", "neutral", "neurolink", "volcano", "water", "earth")

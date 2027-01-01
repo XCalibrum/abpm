@@ -49,6 +49,7 @@ TOOLS = [
     "builder_set_trigger_sample",
     "builder_set_trigger_running",
     "builder_set_trigger_external",
+    "builder_set_record_interval",
     "builder_update_page",
     "builder_publish_page",
     "builder_publish_process",

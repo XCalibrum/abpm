@@ -176,7 +176,8 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "obiekt_zewnetrzny": "Rekordy mogą zostać w bazie albo innym systemie usługi z builder_list_connectors: external {service_id, "
         "resource (tabela z builder_list_tables) albo source query i query, key: [kolumny klucza]}. Pola z column weź z "
         "builder_preview_external. Typy: text, textarea, number, date, boolean, choice, reference. Bez unique, filterable, rezerwacji, "
-        "typów obiektu i wyzwalaczy rekordów. Strony, procesy i formularze używają go jak zwykłego obiektu. Domyślnie tylko odczyt, "
+        "typów obiektu i wyzwalaczy rekordów, ale changed_field (pole daty zmiany) zakłada usługę wyzwalającą „Rekord zewnętrzny” "
+        "(builder_set_record_interval ustawia jej odstęp). Strony, procesy i formularze używają go jak zwykłego obiektu. Domyślnie tylko odczyt, "
         "allow_create, allow_update i allow_delete włączaj tylko na prośbę człowieka. Źródło po utworzeniu zmienia "
         "builder_set_object_source, a external w builder_update_object jest pomijane.",
         "uklady_rekordu": "layouts = nazwane układy widoku rekordu (wygląd, bez publikacji): lista {name, default, when, sections: "

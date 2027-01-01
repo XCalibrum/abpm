@@ -409,6 +409,12 @@ class External(_Strict):
     allow_create: bool = False
     allow_update: bool = False
     allow_delete: bool = False
+    changed_field: str = Field(
+        default="",
+        max_length=64,
+        description="Pole daty zmiany rekordu (typ data). Ustawione zakłada usługę wyzwalającą „Rekord zewnętrzny”, "
+        "która odpytuje system i uruchamia procesy dla zmienionych rekordów. Puste: bez wyzwalacza.",
+    )
 
     @model_validator(mode="after")
     def _source(self) -> Self:

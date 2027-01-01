@@ -9,7 +9,8 @@ klucza wiersza (``ext_<początek id obiektu>_<klucz>``).
 Zasady: warunki, sortowanie, stronicowanie i liczenie robi system źródłowy, wartości są zawsze wiązane. Domyślnie tylko
 odczyt, a dodawanie, zmianę i usuwanie włącza się osobno dla obiektu. Obiekt działa z poświadczeniem usługi, więc jego
 właściciel musi móc tę usługę edytować (sprawdzane przy zapisie i przy każdym użyciu). Zapis w systemie jest od razu
-trwały: nie cofa go błąd dalszej części kroku, nie ma blokad rekordów, kosza ani wyzwalaczy rekordów.
+trwały: nie cofa go błąd dalszej części kroku, nie ma blokad rekordów, kosza ani wyzwalaczy rekordów. Zmiany
+rekordów śledzi za to pole daty zmiany (``changed_field``): zakłada usługę wyzwalającą „Rekord zewnętrzny” (A19).
 """
 
 from __future__ import annotations
@@ -226,6 +227,16 @@ def check_fields(ext: External, fields: list[ObjectField]) -> None:
                 )
             )
         f.unique = f.filterable = False
+    if ext.changed_field:
+        kinds = {f.key: f.type for f in fields if not f.hidden}
+        if kinds.get(ext.changed_field) != "date":
+            issues.append(
+                Issue(
+                    "objects.external_changed",
+                    "Wyzwalacz potrzebuje pola z datą zmiany rekordu. Wybierz pole typu data.",
+                    "external.changed_field",
+                )
+            )
     writes = ext.allow_create or ext.allow_update or ext.allow_delete
     if writes and ext.source == "query":
         issues.append(
@@ -491,6 +502,32 @@ def _record(
 
 async def _label(s: AsyncSession, obj: ObjectDef) -> str | None:
     return taint.FOREIGN if await _is_foreign(s, obj) else None
+
+
+async def changed_since(
+    s: AsyncSession, obj: ObjectDef, mark: str | None, limit: int
+) -> list[ObjectRecord]:
+    """Rekordy zmienione od ``mark`` (włącznie), od najstarszej zmiany, według pola daty zmiany obiektu. ``None``: jeden
+    rekord z najnowszą zmianą (od niego wyzwalacz zaczyna), pusty tekst: wszystkie. Rekordy bez daty zmiany się nie
+    liczą."""
+    ext = of(obj)
+    if ext is None or not ext.changed_field:
+        raise Conflict("objects.external_unwatched", "Obiekt nie ma pola daty zmiany rekordu.")
+    key = ext.changed_field
+    if mark is None:
+        tree = FilterGroup(items=[Condition(field=key, op="ne", value=None)])
+        rows, _ = await query(s, obj, tree, sort=key, desc=True, limit=1)
+        return rows
+    # pusty znacznik: system nie miał jeszcze żadnej daty zmiany, więc liczy się każda
+    tree = FilterGroup(
+        items=[
+            Condition(field=key, op="gte", value=mark)
+            if mark
+            else Condition(field=key, op="ne", value=None)
+        ]
+    )
+    rows, _ = await query(s, obj, tree, sort=key, desc=False, limit=limit)
+    return rows
 
 
 def _columns(obj: ObjectDef, ext: External) -> list[str]:

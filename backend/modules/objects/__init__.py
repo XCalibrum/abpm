@@ -24,6 +24,7 @@ from modules.objects.portable import export_object, import_object
 from modules.objects.records import Filter, reseal_confidential
 from modules.objects.related import RelatedListSpec
 from modules.objects.service import (
+    EXTERNAL_HOOKS,
     create,
     delete,
     get,
@@ -55,6 +56,7 @@ from modules.objects.vectors import VectorIndex, public_data
 from modules.objects.views import ListViewSpec
 
 __all__ = [
+    "EXTERNAL_HOOKS",
     "Booking",
     "External",
     "Filter",

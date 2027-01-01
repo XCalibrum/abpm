@@ -16,6 +16,8 @@ export interface External {
   allow_create: boolean;
   allow_update: boolean;
   allow_delete: boolean;
+  /** pole daty zmiany rekordu: zakłada usługę wyzwalającą „Rekord zewnętrzny” (puste = bez niej) */
+  changed_field?: string;
 }
 export type WriteRight = "allow_create" | "allow_update" | "allow_delete";
 

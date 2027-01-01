@@ -29,6 +29,8 @@ export interface TileActionsProps {
   extra?: ReactNode;
   /** tylko oglądanie i uruchamianie: bez ołówka i kosza */
   readOnly?: boolean;
+  /** bez kosza: element usuwa coś innego (np. usługę „Rekord zewnętrzny” jej obiekt) */
+  undeletable?: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ export interface TileActionsProps {
  * Gdy edycja jest główną akcją kafelka (przycisk „Edytuj” na dole), ołówka u góry nie ma.
  * Jedna kolejność i jeden wygląd na wszystkich listach, żeby element dało się otworzyć albo usunąć bez zgadywania.
  */
-export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessage, onDeleted, onError, sharing, extra, readOnly: viewOnly }: TileActionsProps) {
+export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessage, onDeleted, onError, sharing, extra, readOnly: viewOnly, undeletable = false }: TileActionsProps) {
   const readOnly = useReadOnly() || viewOnly;
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -71,9 +73,11 @@ export function TileActions({ editTo, name, deletePath, deleteTitle, deleteMessa
               <Pencil size={14} aria-hidden />
             </LinkButton>
           )}
-          <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.delete")} title={label("common.delete")} onClick={() => setOpen(true)}>
-            <Trash2 size={14} aria-hidden />
-          </Button>
+          {!undeletable && (
+            <Button variant="ghost" className="h-7 w-7 p-0" aria-label={label("common.delete")} title={label("common.delete")} onClick={() => setOpen(true)}>
+              <Trash2 size={14} aria-hidden />
+            </Button>
+          )}
         </>
       )}
       {sharing && shareKind && <ShareButton kind={shareKind} id={sharing.path.split("/").pop() ?? ""} name={name} visibility={sharing.visibility} onChanged={sharing.onChanged} />}

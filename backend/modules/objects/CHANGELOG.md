@@ -1,5 +1,9 @@
 # Changelog: objects (A22)
 
+## 0.37.0 (2027-01-01)
+- `External.changed_field`: pole daty zmiany rekordu zakłada usługę wyzwalającą „Rekord zewnętrzny” (`EXTERNAL_HOOKS`).
+- `external.changed_since`: rekordy z datą zmiany od znacznika, od najstarszej.
+
 ## 0.36.0 (2027-01-01)
 - Obiekt zewnętrzny z usługi z interfejsem. Prawa zapisu, których system nie ma, są odrzucane.
 - Odczyt bez wybranej kolejności mówi o tym łącznikowi (`any_order`), więc system może oddać samą stronę.

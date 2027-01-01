@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.33.0 (2027-01-01)
+- Karta „Wyzwalacz zmian” obiektu zewnętrznego: pole daty zmiany zakłada usługę „Rekord zewnętrzny” i prowadzi do niej.
+
 ## 0.32.0 (2027-01-01)
 - Nowy obiekt zewnętrzny wybiera też usługi z kompletnym interfejsem.
 

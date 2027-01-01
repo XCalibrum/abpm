@@ -45,7 +45,8 @@ _SPEC = {
 _EXTERNAL = {
     "type": "object",
     "description": "{service_id, environment, source: table albo query, resource, query, key: [kolumny klucza], "
-    "allow_create, allow_update, allow_delete}",
+    "allow_create, allow_update, allow_delete, changed_field: klucz pola typu date z datą zmiany rekordu (zakłada "
+    "usługę wyzwalającą „Rekord zewnętrzny”, puste ją usuwa)}",
 }
 
 
@@ -489,7 +490,9 @@ def object_tools(
                 description=(
                     "Zmienia źródło i prawa zapisu obiektu zewnętrznego (external zawsze w całości). Działa od "
                     "razu. allow_create, allow_update i allow_delete włączaj tylko na wyraźną prośbę człowieka: "
-                    "zapis trafia prosto do systemu źródłowego i nie da się go cofnąć."
+                    "zapis trafia prosto do systemu źródłowego i nie da się go cofnąć. changed_field (pole typu date, najlepiej "
+                    "z godziną) zakłada usługę wyzwalającą „Rekord zewnętrzny”, która startuje procesy dla zmienionych "
+                    "rekordów, puste changed_field ją usuwa."
                 ),
                 input_schema={
                     "type": "object",

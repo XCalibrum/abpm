@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.33.0 (2027-01-01)
+- Usługi wyzwalające: rodzaj „Rekord zewnętrzny” z obiektem, odstępem i stanem odpytywania, bez usuwania.
+
 ## 0.32.0 (2027-01-01)
 - `ConnectorSettings`: pomoc AI i polecenia listy tabel systemów jednego dodatku. Odnośniki z edytora zapytań i „Co robi ta operacja” prowadzą do zakładki Dodatki.
 

@@ -171,6 +171,31 @@ describe("Usługi wyzwalające", () => {
     await waitFor(() => expect((calls.find((c) => c.method === "PUT")?.body as { config: unknown } | undefined)?.config).toEqual(config));
   });
 
+  it("Rekord zewnętrzny: obiekt, stan odpytywania i odstęp, bez usuwania", async () => {
+    const user = userEvent.setup();
+    const RECORD = { id: "t7", name: "Rekord: Zamówienia", kind: "record", event_name: "rekord: Zamówienia", enabled: true, object_id: "o1", last_error: null, config: { field: "placed", interval_minutes: 5 }, record: { object_id: "o1", object_name: "Zamówienia", field: "placed", mark: "2026-03-03T10:30", last_at: null, next_at: null } };
+    const calls = mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /trigger-services/t7": () => ({ json: RECORD }),
+      "PUT /trigger-services/t7": () => ({ json: RECORD }),
+      "GET /trigger-services": () => ({ json: { items: [RECORD] } }),
+    });
+    const list = renderApp(<App />, { route: "/config/triggers" });
+    const tile = await screen.findByRole("link", { name: /^Rekord: Zamówienia/ });
+    expect(tile).toHaveTextContent("Zamówienia · zdarzenie: rekord: Zamówienia");
+    expect(screen.queryByRole("button", { name: "Usuń: Rekord: Zamówienia" })).not.toBeInTheDocument();
+    list.unmount();
+    renderApp(<App />, { route: "/config/triggers/t7" });
+    expect(await screen.findByRole("link", { name: "Zamówienia" })).toHaveAttribute("href", "/config/objects/o1");
+    expect(screen.getByText("2026-03-03T10:30")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Usuń" })).not.toBeInTheDocument();
+    const interval = screen.getByRole("spinbutton", { name: /Odpytuj co/ });
+    await user.clear(interval);
+    await user.type(interval, "15");
+    await saveForm(user);
+    await waitFor(() => expect((calls.find((c) => c.method === "PUT")?.body as { config: unknown } | undefined)?.config).toEqual({ interval_minutes: 15 }));
+  });
+
   it("zapisane potwierdzenie adresu i podpis wracają w edycji z zaznaczonymi checkboxami", async () => {
     localStorage.setItem("abpm.advanced", "1");
     const saved = {

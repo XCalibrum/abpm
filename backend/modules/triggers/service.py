@@ -19,7 +19,7 @@ import ssl
 import weakref
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, cast
 
 from sqlalchemy import delete, func, select, type_coerce, update
@@ -40,7 +40,7 @@ from modules.identity import Principal, access, folders, new_id
 from modules.processes import Process, ProcessSpec, published_specs
 from modules.services import PLAINTEXT_REFUSED, TokenCache, kafka_security_options, local_servers
 from modules.services import check_broker_targets as check_targets
-from modules.triggers import contract, conversation, cron, formtrigger, inbound
+from modules.triggers import contract, conversation, cron, formtrigger, inbound, records
 from modules.triggers.models import ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.oauth import JwtVerifier, clean_auth
 
@@ -110,6 +110,7 @@ def to_dict(svc: TriggerService, *, full: bool = False) -> dict[str, Any]:
         "enabled": svc.enabled,
         "folder_id": svc.folder_id,
         "page_id": svc.page_id,
+        "object_id": svc.object_id,
         **access.sharing(svc),
         #: webhook utworzony przed zapamiętywaniem tokena nie ma adresu do pokazania (trzeba wygenerować nowy)
         "address_available": svc.kind not in TOKEN_KINDS or stored_token(svc) is not None,
@@ -176,14 +177,15 @@ async def create_page_service(
 
 
 async def describe_pages(s: AsyncSession, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Dokłada usługom „Strona” nazwę strony i stan z publikacji (jedyne źródło prawdy o linku)."""
+    """Dokłada usługom „Strona” nazwę strony i stan z publikacji (jedyne źródło prawdy o linku), a usługom „Rekord
+    zewnętrzny” obiekt i stan odpytywania."""
     for item in items:
         if item["kind"] != PAGE:
             continue
         state = await pages.publication_state(s, item["page_id"])
         item["enabled"] = state.pop("enabled")
         item["page"] = state
-    return items
+    return await records.describe(s, items)
 
 
 #: co jeszcze znika razem z usługą (np. jej goście), wołane z jej id przed usunięciem, bez ``commit``
@@ -533,6 +535,11 @@ async def update_service(
         svc.name = name
         await s.flush()
         return svc
+    if svc.kind == records.RECORD:  # obiekt i pole należą do obiektu, tu tylko odstęp odpytywania
+        svc.name, svc.event_name = name, _event_name(event_name)
+        svc.config = records.clean_config(svc.config, config)
+        await set_enabled(s, svc.id, enabled)
+        return svc
     event_name = _form_event(name) if svc.kind == "form" else _event_name(event_name)
     # źródło usługi z dodatku zmienia tylko dodatek
     new_cfg = dict(svc.config) if svc.kind == ADDON else _clean_config(svc.kind, config)
@@ -837,6 +844,8 @@ async def delete_service(s: AsyncSession, service_id: str, actor: Principal | No
     """Usługa razem z jej zapisanymi zdarzeniami. Usługę „Strona” usuwa tylko człowiek (``actor``): razem z nią
     przestają działać link i urządzenia."""
     svc = await get(s, service_id)
+    if svc.kind == records.RECORD:
+        raise DomainError("triggers.record", records.REFUSED, status_code=422)
     if svc.kind == PAGE:
         if actor is None:
             _not_page(svc)
@@ -2031,6 +2040,21 @@ class Triggers:
         await self.reconcile_consumers()
         await self.retry_pending()
         await self.schedule_tick()
+        await self.record_tick()
+
+    async def record_tick(self, now: datetime | None = None) -> int:
+        """Usługi „Rekord zewnętrzny”, których termin minął: odpytanie obiektu i start procesów dla zmian."""
+        started = 0
+        for sid in await records.due(self.sessionmaker, now or utcnow()):
+            try:
+                fresh = await records.poll(self.sessionmaker, sid)
+            except Exception:
+                log.exception("Odpytanie rekordów usługi %s zawiodło", sid)
+                continue
+            for event_id in fresh:
+                await self.dispatch(event_id)
+                started += 1
+        return started
 
     async def loop(self) -> None:
         while True:

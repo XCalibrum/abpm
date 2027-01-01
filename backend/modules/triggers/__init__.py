@@ -4,6 +4,8 @@
 from modules.triggers.models import OAuthKey, ScheduleState, TriggerEvent, TriggerService
 from modules.triggers.oauth import AuthRejected
 from modules.triggers.oauth_server import sign_jwt, verify_jwt
+from modules.triggers.records import RECORD
+from modules.triggers.records import sync as sync_record_service
 from modules.triggers.service import (
     ADDON,
     DELETE_HOOKS,
@@ -42,6 +44,7 @@ __all__ = [
     "DELETE_HOOKS",
     "KINDS",
     "PAGE",
+    "RECORD",
     "AuthRejected",
     "OAuthKey",
     "ScheduleState",
@@ -72,6 +75,7 @@ __all__ = [
     "set_sample",
     "sign_jwt",
     "stored_token",
+    "sync_record_service",
     "to_dict",
     "update_service",
     "verify_jwt",

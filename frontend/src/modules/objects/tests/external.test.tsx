@@ -71,6 +71,22 @@ describe("Obiekt zewnętrzny", () => {
     expect(screen.queryByText("Eksport definicji")).toBeNull();
   });
 
+  it("wyzwalacz zmian: pole daty zapisuje się w źródle i pokazuje usługę", async () => {
+    const dated = { ...object(), fields: [...object().fields, { ...field("zmiana", "date", "UPDATED"), label: "Zmiana", date_format: "datetime" }] };
+    const calls = mockApi({
+      ...base(),
+      "GET /objects/o1": () => ({ json: dated }),
+      "PUT /objects/o1/external": (body: unknown) => ({ json: { ...dated, external: body } }),
+      "GET /trigger-services": () => ({ json: { items: [{ id: "t7", name: "Rekord: Zamówienia", object_id: "o1" }] } }),
+    });
+    renderApp(<App />, { route: "/config/objects/o1" });
+    const user = userEvent.setup();
+    const card = await screen.findByRole("region", { name: "Wyzwalacz zmian" });
+    await user.click(within(card).getByRole("radio", { name: /Zmiana/ }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ...SOURCE, changed_field: "zmiana" }));
+    expect(await within(card).findByRole("link", { name: "Rekord: Zamówienia" })).toHaveAttribute("href", "/config/triggers/t7");
+  });
+
   it("bez praw zapisu nie ma przycisków, a rekord jest do odczytu", async () => {
     mockApi(base());
     const list = renderApp(<App />, { route: "/config/objects/o1/data" });

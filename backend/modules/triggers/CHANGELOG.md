@@ -1,5 +1,9 @@
 # CHANGELOG — A19 triggers
 
+## 0.41.0 (2027-01-01)
+- Usługa „Rekord zewnętrzny” (`kind = record`): zakłada ją pole daty zmiany obiektu zewnętrznego, odpytuje go co kilka
+  minut i dla każdego zmienionego rekordu publikuje zdarzenie. Stan odpytywania w `record_watch_state` (migracja `0153`).
+
 ## 0.40.0 (2026-12-31)
 - Lista usług rozróżnia dodatki: osobny kafelek filtra na każdy dodatek (`addon:<id>`, `kind=addon` nadal obejmuje
   wszystkie), a na kafelku usługi nazwa i ikona dodatku.

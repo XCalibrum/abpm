@@ -56,6 +56,15 @@ def _summary(svc: Any, shown: dict[str, Any] | None = None) -> dict[str, Any]:
         "listener": out["listener"],
         **({"page": out["page"]["name"]} if out.get("page") else {}),
         **({"cron": out["config"].get("cron")} if out["kind"] == "schedule" else {}),
+        **(
+            {
+                "object_id": out.get("object_id"),
+                "field": out["config"].get("field"),
+                "interval_minutes": out["config"].get("interval_minutes"),
+            }
+            if out["kind"] == triggers.RECORD
+            else {}
+        ),
         "has_sample": bool(out["config"].get("sample")),
         "link": link_for("trigger", out["id"]),
     }
@@ -152,6 +161,38 @@ def trigger_tools(
                 await s.rollback()
                 raise explain(exc) from None
             audit_write(s, grant, "builder.trigger.running", "trigger_service", svc.id)
+            await s.commit()
+            return _summary(svc)
+
+    async def set_interval(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        service_id, minutes = args.get("id"), args.get("interval_minutes")
+        if not isinstance(service_id, str) or not service_id or not isinstance(minutes, int):
+            raise DomainError(
+                "builder.bad_args", "Podaj id usługi i interval_minutes (liczba minut)."
+            )
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, PERMISSION)
+            try:
+                await _owned(s, actor, service_id)
+                svc = await triggers.get(s, service_id)
+                if svc.kind != triggers.RECORD:
+                    raise DomainError(
+                        "builder.not_record",
+                        "Odstęp odpytywania ma tylko usługa „Rekord zewnętrzny”.",
+                        status_code=422,
+                    )
+                svc = await triggers.update_service(
+                    s,
+                    svc.id,
+                    name=svc.name,
+                    event_name=svc.event_name,
+                    config={"interval_minutes": minutes},
+                    enabled=svc.enabled,
+                )
+            except DomainError as exc:
+                await s.rollback()
+                raise explain(exc) from None
+            audit_write(s, grant, "builder.trigger.interval", "trigger_service", svc.id)
             await s.commit()
             return _summary(svc)
 
@@ -423,6 +464,21 @@ def trigger_tools(
                 "required": ["id", "running"],
             },
             handler=set_running,
+        ),
+        "builder_set_record_interval": mcp_gateway.BuiltinTool(
+            name="builder_set_record_interval",
+            description=(
+                "Co ile minut (1 do 1440) usługa „Rekord zewnętrzny” (kind record) odpytuje swój obiekt zewnętrzny o "
+                "zmienione rekordy. Taką usługę zakłada i usuwa pole daty zmiany obiektu (changed_field w "
+                "builder_set_object_source), każdy zmieniony rekord publikuje jedno zdarzenie event_name z polami "
+                "rekordu, rekord_id, obiekt i zmieniono."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "interval_minutes": {"type": "integer"}},
+                "required": ["id", "interval_minutes"],
+            },
+            handler=set_interval,
         ),
         "builder_set_trigger_external": mcp_gateway.BuiltinTool(
             name="builder_set_trigger_external",

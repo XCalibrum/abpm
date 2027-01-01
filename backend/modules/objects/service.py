@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from pydantic import ValidationError
@@ -427,6 +428,8 @@ async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectD
     s.add(obj)
     await s.flush()
     _audit(s, actor, "object.create", obj, fields=len(obj.fields))
+    if obj.external:
+        await _external_changed(s, obj.id, obj)
     return obj
 
 
@@ -548,6 +551,7 @@ async def set_external(
     obj.external = source.model_dump()
     await s.flush()
     _audit(s, actor, "object.update", obj, external=obj.external)
+    await _external_changed(s, obj.id, obj)
     return obj
 
 
@@ -651,10 +655,22 @@ async def discard_draft(s: AsyncSession, actor: Principal, object_id: str) -> Ob
     return obj
 
 
+#: po zmianie źródła obiektu zewnętrznego (utworzenie, zmiana, usunięcie: ``None``), bez ``commit``. Wyzwalacze
+#: zakładają tu albo usuwają usługę „Rekord zewnętrzny” (``app/wiring.py``)
+EXTERNAL_HOOKS: list[Callable[[AsyncSession, str, ObjectDef | None], Awaitable[None]]] = []
+
+
+async def _external_changed(s: AsyncSession, object_id: str, obj: ObjectDef | None) -> None:
+    for hook in EXTERNAL_HOOKS:
+        await hook(s, object_id, obj)
+
+
 async def delete(s: AsyncSession, actor: Principal, object_id: str) -> None:
     obj = await get(s, object_id)
     object_access.ensure_edit(actor, obj)
     _audit(s, actor, "object.delete", obj)
+    if obj.external:
+        await _external_changed(s, obj.id, None)
     await s.delete(obj)
 
 

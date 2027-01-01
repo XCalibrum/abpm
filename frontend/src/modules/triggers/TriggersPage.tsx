@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { flagField, textField, useAssistantForm } from "@/shared/assistantForm";
 import type { AuditInfo } from "@/modules/design_system";
-import { AlertTriangle, CalendarClock, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Users, Webhook, Zap } from "lucide-react";
+import { AlertTriangle, CalendarClock, DatabaseZap, ClipboardList, FileCode2, Globe, ListOrdered, Play, RefreshCw, Radio, Rabbit, Send, Square, Cable, Trash2, Users, Webhook, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, PickerChoiceField, ProgressIndicator, type PickerSource, ConfirmDialog, FolderView, FormPage, InfoTip, InputField, LinkButton, Page, RelatedList, Segmented, Switch, TextArea, Tile, TileActions, TileIcon, IconField, type ListFilter, type PagedItems, MultiSegmented, Editing } from "@/modules/design_system";
@@ -28,9 +28,10 @@ const BROKER_CREDENTIALS = ["basic", "bearer", "oauth2_client_credentials", "oau
 const listens = (kind: TriggerKind) => kind === "kafka" || kind === "rabbitmq" || kind === "addon";
 
 /** `addon`: zdarzenia daje dodatek (np. urządzenie w UDM). Pola źródła w formularzu daje dodatek. */
-export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule" | "form" | "addon" | "page";
+/** `record`: usługę zakłada obiekt zewnętrzny z polem daty zmiany, odpytuje go co kilka minut. */
+export type TriggerKind = "webhook" | "soap" | "kafka" | "rabbitmq" | "schedule" | "form" | "addon" | "page" | "record";
 // kolejność kluczy to kolejność w filtrze „Rodzaj”, dodatek zostaje na końcu
-const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList, page: Globe, addon: Cable };
+const KIND_ICON = { webhook: Webhook, soap: FileCode2, kafka: Radio, rabbitmq: Rabbit, schedule: CalendarClock, form: ClipboardList, page: Globe, record: DatabaseZap, addon: Cable };
 /** Proces usługi i powód, dla którego usługa go teraz nie uruchomi. */
 type ServiceProcess = { id: string; name: string; inactive?: "unpublished" | "draft" | null };
 /** Harmonogram nie publikuje zdarzenia: uruchamia wskazane procesy z zapisanymi parametrami. */
@@ -56,7 +57,7 @@ export interface TriggerService extends AuditInfo {
   enabled: boolean;
   folder_id?: string | null;
   address_available?: boolean;
-  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; external?: boolean; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string; addon?: string; label?: string; path?: string; contract?: SoapContractValue } & WebhookConfig & Partial<FormTriggerState>;
+  config: { bootstrap_servers?: string; topic?: string; group_id?: string; auth?: OAuthConfig; security_protocol?: string; tls?: boolean; sasl_mechanism?: string; credential_id?: string; ca_pem?: string; sample?: TriggerSampleValue; external?: boolean; url?: string; queue?: string; exchange?: string; routing_key?: string; prefetch?: number; cron?: string; addon?: string; label?: string; path?: string; contract?: SoapContractValue; interval_minutes?: number; field?: string } & WebhookConfig & Partial<FormTriggerState>;
   last_error: string | null;
   listener?: ListenerStatus | null;
   events?: EventStats | null;
@@ -64,7 +65,20 @@ export interface TriggerService extends AuditInfo {
   page_id?: string | null;
   /** tylko rodzaj „Strona”: stan z publikacji strony */
   page?: { name: string; published: boolean; login_required: boolean; stale: number; devices: number } | null;
+  object_id?: string | null;
+  /** tylko rodzaj „Rekord zewnętrzny”: obiekt, pole daty zmiany i stan odpytywania */
+  record?: RecordInfo | null;
 }
+interface RecordInfo {
+  object_id: string | null;
+  object_name: string | null;
+  field: string | null;
+  mark: string | null;
+  last_at: string | null;
+  next_at: string | null;
+}
+/** Usługę „Rekord zewnętrzny” zakłada i usuwa jej obiekt. */
+const isRecord = (k: TriggerKind) => k === "record";
 export type ListenerState = "stopped" | "connecting" | "connected" | "waiting" | "error";
 interface ListenerStatus {
   state: ListenerState;
@@ -207,10 +221,10 @@ export function TriggersPage() {
           to={`${BASE}/${s.id}`}
           mark={<TileIcon icon={s.kind === "addon" ? addonIcon(addonOf(s.config.addon)?.menu?.icon) : (KIND_ICON[s.kind] ?? Radio)} of={{ kind: "trigger", id: s.id }} />}
           title={s.name}
-          subtitle={s.kind === "page" ? (s.page?.name ?? "") : scheduled(s.kind) ? t("trigger.schedule.tile", { event: s.event_name, cron: s.config.cron ?? "" }) : isForm(s.kind) ? t("trigger.form.tile", { count: s.config.form?.sections.reduce((n, sec) => n + sec.fields.length, 0) ?? 0 }) : `${t("trigger.event")}: ${s.event_name}`}
+          subtitle={s.kind === "page" ? (s.page?.name ?? "") : isRecord(s.kind) ? t("trigger.record.tile", { object: s.record?.object_name ?? "", event: s.event_name }) : scheduled(s.kind) ? t("trigger.schedule.tile", { event: s.event_name, cron: s.config.cron ?? "" }) : isForm(s.kind) ? t("trigger.form.tile", { count: s.config.form?.sections.reduce((n, sec) => n + sec.fields.length, 0) ?? 0 }) : `${t("trigger.event")}: ${s.event_name}`}
           dnd={dnd}
           audit={s}
-          action={<TileActions sharing={s.kind === "page" && !manages ? undefined : { visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t(s.kind === "page" ? "pages.public.delete_confirm" : "trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
+          action={<TileActions sharing={s.kind === "page" && !manages ? undefined : { visibility: s.visibility, path: `/trigger-services/${s.id}`, onChanged: reload }} editTo={`${BASE}/${s.id}`} name={s.name} undeletable={isRecord(s.kind)} deletePath={`/trigger-services/${s.id}`} deleteTitle={t("trigger.delete_title")} deleteMessage={t(s.kind === "page" ? "pages.public.delete_confirm" : "trigger.delete_confirm", { name: s.name })} onDeleted={reload} onError={fail} />}
           metaStacked
           meta={[
             // rodzaj i stan w jednej linii, reszta każda w swojej
@@ -268,6 +282,7 @@ export function TriggerFormPage() {
     );
   }, [editing, kind, pageId]);
   const [cron, setCron] = useState("0 8 * * 1-5");
+  const [interval, setInterval_] = useState("5");
   const [eventName, setEventName] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [cfg, setCfg] = useState({ bootstrap_servers: "", topic: "", group_id: "" });
@@ -336,6 +351,7 @@ export function TriggerFormPage() {
         setEnabled(s.enabled);
         setLastError(s.last_error);
         setCron(s.config.cron ?? "");
+        setInterval_(String(s.config.interval_minutes ?? 5));
         setCfg({ bootstrap_servers: s.config.bootstrap_servers ?? "", topic: s.config.topic ?? "", group_id: s.config.group_id ?? "" });
         setRabbit({ url: s.config.url ?? "", queue: s.config.queue ?? "", exchange: s.config.exchange ?? "", routing_key: s.config.routing_key ?? "", prefetch: String(s.config.prefetch ?? 10), credential_id: s.config.credential_id ?? "" });
         setSec({ tls: s.config.tls ?? (s.config.security_protocol ?? "").includes("SSL"), sasl_mechanism: s.config.sasl_mechanism ?? "PLAIN", credential_id: s.config.credential_id ?? "", ca_pem: s.config.ca_pem ?? "" });
@@ -349,7 +365,7 @@ export function TriggerFormPage() {
         // powrót z podwidoku: to, czego nie zapisano, wraca na to, co przyszło z serwera (kolejność jak w keepDraft)
         const kept = drafts.get(serviceId);
         drafts.delete(serviceId);
-        const setters = [setName, setEventName, setEnabled, setCron, setCfg, setSec, setRabbit, setAuthMode, setWebhook, setSoap, setFormTrigger, setExternal, setOauth] as ((value: unknown) => void)[];
+        const setters = [setName, setEventName, setEnabled, setCron, setCfg, setSec, setRabbit, setAuthMode, setWebhook, setSoap, setFormTrigger, setExternal, setOauth, setInterval_] as ((value: unknown) => void)[];
         kept?.forEach((value, i) => setters[i]?.(value));
       },
       (e: unknown) => setErrors([humanMessage(e)]),
@@ -357,7 +373,7 @@ export function TriggerFormPage() {
   }, [editing, serviceId]);
 
   const keepDraft = (e: MouseEvent) => {
-    if ((e.target as Element).closest("a")?.getAttribute("href")?.startsWith(`${BASE}/${serviceId}/`)) drafts.set(serviceId, [name, eventName, enabled, cron, cfg, sec, rabbit, authMode, webhook, soap, formTrigger, external, oauth]);
+    if ((e.target as Element).closest("a")?.getAttribute("href")?.startsWith(`${BASE}/${serviceId}/`)) drafts.set(serviceId, [name, eventName, enabled, cron, cfg, sec, rabbit, authMode, webhook, soap, formTrigger, external, oauth, interval]);
   };
   const authConfig = () => (authMode === "oauth_internal" ? { auth: { mode: authMode } } : authMode === "oauth_external" ? { auth: { mode: authMode, ...oauth, scopes: oauth.scopes.split(/[\s,]+/).filter(Boolean) } } : {});
   const checkIdp = async () => {
@@ -414,7 +430,7 @@ export function TriggerFormPage() {
         navigate(`${BASE}/${made.id}`, { replace: true });
         return true;
       }
-      const config = kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger, new Set(formState(audit?.config).form.sections.flatMap((sec) => sec.fields.map((f) => f.key)))), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(kind === "soap" ? soapConfig(soap) : {}), ...(external ? { external: true } : {}) };
+      const config = isRecord(kind) ? { interval_minutes: Number(interval) } : kind === "kafka" ? { ...cfg, ...secConfig() } : kind === "rabbitmq" ? rabbitConfig() : scheduled(kind) ? { cron: cron.trim() } : isForm(kind) ? { ...formConfig(formTrigger, new Set(formState(audit?.config).form.sections.flatMap((sec) => sec.fields.map((f) => f.key)))), ...(formApi ? authConfig() : {}), ...(external ? { external: true } : {}) } : { ...authConfig(), ...(kind === "webhook" ? webhookConfig(webhook) : {}), ...(kind === "soap" ? soapConfig(soap) : {}), ...(external ? { external: true } : {}) };
       if (editing) {
         const saved = await api<TriggerService>(`/trigger-services/${serviceId}`, { method: "PUT", body: { name, event_name: isForm(kind) ? "" : eventName, enabled, config } });
         // od zapisanej konfiguracji zależą klucze pól formularza przy następnym zapisie
@@ -448,7 +464,7 @@ export function TriggerFormPage() {
    *  zapisaną „Stronę” prowadzi osobny ekran z tymi samymi sekcjami. */
   const broker = kind === "rabbitmq" || kind === "kafka";
   const kindSection = (title: string, key: string, content: ReactNode) =>
-    broker || hasAddress(kind) || scheduled(kind) || isForm(kind) || kind === "page" || kind === "addon" ? (
+    broker || hasAddress(kind) || scheduled(kind) || isForm(kind) || kind === "page" || kind === "addon" || isRecord(kind) ? (
       <Card title={title} collapseKey={`trigger.sections.${key}`}>
         {content}
       </Card>
@@ -526,6 +542,7 @@ export function TriggerFormPage() {
             !isForm(kind) && kind !== "page" && textField("event_name", t("trigger.event"), eventName, setEventName),
             !!enabledOnTop && flagField("enabled", t(listens(kind) ? "trigger.start_after_save" : "trigger.enabled"), enabled, setEnabled),
             scheduled(kind) && textField("cron", t("trigger.schedule.cron"), cron, setCron, { hint: "cron: minuta godzina dzień miesiąc dzień_tygodnia" }),
+            isRecord(kind) && textField("interval_minutes", t("trigger.record.interval"), interval, setInterval_),
           ],
         },
   );
@@ -543,7 +560,7 @@ export function TriggerFormPage() {
         audit={audit ?? undefined}
         crumbs={[{ label: t("nav.triggers"), to: BASE }]}
         cancelTo={back}
-        autoSave={editing ? (audit?.id === serviceId && (kind !== "addon" || draft) ? [name, eventName, enabled, cron, cfg, sec, rabbit, authMode, webhook, soap, formTrigger, external, oauth, draft?.body] : null) : undefined}
+        autoSave={editing ? (audit?.id === serviceId && (kind !== "addon" || draft) ? [name, eventName, enabled, cron, cfg, sec, rabbit, authMode, webhook, soap, formTrigger, external, oauth, interval, draft?.body] : null) : undefined}
         submitLabel={editing ? undefined : t("agent.create")}
         onSubmit={submit}
         busy={busy}
@@ -580,9 +597,11 @@ export function TriggerFormPage() {
                 <ListOrdered size={14} aria-hidden />
                 {t(scheduled(kind) ? "trigger.schedule.log" : "trigger.events")}
               </LinkButton>
-              <Editing><Button variant="ghost" aria-label={t("trigger.delete")} onClick={() => setDeleting(true)}>
-                <Trash2 size={14} aria-hidden />
-              </Button></Editing>
+              {!isRecord(kind) && (
+                <Editing><Button variant="ghost" aria-label={t("trigger.delete")} onClick={() => setDeleting(true)}>
+                  <Trash2 size={14} aria-hidden />
+                </Button></Editing>
+              )}
             </>
           ) : undefined
         }
@@ -637,6 +656,7 @@ export function TriggerFormPage() {
         </>)}
         {kind === "page" && !editing && kindSection(t("trigger.section.config"), "config", <PickerChoiceField label={t("trigger.kind.page")} source={PAGE_SOURCE} value={pageId || null} onChange={setPageId} modalOnly />)}
         {isForm(kind) && <FormTriggerProcess value={formTrigger} onChange={setFormTrigger} error={field("config.process_id")} warning={formProcess?.inactive ? t(`trigger.process_state.${formProcess.inactive}`) : undefined} />}
+        {isRecord(kind) && kindSection(t("trigger.section.config"), "config", <RecordConfig record={audit?.record ?? null} interval={interval} onInterval={setInterval_} error={field("config.interval_minutes")} />)}
         {scheduled(kind) && kindSection(t("trigger.section.config"), "config", <>
           <CronField value={cron} onChange={setCron} error={field("config.cron")} />
           {switches}
@@ -720,6 +740,37 @@ export function TriggerFormPage() {
       </FormPage>
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("trigger.delete_title")} message={t("trigger.delete_confirm", { name })} confirmLabel={t("common.delete")} onConfirm={remove} />
     </div>
+  );
+}
+
+/** Konfiguracja usługi „Rekord zewnętrzny”: obiekt i pole daty zmiany (zmienia je obiekt), odstęp i stan odpytywania. */
+function RecordConfig({ record, interval, onInterval, error }: { record: RecordInfo | null; interval: string; onInterval: (v: string) => void; error?: string }) {
+  const t = useT();
+  return (
+    <>
+      {record?.object_id && (
+        <p className="text-sm">
+          <span className="text-muted">{t("trigger.record.object")}: </span>
+          <Link to={`/config/objects/${record.object_id}`} className="link">
+            {record.object_name ?? record.object_id}
+          </Link>
+          {record.field && <span className="text-muted"> · {t("trigger.record.field")}: {record.field}</span>}
+        </p>
+      )}
+      <InputField label={t("trigger.record.interval")} type="number" value={interval} onChange={onInterval} required error={error} info={t("trigger.record.interval_hint")} />
+      <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted">{t("trigger.record.mark")}</dt>
+        <dd>{record?.mark || t("trigger.record.mark_none")}</dd>
+        <dt className="text-muted">{t("trigger.record.last")}</dt>
+        <dd>{record?.last_at ? formatTime(record.last_at) : t("trigger.record.never")}</dd>
+        {record?.next_at && (
+          <>
+            <dt className="text-muted">{t("trigger.record.next")}</dt>
+            <dd>{formatTime(record.next_at)}</dd>
+          </>
+        )}
+      </dl>
+    </>
   );
 }
 

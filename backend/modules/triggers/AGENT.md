@@ -90,6 +90,14 @@ Uruchamianie procesów bez człowieka: zdarzenie z zewnątrz (webhook, SOAP, Kaf
 16. **Strona** (`kind = page`, `page_routes.py`): jedna usługa na stronę (`page_id`), bez zdarzenia i procesów. Stan linku, zgody i urządzeń
     trzyma `pages` (`page_publications`, jedyne źródło prawdy, `enabled` usługi nic tu nie znaczy). Wymaga `object.manage` i właściciela
     albo administratora, także do odczytu (odpowiedź niesie link). Usunięcie wyłącza link i urządzenia. Migracja `0137`.
+17. **Rekord zewnętrzny** (`kind = record`, `records.py`): jedna usługa na obiekt zewnętrzny (`object_id`, unikalne). Zakłada ją
+    i usuwa obiekt przez `sync` (pole `changed_field` w źródle obiektu, hak `objects.EXTERNAL_HOOKS`), dlatego rodzaju nie ma w
+    `KINDS`, a `DELETE` odmawia (422). Człowiek zmienia nazwę, zdarzenie, włączenie i `config.interval_minutes` (1 do 1440).
+    `Triggers.record_tick` odpytuje usługi po terminie (przejęcie atomowe w `record_watch_state`, migracja `0153`). Pierwsze
+    odpytanie tylko zapamiętuje najnowszą datę zmiany (`mark`) i rekordy z tą datą (`seen`). Kolejne czytają rekordy od `mark`
+    włącznie, najwyżej 200, i każdy nowy publikuje zdarzenie z polami rekordu, `rekord_id`, `obiekt`, `zmieniono` (klucz
+    idempotencji `id|data`). Ponad 200 rekordów z jedną datą zatrzymuje usługę z `last_error`. Dane z zewnątrz, więc zdarzenie
+    nie ma czystego pochodzenia.
 
 ## (d) Granice
 - Kafka: bez Kerberos i mTLS (certyfikat klienta); brak natywnego CDC bazodanowego (zmiany z CDC wchodzą przez webhook/Kafka, np. Debezium).

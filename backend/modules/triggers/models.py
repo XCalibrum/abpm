@@ -29,6 +29,11 @@ class TriggerService(Audited, Owned, Shared, Foldered, Base):
     #: tylko ``kind = page``: strona, której link i urządzenia prowadzi usługa (jedna usługa na stronę). Bez klucza
     #: obcego (dodanie go w SQLite przebudowuje tabelę), usunięcie strony sprząta ``service.on_page_deleted``
     page_id: Mapped[str | None] = mapped_column(String(36), nullable=True, unique=True, index=True)
+    #: tylko ``kind = record``: obiekt zewnętrzny, którego rekordy odpytuje usługa (jedna usługa na obiekt). Bez klucza
+    #: obcego jak ``page_id``, usunięcie obiektu albo wyłączenie wyzwalacza sprząta ``records.sync``
+    object_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True, unique=True, index=True
+    )
     #: webhook: ``{"token_hash": …}`` · kafka: ``{"bootstrap_servers", "topic", "group_id"}``
     config: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     #: ostatni błąd źródła (np. brak połączenia z Kafką) — do pokazania w UI
@@ -85,6 +90,25 @@ class ScheduleState(Base):
     )
     #: wyrażenie cron, dla którego policzono ``next_at`` (zmiana harmonogramu przelicza termin)
     schedule: Mapped[str] = mapped_column(String(120), nullable=False)
+    next_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    last_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+
+class RecordWatchState(Base):
+    """Dokąd usługa „Rekord zewnętrzny” doczytała zmiany (``mark``: data zmiany ostatnio widzianego rekordu) i kiedy
+    odpyta system następnym razem. Termin przejmuje się atomowo jak w harmonogramie. ``field`` to pole daty zmiany, dla
+    którego liczy się ``mark`` (zmiana pola zaczyna od nowa, od teraz)."""
+
+    __tablename__ = "record_watch_state"
+
+    service_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("trigger_services.id", ondelete="CASCADE"), primary_key=True
+    )
+    field: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: ``None``: jeszcze nie zaczęła (pierwsze odpytanie tylko zapamiętuje najnowszą zmianę)
+    mark: Mapped[str | None] = mapped_column(String(64))
+    #: rekordy z datą zmiany równą ``mark``, już obsłużone (warunek jest „od ``mark`` włącznie”)
+    seen: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     next_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     last_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 

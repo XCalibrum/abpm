@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.60.0 (2027-01-01)
+- `TileActions`: `undeletable` chowa kosz elementu, który usuwa coś innego.
+
 ## 0.59.0 (2027-01-01)
 - `AiAssist`: własne wywołanie AI (`ask`), opis w oknie (`intro`) i napis przy przycisku (`triggerText`).
 

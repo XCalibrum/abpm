@@ -11,6 +11,7 @@ import { useT } from "@/shared/i18n";
 import { allFields, FormBuilder, problems, slugify, type Form, type FormField, type Values } from "@/modules/forms";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
 import { EXTERNAL_TYPES, useSourceColumns, type External, type SourceColumn } from "./external";
+import { ExternalChangesCard } from "./ExternalChangesCard";
 import { ExternalSourceCard } from "./ExternalSourceCard";
 import { ObjectApiCard } from "./ObjectApiCard";
 import { QuickActionsCard } from "./QuickActionsCard";
@@ -350,6 +351,7 @@ export function ObjectFormPage() {
               {editing && <RecordLayoutsCard objectId={objectId} />}
               {editing && <QuickActionsCard objectId={objectId} />}
               {editing && audit && !external && <RecordTriggersCard objectId={objectId} />}
+              {editing && audit && external && <ExternalChangesCard objectId={objectId} external={external} fields={audit.fields} onSaved={(next) => setAudit((now) => now && { ...now, external: next })} />}
               {editing && audit?.key && !external && <ObjectApiCard objectId={objectId} objectKey={audit.key} enabled={!!audit.api_enabled} published={audit.published_version != null} />}
             </>
           )

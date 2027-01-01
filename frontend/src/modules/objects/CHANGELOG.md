@@ -4,6 +4,7 @@
 - Nowy obiekt zewnętrzny (`/config/objects/new-external`): usługa z łącznikiem, tabela albo zapytanie, klucz wiersza, prawa zapisu i pola z kolumn.
 - Edytor obiektu zewnętrznego: karta „Źródło” (działa od razu), kolumna przy polu, tylko typy, które źródło udźwignie. Bez typów obiektu, wyzwalaczy rekordów, API i eksportu definicji.
 - Dane obiektu: przyciski dodawania i usuwania oraz edycja rekordu zależą od praw zapisu źródła.
+- Edycja rekordu: dochodzące tłumaczenia nie wczytują rekordu drugi raz i nie nadpisują wpisanego tekstu.
 
 ## 0.25.0 (2027-01-01)
 - Diagram przejść wartości (przeciąganie, jak schemat procesu), lista zależna i typy obiektu na pulach wartości.

@@ -1,5 +1,8 @@
 # addons
 
+## 0.17.1 (2027-01-01)
+- Katalog: Analyst (bazy danych jako usługi i obiekty).
+
 ## 0.17.0 (2027-01-01)
 - `router.connectors()`: dodatek dokłada systemy, z którymi można założyć usługę zewnętrzną.
 

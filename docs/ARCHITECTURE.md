@@ -58,7 +58,7 @@ core (config, db, errors, redaction)       — A01
  ├─ A04 audit ─────── dziennik zdarzeń
  ├─ A05 settings ──── ustawienia systemowe, status Claude CLI
  ├─ A06 credentials ─ sejf poświadczeń
- ├─ A07 services ──── usługi zewnętrzne (OpenAPI/WSDL), SSRF
+ ├─ A07 services ──── usługi zewnętrzne (OpenAPI/WSDL, systemy z dodatków przez `connectors.py`), SSRF
  ├─ A08 mcp_gateway ─ serwer MCP XBPM + narzędzia z usług
  ├─ A09 runtime ───── port AgentRuntime, claude-cli
  ├─ A10 agents ────── agenci z bloczków

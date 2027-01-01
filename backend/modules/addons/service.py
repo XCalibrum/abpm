@@ -105,6 +105,17 @@ CATALOG: dict[str, dict[str, Any]] = {
         "url": "https://github.com/XCalibrum/x-reader/releases/latest/download/x-reader.zip",
         "homepage": "https://github.com/XCalibrum/x-reader",
     },
+    "analyst": {
+        "name": "Analyst",
+        "description": {
+            "pl": "Bazy danych jako usługi i obiekty: PostgreSQL, MySQL, SQL Server, Oracle, SQLite, Snowflake, "
+            "MongoDB, Redis i Elasticsearch.",
+            "en": "Databases as services and objects: PostgreSQL, MySQL, SQL Server, Oracle, SQLite, Snowflake, "
+            "MongoDB, Redis and Elasticsearch.",
+        },
+        "url": "https://github.com/XCalibrum/xbpm-analyst/releases/latest/download/analyst.zip",
+        "homepage": "https://github.com/XCalibrum/xbpm-analyst",
+    },
     "pilot": {
         "name": "Pilot",
         "description": {

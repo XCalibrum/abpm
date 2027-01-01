@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.21.0 (2027-01-01)
+- Styl „Święta”: Mikołaj, renifer, bałwan, piernikowy ludzik, elf i choinka dobierane po kolorze agenta, prezenty jako zadania, śnieżki, sanie z reniferami, choinka i padający śnieg.
+
 ## 0.20.0 (2027-01-01)
 - Style „Koty” (salon, myszy, kłębki włóczki) i „Psy” (podwórko, kości, piłki). Sześć różnych kotów i sześć różnych psów dobieranych po kolorze agenta.
 

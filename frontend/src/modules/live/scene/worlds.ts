@@ -5,7 +5,7 @@
  */
 
 import type { CritterLook } from "@/shared/look";
-import { mascotFor, SHOTS, TASKS, type Shape, type WorldId } from "@/shared/worlds/mascots";
+import { mascotFor, SHOTS, SLEIGH, TASKS, type Shape, type WorldId } from "@/shared/worlds/mascots";
 import { drawDesert, drawFarCamel, drawSandball, drawScarab } from "./desert";
 import { drawFarPenguin, drawFish, drawIceSea, drawSnowball } from "./ice";
 
@@ -347,6 +347,45 @@ function drawYardGround(ctx: CanvasRenderingContext2D, w: number, h: number, tim
   }
 }
 
+/** Święta: nocne niebo z saniami, las choinek z lampkami, śnieg na ziemi i w powietrzu. */
+function drawChristmasGround(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean): void {
+  const line = ground(ctx, w, h, compact, [[0, "#0b1538"], [1, "#33467f"]], [[0, "#8d9fcf"], [0.5, "#5f73a8"], [1, "#384878"]]);
+  ctx.fillStyle = "#f7f2d4";
+  dot(ctx, w * 0.6, line * 0.4, line * 0.2);
+  // sanie z reniferami od lewej do prawej
+  ctx.save();
+  ctx.translate(((time * 0.045) % 1.4) * w - w * 0.2, line * 0.46 + Math.sin(time * 1.2) * line * 0.04);
+  ctx.scale(line / 340, line / 340);
+  drawShapes(ctx, SLEIGH, "#f0c04a");
+  ctx.restore();
+  const lights = ["#ffd45c", "#ff5a5a", "#6fd0ff"];
+  for (let i = 0; i < 20; i += 1) {
+    const x = ((i + spot(i)[0]) / 20) * w;
+    const height = line * (0.3 + spot(i + 7)[1] * 0.35);
+    polygon(ctx, i % 2 ? "#17503a" : "#1f6b45", [[x - w * 0.024, line], [x, line - height], [x + w * 0.024, line]]);
+    ctx.fillStyle = lights[i % lights.length] ?? "#fff";
+    ctx.globalAlpha = 0.55 + Math.abs(Math.sin(time * 1.6 + i)) * 0.45;
+    dot(ctx, x - w * 0.006, line - height * 0.28, 2.2);
+    dot(ctx, x + w * 0.004, line - height * 0.55, 2);
+    ctx.globalAlpha = 1;
+  }
+  // zaspy
+  ctx.fillStyle = "rgba(244,247,255,0.2)";
+  for (let i = 0; i < 9; i += 1) {
+    const [a, b] = spot(i + 2);
+    ctx.beginPath();
+    ctx.ellipse(a * w, line + h * 0.1 + b * (h - line - h * 0.12), w * 0.05, h * 0.018, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // padający śnieg
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  for (let i = 0; i < 60; i += 1) {
+    const [a, b] = spot(i);
+    const y = (b * h + time * (16 + (i % 5) * 5)) % h;
+    dot(ctx, ((a + i * 0.0137) % 1) * w + Math.sin(time + i) * 8, y, 1 + (i % 3) * 0.7);
+  }
+}
+
 const seedPick = <T>(list: readonly T[], seed: number): T => list[Math.abs(Math.round(seed)) % list.length] as T;
 
 /** Zadanie z danych: meteoryt leci z ogonem, asteroida się obraca, UFO, potwory, myszy i kości się kołyszą. */
@@ -421,4 +460,5 @@ export const PAINTS: Record<CritterLook, Paint> = {
   elves: world("elves", drawForestGround, "#a8743c", "#f2f7c0", "#e8ff9a", "#d9433a"),
   cats: world("cats", drawRoomGround, "#b5473a", "#ffd0e0", "#ffb3d1", "#d9538a"),
   dogs: world("dogs", drawYardGround, "#8a6038", "#fffbd0", "#8a5a30", "#c98a4a"),
+  christmas: world("christmas", drawChristmasGround, "#f4f7ff", "#ffffff", "#ffd45c", "#e0553a"),
 };

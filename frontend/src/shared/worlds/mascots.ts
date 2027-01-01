@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /**
- * Rysunki stylów `volcano`, `space`, `dungeon`, `elves`, `cats` i `dogs` jako same dane (ścieżki SVG), bez zależności. Ten sam plik
+ * Rysunki stylów `volcano`, `space`, `dungeon`, `elves`, `cats`, `dogs` i `christmas` jako same dane (ścieżki SVG), bez zależności. Ten sam plik
  * leży w XBPM Desktop (`src/renderer/src/mascots.ts`) i w aplikacji na telefon (`src/lib/mascots.ts`): po zmianie
  * skopiuj go tam. Postacie mają współrzędne pingwina (oczy w (67,56) i (93,56), głowa w x 40..120, grunt y≈173),
  * więc pasują do nich te same korony, okulary i czapki. `AGENT` w kolorze = kolor agenta.
@@ -9,8 +9,8 @@
 /** [ścieżka, wypełnienie (null = brak), obrys, grubość obrysu, krycie] */
 export type Shape = readonly [d: string, fill: string | null, stroke?: string | null, width?: number, opacity?: number];
 
-export type WorldId = "volcano" | "space" | "dungeon" | "elves" | "cats" | "dogs";
-export const WORLD_IDS: readonly WorldId[] = ["volcano", "space", "dungeon", "elves", "cats", "dogs"];
+export type WorldId = "volcano" | "space" | "dungeon" | "elves" | "cats" | "dogs" | "christmas";
+export const WORLD_IDS: readonly WorldId[] = ["volcano", "space", "dungeon", "elves", "cats", "dogs", "christmas"];
 export const isWorldId = (look: string | undefined): look is WorldId => WORLD_IDS.includes(look as WorldId);
 
 export interface Mascot {
@@ -1093,6 +1093,223 @@ const BISCUIT: readonly Shape[] = [
   [`${ellipse(-12, 0, 1.6)} ${ellipse(-4, 0, 1.6)} ${ellipse(4, 0, 1.6)} ${ellipse(12, 0, 1.6)}`, "#8f5a22"],
 ];
 
+/* ---------- Święta: Mikołaj, renifer, bałwan, piernik, elf i choinka ---------- */
+
+const XRED = "#c8323c";
+const XRED_EDGE = "#86202a";
+const SNOW = "#f8f9fc";
+const SNOW_EDGE = "#a9b6cc";
+const XGREEN = "#2f7d4f";
+const XGREEN_EDGE = "#1c5233";
+const GOLD = "#f0c04a";
+const GOLD_EDGE = "#a87c1c";
+
+/** Buty pod tułowiem (Mikołaj, elf). */
+const winterBoots = (fill: string, edge: string): Shape => ["M 52 158 h 22 v 10 q 0 8 -14 8 h -12 q -4 -10 4 -12 Z M 86 158 h 22 v 6 q 8 2 4 12 h -12 q -14 0 -14 -8 Z", fill, edge, 1.4];
+
+const santa: Mascot = {
+  back: [["M 112 92 C 146 92, 152 124, 146 150 C 136 162, 118 156, 114 142 Z", "#8a5a34", "#57361c", 1.6], ["M 120 96 l 10 -12 l 14 6 l -8 12 Z", XGREEN, XGREEN_EDGE, 1.2]],
+  body: [
+    ["M 80 88 C 112 88, 128 112, 126 140 L 122 160 L 38 160 L 34 140 C 32 112, 48 88, 80 88 Z", XRED, XRED_EDGE, 1.4],
+    ["M 38 154 h 84 v 10 h -84 Z", SNOW, SNOW_EDGE, 1.2],
+    ["M 74 92 h 12 v 62 h -12 Z", SNOW, SNOW_EDGE, 1],
+    ["M 36 134 h 88 v 12 h -88 Z", "#2c2a33", "#15141a", 1],
+    ["M 70 131 h 20 v 18 h -20 Z", GOLD, GOLD_EDGE, 1.6],
+    ["M 75 136 h 10 v 8 h -10 Z", "AGENT", "#fff", 1],
+    winterBoots("#2c2a33", "#15141a"),
+  ],
+  armL: [["M 46 108 C 30 114, 22 130, 22 142 L 38 148 C 40 136, 46 128, 56 122 Z", XRED, XRED_EDGE, 1.4], [ellipse(30, 148, 11, 9), XGREEN, XGREEN_EDGE, 1.4], ["M 20 138 l 20 7", null, SNOW, 7]],
+  armR: [["M 114 108 C 130 114, 138 130, 138 142 L 122 148 C 120 136, 114 128, 104 122 Z", XRED, XRED_EDGE, 1.4], [ellipse(130, 148, 11, 9), XGREEN, XGREEN_EDGE, 1.4], ["M 140 138 l -20 7", null, SNOW, 7]],
+  head: [
+    ["M 80 26 C 102 26, 114 42, 114 62 C 114 86, 100 98, 80 98 C 60 98, 46 86, 46 62 C 46 42, 58 26, 80 26 Z", "#f2c4a0", "#b47c55", 1.4],
+    [`${ellipse(57, 72, 6.5, 4.5)} ${ellipse(103, 72, 6.5, 4.5)}`, "#f08a70", null, 0, 0.65],
+    ["M 42 38 C 46 6, 78 -18, 110 -4 C 130 4, 140 22, 140 40 C 130 28, 122 26, 116 38 Z", XRED, XRED_EDGE, 1.6],
+    [ellipse(140, 45, 10), SNOW, SNOW_EDGE, 1.4],
+    ["M 40 36 C 60 24, 100 24, 120 36 C 122 42, 120 46, 116 48 C 98 40, 62 40, 44 48 C 40 46, 38 42, 40 36 Z", SNOW, SNOW_EDGE, 1.4],
+  ],
+  eyeRim: "#b47c55",
+  brows: [["M 57 46 q 9 -6 18 -1 M 103 46 q -9 -6 -18 -1", null, "#fff", 4.5]],
+  mouth: [["M 72 88 Q 80 93, 88 88", null, "#7a2e2a", 2.6]],
+  mouthOpen: [["M 70 86 Q 80 104, 90 86 Q 80 90, 70 86 Z", "#7a2e2a", "#5a1f1c", 1.4]],
+  front: [
+    ["M 46 70 C 36 100, 46 112, 56 112 C 56 124, 70 128, 76 120 C 78 132, 92 130, 94 120 C 106 128, 116 118, 108 108 C 122 106, 122 92, 114 70 C 108 90, 98 96, 80 96 C 62 96, 52 90, 46 70 Z", SNOW, SNOW_EDGE, 1.6],
+    ["M 72 88 Q 80 93, 88 88", null, "#7a2e2a", 2.6],
+    ["M 80 80 C 70 90, 58 90, 50 82 C 58 84, 64 74, 80 74 C 96 74, 102 84, 110 82 C 102 90, 90 90, 80 80 Z", SNOW, SNOW_EDGE, 1.4],
+    [ellipse(80, 72, 8, 7), "#e8927a", "#b47c55", 1.2],
+  ],
+  shy: [
+    ["M 40 112 C 34 84, 46 58, 58 52 L 70 62 C 60 70, 56 92, 58 112 Z M 120 112 C 126 84, 114 58, 102 52 L 90 62 C 100 70, 104 92, 102 112 Z", XRED, XRED_EDGE, 1.4],
+    [`${ellipse(66, 56, 13, 11)} ${ellipse(94, 56, 13, 11)}`, XGREEN, XGREEN_EDGE, 1.4],
+  ],
+};
+
+const FAWN = "#a8713f";
+const FAWN_EDGE = "#6b4220";
+const ANTLER = "#d8b47a";
+
+const reindeer: Mascot = {
+  back: [
+    ["M 52 40 C 30 34, 22 16, 26 -2 M 30 14 L 12 6 M 38 28 L 22 28 M 108 40 C 130 34, 138 16, 134 -2 M 130 14 L 148 6 M 122 28 L 138 28", null, "#7a5a30", 9],
+    ["M 52 40 C 30 34, 22 16, 26 -2 M 30 14 L 12 6 M 38 28 L 22 28 M 108 40 C 130 34, 138 16, 134 -2 M 130 14 L 148 6 M 122 28 L 138 28", null, ANTLER, 5],
+    [ellipse(122, 128, 9, 7), SNOW, SNOW_EDGE, 1.2],
+  ],
+  body: [
+    ["M 80 92 C 108 92, 122 112, 120 136 C 118 158, 102 164, 80 164 C 58 164, 42 158, 40 136 C 38 112, 52 92, 80 92 Z", FAWN, FAWN_EDGE, 1.4],
+    [ellipse(80, 134, 20, 24), "#f0dcbb"],
+    ["M 52 152 h 20 v 16 h -20 Z M 88 152 h 20 v 16 h -20 Z", FAWN, FAWN_EDGE, 1.4],
+    ["M 50 166 h 24 v 9 h -24 Z M 86 166 h 24 v 9 h -24 Z", "#3a2a20", "#1e140e", 1.2],
+  ],
+  armL: [["M 48 110 C 36 116, 30 130, 30 142 L 42 144 C 44 134, 48 126, 58 120 Z", FAWN, FAWN_EDGE, 1.4], [ellipse(36, 146, 8, 6), "#3a2a20", "#1e140e", 1.2]],
+  armR: [["M 112 110 C 124 116, 130 130, 130 142 L 118 144 C 116 134, 112 126, 102 120 Z", FAWN, FAWN_EDGE, 1.4], [ellipse(124, 146, 8, 6), "#3a2a20", "#1e140e", 1.2]],
+  head: [
+    ["M 50 50 C 34 48, 22 38, 22 28 C 36 26, 50 34, 58 42 Z M 110 50 C 126 48, 138 38, 138 28 C 124 26, 110 34, 102 42 Z", FAWN, FAWN_EDGE, 1.4],
+    ["M 80 28 C 104 28, 114 46, 112 64 C 110 78, 106 98, 80 104 C 54 98, 50 78, 48 64 C 46 46, 56 28, 80 28 Z", FAWN, FAWN_EDGE, 1.4],
+    [ellipse(80, 84, 24, 18), "#f0dcbb"],
+    ["M 72 28 C 74 18, 80 16, 82 24 C 86 18, 92 20, 88 30 Z", FAWN, FAWN_EDGE, 1.2],
+    [ellipse(80, 75, 10, 9), "#e23b3b", "#8f1c1c", 1.4],
+    [ellipse(77, 72, 3, 2.4), "#ffd0d0"],
+    [`${ellipse(56, 72, 5, 3.5)} ${ellipse(104, 72, 5, 3.5)}`, "#f08a70", null, 0, 0.55],
+  ],
+  eyeRim: FAWN_EDGE,
+  brows: [["M 59 45 q 8 -5 16 -1 M 101 45 q -8 -5 -16 -1", null, FAWN_EDGE, 2.4]],
+  mouth: [["M 70 92 Q 80 98, 90 92", null, FAWN_EDGE, 2.2]],
+  mouthOpen: [["M 70 91 Q 80 108, 90 91 Q 80 95, 70 91 Z", "#7a2e2a", FAWN_EDGE, 1.4]],
+  front: [
+    ["M 56 98 Q 80 112, 104 98 L 104 110 Q 80 124, 56 110 Z", "AGENT", "#fff", 1.6],
+    [ellipse(80, 122, 7), GOLD, GOLD_EDGE, 1.4],
+    ["M 76 123 h 8 M 80 123 v 5", null, GOLD_EDGE, 1.6],
+  ],
+  shy: [
+    ["M 44 116 C 34 90, 46 62, 58 52 L 72 62 C 62 70, 56 92, 60 116 Z M 116 116 C 126 90, 114 62, 102 52 L 88 62 C 98 70, 104 92, 100 116 Z", FAWN, FAWN_EDGE, 1.4],
+    [`${ellipse(66, 56, 13, 11)} ${ellipse(94, 56, 13, 11)}`, "#3a2a20", "#1e140e", 1.4],
+  ],
+};
+
+const snowman: Mascot = {
+  back: [],
+  body: [
+    [ellipse(80, 138, 44, 37), SNOW, SNOW_EDGE, 1.6],
+    [`${ellipse(80, 122, 4.5)} ${ellipse(80, 138, 4.5)} ${ellipse(80, 154, 4.5)}`, "#2c2a33"],
+  ],
+  armL: [["M 44 122 L 20 104 M 28 110 L 14 114 M 28 110 L 26 96", null, "#7a5230", 5]],
+  armR: [["M 116 122 L 140 104 M 132 110 L 146 114 M 132 110 L 134 96", null, "#7a5230", 5]],
+  head: [
+    [ellipse(80, 64, 36, 38), SNOW, SNOW_EDGE, 1.6],
+    ["M 56 32 L 60 -4 L 100 -4 L 104 32 Z", "#2c2a33", "#15141a", 1.6],
+    ["M 58 20 h 44 v 9 h -44 Z", "AGENT", "#fff", 1],
+    ["M 42 30 h 76 v 7 h -76 Z", "#2c2a33", "#15141a", 1.4],
+    [`${ellipse(94, 22, 4.5)} ${ellipse(102, 18, 4.5)}`, XRED],
+    [`${ellipse(58, 74, 6, 4)} ${ellipse(102, 74, 6, 4)}`, "#f29a9a", null, 0, 0.6],
+    ["M 78 66 L 112 76 L 78 78 Z", "#f0892c", "#b35a12", 1.4],
+  ],
+  eyeRim: "#4a5262",
+  brows: [["M 60 45 q 7 -4 14 -1 M 100 45 q -7 -4 -14 -1", null, "#4a5262", 2.2]],
+  mouth: [[`${ellipse(64, 85, 2.6)} ${ellipse(72, 90, 2.6)} ${ellipse(81, 92, 2.6)} ${ellipse(90, 90, 2.6)} ${ellipse(97, 85, 2.6)}`, "#2c2a33"]],
+  mouthOpen: [["M 66 84 Q 80 104, 96 84 Q 80 90, 66 84 Z", "#2c2a33"]],
+  front: [
+    ["M 50 90 Q 80 108, 110 90 L 110 104 Q 80 122, 50 104 Z", "AGENT", "#fff", 1.6],
+    ["M 96 106 L 112 104 L 116 140 L 100 140 Z", "AGENT", "#fff", 1.6],
+    ["M 102 140 v 8 M 108 140 v 8 M 114 140 v 8", null, "#fff", 2],
+  ],
+  shy: [
+    ["M 44 124 L 62 66 M 116 124 L 98 66", null, "#7a5230", 6],
+    [`${ellipse(66, 56, 13, 11)} ${ellipse(94, 56, 13, 11)}`, XGREEN, XGREEN_EDGE, 1.4],
+  ],
+};
+
+const DOUGH = "#c98a45";
+const DOUGH_EDGE = "#8a5520";
+
+const gingerbread: Mascot = {
+  back: [],
+  body: [["M 62 92 L 98 92 C 104 112, 112 130, 112 140 L 124 166 C 128 180, 104 182, 98 170 L 80 148 L 62 170 C 56 182, 32 180, 36 166 L 48 140 C 48 130, 56 112, 62 92 Z", DOUGH, DOUGH_EDGE, 1.8],
+    [`${ellipse(80, 114, 5)} ${ellipse(80, 132, 5)}`, XRED, SNOW, 1.4],
+    ["M 40 160 q 6 5 12 0 t 12 2 M 96 162 q 6 -5 12 0 t 12 -2", null, SNOW, 3],
+  ],
+  armL: [["M 62 104 C 46 100, 24 108, 20 120 C 18 134, 34 138, 42 130 L 60 124 Z", DOUGH, DOUGH_EDGE, 1.8], ["M 28 114 q 6 6 2 14", null, SNOW, 3]],
+  armR: [["M 98 104 C 114 100, 136 108, 140 120 C 142 134, 126 138, 118 130 L 100 124 Z", DOUGH, DOUGH_EDGE, 1.8], ["M 132 114 q -6 6 -2 14", null, SNOW, 3]],
+  head: [
+    [ellipse(80, 60, 40, 40), DOUGH, DOUGH_EDGE, 1.8],
+    ["M 48 38 q 8 -10 16 -6 t 16 -6 t 16 4 t 16 8", null, SNOW, 4],
+    [`${ellipse(56, 74, 6.5, 4.5)} ${ellipse(104, 74, 6.5, 4.5)}`, "#f06a6a", null, 0, 0.6],
+  ],
+  eyeRim: DOUGH_EDGE,
+  brows: [["M 59 45 q 8 -5 16 -1 M 101 45 q -8 -5 -16 -1", null, SNOW, 3]],
+  mouth: [["M 66 80 Q 80 92, 94 80", null, SNOW, 3.4]],
+  mouthOpen: [["M 66 78 Q 80 100, 94 78 Q 80 84, 66 78 Z", "#7a2e2a", SNOW, 2.4]],
+  front: [["M 80 100 L 58 90 L 58 112 Z M 80 100 L 102 90 L 102 112 Z", "AGENT", "#fff", 1.6], [ellipse(80, 101, 6), "AGENT", "#fff", 1.6]],
+  shy: [
+    ["M 44 118 C 36 94, 46 62, 58 52 L 72 62 C 62 70, 58 94, 62 118 Z M 116 118 C 124 94, 114 62, 102 52 L 88 62 C 98 70, 102 94, 98 118 Z", DOUGH, DOUGH_EDGE, 1.8],
+    [`${ellipse(66, 56, 13, 11)} ${ellipse(94, 56, 13, 11)}`, DOUGH, DOUGH_EDGE, 1.8],
+  ],
+};
+
+const helper: Mascot = {
+  back: [],
+  body: [
+    ["M 80 92 C 104 92, 114 112, 114 134 L 120 156 L 40 156 L 46 134 C 46 112, 56 92, 80 92 Z", XGREEN, XGREEN_EDGE, 1.4],
+    ["M 40 156 l 10 12 l 10 -12 l 10 12 l 10 -12 l 10 12 l 10 -12 l 10 12 l 10 -12 Z", XGREEN, XGREEN_EDGE, 1.2],
+    ["M 47 136 h 66 v 9 h -66 Z", XRED, XRED_EDGE, 1],
+    ["M 72 133 h 16 v 15 h -16 Z", GOLD, GOLD_EDGE, 1.4],
+    ["M 58 164 h 14 v 8 C 60 176, 44 180, 38 168 C 46 170, 52 168, 58 164 Z M 88 164 h 14 C 108 168, 114 170, 122 168 C 116 180, 100 176, 88 172 Z", XRED, XRED_EDGE, 1.4],
+    [`${ellipse(38, 167, 4)} ${ellipse(122, 167, 4)}`, GOLD, GOLD_EDGE, 1],
+  ],
+  armL: [["M 52 108 C 38 112, 30 122, 26 134 L 38 140 C 44 130, 48 124, 58 122 Z", XGREEN, XGREEN_EDGE, 1.4], [ellipse(30, 142, 8), "#f6d5b3", "#bd8c66", 1.4]],
+  armR: [["M 108 108 C 122 112, 130 122, 134 134 L 122 140 C 116 130, 112 124, 102 122 Z", XGREEN, XGREEN_EDGE, 1.4], [ellipse(130, 142, 8), "#f6d5b3", "#bd8c66", 1.4]],
+  head: [
+    ["M 50 58 C 36 56, 22 44, 18 34 C 32 36, 46 42, 54 50 Z M 110 58 C 124 56, 138 44, 142 34 C 128 36, 114 42, 106 50 Z", "#f6d5b3", "#bd8c66", 1.4],
+    ["M 80 28 C 100 28, 111 42, 111 62 C 111 84, 94 100, 80 102 C 66 100, 49 84, 49 62 C 49 42, 60 28, 80 28 Z", "#f6d5b3", "#bd8c66", 1.4],
+    [`${ellipse(58, 74, 6, 4)} ${ellipse(102, 74, 6, 4)}`, "#f0a58c", null, 0, 0.6],
+    ["M 48 44 C 56 10, 70 -10, 92 -14 C 106 -16, 124 -6, 134 10 C 118 4, 108 8, 104 16 L 112 44 C 92 34, 68 34, 48 44 Z", "AGENT", "#fff", 1.4],
+    [ellipse(134, 14, 7), GOLD, GOLD_EDGE, 1.4],
+    ["M 46 46 C 62 34, 98 34, 114 46 L 112 52 C 96 42, 64 42, 48 52 Z", XRED, XRED_EDGE, 1.2],
+  ],
+  eyeRim: "#bd8c66",
+  brows: [["M 59 46 q 8 -5 16 -1 M 101 46 q -8 -5 -16 -1", null, "#8a5a30", 2.4]],
+  mouth: [["M 70 82 Q 80 90, 90 82", null, "#7a2e2a", 2.4], ["M 80 66 q 3 6 -2 8", null, "#bd8c66", 1.6]],
+  mouthOpen: [["M 68 80 Q 80 100, 92 80 Q 80 85, 68 80 Z", "#7a2e2a", "#5a1f1c", 1.4], ["M 80 66 q 3 6 -2 8", null, "#bd8c66", 1.6]],
+  front: [["M 60 96 L 68 112 L 76 100 L 80 116 L 84 100 L 92 112 L 100 96 Q 80 108, 60 96 Z", XRED, XRED_EDGE, 1.4]],
+  shy: [
+    ["M 44 116 C 36 90, 46 62, 58 52 L 72 62 C 62 70, 58 92, 60 116 Z M 116 116 C 124 90, 114 62, 102 52 L 88 62 C 98 70, 102 92, 100 116 Z", XGREEN, XGREEN_EDGE, 1.4],
+    [`${ellipse(66, 56, 13, 11)} ${ellipse(94, 56, 13, 11)}`, "#f6d5b3", "#bd8c66", 1.4],
+  ],
+};
+
+const FIR = "#2f8a55";
+const FIR_EDGE = "#1c5c36";
+
+const xmasTree: Mascot = {
+  back: [],
+  body: [
+    ["M 70 158 h 20 v 12 h -20 Z", "#7a5230", "#4c3016", 1.4],
+    ["M 60 166 h 40 l -5 11 h -30 Z", XRED, XRED_EDGE, 1.4],
+    ["M 80 88 L 122 130 L 108 128 L 134 162 C 102 156, 58 156, 26 162 L 52 128 L 38 130 Z", FIR, FIR_EDGE, 1.6],
+    ["M 52 134 Q 80 152, 108 134", null, GOLD, 3],
+    [`${ellipse(50, 150, 5)} ${ellipse(100, 150, 5)}`, XRED, "#fff", 1],
+    [`${ellipse(78, 150, 5)}`, GOLD, "#fff", 1],
+    [`${ellipse(62, 122, 4.5)} ${ellipse(98, 118, 4.5)}`, "#6fc8f0", "#fff", 1],
+  ],
+  armL: [["M 52 122 C 38 120, 26 126, 20 136 C 32 136, 40 138, 50 134 Z", FIR, FIR_EDGE, 1.4], [ellipse(20, 142, 6), "AGENT", "#fff", 1.4]],
+  armR: [["M 108 122 C 122 120, 134 126, 140 136 C 128 136, 120 138, 110 134 Z", FIR, FIR_EDGE, 1.4], [ellipse(140, 142, 6), "AGENT", "#fff", 1.4]],
+  head: [
+    ["M 80 8 C 90 24, 104 36, 118 42 L 108 44 C 114 58, 122 68, 132 74 L 118 76 C 122 86, 128 94, 136 100 C 104 108, 56 108, 24 100 C 32 94, 38 86, 42 76 L 28 74 C 38 68, 46 58, 52 44 L 42 42 C 56 36, 70 24, 80 8 Z", FIR, FIR_EDGE, 1.8],
+    ["M 80 -18 L 85 -3 L 101 -3 L 88 6 L 93 21 L 80 12 L 67 21 L 72 6 L 59 -3 L 75 -3 Z", GOLD, GOLD_EDGE, 1.4],
+    ["M 50 92 Q 80 104, 112 88", null, GOLD, 3],
+    [`${ellipse(44, 94, 5)} ${ellipse(106, 40, 4)}`, XRED, "#fff", 1],
+    [`${ellipse(118, 94, 5)} ${ellipse(60, 38, 4)}`, "#6fc8f0", "#fff", 1],
+    [`${ellipse(58, 74, 5.5, 3.5)} ${ellipse(102, 74, 5.5, 3.5)}`, "#f29a9a", null, 0, 0.6],
+  ],
+  eyeRim: FIR_EDGE,
+  brows: [["M 59 45 q 8 -5 16 -1 M 101 45 q -8 -5 -16 -1", null, "#123d24", 2.4]],
+  mouth: [["M 68 78 Q 80 88, 92 78", null, "#123d24", 2.6]],
+  mouthOpen: [["M 68 76 Q 80 96, 92 76 Q 80 82, 68 76 Z", "#7a2e2a", "#123d24", 1.6]],
+  front: [["M 58 106 Q 80 116, 102 106 L 100 113 Q 80 122, 60 113 Z", "AGENT", "#fff", 1.4]],
+  shy: [
+    ["M 40 124 C 36 96, 46 62, 58 52 L 72 62 C 62 70, 56 96, 60 118 Z M 120 124 C 124 96, 114 62, 102 52 L 88 62 C 98 70, 104 96, 100 118 Z", "#3fa268", FIR_EDGE, 1.6],
+    [`${ellipse(66, 56, 13, 11)} ${ellipse(94, 56, 13, 11)}`, "#3fa268", FIR_EDGE, 1.6],
+  ],
+};
+
 /** Odmiany postaci w stylu: agent dostaje jedną z nich po swoim kolorze. */
 export const VARIANTS: Record<WorldId, readonly Mascot[]> = {
   volcano: [dino, triceratops, stegosaurus, pterodactyl],
@@ -1101,6 +1318,7 @@ export const VARIANTS: Record<WorldId, readonly Mascot[]> = {
   elves: [elf, gatherer, scout, herbalist],
   cats: [gingerCat, siameseCat, tuxedoCat, persianCat, calicoCat, sphynxCat],
   dogs: [labrador, dalmatian, shepherd, dachshund, poodle, bulldog],
+  christmas: [santa, reindeer, snowman, gingerbread, helper, xmasTree],
 };
 
 /** Kolory awatarów agentów (`AVATAR_HEX`): po kolejności na liście sąsiednie kolory dostają różne odmiany. */
@@ -1171,6 +1389,49 @@ const APPLE: readonly Shape[] = [
   [ellipse(-7, -1, 2.6, 4), "#ffb3a8"],
 ];
 
+/** Prezent z kokardą (obrys wieka w kolorze agenta). */
+const present = (paper: string, ribbon: string): readonly Shape[] => [
+  ["M -15 -4 h 30 v 20 h -30 Z", paper, "#00000066", 1.4],
+  ["M -17 -11 h 34 v 8 h -34 Z", paper, "AGENT", 2.2],
+  ["M -3.5 -11 h 7 v 27 h -7 Z", ribbon],
+  ["M 0 -11 C -6 -22, -16 -18, -11 -12 Z M 0 -11 C 6 -22, 16 -18, 11 -12 Z", ribbon, "#00000055", 1],
+];
+
+/* ---------- Sanie Mikołaja (tło logowania i Zatoka), przodem w prawo, środek w (0,0), około 330 jednostek ---------- */
+
+/** Renifer w biegu z głową w (x + 24, y - 20); `nose` to kolor nosa. */
+const flyingDeer = (x: number, y: number, nose: string): readonly Shape[] => [
+  [`M ${x - 18} ${y + 8} l -12 14 M ${x - 8} ${y + 10} l -4 18 M ${x + 10} ${y + 10} l 14 12 M ${x + 16} ${y + 6} l 18 8`, null, "#6b4220", 4],
+  [ellipse(x, y, 24, 12), "#a8713f", "#6b4220", 1.4],
+  [`M ${x + 14} ${y - 6} L ${x + 22} ${y - 24} L ${x + 34} ${y - 20} L ${x + 26} ${y + 2} Z`, "#a8713f", "#6b4220", 1.4],
+  [ellipse(x + 32, y - 22, 11, 8), "#a8713f", "#6b4220", 1.4],
+  [`M ${x + 28} ${y - 28} l -6 -18 l -8 -2 M ${x + 23} ${y - 40} l 6 -8 M ${x + 33} ${y - 29} l 2 -14 l 8 -4`, null, "#d8b47a", 3],
+  [ellipse(x + 43, y - 21, 3.6), nose],
+  [ellipse(x + 34, y - 25, 1.8), "#10131c"],
+  [`M ${x + 20} ${y - 18} l 10 12`, null, "#c8323c", 3.5],
+];
+
+export const SLEIGH: readonly Shape[] = [
+  // lejce i płozy
+  ["M -70 -6 Q 0 14, 62 -4 L 132 -14", null, "#f0c04a", 1.8],
+  ["M -158 34 H -62 C -48 34, -44 22, -54 18 M -140 20 v 14 M -86 20 v 14", null, "#f0c04a", 4.5],
+  // worek z prezentami i Mikołaj
+  [ellipse(-140, -14, 20, 22), "#8a5a34", "#57361c", 1.6],
+  ["M -150 -40 h 16 v 14 h -16 Z", "#2f7d4f", "#f4f1e8", 2],
+  [ellipse(-104, -10, 17, 20), "#c8323c", "#86202a", 1.6],
+  [ellipse(-102, -36, 11), "#f2c4a0", "#b47c55", 1.2],
+  ["M -114 -34 C -112 -14, -90 -14, -90 -34 C -96 -26, -108 -26, -114 -34 Z", "#fff", "#a9b6cc", 1.2],
+  ["M -114 -42 C -112 -60, -96 -62, -82 -54 L -92 -50 L -91 -42 Z", "#c8323c", "#86202a", 1.4],
+  [ellipse(-81, -53, 4), "#fff"],
+  ["M -116 -43 h 27 v 5 h -27 Z", "#fff"],
+  ["M -92 -14 L -72 -8", null, "#c8323c", 8],
+  // kadłub sań
+  ["M -168 -22 C -158 -18, -156 -4, -136 -4 L -82 -4 C -70 -4, -68 -18, -58 -26 C -46 -30, -46 -12, -58 -8 C -60 10, -70 22, -88 22 L -140 22 C -160 22, -170 6, -168 -22 Z", "#b52a36", "#f0c04a", 2.4],
+  ...flyingDeer(-12, 2, "#3a2a20"),
+  ...flyingDeer(54, -8, "#3a2a20"),
+  ...flyingDeer(120, -18, "#ff3b3b"),
+];
+
 export const TASKS: Record<WorldId, readonly (readonly Shape[])[]> = {
   volcano: [METEOR],
   space: [ASTEROID, UFO],
@@ -1178,6 +1439,7 @@ export const TASKS: Record<WorldId, readonly (readonly Shape[])[]> = {
   elves: [MUSHROOM, BERRIES, APPLE],
   cats: [mouse("#9aa0a8", "#5b616b"), mouse("#a8784e", "#6a4528"), mouse("#f1efe9", "#a59f92")],
   dogs: [BONE, HAM_BONE, BISCUIT],
+  christmas: [present("#c8323c", "#ffd45c"), present("#2f7d4f", "#f4f1e8"), present("#3567b8", "#ff8a8a")],
 };
 
 export const SHOTS: Record<WorldId, readonly Shape[]> = {
@@ -1205,6 +1467,12 @@ export const SHOTS: Record<WorldId, readonly Shape[]> = {
     ["M -8 3 C -16 6, -18 -2, -25 2", null, "#d9538a", 1.8],
     [ellipse(0, 0, 9), "#e8699c", "#a83a68", 1.4],
     ["M -7 -4 Q 0 2, 8 -2 M -6 5 Q 1 -2, 5 -7 M -2 8 Q 4 4, 8 3", null, "#a83a68", 1.2],
+  ],
+  // śnieżka
+  christmas: [
+    [ellipse(-9, 2, 5), "#fff", null, 0, 0.45],
+    [ellipse(0, 0, 9), "#f4f8ff", "#9db4d6", 1.4],
+    [`${ellipse(-3, -3, 2.4)} ${ellipse(3, 3, 1.6)}`, "#cfdcf2"],
   ],
   // piłka tenisowa
   dogs: [

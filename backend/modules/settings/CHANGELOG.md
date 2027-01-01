@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.30.0 (2027-01-01)
+- `ui.look` przyjmuje `christmas`.
+
 ## 0.29.0 (2027-01-01)
 - `ui.look` przyjmuje `cats` i `dogs`.
 

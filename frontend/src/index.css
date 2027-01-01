@@ -527,6 +527,7 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
 /* Style `volcano`, `space`, `dungeon`, `elves` (shared/worlds): ruch w tle, postacie ruszają się jak pingwin (`peng-*`). */
 .wld-scene { position: relative; }
 .wld-across { animation: peng-swim linear infinite; }
+.wld-snow { animation: wld-snow linear infinite; }
 .wld-fall { animation: wld-fall linear infinite; }
 .wld-bob { animation: wld-bob ease-in-out infinite; }
 .wld-spin { animation: wld-spin linear infinite; }
@@ -543,6 +544,7 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
 .wld-spark { position: absolute; border-radius: 9999px; opacity: 0; animation: wld-spark ease-in-out infinite; }
 :root.dark .wld-scene { filter: brightness(0.82); }
 @keyframes wld-fall { from { transform: translate(-260px, -200px); opacity: 0; } 15% { opacity: 1; } to { transform: translate(380px, 320px); opacity: 0; } }
+@keyframes wld-snow { from { transform: translate(0, 0); } 50% { transform: translate(34px, 415px); } to { transform: translate(0, 830px); } }
 @keyframes wld-bob { 50% { transform: translateY(-12px); } }
 @keyframes wld-spin { to { transform: rotate(360deg); } }
 @keyframes wld-glow { 50% { opacity: 0.55; } }
@@ -551,7 +553,7 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
 @keyframes wld-spark { 0% { transform: translate(0, 0); opacity: 0; } 30%, 70% { opacity: 0.9; } 100% { transform: translate(18px, -90px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .wld-scene * { animation: none !important; }
-  .wld-spark, .wld-across, .wld-fall { display: none; }
+  .wld-spark, .wld-across, .wld-fall, .wld-snow { display: none; }
 }
 
 /* Styl „drony”: ruch wieży (radar, przeczesywanie, odrzut, przegrana) i wirników drona (shared/drones.tsx). */

@@ -9,6 +9,7 @@ import { Mascot } from "./Mascot";
 import type { WorldId } from "./mascots";
 import { RoomScene, YardScene } from "./petScenes";
 import { DungeonScene, ForestScene, SpaceScene, VolcanoScene, type SceneProps } from "./scenes";
+import { ChristmasScene } from "./xmasScene";
 
 /**
  * Style z postacią w jednym miejscu: kto jest agentem, jakie ma tło i na czym stoi w Zatoce. Nowy styl tego typu to
@@ -43,4 +44,5 @@ export const CRITTERS: Record<CritterLook, Critter> = {
   elves: { Character: mascot("elves"), Scene: ForestScene, strike: "#e8ff9a", ledge: "inset-x-[2%] h-[13%] rounded-[40%] bg-[#a8743c] shadow-[0_6px_0_#6a4528]", frame: "bg-[#1d3d30]", night: true },
   cats: { Character: mascot("cats"), Scene: RoomScene, strike: "#ffb3d1", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#b5473a] shadow-[0_6px_0_#f3d9a0]", frame: "bg-[#3a2436]", night: true },
   dogs: { Character: mascot("dogs"), Scene: YardScene, strike: "#fff3a0", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#6fae4a] shadow-[0_6px_0_#8a6038]", frame: "bg-[#5f9c40]", day: true },
+  christmas: { Character: mascot("christmas"), Scene: ChristmasScene, strike: "#ffd45c", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#f4f7ff] shadow-[0_6px_0_#9db4d6]", frame: "bg-[#0b1538]", night: true },
 };

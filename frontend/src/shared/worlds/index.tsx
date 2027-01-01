@@ -7,6 +7,7 @@ import type { CritterLook } from "../look";
 import { Penguin, type PenguinProps } from "../Penguin";
 import { Mascot } from "./Mascot";
 import type { WorldId } from "./mascots";
+import { RoomScene, YardScene } from "./petScenes";
 import { DungeonScene, ForestScene, SpaceScene, VolcanoScene, type SceneProps } from "./scenes";
 
 /**
@@ -24,6 +25,8 @@ export interface Critter {
   frame: string;
   /** tło ciemne także w jasnym motywie: napisy na nim muszą być jasne */
   night?: boolean;
+  /** tło jasne także w ciemnym motywie: napisy na nim muszą być ciemne */
+  day?: boolean;
 }
 
 const mascot = (world: WorldId): ComponentType<PenguinProps> => {
@@ -38,4 +41,6 @@ export const CRITTERS: Record<CritterLook, Critter> = {
   space: { Character: mascot("space"), Scene: SpaceScene, strike: "#4ff0ff", ledge: "inset-x-[4%] h-[8%] rounded-full bg-[#8795ac] shadow-[0_5px_0_#4a5472]", frame: "bg-[#0a0d22]", night: true },
   dungeon: { Character: mascot("dungeon"), Scene: DungeonScene, strike: "#ffc53d", ledge: "inset-x-[0%] h-[13%] rounded-md bg-[#6b5c66] shadow-[0_6px_0_#3d313a]", frame: "bg-[#1c1620]", night: true },
   elves: { Character: mascot("elves"), Scene: ForestScene, strike: "#e8ff9a", ledge: "inset-x-[2%] h-[13%] rounded-[40%] bg-[#a8743c] shadow-[0_6px_0_#6a4528]", frame: "bg-[#1d3d30]", night: true },
+  cats: { Character: mascot("cats"), Scene: RoomScene, strike: "#ffb3d1", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#b5473a] shadow-[0_6px_0_#f3d9a0]", frame: "bg-[#3a2436]", night: true },
+  dogs: { Character: mascot("dogs"), Scene: YardScene, strike: "#fff3a0", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#6fae4a] shadow-[0_6px_0_#8a6038]", frame: "bg-[#5f9c40]", day: true },
 };

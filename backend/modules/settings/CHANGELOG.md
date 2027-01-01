@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.29.0 (2027-01-01)
+- `ui.look` przyjmuje `cats` i `dogs`.
+
 ## 0.28.0 (2026-12-31)
 - `ui.look` przyjmuje `volcano`, `space`, `dungeon`, `elves`.
 

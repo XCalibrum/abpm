@@ -26,7 +26,7 @@ const FLOCK = [
   { left: 68, bottom: 1, width: 6, color: "#2f8a86", delay: -0.3 },
 ] as const;
 
-function Frame({ world, flock = true, className, sparks, children }: SceneProps & { world: WorldId; sparks?: string; children: ReactNode }) {
+export function Frame({ world, flock = true, className, sparks, children }: SceneProps & { world: WorldId; sparks?: string; children: ReactNode }) {
   return (
     <div aria-hidden data-testid={`world-${world}`} className={cn("wld-scene pointer-events-none overflow-hidden", className)}>
       <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full">
@@ -46,7 +46,7 @@ function Frame({ world, flock = true, className, sparks, children }: SceneProps 
   );
 }
 
-function Sky({ id, top, bottom }: { id: string; top: string; bottom: string }) {
+export function Sky({ id, top, bottom }: { id: string; top: string; bottom: string }) {
   return (
     <>
       <defs>
@@ -69,7 +69,7 @@ const Stars = () => (
 );
 
 /** Kształty z danych w podanym miejscu; `anim` to klasa ruchu. */
-function Thing({ shapes, x, y, size, anim, dur, delay, color = "#e0b04a", turn = 0 }: { shapes: readonly Shape[]; x: number; y: number; size: number; anim?: string; dur?: number; delay?: number; color?: string; turn?: number }) {
+export function Thing({ shapes, x, y, size, anim, dur, delay, color = "#e0b04a", turn = 0 }: { shapes: readonly Shape[]; x: number; y: number; size: number; anim?: string; dur?: number; delay?: number; color?: string; turn?: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <g className={anim} style={{ animationDuration: dur ? `${dur}s` : undefined, animationDelay: delay ? `${delay}s` : undefined }}>
@@ -275,4 +275,3 @@ export function ForestScene(props: SceneProps) {
   );
 }
 
-export const WORLD_SCENES: Record<WorldId, (props: SceneProps) => ReactNode> = { volcano: VolcanoScene, space: SpaceScene, dungeon: DungeonScene, elves: ForestScene };

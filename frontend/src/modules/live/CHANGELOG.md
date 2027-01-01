@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.20.0 (2027-01-01)
+- Style „Koty” (salon, myszy, kłębki włóczki) i „Psy” (podwórko, kości, piłki). Sześć różnych kotów i sześć różnych psów dobieranych po kolorze agenta.
+
 ## 0.19.0 (2026-12-31)
 - Style „Wulkan” (dinozaury, meteoryty), „Kosmos” (rakiety, asteroidy, UFO), „Podziemia” (krasnoludy, ogniste potwory) i „Kraina elfów” (łuki, leśne zbiory). Dinozaury (cztery gatunki) i elfy (łuczniczka, zbieraczka, zwiadowca, zielarz) i krasnoludy (sześciu: grubas, chudzielec, siwobrody i inni) mają odmiany dobierane po kolorze agenta. Style z postacią rysuje rejestr `scene/worlds.ts`.
 

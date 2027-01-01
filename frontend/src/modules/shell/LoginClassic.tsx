@@ -44,7 +44,8 @@ function Hero() {
   const Scene = isCritterLook(look) ? CRITTERS[look].Scene : null;
   // pole dronów i tła części stylów są zawsze ciemne, więc napisy na nich są jasne także w jasnym motywie
   const night = isCritterLook(look) && !!CRITTERS[look].night;
-  const ink = night ? "text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.85)]" : drones ? "text-slate-100" : "text-text";
+  const day = isCritterLook(look) && !!CRITTERS[look].day;
+  const ink = night ? "text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.85)]" : day ? "text-slate-900 [text-shadow:0_1px_10px_rgb(255_255_255/0.9)]" : drones ? "text-slate-100" : "text-text";
   return (
     <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
       {Scene ? (
@@ -65,7 +66,7 @@ function Hero() {
       <p className={`lc-rise absolute inset-x-12 text-5xl font-bold leading-[1.1] tracking-tight ${critters ? "top-28" : "bottom-14"} ${ink}`}>
         {t("auth.classic.tagline.work")}
         <br />
-        <span className={night ? "text-amber-300" : drones ? "text-teal-300" : "text-accent"}>{t("auth.classic.tagline.decide")}</span>
+        <span className={night ? "text-amber-300" : day ? "text-orange-800" : drones ? "text-teal-300" : "text-accent"}>{t("auth.classic.tagline.decide")}</span>
       </p>
     </section>
   );

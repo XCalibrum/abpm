@@ -12,11 +12,11 @@ import { setThemeDefault } from "./theme";
  * agent to pingwin, zadanie to ryba, w scenach same zwierzęta, bez ludzi i bez małp) albo `egypt` (Egipt:
  * agent to wielbłąd, zadanie to skarabeusz, w tle piramidy, Sfinks, wielbłądy i afrykańskie ptaki) albo `volcano`
  * (dinozaur i lecące meteoryty) albo `space` (rakieta, asteroidy i UFO) albo `dungeon` (krasnolud i ogniste potwory)
- * albo `elves` (elf z łukiem i leśne jedzenie).
+ * albo `elves` (elf z łukiem i leśne jedzenie) albo `cats` (salon, koty i myszy) albo `dogs` (podwórko, psy i kości).
  * To ustawienie systemowe (`ui.look`, Ustawienia, System), wspólne dla wszystkich. Serwer podaje je też przed
  * zalogowaniem (`GET /settings/public`), a ostatnią znaną wartość pamiętamy w przeglądarce, żeby ekran nie mrugał.
  */
-export const CRITTER_LOOKS = ["penguins", "egypt", "volcano", "space", "dungeon", "elves"] as const;
+export const CRITTER_LOOKS = ["penguins", "egypt", "volcano", "space", "dungeon", "elves", "cats", "dogs"] as const;
 export type CritterLook = (typeof CRITTER_LOOKS)[number];
 export const LOOKS = ["sea", "neuro", "drones", ...CRITTER_LOOKS] as const;
 export type Look = (typeof LOOKS)[number];

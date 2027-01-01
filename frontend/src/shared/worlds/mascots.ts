@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /**
- * Rysunki stylów `volcano`, `space`, `dungeon` i `elves` jako same dane (ścieżki SVG), bez zależności. Ten sam plik
+ * Rysunki stylów `volcano`, `space`, `dungeon`, `elves`, `cats` i `dogs` jako same dane (ścieżki SVG), bez zależności. Ten sam plik
  * leży w XBPM Desktop (`src/renderer/src/mascots.ts`) i w aplikacji na telefon (`src/lib/mascots.ts`): po zmianie
  * skopiuj go tam. Postacie mają współrzędne pingwina (oczy w (67,56) i (93,56), głowa w x 40..120, grunt y≈173),
  * więc pasują do nich te same korony, okulary i czapki. `AGENT` w kolorze = kolor agenta.
@@ -9,8 +9,8 @@
 /** [ścieżka, wypełnienie (null = brak), obrys, grubość obrysu, krycie] */
 export type Shape = readonly [d: string, fill: string | null, stroke?: string | null, width?: number, opacity?: number];
 
-export type WorldId = "volcano" | "space" | "dungeon" | "elves";
-export const WORLD_IDS: readonly WorldId[] = ["volcano", "space", "dungeon", "elves"];
+export type WorldId = "volcano" | "space" | "dungeon" | "elves" | "cats" | "dogs";
+export const WORLD_IDS: readonly WorldId[] = ["volcano", "space", "dungeon", "elves", "cats", "dogs"];
 export const isWorldId = (look: string | undefined): look is WorldId => WORLD_IDS.includes(look as WorldId);
 
 export interface Mascot {
@@ -665,12 +665,442 @@ const baldDwarf: Mascot = {
   shy: dwarfShy("#5f7d6e"),
 };
 
+/* ---------- Koty i Psy: wspólna sylwetka siedzącego zwierzaka ---------- */
+
+/** Barwy zwierzaka: sierść, obrys, brzuch i to, co ciemne (oczy, pyszczek, pazury). */
+interface Coat {
+  fur: string;
+  edge: string;
+  belly: string;
+  dark: string;
+}
+
+const PINK = "#f2a0a8";
+
+/** Tułów o połówkowej szerokości `half` i tylne łapy. */
+const petBody = ({ fur, edge, belly }: Coat, half = 40): readonly Shape[] => [
+  [`M 80 90 C ${80 + half * 0.62} 90, ${80 + half} 114, ${80 + half} 140 C ${80 + half} 162, ${80 + half * 0.6} 170, 80 170 C ${80 - half * 0.6} 170, ${80 - half} 162, ${80 - half} 140 C ${80 - half} 114, ${80 - half * 0.62} 90, 80 90 Z`, fur, edge, 1.4],
+  [ellipse(80, 134, half * 0.55, 28), belly],
+  [`${ellipse(80 - half * 0.78, 164, 15, 10)} ${ellipse(80 + half * 0.78, 164, 15, 10)}`, fur, edge, 1.4],
+  [`M ${80 - half * 0.78 - 5} 170 v -6 m 6 7 v -6 M ${80 + half * 0.78 - 1} 171 v -6 m 6 5 v -6`, null, edge, 1.4],
+];
+
+/** Przednia łapa; `paw` to kolor skarpetki. */
+const petArm = (side: -1 | 1, { fur, edge }: Coat, paw: string = fur): readonly Shape[] => {
+  const x = (d: number) => 80 + side * d;
+  return [
+    [`M ${x(23)} 112 C ${x(31)} 122, ${x(31)} 148, ${x(28)} 164 C ${x(26)} 174, ${x(9)} 174, ${x(8)} 164 C ${x(9)} 146, ${x(10)} 128, ${x(8)} 116 Z`, fur, edge, 1.4],
+    [ellipse(x(18), 167, 10, 7), paw, edge, 1.4],
+    [`M ${x(15)} 173 v -6 M ${x(21)} 173 v -6`, null, edge, 1.2],
+  ];
+};
+
+/** Łapki na oczach. */
+const petShy = ({ fur, edge }: Coat, pad: string): readonly Shape[] => [
+  ["M 44 116 C 36 90, 42 50, 62 44 C 80 40, 88 58, 78 66 C 68 70, 60 92, 62 114 Z M 116 116 C 124 90, 118 50, 98 44 C 80 40, 72 58, 82 66 C 92 70, 100 92, 98 114 Z", fur, edge, 1.4],
+  [`${ellipse(66, 58, 6, 5)} ${ellipse(94, 58, 6, 5)} ${ellipse(59, 49, 2.6)} ${ellipse(67, 47, 2.6)} ${ellipse(74, 50, 2.6)} ${ellipse(86, 50, 2.6)} ${ellipse(93, 47, 2.6)} ${ellipse(101, 49, 2.6)}`, pad],
+];
+
+/** Obroża w kolorze agenta z zawieszką. */
+const collar = (tag: string): readonly Shape[] => [
+  ["M 54 97 Q 80 111, 106 97 L 107 106 Q 80 121, 53 106 Z", "AGENT", "#fff", 1.4],
+  [ellipse(80, 118, 6.5), tag, "#8d6a1f", 1.4],
+];
+
+/* Koty: rudy pręgowany, syjam, czarno-biały, pers, trikolor i sfinks w sweterku. */
+
+const catTail = ({ fur, edge }: Coat, tip?: string): readonly Shape[] => [
+  ["M 108 158 C 150 168, 164 128, 140 108", null, edge, 16],
+  ["M 108 158 C 150 168, 164 128, 140 108", null, fur, 13],
+  ...(tip ? ([["M 149 118 C 147 114, 144 111, 140 108", null, tip, 13]] as const) : []),
+];
+
+const catEars = ({ fur, edge }: Coat, inner: string = PINK): readonly Shape[] => [
+  ["M 42 52 C 38 28, 38 12, 42 2 C 54 8, 66 20, 74 32 Z M 118 52 C 122 28, 122 12, 118 2 C 106 8, 94 20, 86 32 Z", fur, edge, 1.4],
+  ["M 48 38 C 46 26, 46 18, 47 13 C 54 18, 60 24, 64 30 Z M 112 38 C 114 26, 114 18, 113 13 C 106 18, 100 24, 96 30 Z", inner],
+];
+
+const catHead = ({ fur, edge }: Coat): Shape => ["M 80 24 C 106 24, 120 40, 120 60 C 120 66, 126 72, 128 78 L 116 80 C 112 94, 98 101, 80 101 C 62 101, 48 94, 44 80 L 32 78 C 34 72, 40 66, 40 60 C 40 40, 54 24, 80 24 Z", fur, edge, 1.4];
+
+/** Pyszczek, nos i wąsy. */
+const catSnout = (muzzle: string, whisker: string, nose: string = PINK): readonly Shape[] => [
+  [`${ellipse(71, 79, 11, 8.5)} ${ellipse(89, 79, 11, 8.5)}`, muzzle],
+  ["M 74 70 Q 80 68, 86 70 L 80 77 Z", nose, "#a85a66", 1],
+  ["M 60 76 L 24 70 M 60 81 L 26 84 M 100 76 L 136 70 M 100 81 L 134 84", null, whisker, 1.2],
+];
+
+const catMouth = (dark: string): { mouth: readonly Shape[]; mouthOpen: readonly Shape[] } => ({
+  mouth: [["M 80 77 v 5 M 69 83 Q 75 90, 80 82 Q 85 90, 91 83", null, dark, 2]],
+  mouthOpen: [
+    ["M 69 82 Q 80 104, 91 82 Q 80 86, 69 82 Z", "#7a2e3a", dark, 1.6],
+    ["M 74 92 Q 80 88, 86 92 Q 80 99, 74 92 Z", PINK],
+    ["M 73 83 l 2 6 l 3 -5 Z M 82 84 l 3 5 l 2 -6 Z", "#fff"],
+  ],
+});
+
+const GINGER: Coat = { fur: "#e8933f", edge: "#9c5a1c", belly: "#fbe3bd", dark: "#5c2f0e" };
+
+const gingerCat: Mascot = {
+  back: [...catTail(GINGER, "#fbe3bd"), ...catEars(GINGER)],
+  body: [...petBody(GINGER), ["M 43 128 l 14 4 M 42 142 l 14 2 M 117 128 l -14 4 M 118 142 l -14 2", null, "#b8651f", 4]],
+  armL: petArm(-1, GINGER, "#fbe3bd"),
+  armR: petArm(1, GINGER, "#fbe3bd"),
+  head: [
+    catHead(GINGER),
+    ["M 80 26 v 17 M 69 27 l 4 14 M 91 27 l -4 14 M 42 62 l 13 3 M 43 71 l 12 0 M 118 62 l -13 3 M 117 71 l -12 0", null, "#b8651f", 4],
+    ...catSnout("#fbe3bd", "#fff3dc"),
+  ],
+  eyeRim: GINGER.edge,
+  brows: [["M 58 46 q 8 -5 17 -1 M 102 46 q -8 -5 -17 -1", null, GINGER.dark, 2]],
+  ...catMouth(GINGER.dark),
+  front: collar("#e0b04a"),
+  shy: petShy(GINGER, PINK),
+};
+
+const SIAM: Coat = { fur: "#f1e4cc", edge: "#8d7656", belly: "#fbf5e8", dark: "#33241c" };
+const SEAL = "#6a4d3c";
+const SIAM_POINT: Coat = { ...SIAM, fur: SEAL, edge: "#3f2b20" };
+
+const siameseCat: Mascot = {
+  back: [...catTail(SIAM_POINT), ...catEars(SIAM_POINT, "#c98a8a")],
+  body: petBody(SIAM, 33),
+  armL: petArm(-1, SIAM, SEAL),
+  armR: petArm(1, SIAM, SEAL),
+  head: [
+    catHead(SIAM),
+    ["M 80 40 C 94 40, 110 52, 108 70 C 106 86, 94 98, 80 98 C 66 98, 54 86, 52 70 C 50 52, 66 40, 80 40 Z", SEAL, null, 0, 0.95],
+    ...catSnout("#8a6a56", "#f1e4cc", "#33241c"),
+  ],
+  eyeRim: "#3fa6d8",
+  brows: [],
+  mouth: [["M 80 77 v 5 M 69 83 Q 75 90, 80 82 Q 85 90, 91 83", null, "#f1e4cc", 2]],
+  mouthOpen: catMouth(SIAM.dark).mouthOpen,
+  front: collar("#c9d1e0"),
+  shy: petShy(SIAM_POINT, PINK),
+};
+
+const TUX: Coat = { fur: "#4a4e5c", edge: "#262934", belly: "#fafafa", dark: "#14151c" };
+
+const tuxedoCat: Mascot = {
+  back: [...catTail(TUX, "#fafafa"), ...catEars(TUX)],
+  body: petBody(TUX),
+  armL: petArm(-1, TUX, "#fafafa"),
+  armR: petArm(1, TUX, "#fafafa"),
+  head: [
+    catHead(TUX),
+    ["M 80 32 C 84 48, 88 60, 100 70 C 110 78, 108 92, 98 96 C 86 102, 74 102, 62 96 C 52 92, 50 78, 60 70 C 72 60, 76 48, 80 32 Z", "#fafafa"],
+    ...catSnout("#fafafa", "#d7dbe6"),
+  ],
+  eyeRim: "#6fae4a",
+  brows: [["M 58 46 q 9 -6 17 -2 M 102 46 q -9 -6 -17 -2", null, "#cfd3de", 2]],
+  ...catMouth(TUX.dark),
+  front: collar("#d94f3d"),
+  shy: petShy(TUX, PINK),
+};
+
+const PERSIAN: Coat = { fur: "#e9e6ef", edge: "#9a93ad", belly: "#fbfaff", dark: "#453c5c" };
+
+const persianCat: Mascot = {
+  back: [
+    ["M 110 160 C 128 178, 162 160, 151 128 C 162 118, 148 98, 138 108 C 128 98, 118 112, 126 124 C 134 136, 132 150, 112 146 Z", PERSIAN.fur, PERSIAN.edge, 1.6],
+    ...catEars(PERSIAN),
+  ],
+  body: petBody(PERSIAN, 47),
+  armL: petArm(-1, PERSIAN),
+  armR: petArm(1, PERSIAN),
+  head: [
+    ["M 80 20 C 92 14, 104 22, 106 26 C 120 24, 128 36, 124 46 C 138 50, 138 66, 128 70 C 140 80, 130 94, 118 92 C 120 104, 104 112, 96 104 C 90 114, 70 114, 64 104 C 56 112, 40 104, 42 92 C 30 94, 20 80, 32 70 C 22 66, 22 50, 36 46 C 32 36, 40 24, 54 26 C 56 22, 68 14, 80 20 Z", PERSIAN.fur, PERSIAN.edge, 1.6],
+    ...catSnout("#fbfaff", "#b9b2cc"),
+    [`${ellipse(55, 71, 5, 3.5)} ${ellipse(105, 71, 5, 3.5)}`, "#f7b0bd", null, 0, 0.6],
+  ],
+  eyeRim: "#d98a3d",
+  brows: [["M 58 47 L 76 51 M 102 47 L 84 51", null, PERSIAN.edge, 3]],
+  ...catMouth(PERSIAN.dark),
+  front: collar("#8fd8ff"),
+  shy: petShy(PERSIAN, PINK),
+};
+
+const CALICO: Coat = { fur: "#fbf6ee", edge: "#a38f78", belly: "#fff", dark: "#3f2c20" };
+const PATCH_RED = "#e08a3a";
+const PATCH_BLACK = "#3d3431";
+
+const calicoCat: Mascot = {
+  back: [
+    ...catTail({ ...CALICO, fur: PATCH_BLACK }, PATCH_RED),
+    ...catEars(CALICO),
+    ["M 42 52 C 38 28, 38 12, 42 2 C 54 8, 66 20, 74 32 Z", PATCH_RED, CALICO.edge, 1.4],
+    ["M 118 52 C 122 28, 122 12, 118 2 C 106 8, 94 20, 86 32 Z", PATCH_BLACK, CALICO.edge, 1.4],
+    ["M 48 38 C 46 26, 46 18, 47 13 C 54 18, 60 24, 64 30 Z M 112 38 C 114 26, 114 18, 113 13 C 106 18, 100 24, 96 30 Z", PINK],
+  ],
+  body: [
+    ...petBody(CALICO, 37),
+    ["M 48 118 C 60 114, 66 128, 58 138 C 50 144, 44 138, 44 132 C 44 126, 45 122, 48 118 Z", PATCH_RED],
+    ["M 106 132 C 114 130, 118 140, 116 150 C 108 156, 98 150, 98 142 Z", PATCH_BLACK],
+  ],
+  armL: petArm(-1, CALICO),
+  armR: petArm(1, CALICO),
+  head: [
+    catHead(CALICO),
+    ["M 46 38 C 54 26, 68 24, 76 26 C 76 40, 70 50, 58 54 C 48 56, 42 50, 46 38 Z", PATCH_RED],
+    ["M 88 25 C 102 26, 114 34, 118 48 C 110 56, 98 52, 92 44 Z", PATCH_BLACK],
+    ...catSnout("#fff", "#b8a890"),
+    [`${ellipse(52, 73, 5, 3.5)} ${ellipse(108, 73, 5, 3.5)}`, "#f7b0bd", null, 0, 0.7],
+  ],
+  eyeRim: CALICO.edge,
+  brows: [["M 59 44 q 8 -8 16 -3 M 101 44 q -8 -8 -16 -3", null, CALICO.dark, 2]],
+  ...catMouth(CALICO.dark),
+  front: collar("#e0b04a"),
+  shy: petShy(CALICO, PINK),
+};
+
+const SPHYNX: Coat = { fur: "#e6b8a4", edge: "#a87060", belly: "#f2d3c4", dark: "#5c2f28" };
+
+const sphynxCat: Mascot = {
+  back: [
+    ["M 108 160 C 146 170, 164 142, 148 122", null, SPHYNX.edge, 8],
+    ["M 108 160 C 146 170, 164 142, 148 122", null, SPHYNX.fur, 5.5],
+    ["M 46 60 C 20 44, 6 20, 10 -4 C 36 0, 60 16, 74 34 Z M 114 60 C 140 44, 154 20, 150 -4 C 124 0, 100 16, 86 34 Z", SPHYNX.fur, SPHYNX.edge, 1.4],
+    ["M 44 42 C 30 32, 20 18, 20 8 C 34 12, 50 20, 60 32 Z M 116 42 C 130 32, 140 18, 140 8 C 126 12, 110 20, 100 32 Z", "#d98a8a"],
+  ],
+  body: [
+    ...petBody(SPHYNX, 30),
+    ["M 80 94 C 102 94, 114 112, 112 140 Q 80 152, 48 140 C 46 112, 58 94, 80 94 Z", "AGENT", "#00000055", 1.4],
+    ["M 49 132 Q 80 144, 111 132 M 49 140 Q 80 152, 111 140", null, "#fff", 2, 0.7],
+  ],
+  armL: petArm(-1, SPHYNX),
+  armR: petArm(1, SPHYNX),
+  head: [
+    ["M 80 26 C 102 26, 114 40, 114 58 C 114 66, 122 70, 120 76 C 112 90, 96 101, 80 101 C 64 101, 48 90, 40 76 C 38 70, 46 66, 46 58 C 46 40, 58 26, 80 26 Z", SPHYNX.fur, SPHYNX.edge, 1.4],
+    ["M 66 33 q 14 -5 28 0 M 68 38 q 12 -4 24 0", null, SPHYNX.edge, 1.4],
+    ...catSnout("#f2d3c4", "#c99a8a", "#c9707a"),
+  ],
+  eyeRim: "#6a9a3c",
+  brows: [],
+  ...catMouth(SPHYNX.dark),
+  front: [["M 60 96 Q 80 108, 100 96 L 101 103 Q 80 117, 59 103 Z", "#fff", "AGENT", 2]],
+  shy: petShy(SPHYNX, "#d98a8a"),
+};
+
+/* Psy: labrador, dalmatyńczyk, owczarek, jamnik, pudel i buldog. */
+
+const dogTail = ({ fur, edge }: Coat): readonly Shape[] => [
+  ["M 112 152 C 138 150, 150 132, 148 112", null, edge, 14],
+  ["M 112 152 C 138 150, 150 132, 148 112", null, fur, 11],
+];
+
+const dogHead = ({ fur, edge }: Coat): Shape => ["M 80 22 C 104 22, 118 40, 118 62 C 118 88, 102 102, 80 102 C 58 102, 42 88, 42 62 C 42 40, 56 22, 80 22 Z", fur, edge, 1.4];
+
+/** Zwisające uszy o barwie `skin`. */
+const dropEars = (skin: string, edge: string): Shape => ["M 52 30 C 30 24, 16 50, 18 82 C 20 98, 38 98, 44 82 C 48 68, 48 50, 56 38 Z M 108 30 C 130 24, 144 50, 142 82 C 140 98, 122 98, 116 82 C 112 68, 112 50, 104 38 Z", skin, edge, 1.4];
+
+const dogSnout = (muzzle: string, edge: string, nose: string = "#2a1c18"): readonly Shape[] => [
+  ["M 80 66 C 96 66, 106 74, 104 86 C 102 96, 92 99, 80 99 C 68 99, 58 96, 56 86 C 54 74, 64 66, 80 66 Z", muzzle, edge, 1.2],
+  ["M 70 70 Q 80 64, 90 70 Q 88 79, 80 80 Q 72 79, 70 70 Z", nose],
+  [ellipse(76, 70, 2.6, 1.6), "#fff", null, 0, 0.6],
+];
+
+const dogMouth = (dark: string): { mouth: readonly Shape[]; mouthOpen: readonly Shape[] } => ({
+  mouth: [["M 80 80 v 7 M 68 86 Q 74 93, 80 87 Q 86 93, 92 86", null, dark, 2.2]],
+  mouthOpen: [
+    ["M 66 85 Q 80 98, 94 85 Q 80 90, 66 85 Z", "#7a2e2a", dark, 1.6],
+    ["M 73 90 L 87 90 C 89 104, 84 110, 80 110 C 76 110, 71 104, 73 90 Z", "#ee7c88", "#b84a58", 1.2],
+    ["M 80 93 v 11", null, "#b84a58", 1.2],
+  ],
+});
+
+const LAB: Coat = { fur: "#e8b86a", edge: "#9c7030", belly: "#f8e2b4", dark: "#4a2c10" };
+
+const labrador: Mascot = {
+  back: dogTail(LAB),
+  body: petBody(LAB, 43),
+  armL: petArm(-1, LAB),
+  armR: petArm(1, LAB),
+  head: [dogHead(LAB), dropEars("#d39c4c", LAB.edge), ...dogSnout("#f8e2b4", "#c9a466")],
+  eyeRim: LAB.edge,
+  brows: [["M 59 45 q 8 -6 16 -1 M 101 45 q -8 -6 -16 -1", null, LAB.edge, 2.4]],
+  ...dogMouth(LAB.dark),
+  front: collar("#e0b04a"),
+  shy: petShy(LAB, "#c98a5e"),
+};
+
+const DALMA: Coat = { fur: "#fbfbf8", edge: "#8f9199", belly: "#fff", dark: "#22242c" };
+const SPOT = "#2b2d36";
+
+const dalmatian: Mascot = {
+  back: dogTail(DALMA),
+  body: [
+    ...petBody(DALMA, 33),
+    [`${ellipse(56, 124, 5, 6)} ${ellipse(104, 118, 4, 4)} ${ellipse(102, 146, 6, 5)} ${ellipse(60, 150, 3.5)} ${ellipse(54, 166, 3)} ${ellipse(110, 162, 3.5)}`, SPOT],
+  ],
+  armL: [...petArm(-1, DALMA), [`${ellipse(60, 134, 3)} ${ellipse(64, 154, 2.6)}`, SPOT]],
+  armR: [...petArm(1, DALMA), [`${ellipse(99, 130, 3)} ${ellipse(97, 150, 3.4)}`, SPOT]],
+  head: [
+    dogHead(DALMA),
+    [`${ellipse(94, 52, 14, 13)} ${ellipse(62, 34, 4)} ${ellipse(52, 70, 3.5)} ${ellipse(72, 29, 2.6)} ${ellipse(106, 80, 3)}`, SPOT],
+    dropEars(SPOT, "#12131a"),
+    [`${ellipse(26, 66, 3)} ${ellipse(135, 58, 3.4)}`, "#fbfbf8"],
+    ...dogSnout("#fff", "#c3c5cc"),
+    [`${ellipse(66, 86, 1.4)} ${ellipse(70, 90, 1.4)} ${ellipse(92, 88, 1.4)}`, SPOT],
+  ],
+  eyeRim: DALMA.edge,
+  brows: [["M 59 45 q 8 -6 16 -1", null, SPOT, 2.4]],
+  ...dogMouth(DALMA.dark),
+  front: collar("#d94f3d"),
+  shy: petShy(DALMA, "#e6a0a8"),
+};
+
+const GSD: Coat = { fur: "#c8873f", edge: "#6e4418", belly: "#eac48a", dark: "#2a1a0c" };
+const SADDLE = "#3a2e28";
+
+const shepherd: Mascot = {
+  back: [
+    ["M 110 150 C 134 160, 158 146, 160 118 C 148 134, 130 136, 116 126 Z", SADDLE, "#1f1714", 1.4],
+    ["M 44 48 C 32 24, 32 4, 40 -14 C 56 -2, 68 14, 74 30 Z M 116 48 C 128 24, 128 4, 120 -14 C 104 -2, 92 14, 86 30 Z", SADDLE, "#1f1714", 1.4],
+    ["M 47 30 C 42 18, 42 8, 44 0 C 52 8, 60 18, 64 28 Z M 113 30 C 118 18, 118 8, 116 0 C 108 8, 100 18, 96 28 Z", "#d9a06a"],
+  ],
+  body: [...petBody(GSD), ["M 80 90 C 104 90, 118 112, 120 136 C 108 124, 96 114, 80 114 C 64 114, 52 124, 40 136 C 42 112, 56 90, 80 90 Z", SADDLE]],
+  armL: petArm(-1, GSD),
+  armR: petArm(1, GSD),
+  head: [
+    dogHead(GSD),
+    ["M 80 22 C 96 22, 110 32, 115 46 C 102 40, 92 44, 88 54 C 84 46, 82 40, 80 34 C 78 40, 76 46, 72 54 C 68 44, 58 40, 45 46 C 50 32, 64 22, 80 22 Z", SADDLE],
+    ...dogSnout(SADDLE, "#1f1714", "#0e0a08"),
+  ],
+  eyeRim: GSD.edge,
+  brows: [["M 58 44 q 8 -6 17 -1 M 102 44 q -8 -6 -17 -1", null, "#eac48a", 3.4]],
+  mouth: [["M 80 80 v 7 M 68 86 Q 74 93, 80 87 Q 86 93, 92 86", null, "#eac48a", 2.2]],
+  mouthOpen: dogMouth(GSD.dark).mouthOpen,
+  front: collar("#c9d1e0"),
+  shy: petShy(GSD, "#5c4030"),
+};
+
+const DOXIE: Coat = { fur: "#a3552a", edge: "#5e2a10", belly: "#d98e52", dark: "#2a1006" };
+
+/** Długi tułów jamnika ciągnie się w bok, na krótkich łapach. */
+const dachshund: Mascot = {
+  back: [
+    ["M 140 132 C 154 128, 158 116, 154 102", null, DOXIE.edge, 9],
+    ["M 140 132 C 154 128, 158 116, 154 102", null, DOXIE.fur, 6.5],
+    ["M 90 122 C 118 114, 144 118, 150 136 C 156 154, 144 162, 128 160 L 90 160 Z", DOXIE.fur, DOXIE.edge, 1.4],
+    ["M 126 154 h 13 v 14 q 6 6 -4 7 h -9 Z M 141 150 h 10 l 1 16 q 6 6 -4 7 h -8 Z", DOXIE.fur, DOXIE.edge, 1.4],
+  ],
+  body: petBody(DOXIE, 30),
+  armL: petArm(-1, DOXIE, "#d98e52"),
+  armR: petArm(1, DOXIE, "#d98e52"),
+  head: [
+    ["M 80 22 C 100 22, 112 38, 112 60 C 112 88, 98 104, 80 104 C 62 104, 48 88, 48 60 C 48 38, 60 22, 80 22 Z", DOXIE.fur, DOXIE.edge, 1.4],
+    ["M 54 28 C 32 26, 20 58, 22 100 C 24 118, 44 116, 48 98 C 52 76, 48 54, 60 38 Z M 106 28 C 128 26, 140 58, 138 100 C 136 118, 116 116, 112 98 C 108 76, 112 54, 100 38 Z", "#7c3a18", DOXIE.edge, 1.4],
+    ...dogSnout("#d98e52", "#a35a2a"),
+  ],
+  eyeRim: DOXIE.edge,
+  brows: [[`${ellipse(66, 43, 4.5, 2.6)} ${ellipse(94, 43, 4.5, 2.6)}`, "#d98e52"]],
+  ...dogMouth(DOXIE.dark),
+  front: collar("#e0b04a"),
+  shy: petShy(DOXIE, "#d98e52"),
+};
+
+const POODLE: Coat = { fur: "#f0ebe4", edge: "#a2968a", belly: "#fbf8f3", dark: "#453830" };
+
+/** Kędziory: wspólny obrys całej kępy, bez kresek między kółkami. */
+const fluff = (path: string): readonly Shape[] => [
+  [path, POODLE.fur, POODLE.edge, 2.8],
+  [path, POODLE.fur],
+];
+
+const poodle: Mascot = {
+  back: [
+    ["M 110 148 C 132 140, 140 126, 142 114", null, POODLE.edge, 7],
+    ...fluff(`${ellipse(144, 104, 13)} ${ellipse(134, 112, 9)} ${ellipse(154, 112, 9)}`),
+  ],
+  body: [
+    ...petBody(POODLE, 28),
+    ...fluff(`${ellipse(62, 108, 12)} ${ellipse(80, 114, 14)} ${ellipse(98, 108, 12)} ${ellipse(80, 98, 12)}`),
+  ],
+  armL: [...petArm(-1, POODLE), ...fluff(`${ellipse(54, 156, 8)} ${ellipse(64, 154, 9)} ${ellipse(72, 158, 7)}`)],
+  armR: [...petArm(1, POODLE), ...fluff(`${ellipse(106, 156, 8)} ${ellipse(96, 154, 9)} ${ellipse(88, 158, 7)}`)],
+  head: [
+    ["M 80 28 C 98 28, 108 42, 108 60 C 108 86, 96 100, 80 100 C 64 100, 52 86, 52 60 C 52 42, 62 28, 80 28 Z", POODLE.fur, POODLE.edge, 1.4],
+    ...fluff(`${ellipse(40, 54, 13)} ${ellipse(36, 72, 15)} ${ellipse(42, 90, 12)} ${ellipse(120, 54, 13)} ${ellipse(124, 72, 15)} ${ellipse(118, 90, 12)}`),
+    ...fluff(`${ellipse(62, 22, 14)} ${ellipse(98, 22, 14)} ${ellipse(70, 8, 13)} ${ellipse(90, 8, 13)} ${ellipse(80, 22, 16)} ${ellipse(80, -4, 11)}`),
+    ["M 66 30 Q 80 20, 94 30 L 104 14 L 90 18 L 80 30 L 70 18 L 56 14 Z", "AGENT", "#fff", 1.2],
+    ...dogSnout("#fbf8f3", "#cfc4b8"),
+    [`${ellipse(57, 74, 4.5, 3)} ${ellipse(103, 74, 4.5, 3)}`, "#f7b0bd", null, 0, 0.7],
+  ],
+  eyeRim: POODLE.edge,
+  brows: [["M 60 47 l -3 -5 M 66 47 l -1 -6 M 100 47 l 3 -5 M 94 47 l 1 -6", null, POODLE.dark, 1.8]],
+  ...dogMouth(POODLE.dark),
+  front: collar("#f29ac0"),
+  shy: petShy(POODLE, "#e6a0a8"),
+};
+
+const BULL: Coat = { fur: "#d9c3a6", edge: "#8a6c4c", belly: "#f6ecdc", dark: "#3a2414" };
+
+const bulldog: Mascot = {
+  back: [["M 124 146 q 20 -2 18 -18 q -8 10 -22 8 Z", BULL.fur, BULL.edge, 1.4]],
+  body: petBody(BULL, 56),
+  armL: [["M 44 108 C 22 118, 16 144, 22 164 C 22 176, 48 176, 50 164 C 46 144, 52 128, 60 118 Z", BULL.fur, BULL.edge, 1.4], ["M 30 174 v -7 M 40 174 v -7", null, BULL.edge, 1.4]],
+  armR: [["M 116 108 C 138 118, 144 144, 138 164 C 138 176, 112 176, 110 164 C 114 144, 108 128, 100 118 Z", BULL.fur, BULL.edge, 1.4], ["M 120 174 v -7 M 130 174 v -7", null, BULL.edge, 1.4]],
+  head: [
+    ["M 80 28 C 110 28, 126 40, 126 60 C 126 70, 134 80, 130 94 C 124 110, 104 104, 96 100 C 88 106, 72 106, 64 100 C 56 104, 36 110, 30 94 C 26 80, 34 70, 34 60 C 34 40, 50 28, 80 28 Z", BULL.fur, BULL.edge, 1.4],
+    ["M 52 32 C 38 18, 22 22, 20 44 C 30 40, 36 44, 40 52 Z M 108 32 C 122 18, 138 22, 140 44 C 130 40, 124 44, 120 52 Z", "#a8805a", BULL.edge, 1.4],
+    ["M 94 38 C 110 36, 120 48, 116 62 C 108 72, 92 68, 88 58 C 86 48, 88 40, 94 38 Z", "#a8805a"],
+    ["M 80 64 C 100 64, 118 76, 118 92 C 112 102, 94 98, 80 90 C 66 98, 48 102, 42 92 C 42 76, 60 64, 80 64 Z", "#f6ecdc", BULL.edge, 1.4],
+    ["M 70 68 Q 80 63, 90 68 Q 89 77, 80 78 Q 71 77, 70 68 Z", "#2a1c18"],
+    ["M 64 44 q 16 -6 32 0", null, BULL.edge, 2],
+  ],
+  eyeRim: BULL.edge,
+  brows: [["M 57 48 L 76 47 M 103 48 L 84 47", null, BULL.edge, 3]],
+  mouth: [
+    ["M 80 78 v 9 M 58 96 Q 80 82, 102 96", null, BULL.dark, 2.2],
+    ["M 66 91 l 2 -8 l 5 6 Z M 94 91 l -2 -8 l -5 6 Z", "#fff", "#c9bda8", 0.8],
+  ],
+  mouthOpen: dogMouth(BULL.dark).mouthOpen,
+  front: [
+    ["M 50 100 Q 80 118, 110 100 L 111 111 Q 80 131, 49 111 Z", "AGENT", "#fff", 1.4],
+    [`${ellipse(58, 110, 2.4)} ${ellipse(69, 117, 2.4)} ${ellipse(91, 117, 2.4)} ${ellipse(102, 110, 2.4)}`, "#e8edf4"],
+    [ellipse(80, 128, 7), "#e0b04a", "#8d6a1f", 1.4],
+  ],
+  shy: petShy(BULL, "#b08a68"),
+};
+
+/** Mysz z profilu (przód w prawo): obrys grzbietu i ucho w barwie agenta. */
+const mouse = (fur: string, edge: string): readonly Shape[] => [
+  ["M -14 5 C -24 8, -22 -6, -30 -4 C -36 -2, -34 6, -40 6", null, "#d98a92", 2.2],
+  ["M -8 9 l -4 5 M 6 9 l 3 5", null, "#d98a92", 2.6],
+  ["M -17 5 C -17 -9, -2 -12, 8 -7 C 14 -5, 19 0, 23 5 C 17 9, 10 11, 0 11 C -10 11, -17 10, -17 5 Z", fur, "AGENT", 2.2],
+  [ellipse(5, -8, 6.5), fur, edge, 1.4],
+  [ellipse(5, -8, 3.4), "#f2a0a8"],
+  [ellipse(13, -1, 1.8), "#17181f"],
+  [ellipse(23, 5, 2), "#e86f80"],
+  ["M 19 4 l 6 -5 M 19 6 l 8 0", null, edge, 0.8],
+];
+
+const BONE_PATH = "M -10 -5 L 10 -5 C 10 -13, 21 -13, 20 -5 C 26 -4, 26 4, 20 5 C 21 13, 10 13, 10 5 L -10 5 C -10 13, -21 13, -20 5 C -26 4, -26 -4, -20 -5 C -21 -13, -10 -13, -10 -5 Z";
+
+const BONE: readonly Shape[] = [
+  [BONE_PATH, "#f8f1dc", "AGENT", 2.4],
+  ["M -14 -2 C -6 -3, 4 -3, 12 -2", null, "#fff", 2],
+];
+
+const HAM_BONE: readonly Shape[] = [
+  [BONE_PATH, "#f8f1dc", "#a59a7c", 1.6],
+  ["M -11 -3 C -12 -15, 10 -17, 13 -5 C 16 6, 8 15, -2 13 C -12 12, -10 5, -11 -3 Z", "#b85a48", "AGENT", 2.4],
+  [`${ellipse(-3, -6, 3, 2)} ${ellipse(5, 4, 2.4, 1.6)}`, "#e0998a"],
+];
+
+const BISCUIT: readonly Shape[] = [
+  [BONE_PATH, "#d99a4e", "AGENT", 2.4],
+  [`${ellipse(-12, 0, 1.6)} ${ellipse(-4, 0, 1.6)} ${ellipse(4, 0, 1.6)} ${ellipse(12, 0, 1.6)}`, "#8f5a22"],
+];
+
 /** Odmiany postaci w stylu: agent dostaje jedną z nich po swoim kolorze. */
 export const VARIANTS: Record<WorldId, readonly Mascot[]> = {
   volcano: [dino, triceratops, stegosaurus, pterodactyl],
   space: [rocket],
   dungeon: [dwarf, fatDwarf, thinDwarf, oldDwarf, whiskerDwarf, baldDwarf],
   elves: [elf, gatherer, scout, herbalist],
+  cats: [gingerCat, siameseCat, tuxedoCat, persianCat, calicoCat, sphynxCat],
+  dogs: [labrador, dalmatian, shepherd, dachshund, poodle, bulldog],
 };
 
 /** Kolory awatarów agentów (`AVATAR_HEX`): po kolejności na liście sąsiednie kolory dostają różne odmiany. */
@@ -746,6 +1176,8 @@ export const TASKS: Record<WorldId, readonly (readonly Shape[])[]> = {
   space: [ASTEROID, UFO],
   dungeon: [FIEND],
   elves: [MUSHROOM, BERRIES, APPLE],
+  cats: [mouse("#9aa0a8", "#5b616b"), mouse("#a8784e", "#6a4528"), mouse("#f1efe9", "#a59f92")],
+  dogs: [BONE, HAM_BONE, BISCUIT],
 };
 
 export const SHOTS: Record<WorldId, readonly Shape[]> = {
@@ -767,5 +1199,16 @@ export const SHOTS: Record<WorldId, readonly Shape[]> = {
     ["M -15 0 H 8", null, "#e8d9b4", 2.4],
     ["M 6 -5 L 16 0 L 6 5 Z", "#cfd8e3", "#5c6884", 1],
     ["M -15 0 l -5 -5 h 6 l 5 5 l -5 5 h -6 Z", "#d94f3d"],
+  ],
+  // kłębek włóczki z ogonkiem nitki
+  cats: [
+    ["M -8 3 C -16 6, -18 -2, -25 2", null, "#d9538a", 1.8],
+    [ellipse(0, 0, 9), "#e8699c", "#a83a68", 1.4],
+    ["M -7 -4 Q 0 2, 8 -2 M -6 5 Q 1 -2, 5 -7 M -2 8 Q 4 4, 8 3", null, "#a83a68", 1.2],
+  ],
+  // piłka tenisowa
+  dogs: [
+    [ellipse(0, 0, 9), "#d6e84a", "#8c9a1e", 1.4],
+    ["M -6 -6.5 C 1 -3, 1 3, -6 6.5 M 6 -6.5 C -1 -3, -1 3, 6 6.5", null, "#fff", 1.6],
   ],
 };

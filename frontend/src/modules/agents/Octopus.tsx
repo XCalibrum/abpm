@@ -383,7 +383,7 @@ function Fishes({ count }: { count: number }) {
   );
 }
 
-/** Zadania stylów z danych (meteoryty, asteroidy i UFO, ogniste potwory, leśne jedzenie), do sześciu naraz. */
+/** Zadania stylów z danych (meteoryty, asteroidy i UFO, ogniste potwory, leśne jedzenie, myszy, kości), do sześciu naraz. */
 function WorldTasks({ world, color, count }: { world: WorldId; color: string; count: number }) {
   const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
   const kinds = TASKS[world];
@@ -391,8 +391,8 @@ function WorldTasks({ world, color, count }: { world: WorldId; color: string; co
     <g aria-hidden data-testid="octo-ships">
       {from.slice(0, Math.min(6, Math.max(0, count))).map(([x, y], i) => (
         <g key={i} className="octo-ship" style={{ ["--sx" as string]: `${x - 80}px`, ["--sy" as string]: `${y - 80}px`, animationDelay: `${i * 0.6}s` }}>
-          {/* meteoryt leci ogonem na zewnątrz */}
-          <g transform={`translate(80 80) scale(${world === "volcano" && x > 80 ? -0.55 : 0.55} 0.55)`}>
+          {/* meteoryt leci ogonem na zewnątrz, mysz biegnie głową do środka */}
+          <g transform={`translate(80 80) scale(${(world === "volcano" || world === "cats") && x > 80 ? -0.55 : 0.55} 0.55)`}>
             <Shapes shapes={kinds[i % kinds.length] ?? []} color={color} />
           </g>
         </g>

@@ -247,9 +247,109 @@ function drawForestGround(ctx: CanvasRenderingContext2D, w: number, h: number, t
   motes(ctx, w, h, line, time, "rgba(232,255,154,0.7)", 5);
 }
 
+/** Salon: ściana w pasy z oknem i norką, na dole deski i dywan. */
+function drawRoomGround(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean): void {
+  const line = ground(ctx, w, h, compact, [[0, "#3a2436"], [1, "#7a4a48"]], [[0, "#8a5a34"], [1, "#4a2c1a"]]);
+  ctx.fillStyle = "rgba(255,255,255,0.04)";
+  for (let x = 0; x < w; x += 44) ctx.fillRect(x, 0, 16, line);
+  // okno z księżycem i zasłonami
+  const [wx, ww, wh] = [w * 0.54, Math.max(60, w * 0.09), line * 0.62];
+  ctx.fillStyle = "#1d2a55";
+  ctx.fillRect(wx, line * 0.16, ww, wh);
+  ctx.fillStyle = "#f6f2cf";
+  dot(ctx, wx + ww * 0.68, line * 0.34, ww * 0.1);
+  ctx.fillStyle = "#b5473a";
+  ctx.fillRect(wx - ww * 0.14, line * 0.12, ww * 0.18, wh * 1.12);
+  ctx.fillRect(wx + ww * 0.96, line * 0.12, ww * 0.18, wh * 1.12);
+  // lampy i norki
+  for (const at of [0.1, 0.88]) {
+    const x = at * w;
+    ctx.fillStyle = "rgba(255,217,138,0.18)";
+    dot(ctx, x, line * 0.48, line * (0.34 + Math.sin(time * 1.3 + at * 9) * 0.02));
+    ctx.fillStyle = "#4a3528";
+    ctx.fillRect(x - 2, line * 0.5, 4, line * 0.5);
+    polygon(ctx, "#f3d9a0", [[x - line * 0.1, line * 0.38], [x + line * 0.1, line * 0.38], [x + line * 0.17, line * 0.56], [x - line * 0.17, line * 0.56]]);
+  }
+  ctx.fillStyle = "#1c1014";
+  for (const at of [0.3, 0.74]) {
+    ctx.beginPath();
+    ctx.ellipse(at * w, line, line * 0.1, line * 0.16, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#8a5c44";
+  ctx.fillRect(0, line - 3, w, 5);
+  // deski
+  ctx.strokeStyle = "rgba(60,34,18,0.55)";
+  ctx.lineWidth = 2;
+  for (let i = 1; i <= 7; i += 1) {
+    const y = line + (h - line) * (i / 7.5) ** 1.3;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    for (let x = ((i % 3) * w) / 15; x < w; x += w / 5) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + (h - line) * 0.07);
+    }
+    ctx.stroke();
+  }
+  // dywan
+  ctx.fillStyle = "rgba(181,71,58,0.5)";
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, line + (h - line) * 0.55, w * 0.3, (h - line) * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(243,217,160,0.4)";
+  ctx.setLineDash([14, 10]);
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, line + (h - line) * 0.55, w * 0.25, (h - line) * 0.21, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  motes(ctx, w, h, line, time, "rgba(255,217,138,0.35)", 3);
+}
+
+/** Podwórko: niebo, płot i trawnik z kwiatami. */
+function drawYardGround(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean): void {
+  const line = ground(ctx, w, h, compact, [[0, "#8fd0f4"], [1, "#e4f5fd"]], [[0, "#7fba58"], [1, "#4c8434"]]);
+  ctx.fillStyle = "#ffdd55";
+  dot(ctx, w * 0.56, line * 0.3, line * 0.13);
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  for (const [at, height, size] of [[0.16, 0.34, 1], [0.44, 0.2, 0.7], [0.82, 0.4, 0.85]] as const) {
+    const x = ((at * w + time * 4) % (w * 1.1)) - w * 0.05;
+    const r = line * 0.1 * size;
+    dot(ctx, x, line * height, r);
+    dot(ctx, x + r * 1.2, line * height - r * 0.4, r * 1.25);
+    dot(ctx, x + r * 2.5, line * height, r * 0.9);
+  }
+  // płot
+  ctx.fillStyle = "#fbf6ea";
+  const step = Math.max(16, w / 44);
+  for (let x = 0; x < w; x += step) polygon(ctx, "#fbf6ea", [[x, line], [x, line * 0.68], [x + step * 0.28, line * 0.6], [x + step * 0.56, line * 0.68], [x + step * 0.56, line]]);
+  ctx.fillRect(0, line * 0.76, w, line * 0.05);
+  // trawa i kwiaty
+  ctx.strokeStyle = "rgba(40,100,30,0.35)";
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 30; i += 1) {
+    const [a, b] = spot(i + 1);
+    const x = a * w;
+    const y = line + h * 0.06 + b * (h - line - h * 0.08);
+    const sway = Math.sin(time * 1.4 + i) * 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y - 7);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + sway, y - 10);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 6, y - 6);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 12; i += 1) {
+    const [a, b] = spot(i * 5 + 3);
+    ctx.fillStyle = ["#fff", "#ffd34d", "#f29ac0"][i % 3] ?? "#fff";
+    dot(ctx, a * w, line + h * 0.08 + b * (h - line - h * 0.1), 3);
+  }
+}
+
 const seedPick = <T>(list: readonly T[], seed: number): T => list[Math.abs(Math.round(seed)) % list.length] as T;
 
-/** Zadanie z danych: meteoryt leci z ogonem, asteroida się obraca, UFO i potwory się kołyszą. */
+/** Zadanie z danych: meteoryt leci z ogonem, asteroida się obraca, UFO, potwory, myszy i kości się kołyszą. */
 function worldTask(world: WorldId): Paint["task"] {
   return (ctx, L, dir, color, time, moving, alert, seed) => {
     const variant = TASKS[world].length > 1 ? Math.abs(Math.round(seed)) % TASKS[world].length : 0;
@@ -268,7 +368,7 @@ function worldShot(world: WorldId): Paint["shot"] {
   return (ctx, x, y, r, angle, time) => {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(world === "dungeon" ? time * 14 : angle);
+    ctx.rotate(world === "dungeon" || world === "cats" || world === "dogs" ? time * 14 : angle);
     ctx.scale(r / 8, r / 8);
     drawShapes(ctx, SHOTS[world], "#e0b04a");
     ctx.restore();
@@ -319,4 +419,6 @@ export const PAINTS: Record<CritterLook, Paint> = {
   space: world("space", drawSpaceGround, "#646a80", "#8ff6ff", "#4ff0ff", "#4ab8c4"),
   dungeon: world("dungeon", drawDungeonGround, "#6b5c66", "#ffd27a", "#ffc53d", "#e0b04a"),
   elves: world("elves", drawForestGround, "#a8743c", "#f2f7c0", "#e8ff9a", "#d9433a"),
+  cats: world("cats", drawRoomGround, "#b5473a", "#ffd0e0", "#ffb3d1", "#d9538a"),
+  dogs: world("dogs", drawYardGround, "#8a6038", "#fffbd0", "#8a5a30", "#c98a4a"),
 };

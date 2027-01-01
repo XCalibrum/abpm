@@ -534,6 +534,11 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
 .wld-glow { animation: wld-glow 2.8s ease-in-out infinite; }
 .wld-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: wld-flicker 0.5s ease-in-out infinite alternate; }
 .wld-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: wld-sway 6s ease-in-out infinite; }
+.wld-leg { transform-box: fill-box; transform-origin: 50% 0; animation: wld-leg 0.36s ease-in-out infinite alternate; }
+.wld-leg-b { animation-direction: alternate-reverse; }
+.wld-toss { animation: wld-toss 0.9s ease-in-out infinite; }
+@keyframes wld-leg { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } }
+@keyframes wld-toss { 0%, 100% { transform: translateY(0) rotate(-14deg); } 50% { transform: translateY(-22px) rotate(20deg); } }
 .wld-hop { animation: egy-hop 3.2s ease-in-out infinite; }
 .wld-spark { position: absolute; border-radius: 9999px; opacity: 0; animation: wld-spark ease-in-out infinite; }
 :root.dark .wld-scene { filter: brightness(0.82); }

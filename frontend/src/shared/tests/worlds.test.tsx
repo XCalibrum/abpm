@@ -44,7 +44,7 @@ describe.each(WORLD_IDS)("styl %s", (world) => {
 });
 
 describe("rejestr stylów z postacią", () => {
-  it.each([["volcano", 4], ["elves", 4], ["dungeon", 6]] as const)("%s: kolory agentów dają wszystkie %i odmiany", (world, count) => {
+  it.each([["volcano", 4], ["elves", 4], ["dungeon", 6], ["cats", 6], ["dogs", 6]] as const)("%s: kolory agentów dają wszystkie %i odmiany", (world, count) => {
     expect(new Set(Object.values(AVATAR_HEX).map((color) => variantOf(world, color))).size).toBe(count);
   });
 

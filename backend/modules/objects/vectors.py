@@ -15,11 +15,13 @@ import json
 import logging
 import math
 import re
+import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.db import utcnow
@@ -36,6 +38,8 @@ ModelName = Callable[[], Awaitable[str]]
 
 BATCH = 32
 TICK_SECONDS = 10
+RETRY_SECONDS = 60.0
+MAX_RETRY_SECONDS = 1800.0
 MAX_TEXT = 4000
 
 
@@ -114,6 +118,18 @@ def word_score(query: str, text: str) -> float:
     return sum(1 for w in words if w in hay) / len(words)
 
 
+@dataclass(frozen=True)
+class _Entry:
+    """Rekord do przeliczenia. ``ready``: tekst i wektor są już aktualne, zmienia się tylko znacznik czasu."""
+
+    record_id: str
+    object_id: str
+    text: str
+    updated_at: datetime
+    sig: str
+    ready: bool
+
+
 class VectorIndex:
     """Indeks rekordów: odświeżanie w tle (tylko węzeł prowadzący pracę w tle) i wyszukiwanie."""
 
@@ -128,80 +144,151 @@ class VectorIndex:
         self.model_name = model_name
         self.last_refresh: datetime | None = None
         self.last_error: str | None = None
+        #: przerwa po błędzie serwera osadzeń, coraz dłuższa. Inny model próbuje od razu
+        self._retry_at = 0.0
+        self._pause = RETRY_SECONDS
+        self._failed_model = ""
 
     async def refresh(self, limit: int = 500) -> int:
         """Przelicza nieaktualne wpisy (nowe i zmienione rekordy, zmienione definicje, wektory z innego modelu
-        niż bieżący), usuwa wpisy usuniętych. Po zmianie modelu stare wektory przechodzą partiami, bez kasowania."""
-        done = 0
+        niż bieżący), usuwa wpisy usuniętych. Po zmianie modelu stare wektory przechodzą partiami, bez kasowania.
+        Wektory liczą się poza transakcją: wolny serwer osadzeń nie może blokować zapisów reszcie aplikacji."""
+        current, embedding = await self._model()
+        async with self.sessionmaker() as s:
+            await self._drop_deleted(s)
+            stale = await self._stale(s, limit, current, embedding)
+        for start in range(0, len(stale), BATCH):
+            chunk = stale[start : start + BATCH]
+            pending = [i for i, x in enumerate(chunk) if not x.ready]
+            found: dict[int, list[float]] = {}
+            model = ""
+            if embedding and pending:
+                vectors, model = await self._vectors([chunk[i].text for i in pending], current)
+                embedding = vectors is not None  # po błędzie reszta tej rundy dostaje sam tekst
+                found = dict(zip(pending, vectors or [], strict=False))
+            await self._save(chunk, found, model)
+        self.last_refresh = utcnow()
+        return len(stale)
+
+    async def _model(self) -> tuple[str, bool]:
+        """Nazwa modelu osadzeń i czy teraz liczyć wektory (jest model i nie trwa przerwa po błędzie)."""
+        if self.embed is None:
+            return "", False
         current = ""
-        if self.embed is not None and self.model_name is not None:
+        if self.model_name is not None:
             try:
                 current = (await self.model_name()).strip()
             except Exception as exc:
                 self.last_error = str(exc)[:300] or exc.__class__.__name__
-        async with self.sessionmaker() as s:
-            await s.execute(
-                delete(ObjectRecordVector).where(
-                    ObjectRecordVector.record_id.in_(
-                        select(ObjectRecord.id).where(ObjectRecord.deleted_at.is_not(None))
-                    )
-                )
+                return "", False
+            if not current:
+                return "", False
+        if current != self._failed_model:
+            self._retry_at = 0.0
+        return current, time.monotonic() >= self._retry_at
+
+    async def _vectors(
+        self, texts: list[str], current: str
+    ) -> tuple[list[list[float]] | None, str]:
+        assert self.embed is not None
+        try:
+            vectors, model = await self.embed(texts)
+            self.last_error = None
+        except Exception as exc:  # serwer osadzeń nie odpowiada: tekst zostaje, wektor później
+            vectors, model = None, ""
+            self.last_error = str(exc)[:300] or exc.__class__.__name__
+        if vectors is None:
+            self._failed_model = current
+            self._retry_at = time.monotonic() + self._pause
+            self._pause = min(self._pause * 2, MAX_RETRY_SECONDS)
+        else:
+            self._pause = RETRY_SECONDS
+        return vectors, model
+
+    @staticmethod
+    async def _drop_deleted(s: AsyncSession) -> None:
+        # najpierw odczyt: samo polecenie DELETE zajmuje w SQLite blokadę zapisu, nawet gdy nie ma czego usunąć
+        gone = list(
+            await s.scalars(
+                select(ObjectRecordVector.record_id)
+                .join(ObjectRecord, ObjectRecord.id == ObjectRecordVector.record_id)
+                .where(ObjectRecord.deleted_at.is_not(None))
+                .limit(500)
             )
-            objs = {
-                o.id: o
-                for o in await s.scalars(
-                    select(ObjectDef).where(ObjectDef.published_fields.is_not(None))
-                )
-            }
-            sigs = {oid: fields_sig(o) for oid, o in objs.items()}
-            known = {v.record_id: v for v in await s.scalars(select(ObjectRecordVector))}
-            stale: list[tuple[ObjectRecord, ObjectRecordVector | None]] = []
-            for rec in await s.scalars(
-                select(ObjectRecord).where(
-                    ObjectRecord.deleted_at.is_(None), ObjectRecord.object_id.in_(list(objs))
-                )
-            ):
-                row = known.get(rec.id)
-                if (
-                    row is None
-                    or row.record_updated_at != rec.updated_at
-                    or row.fields_sig != sigs[rec.object_id]
-                    or (row.vector is None and self.embed is not None)
-                    or (current and row.vector is not None and row.model != current)
-                ):
-                    stale.append((rec, row))
-                if len(stale) >= limit:
-                    break
-            for start in range(0, len(stale), BATCH):
-                chunk = stale[start : start + BATCH]
-                texts = [record_text(objs[r.object_id], r.data) for r, _ in chunk]
-                vectors, model = (None, "")
-                if self.embed is not None:
-                    try:
-                        vectors, model = await self.embed(texts)
-                        self.last_error = None
-                    except (
-                        Exception
-                    ) as exc:  # serwer osadzeń nie odpowiada: tekst zostaje, wektor później
-                        self.last_error = str(exc)[:300] or exc.__class__.__name__
-                for i, (rec, row) in enumerate(chunk):
-                    vec = vectors[i] if vectors and i < len(vectors) else None
-                    if row is None:
-                        row = ObjectRecordVector(record_id=rec.id, object_id=rec.object_id)
-                        s.add(row)
-                    row.text = texts[i]
-                    row.vector = vec
-                    row.model = model if vec is not None else ""
-                    row.record_updated_at = rec.updated_at
-                    row.fields_sig = sigs[rec.object_id]
-                    row.updated_at = utcnow()
-                    done += 1
+        )
+        if gone:
+            await s.execute(
+                delete(ObjectRecordVector).where(ObjectRecordVector.record_id.in_(gone))
+            )
             await s.commit()
-        self.last_refresh = utcnow()
-        return done
+
+    @staticmethod
+    async def _stale(s: AsyncSession, limit: int, current: str, embedding: bool) -> list[_Entry]:
+        out: list[_Entry] = []
+        rows = await s.scalars(select(ObjectDef).where(ObjectDef.published_fields.is_not(None)))
+        for obj in list(rows):
+            sig = fields_sig(obj)
+            needs = [
+                ObjectRecordVector.record_id.is_(None),
+                ObjectRecordVector.record_updated_at != ObjectRecord.updated_at,
+                ObjectRecordVector.fields_sig != sig,
+            ]
+            if embedding:
+                needs.append(
+                    ObjectRecordVector.model != current
+                    if current
+                    else ObjectRecordVector.model == ""
+                )
+            stmt = (
+                select(
+                    ObjectRecord.id,
+                    ObjectRecord.data,
+                    ObjectRecord.updated_at,
+                    ObjectRecordVector.text,
+                    ObjectRecordVector.model,
+                )
+                .outerjoin(ObjectRecordVector, ObjectRecordVector.record_id == ObjectRecord.id)
+                .where(
+                    ObjectRecord.object_id == obj.id, ObjectRecord.deleted_at.is_(None), or_(*needs)
+                )
+                .limit(limit - len(out))
+            )
+            for record_id, data, updated_at, old, model in await s.execute(stmt):
+                text = record_text(obj, data)
+                # zapis bez zmiany treści (np. odświeżone podsumowanie) zachowuje policzony wektor
+                ready = old == text and bool(model) and (not current or model == current)
+                out.append(_Entry(record_id, obj.id, text, updated_at, sig, ready))
+            if len(out) >= limit:
+                break
+        return out
+
+    async def _save(self, chunk: list[_Entry], vectors: dict[int, list[float]], model: str) -> None:
+        """Krótka transakcja na jedną paczkę. Rekord usunięty w międzyczasie jest pomijany."""
+        ids = [x.record_id for x in chunk]
+        async with self.sessionmaker() as s:
+            alive = set(await s.scalars(select(ObjectRecord.id).where(ObjectRecord.id.in_(ids))))
+            found = await s.scalars(
+                select(ObjectRecordVector).where(ObjectRecordVector.record_id.in_(ids))
+            )
+            known = {v.record_id: v for v in found}
+            for i, x in enumerate(chunk):
+                if x.record_id not in alive:
+                    continue
+                row = known.get(x.record_id)
+                if row is None:
+                    row = ObjectRecordVector(record_id=x.record_id, object_id=x.object_id)
+                    s.add(row)
+                if not x.ready:
+                    row.text = x.text
+                    row.vector = vectors.get(i)
+                    row.model = model if i in vectors else ""
+                row.record_updated_at, row.fields_sig = x.updated_at, x.sig
+                row.updated_at = utcnow()
+            await s.commit()
 
     async def rebuild(self) -> int:
         """Przebudowa: wszystkie wpisy od nowa (np. po zmianie modelu osadzeń)."""
+        self._retry_at, self._pause = 0.0, RETRY_SECONDS
         async with self.sessionmaker() as s:
             await s.execute(delete(ObjectRecordVector))
             await s.commit()

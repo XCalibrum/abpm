@@ -170,3 +170,62 @@ def test_record_text_survives_legacy_string_options():
         published_fields=[{"key": "s", "label": "Status", "type": "select", "options": ["A", "B"]}],
     )
     assert record_text(obj, {"s": "B"}) == "Stary\nStatus: B"
+
+
+async def test_embedding_runs_outside_write_lock_and_pauses_after_error(client, container):
+    """Awaria serwera osadzeń: inni zapisują w trakcie liczenia, a kolejne rundy nie próbują od nowa wszystkiego."""
+    oid = await _setup(client)
+    calls = 0
+
+    async def broken(texts: list[str]):
+        nonlocal calls
+        calls += 1
+        r = await client.post(f"/api/objects/{oid}/records", json={"data": {"nazwa": f"W {calls}"}})
+        assert r.status_code == 201, r.text
+        raise RuntimeError("serwer nie odpowiada")
+
+    async def model_name() -> str:
+        return "model"
+
+    index = VectorIndex(container.db.sessionmaker, broken, model_name)
+    assert await index.refresh() == 3
+    assert index.last_error == "serwer nie odpowiada"
+    assert await index.refresh() == 1  # tylko rekord dodany w trakcie, sam tekst
+    assert await index.refresh() == 0
+    assert calls == 1
+    index.embed = fake_embed
+    index._retry_at = 0.0
+    assert await index.refresh() == 4
+
+
+async def test_no_model_means_nothing_to_repeat(client, container):
+    await _setup(client)
+
+    async def no_model() -> str:
+        return ""
+
+    index = VectorIndex(container.db.sessionmaker, fake_embed, no_model)
+    assert await index.refresh() == 3
+    assert await index.refresh() == 0
+
+
+async def test_save_without_change_keeps_vector(client, container):
+    oid = await _setup(client)
+    texts: list[str] = []
+
+    async def counting(batch: list[str]):
+        texts.extend(batch)
+        return await fake_embed(batch)
+
+    index = VectorIndex(container.db.sessionmaker, counting)
+    await index.refresh()
+    rec = (await client.get(f"/api/objects/{oid}/records")).json()["items"][0]
+    path = f"/api/objects/{oid}/records/{rec['id']}"
+    assert (
+        await client.put(path, json={"data": {"nazwa": rec["data"]["nazwa"]}})
+    ).status_code == 200
+    texts.clear()
+    await index.refresh()
+    assert texts == []
+    async with container.db.sessionmaker() as s:
+        assert (await index.status(s))["with_vectors"] == 3

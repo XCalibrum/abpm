@@ -10,6 +10,7 @@ import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalizedMany } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
 import { allows, type External } from "./external";
+import { ExternalBadge } from "./ExternalBadge";
 import { useFilterValues } from "./filterValues";
 import { useAssistantView } from "@/modules/view_assistant/screen";
 import { markFields } from "@/shared/agentMarks";
@@ -245,6 +246,7 @@ export function ObjectDataPage() {
       crumbs={[{ label: t("nav.objects"), to: BASE }, { label: object?.name ?? "…", to: `${BASE}/${objectId}` }]}
       actions={
         <>
+          {object?.external && <ExternalBadge />}
           <a href={`/api/objects/${objectId}/records.csv?${query}`} download className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-raised px-3 py-1.5 text-sm font-medium hover:border-accent/60">
             <Download size={14} aria-hidden />
             {t("obj.export")}

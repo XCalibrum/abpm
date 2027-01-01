@@ -10,6 +10,7 @@ import { api, humanMessage } from "@/shared/api";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
 import type { External } from "./external";
+import { ExternalBadge } from "./ExternalBadge";
 
 const BASE = "/config/objects";
 
@@ -110,6 +111,7 @@ export function ObjectsPage() {
       emptyIcon={Database}
       emptyText={t("empty.objects")}
       searchLabel={t("obj.search")}
+      kinds={{ of: (o) => (o.external ? "external" : "internal"), options: (["internal", "external"] as const).map((k) => ({ value: k, label: t(`obj.kind.${k}`) })) }}
       newItem={{ to: `${BASE}/new`, label: t("obj.new") }}
       fetchItems={() => api<{ items: ObjectSummary[] }>("/objects?limit=100").then((r) => r.items)}
       idOf={(o) => o.id}
@@ -161,18 +163,11 @@ export function ObjectsPage() {
             />
           }
           meta={[
+            ...(o.external ? [<ExternalBadge key="external" />] : []),
             <>
               <ListChecks size={12} aria-hidden />
               {t("obj.field_count", { count: o.field_count })}
             </>,
-            ...(o.external
-              ? [
-                  <>
-                    <Plug size={12} aria-hidden />
-                    {t("obj.ext.badge")}
-                  </>,
-                ]
-              : []),
           ]}
         />
       )}

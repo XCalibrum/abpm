@@ -91,4 +91,17 @@ describe("Obiekt zewnętrzny", () => {
     expect(await screen.findByRole("button", { name: "Usuń rekord" })).toBeInTheDocument();
     expect(await screen.findByDisplayValue("Łódź")).toBeDisabled();
   });
+
+  it("lista odróżnia obiekty zewnętrzne odznaką i filtrem", async () => {
+    const user = userEvent.setup();
+    const item = (id: string, name: string, external: object | null) => ({ id, key: id, name, description: "", version: 1, published_version: 1, field_count: 2, folder_id: null, external });
+    mockApi({ ...base(), "GET /objects": () => ({ json: { items: [item("o1", "Zamówienia", SOURCE), item("o2", "Notatki", null)], total: 2 } }) });
+    renderApp(<App />, { route: "/config/objects" });
+    await screen.findByText("Notatki");
+    expect(screen.getAllByText("Zewnętrzny")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /^Filtry/ }));
+    await user.click(await screen.findByRole("button", { name: "Zewnętrzne" }));
+    await waitFor(() => expect(screen.queryByText("Notatki")).not.toBeInTheDocument());
+    expect(screen.getByText("Zamówienia")).toBeInTheDocument();
+  });
 });

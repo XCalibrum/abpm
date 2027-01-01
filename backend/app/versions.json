@@ -503,6 +503,12 @@
       "date": "2027-01-01",
       "pl": "Układ automatyczny diagramu przejść, reguły walidacji klikane jak filtr, domyślny typ obiektu i maskotka w tekstach.",
       "en": "Automatic layout of the transition diagram, validation rules built like a filter, a default object type and the mascot in texts."
+    },
+    {
+      "commits": 840,
+      "date": "2027-01-01",
+      "pl": "Baza danych aplikacji ustawiana w Ustawieniach, z przeniesieniem danych i przełączeniem bez restartu. Strony mają te same foldery co Edycja stron. Loader przy filtrach i kolejnych stronach list. Obiekty zewnętrzne z zieloną odznaką. Czytelniejsze wykresy.",
+      "en": "The application database is set in Settings, with data migration and switching without a restart. Pages show the same folders as Page editing. A loader for filters and list paging. External objects have a green badge. Clearer charts."
     }
   ]
 }

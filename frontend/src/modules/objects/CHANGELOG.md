@@ -1,5 +1,9 @@
 # Changelog: objects (F11)
 
+## 0.31.0 (2027-01-01)
+- Obiekt zewnętrzny ma zieloną odznakę na liście, przy rekordach i przy wyborze obiektu na stronie.
+- Lista obiektów ma filtr „Wewnętrzne” i „Zewnętrzne”.
+
 ## 0.30.0 (2027-01-01)
 - Diagram przejść: „Automatycznie” układa po każdej zmianie strzałek i wartości.
 

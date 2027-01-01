@@ -3,7 +3,7 @@
  * Diagram przejść wartości w stylu schematu procesu: wartości przeciąga się z listy na płótno i łączy strzałkami
  * (z uchwytu na uchwyt). Bez myszy: klik w wartość dodaje ją, klik w dwa uchwyty po kolei łączy.
  */
-import { Background, BackgroundVariant, BaseEdge, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useInternalNode, useNodesState, useReactFlow, type Connection, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, BaseEdge, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useConnection, useInternalNode, useNodesState, useReactFlow, type Connection, type Edge, type EdgeProps, type FinalConnectionState, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "@/modules/process_editor/canvas.css";
 import { Flag, GripVertical, X } from "lucide-react";
@@ -25,9 +25,11 @@ const Board = createContext<{ readOnly: boolean; horizontal: boolean; toggleStar
 const ValueCard = memo(function ValueCard({ id, data }: NodeProps<ValueNode>) {
   const t = useT();
   const board = useContext(Board)!;
-  const dot = "!h-3.5 !w-3.5 !border-2 !border-surface !bg-accent";
+  const dot = "!h-4 !w-4 !border-2 !border-surface !bg-accent";
+  // trwa ciągnięcie strzałki z innego kafelka: ten można wskazać w całości, nie tylko jego kropkę
+  const aimable = useConnection((c) => c.inProgress && c.fromNode.id !== id);
   return (
-    <div className={cn("flex w-44 items-stretch overflow-hidden rounded-xl border bg-surface shadow-md", data.start ? "border-accent" : "border-border")}>
+    <div className={cn("flex w-44 items-stretch overflow-hidden rounded-xl border bg-surface shadow-md", data.start ? "border-accent" : "border-border", aimable && "hover:border-accent hover:ring-2 hover:ring-accent")}>
       <span aria-hidden className="w-1.5 shrink-0 bg-accent" />
       <Handle type="target" position={board.horizontal ? Position.Left : Position.Top} className={dot} aria-label={t("obj.flow.into", { name: data.label })} />
       <div className="flex min-w-0 flex-1 items-center gap-1 py-2 pl-2 pr-1">
@@ -139,6 +141,15 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
     if (!c.source || !c.target || c.source === c.target || flow.edges.some((e) => e.source === c.source && e.target === c.target)) return;
     change({ edges: [...flow.edges, { source: c.source, target: c.target }] });
   };
+  /** Strzałka puszczona na kafelku obok kropki też łączy. */
+  const connectOnCard = (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
+    if (state.isValid || !state.fromNode) return;
+    const at = "changedTouches" in event ? event.changedTouches[0]! : event;
+    const over = document.elementFromPoint(at.clientX, at.clientY)?.closest(".react-flow__node")?.getAttribute("data-id");
+    if (!over) return;
+    const from = state.fromNode.id;
+    connect({ source: state.fromHandle?.type === "target" ? over : from, target: state.fromHandle?.type === "target" ? from : over, sourceHandle: null, targetHandle: null });
+  };
   const disconnect = (source: string, target: string) => {
     setPicked(null);
     change({ edges: flow.edges.filter((e) => e.source !== source || e.target !== target) });
@@ -188,6 +199,8 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
             onNodesChange={onNodesChange}
             onNodeDragStop={(_e, node) => change({ positions: { ...positions, [node.id]: { x: Math.round(node.position.x), y: Math.round(node.position.y) } } })}
             onConnect={connect}
+            onConnectEnd={connectOnCard}
+            connectionRadius={40}
             onEdgeClick={(_e, edge) => setPicked(edge.id)}
             onPaneClick={() => setPicked(null)}
             nodesDraggable={!readOnly}

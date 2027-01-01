@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.26.1 (2027-01-01)
+- Diagram przejść: strzałkę można puścić na całym kafelku, nie tylko na kropce. Kafelek pod kursorem się podświetla.
+
 ## 0.26.0 (2027-01-01)
 - Nowy obiekt zewnętrzny (`/config/objects/new-external`): usługa z łącznikiem, tabela albo zapytanie, klucz wiersza, prawa zapisu i pola z kolumn.
 - Edytor obiektu zewnętrznego: karta „Źródło” (działa od razu), kolumna przy polu, tylko typy, które źródło udźwignie. Bez typów obiektu, wyzwalaczy rekordów, API i eksportu definicji.

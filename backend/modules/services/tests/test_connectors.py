@@ -211,3 +211,11 @@ def test_query_belongs_only_to_query_protocol():
         OperationDef.model_validate({"query": {"text": "SELECT 1"}})
     with pytest.raises(ValueError):
         OperationDef.model_validate({"params": [{"name": "a", "location": "bind"}]})
+
+
+async def test_list_by_format(client, sample):
+    svc = await _service(client)
+    assert (await client.get("/api/services/connectors")).json()["items"][0]["keywords"] == []
+    found = (await client.get("/api/services?format=connector")).json()
+    assert [s["id"] for s in found["items"]] == [svc["id"]]
+    assert (await client.get("/api/services?format=manual")).json()["total"] == 0

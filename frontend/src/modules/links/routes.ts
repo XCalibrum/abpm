@@ -170,6 +170,7 @@ export const ROUTES: readonly RouteEntry[] = [
   r("config/services", "przegladam/uslugi", "browsing/services"),
   r("config/services/new", "dodaje/usluge", "adding/service"),
   r("config/services/new-broker", "dodaje/broker", "adding/broker"),
+  r("config/services/new-system", "dodaje/usluge-systemu", "adding/system-service"),
   r("config/services/:serviceId", "edytuje/usluge/:serviceId", "editing/service/:serviceId", {
     kinds: SERVICE,
     view: s("podgladam/usluge/:serviceId", "viewing/service/:serviceId"),

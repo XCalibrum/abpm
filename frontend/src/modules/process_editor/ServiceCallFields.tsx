@@ -139,7 +139,7 @@ export function ServiceCallFields({ draft, setDraft }: { draft: ServiceDraft; se
             <p className="text-sm text-muted">{t("svc.call.operation")}</p>
             <Button onClick={() => setPicking(true)} aria-label={t("svc.call.operation_pick")}>
               <Pencil size={14} aria-hidden />
-              {op ? `${opLabel(op)} · ${op.method} ${op.path}`.trim() : t("svc.call.operation_pick")}
+              {op ? (op.protocol === "query" ? opLabel(op) : `${opLabel(op)} · ${op.method} ${op.path}`.trim()) : t("svc.call.operation_pick")}
             </Button>
             <FieldPickerDialog open={picking} onOpenChange={setPicking} fields={operations.map((o) => ({ key: o.name, label: opLabel(o) }))} recentKey={`svc.call.${service.id}`} title={t("svc.call.operation_pick")} onPick={(name) => set({ operation: name, params: name === draft.operation ? draft.params : {} })} />
             {op && (!!op.hold_minutes || draft.skipHold) && <SkipHoldSwitch checked={draft.skipHold} onChange={(skipHold) => set({ skipHold })} />}

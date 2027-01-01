@@ -28,6 +28,10 @@ w kreatorze usługi). **requires:** design_system, shell, A06, A07, A08, A10
    z potwierdzeniem i powodem, jeśli poświadczenie jest używane.
 4. Rodzaj wybierany przyciskami; pola sekretu z ludzkimi etykietami (`credentialKinds.ts`) —
    użytkownik nie wpisuje nazw pól. Pola z wartością domyślną (nagłówek, scope) w widoku zaawansowanym.
+4a. Usługa systemu z dodatku (`format: "connector"`, np. baza danych): pola połączenia i język zapytań podaje łącznik
+   (`GET /services/connectors`), ekran nie zna żadnego systemu z nazwy. `ConnectorServicePage` (nowa usługa),
+   `EnvironmentOptions` (środowisko, zapis dopiero przy komplecie pól), `QueryOperationForm` (zapisane zapytanie),
+   `FreeQueryPage` (dowolne zapytanie i „Zapisz jako operację”), `QueryEditor`, `ResourceDialog` (wybór tabeli), `ResultTable`.
 5. Edycja: puste pola sekretu = bez zmian (zmiana nazwy = `PATCH`, nowy sekret = `PUT …/secret`).
 6. Błędy walidacji z serwera trafiają do pól (`issues[].path`), inne — nad formularzem.
 

@@ -4,6 +4,8 @@ export { AuditCard, AuthorLine, type AuditInfo } from "./AuthorLine";
 export { HistoryPage, PublishPage, ResourceVersionPage, VersionActions, VersionStatus, type VersionState } from "./VersionKit";
 export { Button, buttonClass, LinkButton, type ButtonProps } from "./Button";
 export { Card } from "./Card";
+export { CodeEditor, type CodeEditorProps } from "./CodeEditor";
+export { indentCode, newlineCode, toLines, type CodeEdit, type CodeProblem, type CodeSuggestions, type CodeToken } from "./codeText";
 export { ChoiceList, type Choice } from "./ChoiceList";
 export { ChoiceField } from "./ChoiceField";
 export { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog";

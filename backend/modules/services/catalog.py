@@ -996,8 +996,11 @@ async def search(
     ids: list[str] | None = None,
     actor: Principal | None = None,
     scope: str = "all",
+    fmt: str = "",
 ) -> tuple[list[Service], int]:
     stmt = select(Service)
+    if fmt:
+        stmt = stmt.where(Service.format == fmt)
     if actor is not None:
         stmt = shared.apply_filters(stmt, Service, actor, scope=scope)
     if ids:

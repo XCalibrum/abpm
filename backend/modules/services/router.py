@@ -231,11 +231,14 @@ async def list_services(
     offset: int = 0,
     folder_id: str | None = None,
     scope: str = "all",
+    format: str = "",
     p: Principal = Depends(view),
     s: AsyncSession = Depends(db_session),
 ) -> dict[str, Any]:
     limit, offset = page_params(limit, offset, 100)
-    rows, total = await catalog.search(s, q[:100], limit, offset, folder_id, actor=p, scope=scope)
+    rows, total = await catalog.search(
+        s, q[:100], limit, offset, folder_id, actor=p, scope=scope, fmt=format[:40]
+    )
     return {"items": [catalog.to_dict(r) for r in rows], "total": total}
 
 

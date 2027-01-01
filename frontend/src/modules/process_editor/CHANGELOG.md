@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.67.1 (2027-01-01)
+- Krok „Skrypt” używa wspólnego `CodeEditor`. Operacja z zapytaniem w kroku „Wywołaj usługę” ma samą nazwę, bez metody HTTP.
+
 ## 0.67.0 (2026-12-31)
 - Krok „Skrypt”: edytor kodu (numery linii, kolory, podpowiedzi, sprawdzanie w locie, formatowanie) i sekcja „Próba”. Opis Starlarka pod ikoną (i).
 

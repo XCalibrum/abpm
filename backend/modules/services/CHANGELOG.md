@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.26.0 (2027-01-01)
+- `GET /services?format=`: usługi jednego rodzaju. Łącznik może podać `keywords`, czyli słowa języka do podpowiedzi w edytorze.
+
 ## 0.25.0 (2027-01-01)
 - Łącznik obsługuje wiersze (`select`, `aggregate`, `insert`, `update`, `delete`) dla obiektów zewnętrznych.
 

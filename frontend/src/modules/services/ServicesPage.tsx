@@ -8,8 +8,8 @@ import { hostOf, type Environment, type ServiceItem } from "./servicesApi";
 
 export const SERVICES = "/config/services";
 
-/** Rodzaj usługi do filtra: import OpenAPI/Swagger i ręczna definicja to REST, WSDL to SOAP, reszta to brokery. */
-export const serviceKind = (format: string) => (format === "wsdl" ? "soap" : format === "kafka" || format === "rabbitmq" ? format : "rest");
+/** Rodzaj usługi do filtra: import OpenAPI/Swagger i ręczna definicja to REST, WSDL to SOAP, system z dodatku (np. baza danych) osobno, reszta to brokery. */
+export const serviceKind = (format: string) => (format === "wsdl" ? "soap" : format === "kafka" || format === "rabbitmq" ? format : format === "connector" ? "system" : "rest");
 
 export function ServicesPage() {
   const t = useT();
@@ -29,6 +29,7 @@ export function ServicesPage() {
           { value: "soap", label: "SOAP" },
           { value: "kafka", label: t("trigger.kind.kafka") },
           { value: "rabbitmq", label: t("trigger.kind.rabbitmq") },
+          { value: "system", label: t("svc.source.system") },
         ],
       }}
       newItem={{ to: `${SERVICES}/new`, label: t("svc.add") }}

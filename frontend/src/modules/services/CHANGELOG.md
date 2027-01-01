@@ -1,5 +1,10 @@
 # CHANGELOG — services
 
+## 0.28.0 (2027-01-01)
+- Usługa systemu z dodatku, np. bazy danych (`/config/services/new-system`): pola połączenia osobno dla każdego środowiska, poświadczenie tylko pasującego rodzaju.
+- Edytor zapytania: kolory, podpowiedzi, wybór tabeli, sprawdzanie w locie, formatowanie, parametry z treści i próba z wynikiem w tabeli. Treść dowolnego zapytania zapisuje się jako operację.
+- Poświadczenie „Login i klucz prywatny”.
+
 ## 0.27.0 (2026-12-31)
 - Serwer MCP: argumenty i zmienne środowiskowe jako listy z oknem. Jedną zmienną da się zmienić albo dodać bez wpisywania pozostałych.
 

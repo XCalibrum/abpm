@@ -2,7 +2,7 @@
 import type { Operation } from "./servicesApi";
 
 export type ParamType = "string" | "number" | "integer" | "boolean" | "array";
-export type Location = "path" | "query" | "header";
+export type Location = "path" | "query" | "header" | "bind";
 
 /** Parametr operacji w formularzu: pola zamiast JSON Schema; reszta schematu (`extra`) zostaje nietknięta. */
 export interface ParamDraft {

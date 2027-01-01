@@ -8,9 +8,11 @@ import { LocalizedText } from "@/shared/LocalizedText";
 import { Alert, AuditCard, Button, Card, ConfirmDialog, ExportLink, LinkButton, Page as PageLayout, Segmented, Switch, TextField, IconField, TileIcon, Editing } from "@/modules/design_system";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
 import { api, ApiError, humanMessage, type ApiIssue, type Page } from "@/shared/api";
-import { useT } from "@/shared/i18n";
+import { useLocale, useT } from "@/shared/i18n";
 import { BrokerDestinationField, BrokerSettingsCard, isBroker } from "./BrokerPages";
 import { CredentialPicker } from "./CredentialPicker";
+import { ConnectorFields } from "./ConnectorFields";
+import { isComplete, isConnector, queryBadge, say, useConnectors, withDefaults, type Connector, type Options } from "./connectors";
 import { HeadersField } from "./HeadersField";
 import type { Credential } from "./credentialKinds";
 import { ENVIRONMENTS, type Environment, type ServiceItem, type ServiceSettings, type TestResult } from "./servicesApi";
@@ -27,8 +29,29 @@ function CheckResult({ result, testId }: { result: TestResult | "busy" | undefin
   );
 }
 
+/** Pola połączenia środowiska. Zapis następuje dopiero, gdy są wszystkie wymagane, więc niepełne zostają w polach. */
+function EnvironmentOptions({ connector, saved, onSave, errorAt }: { connector: Connector; saved: Options; onSave: (next: Options) => void; errorAt: (key: string) => string | null }) {
+  const t = useT();
+  const key = JSON.stringify(saved);
+  const [draft, setDraft] = useState<Options>(() => withDefaults(connector.fields, saved));
+  useEffect(() => setDraft(withDefaults(connector.fields, JSON.parse(key) as Options)), [connector, key]);
+  const empty = !Object.keys(saved).length && connector.fields.every((f) => draft[f.key] === undefined || draft[f.key] === "" || draft[f.key] === f.default);
+  const commit = (next: Options) => {
+    if (JSON.stringify(next) === JSON.stringify(withDefaults(connector.fields, saved))) return;
+    if (isComplete(connector.fields, next)) onSave(next);
+  };
+  return (
+    <>
+      <ConnectorFields fields={connector.fields} value={draft} onChange={setDraft} onCommit={commit} errorAt={errorAt} />
+      {!empty && !isComplete(connector.fields, draft) && <p className="text-xs text-warning">{t("svc.connector.incomplete")}</p>}
+    </>
+  );
+}
+
 export function ServiceDetailPage() {
   const t = useT();
+  const locale = useLocale();
+  const connectors = useConnectors();
   const { serviceId = "" } = useParams();
   const navigate = useNavigate();
   const { advanced } = useAdvancedView();
@@ -80,12 +103,12 @@ export function ServiceDetailPage() {
       : null,
   );
 
-  const updateEnvironment = (environment: Environment, changes: { base_url?: string | null; credential_id?: string | null; enabled?: boolean }) => {
+  const updateEnvironment = (environment: Environment, changes: { base_url?: string | null; options?: Options; credential_id?: string | null; enabled?: boolean }) => {
     if (!svc) return;
-    const activate = pendingEnv === environment && !!changes.base_url;
+    const activate = pendingEnv === environment && (!!changes.base_url || !!changes.options);
     const current = svc.settings.environments[environment];
     // nowy adres włącza środowisko, usunięty wyłącza
-    const toggled = "base_url" in changes && (!current?.base_url || !changes.base_url) ? { enabled: !!changes.base_url } : {};
+    const toggled = "base_url" in changes && (!current?.base_url || !changes.base_url) ? { enabled: !!changes.base_url } : changes.options && !current?.base_url ? { enabled: true } : {};
     const settings: ServiceSettings = {
       ...svc.settings,
       ...(activate ? { mock: false, active_environment: environment } : {}),
@@ -150,6 +173,8 @@ export function ServiceDetailPage() {
 
   if (!svc) return error ? <Alert>{error}</Alert> : null;
   const activeEnvironment = svc.settings.active_environment;
+  const system = isConnector(svc);
+  const connector = connectors?.find((c) => c.id === svc.settings.connector);
   const mode: Mode = pendingEnv ?? (svc.settings.mock ? "local" : activeEnvironment);
 
   return (
@@ -179,6 +204,7 @@ export function ServiceDetailPage() {
           <IconField owner={{ kind: "service", id: serviceId }} fallback={<TileIcon icon={Plug} />} />
         </Card>
         <Card title={t("cred.section.config")} icon={Plug} collapseKey="service.config">
+          {system && connectors && (connector ? <p className="text-sm text-muted">{say(connector.label, locale)}</p> : <Alert>{t("svc.connector.off")}</Alert>)}
           {isBroker(svc) && <BrokerDestinationField svc={svc} onSaved={() => void load()} onError={setError} />}
           <Card title={t("svc.environments")} collapseKey="service.environments" summary={t(`svc.environment.${mode}`)}>
             <div className="flex flex-col gap-1">
@@ -211,7 +237,7 @@ export function ServiceDetailPage() {
                   summary={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
                   actions={environmentName === mode ? <span className="text-xs text-accent">{t("svc.environment.active_tag")}</span> : !enabled && <span className="text-xs text-muted">{t("svc.environment.off_tag")}</span>}
                   className="bg-bg"
-                  invalid={pendingEnv === environmentName && !config.base_url ? [t("svc.environment.url_required")] : undefined}
+                  invalid={pendingEnv === environmentName && !config.base_url ? [t(system ? "svc.connector.incomplete" : "svc.environment.url_required")] : undefined}
                 >
                   <Switch
                     checked={enabled}
@@ -220,16 +246,21 @@ export function ServiceDetailPage() {
                     label={t("svc.environment.enabled", { environment: label })}
                     info={t("svc.environment.enabled.info")}
                   />
+                  {system ? (
+                    connector && <EnvironmentOptions connector={connector} saved={config.options ?? {}} onSave={(options) => updateEnvironment(environmentName, { options })} errorAt={(key) => issueAt(`settings.environments.${environmentName}.options.${key}`)} />
+                  ) : (
                   <TextField
                     label={t(isBroker(svc) ? `svc.broker.address_env.${svc.format}` : "svc.environment.base_url", { environment: label })}
                     value={(config.base_url ?? "").replace(/^kafka:\/\//, "")}
                     error={issueAt(`settings.environments.${environmentName}.base_url`)}
                     onCommit={(value) => updateEnvironment(environmentName, { base_url: value.trim() || null })}
                   />
+                  )}
                   <CredentialPicker
                     label={t("svc.environment.credential", { environment: label })}
                     value={config.credential_id ?? null}
                     creds={creds}
+                    kinds={connector?.credentials}
                     error={issueAt(`settings.environments.${environmentName}.credential_id`)}
                     onChange={(credential_id) => updateEnvironment(environmentName, { credential_id })}
                   />
@@ -246,7 +277,7 @@ export function ServiceDetailPage() {
               );
             })}
           </Card>
-          {!isBroker(svc) && <HeadersField value={svc.settings.headers ?? {}} collapseKey="service.headers" error={issueAt("settings.headers")} onChange={(headers) => void patch({ settings: { ...svc.settings, headers } })} />}
+          {!isBroker(svc) && !system && <HeadersField value={svc.settings.headers ?? {}} collapseKey="service.headers" error={issueAt("settings.headers")} onChange={(headers) => void patch({ settings: { ...svc.settings, headers } })} />}
           <AdvancedOnly>
             <Switch checked={svc.settings.external_data === true} onChange={(external_data) => void patch({ settings: { ...svc.settings, external_data } })} label={t("svc.external_data")} info={t("svc.external_data.info")} />
             <TextField type="number" label={t("svc.timeout")} value={String(svc.timeout_seconds)} error={issueAt("timeout_seconds")} onCommit={(v) => void patch({ timeout_seconds: Number.parseInt(v, 10) })} />
@@ -262,14 +293,14 @@ export function ServiceDetailPage() {
           actions={
             <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/new`}>
               <Plus size={14} aria-hidden />
-              {t(isBroker(svc) ? "svc.broker.operation_add" : "svc.operation.add")}
+              {t(system ? "svc.query.add" : isBroker(svc) ? "svc.broker.operation_add" : "svc.operation.add")}
             </LinkButton></Editing>
           }
         >
           <ul className="divide-y divide-border">
             {(svc.operations ?? []).map((op) => (
               <li key={op.name} className="flex items-center gap-3 px-4 py-2">
-                <span className="inline-block w-14 shrink-0 rounded bg-raised px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-muted">{op.protocol === "kafka" || op.protocol === "amqp" ? t(`svc.broker.badge.${op.protocol}`) : op.method}</span>
+                <span className="inline-block w-14 shrink-0 rounded bg-raised px-1.5 py-0.5 text-center font-mono text-[10px] font-semibold text-muted">{op.protocol === "kafka" || op.protocol === "amqp" ? t(`svc.broker.badge.${op.protocol}`) : op.query ? t(queryBadge(op)) : op.method}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm"><LocalizedText refKey={`service:${svc.id}:op:${op.name}:title`} fallback={op.title} /></p>
                   {op.broker ? (

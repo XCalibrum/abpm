@@ -8,6 +8,7 @@ skutków, poczekalnię, MOCK i wystawienie operacji jako narzędzi MCP oraz krok
 Łącznik to obiekt z polami i metodami (sprawdzanymi przy użyciu, bez dziedziczenia):
 
 - ``label`` ``{"pl", "en"}``, ``language`` (``sql``, ``json``, ``command``: jak edytor koloruje treść), ``example``,
+  ``keywords`` (opcjonalne słowa języka do podpowiedzi w edytorze),
 - ``fields``: pola połączenia ``{key, label, type: text|number|boolean|choice, required, default, choices, hint}``,
 - ``credentials``: dozwolone rodzaje poświadczeń z sejfu, ``credential_required``,
 - ``clean(options) -> (options, address)``: sprawdzone pola i adres dla ludzi (bez sekretów),
@@ -123,6 +124,7 @@ def to_dict(key: str, connector: Any) -> dict[str, Any]:
         "label": connector.label,
         "language": connector.language,
         "example": getattr(connector, "example", ""),
+        "keywords": [str(k) for k in getattr(connector, "keywords", [])][:500],
         "fields": connector.fields,
         "credentials": list(connector.credentials),
         "credential_required": bool(getattr(connector, "credential_required", False)),

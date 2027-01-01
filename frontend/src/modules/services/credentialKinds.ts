@@ -5,7 +5,7 @@ import type { AuditInfo } from "@/modules/design_system";
  * Użytkownik wybiera rodzaj, nie wpisuje nazw pól.
  */
 
-export type CredentialKind = "api_key" | "bearer" | "basic" | "oauth2_client_credentials" | "oauth2_jwt" | "oauth2_browser" | "sigv4";
+export type CredentialKind = "api_key" | "bearer" | "basic" | "key_pair" | "oauth2_client_credentials" | "oauth2_jwt" | "oauth2_browser" | "sigv4";
 
 export interface KindField {
   key: string;
@@ -20,7 +20,7 @@ export interface KindField {
   choices?: string[];
 }
 
-export const KIND_ORDER: CredentialKind[] = ["api_key", "bearer", "basic", "oauth2_client_credentials", "oauth2_jwt", "oauth2_browser", "sigv4"];
+export const KIND_ORDER: CredentialKind[] = ["api_key", "bearer", "basic", "key_pair", "oauth2_client_credentials", "oauth2_jwt", "oauth2_browser", "sigv4"];
 
 /** Logowanie w przeglądarce: wartości idą do `/credentials/oauth/start`, nie do sekretu i meta. */
 export const BROWSER_ADDRESS: KindField[] = [
@@ -65,6 +65,11 @@ export const KIND_FIELDS: Record<CredentialKind, KindField[]> = {
   basic: [
     { key: "username", labelKey: "cred.field.username", secret: true },
     { key: "password", labelKey: "cred.field.password", secret: true, type: "password" },
+  ],
+  key_pair: [
+    { key: "username", labelKey: "cred.field.username", secret: true },
+    { key: "private_key", labelKey: "cred.field.private_key", secret: true, type: "pem" },
+    { key: "passphrase", labelKey: "cred.field.passphrase", secret: true, type: "password", optional: true },
   ],
   oauth2_client_credentials: [
     { key: "client_id", labelKey: "cred.field.client_id", secret: true },

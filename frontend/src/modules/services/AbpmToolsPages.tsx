@@ -87,6 +87,7 @@ export function AbpmToolsPage() {
           { value: "soap", label: "SOAP" },
           { value: "kafka", label: t("trigger.kind.kafka") },
           { value: "rabbitmq", label: t("trigger.kind.rabbitmq") },
+          { value: "system", label: t("svc.source.system") },
           { value: "builtin", label: t("mcp.abpm.builtin") },
         ],
       }}

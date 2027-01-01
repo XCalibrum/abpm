@@ -42,6 +42,7 @@ import { ServiceOperationFormPage } from "@/modules/services/ServiceOperationFor
 import { ServiceDetailPage } from "@/modules/services/ServiceDetailPage";
 import { ServicesPage } from "@/modules/services/ServicesPage";
 import { BrokerServicePage } from "@/modules/services/BrokerPages";
+import { ConnectorServicePage } from "@/modules/services/ConnectorServicePage";
 import { ServiceWizardPage } from "@/modules/services/ServiceWizard";
 import { SettingsPage } from "@/modules/settings/SettingsPage";
 import { ResourceVersionPage } from "@/modules/design_system";
@@ -184,6 +185,7 @@ export function App() {
           <Route path="config/mcp/folders/:folderId" element={<FolderFormPage base="/config/mcp" scope="mcp" titleKey="nav.mcp" />} />
           <Route path="config/services/new" element={<ServiceWizardPage />} />
           <Route path="config/services/new-broker" element={<BrokerServicePage />} />
+          <Route path="config/services/new-system" element={<ConnectorServicePage />} />
           <Route path="config/services/:serviceId" element={<ServiceDetailPage />} />
           <Route path="config/services/:serviceId/operations/new" element={<ServiceOperationFormPage />} />
           <Route path="config/services/:serviceId/operations/:operation/edit" element={<ServiceOperationFormPage />} />

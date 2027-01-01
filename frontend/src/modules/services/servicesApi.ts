@@ -9,7 +9,7 @@ export interface OperationSummary {
   title: string;
   method: string;
   path: string;
-  protocol: "rest" | "soap" | "kafka" | "amqp";
+  protocol: "rest" | "soap" | "kafka" | "amqp" | "query";
   read_only: boolean;
 }
 
@@ -39,6 +39,8 @@ export interface ServiceEnvironment {
   credential_id: string | null;
   /** aktywne środowisko da się wywołać, brak = aktywne, gdy ma adres */
   enabled?: boolean;
+  /** pola połączenia usługi systemu z dodatku, z nich wynika `base_url` */
+  options?: Record<string, string | number | boolean>;
 }
 
 export interface MockExample {
@@ -61,6 +63,8 @@ export interface ServiceSettings {
   environments: Record<Environment, ServiceEnvironment>;
   /** tylko usługa brokera (format `kafka` albo `rabbitmq`) */
   broker?: BrokerSettings;
+  /** tylko usługa systemu z dodatku (format `connector`): `<dodatek>.<rodzaj>` */
+  connector?: string;
 }
 
 export interface ImportPreview {
@@ -85,7 +89,7 @@ export interface Operation extends OperationSummary {
   /** stałe nagłówki operacji (nadpisują nagłówki usługi) */
   headers?: Record<string, string>;
   input_schema: Record<string, unknown>;
-  params: { name: string; /** etykieta dla ludzi (serwer liczy ją z opisu albo nazwy, gdy pusta) */ label?: string; location: "path" | "query" | "header"; required: boolean; description: string; schema: Record<string, unknown>; style?: "repeat" | "csv"; fixed?: unknown }[];
+  params: { name: string; /** etykieta dla ludzi (serwer liczy ją z opisu albo nazwy, gdy pusta) */ label?: string; location: "path" | "query" | "header" | "bind"; required: boolean; description: string; schema: Record<string, unknown>; style?: "repeat" | "csv"; fixed?: unknown }[];
   body_schema: Record<string, unknown> | null;
   body_required: boolean;
   response_schema: Record<string, unknown> | null;
@@ -103,6 +107,8 @@ export interface Operation extends OperationSummary {
   /** Ważność odczytu w sekundach (0 = wyłączone, tylko operacja odczytu). */
   fresh_seconds?: number;
   broker?: BrokerTarget | null;
+  /** zapytanie usługi systemu z dodatku */
+  query?: { mode: "saved" | "free" | "catalog"; text: string; max_rows: number } | null;
 }
 
 export interface ServiceItem extends AuditInfo {

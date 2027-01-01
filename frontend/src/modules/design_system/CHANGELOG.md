@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.56.0 (2027-01-01)
+- `CodeEditor`: wspólny edytor kodu (numery linii, kolory, podpowiedzi, błędy z miejscem). Długa linia się zawija, bez poziomego paska.
+
 ## 0.55.0 (2026-12-31)
 - `StringListField`, `KeyValueField`, `EntryList`: listy zamiast pól „po linii”, dodawanie i zmiana w oknie, usuwanie, kolejność przeciąganiem albo strzałkami.
 

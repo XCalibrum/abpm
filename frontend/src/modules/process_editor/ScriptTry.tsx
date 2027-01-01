@@ -52,7 +52,7 @@ export function ScriptTry({ script, inputs }: { script: string; inputs: string[]
       {out.result !== undefined && (
         <figure className="space-y-1">
           <figcaption className="text-sm text-muted">{t("script.result")}</figcaption>
-          <pre className="max-h-64 overflow-auto rounded-md border border-border bg-raised p-2 font-mono text-xs">{out.result}</pre>
+          <pre className="max-h-64 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-md border border-border bg-raised p-2 font-mono text-xs">{out.result}</pre>
         </figure>
       )}
     </Card>

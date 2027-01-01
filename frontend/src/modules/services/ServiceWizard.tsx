@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { CheckCircle2, FileUp, Globe, Link2, Radio, TriangleAlert } from "lucide-react";
+import { CheckCircle2, Database, FileUp, Globe, Link2, Radio, TriangleAlert } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Card, ChoiceList, FormErrorSummary, InputField, LinkButton, Page as PageLayout, Segmented, Switch, TextArea } from "@/modules/design_system";
@@ -9,9 +9,10 @@ import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
 import { CredentialForm, emptyDraft, toPayload, type CredentialDraft } from "./CredentialForm";
 import type { Credential } from "./credentialKinds";
+import { useConnectors } from "./connectors";
 import { hostOf, type DefinitionSource, type ImportPreview, type ServiceItem, type TestResult } from "./servicesApi";
 
-type SourceMode = "url" | "file" | "text" | "manual" | "broker";
+type SourceMode = "url" | "file" | "text" | "manual" | "broker" | "system";
 type CredMode = "none" | "existing" | "new";
 const STEPS = ["svc.step.definition", "svc.step.credentials", "svc.step.test"] as const;
 
@@ -88,6 +89,7 @@ export function ServiceWizardPage() {
   const [urlFail, setUrlFail] = useState<string | null>(null);
   const [service, setService] = useState<ServiceItem | null>(null);
   const [test, setTest] = useState<TestResult | null>(null);
+  const connectors = useConnectors();
   const fileRef = useRef<HTMLInputElement>(null);
   const source = (): DefinitionSource | undefined =>
     mode === "manual" ? undefined : mode === "url" ? { url: url.trim() } : { text };
@@ -219,13 +221,15 @@ export function ServiceWizardPage() {
           label={t("svc.source")}
           value={mode}
           // kolejka albo temat to osobny formularz (adres brokera, TLS, poświadczenie)
-          onChange={(m) => (m === "broker" ? navigate("/config/services/new-broker") : setMode(m))}
+          onChange={(m) => (m === "broker" ? navigate("/config/services/new-broker") : m === "system" ? navigate(`/config/services/new-system${params.get("folder") ? `?folder=${params.get("folder")}` : ""}`) : setMode(m))}
           options={[
             { value: "url", label: t("svc.source.url"), icon: Link2 },
             { value: "file", label: t("svc.source.file"), icon: FileUp },
             { value: "text", label: t("svc.source.text") },
             { value: "manual", label: t("svc.source.manual"), icon: Globe },
             { value: "broker", label: t("svc.source.broker"), icon: Radio },
+            // systemy dają dodatki, bez włączonego systemu nie ma czego wybrać
+            ...(connectors?.length ? [{ value: "system" as const, label: t("svc.source.system"), icon: Database }] : []),
           ]}
         />
         {mode === "url" && <InputField label={t("svc.definition_url")} type="url" value={url} onChange={(v) => { setUrl(v); setUrlFail(null); }} placeholder="https://…/openapi.json" error={urlError ?? urlFail} />}

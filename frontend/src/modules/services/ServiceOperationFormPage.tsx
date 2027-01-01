@@ -10,6 +10,8 @@ import { useT } from "@/shared/i18n";
 import { AdvancedOnly } from "@/modules/shell";
 import { emptyParam, paramBody, paramDraft, paramSchema, type Location, type ParamDraft, type ParamType } from "./paramDraft";
 import { BrokerOperationForm, isBroker } from "./BrokerPages";
+import { isConnector } from "./connectors";
+import { QueryOperationForm } from "./QueryOperationForm";
 import { EffectClassField } from "./EffectClassField";
 import { FreshField } from "./FreshField";
 import { HoldField, holdMinutes } from "./HoldField";
@@ -140,6 +142,7 @@ export function ServiceOperationFormPage() {
       setErrors([t("errors.not_found")]);
       return;
     }
+    if (isConnector(service)) return;
     if (existing.protocol !== "rest" && !isBroker(service)) {
       setErrors([t("svc.operation.rest_only")]);
       return;
@@ -249,11 +252,13 @@ export function ServiceOperationFormPage() {
 
   const shownService = useLocalized(service ? `service:${service.id}:name` : null, service?.name ?? "");
   useAssistantForm(
-    service && !isBroker(service)
+    service && !isBroker(service) && !isConnector(service)
       ? { fields: [textField("title", t("svc.operation.title"), title, setTitle, { required: true }), textField("description", t("svc.operation.description"), description, setDescription)] }
       : null,
   );
   if (!service) return errors.length ? <Alert>{errors[0]}</Alert> : null;
+  // usługa systemu z dodatku (np. baza danych): operacja to zapytanie
+  if (isConnector(service)) return editing && !existing ? <Alert>{t("errors.not_found")}</Alert> : <QueryOperationForm key={operation} service={service} operation={editing ? operation : null} />;
   const vars = pathVars(path);
   const onPathChange = (next: string) => {
     setPath(next);

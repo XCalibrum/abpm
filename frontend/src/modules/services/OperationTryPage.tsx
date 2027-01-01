@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { ChoiceField, FormPage, InputField, Segmented, Switch, TextArea } from "@/modules/design_system";
+import { FormPage, Segmented, TextArea } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useLocalized } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
+import { isConnector, type QueryResult } from "./connectors";
+import { FreeQueryPage } from "./FreeQueryPage";
+import { ResultTable } from "./ResultTable";
 import { ENVIRONMENTS, type ServiceItem } from "./servicesApi";
-import { buildArgs, tryFields, valuesFromArgs, type TryField } from "./tryArgs";
+import { TryFields } from "./TryFields";
+import { buildArgs, tryFields, valuesFromArgs } from "./tryArgs";
 
 type Mode = "form" | "json";
 
@@ -18,7 +22,7 @@ export function OperationTryPage() {
   const [mode, setMode] = useState<Mode>("form");
   const [values, setValues] = useState<Record<string, string>>({});
   const [args, setArgs] = useState("{}");
-  const [result, setResult] = useState<string | null>(null);
+  const [result, setResult] = useState<{ status: number; body: unknown } | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [environment, setEnvironment] = useState("");
@@ -84,7 +88,7 @@ export function OperationTryPage() {
     setBusy(true);
     try {
       const r = await api<{ status: number; body: unknown }>(`/services/${serviceId}/operations/${operation}/call`, { method: "POST", body: { args: parsed, ...(environment ? { environment } : {}) } });
-      setResult(`${r.status}\n${JSON.stringify(r.body, null, 2)}`);
+      setResult(r);
     } catch (e) {
       setErrors([humanMessage(e)]);
     } finally {
@@ -92,25 +96,13 @@ export function OperationTryPage() {
     }
   };
 
-  const field = (f: TryField) => {
-    const v = values[f.key] ?? "";
-    const label = f.required ? `${f.name} *` : f.name;
-    let input;
-    if (f.kind === "boolean") input = <Switch label={f.name} checked={v === "true"} onChange={(on) => setValue(f.key, on ? "true" : "false")} />;
-    else if (f.kind === "enum") input = <ChoiceField label={label} value={v || null} choices={f.options.map((o) => ({ value: o, label: o }))} onChange={(x) => setValue(f.key, x)} />;
-    else if (f.kind === "json") input = <TextArea label={label} value={v} onChange={(x) => setValue(f.key, x)} rows={4} mono />;
-    else input = <InputField label={f.name} required={f.required} type={f.kind === "text" ? "text" : "number"} step={f.kind === "integer" ? 1 : "any"} value={v} onChange={(x) => setValue(f.key, x)} />;
-    return (
-      <div key={f.key} className="space-y-1">
-        {input}
-        {f.description && f.description.trim().toLowerCase() !== f.name.toLowerCase() && <p className="text-xs text-muted">{f.description}</p>}
-      </div>
-    );
-  };
-
   const active = ENVIRONMENTS.filter((e) => !!svc?.settings?.environments?.[e]?.base_url && svc.settings.environments[e].enabled !== false);
   const params = fields.filter((f) => !f.inBody);
   const body = fields.filter((f) => f.inBody);
+
+  // dowolne zapytanie pisze się w edytorze, nie w polu tekstowym
+  if (svc && op && isConnector(svc) && op.query?.mode === "free") return <FreeQueryPage service={svc} operation={op} />;
+  const rows = result && op?.query ? (result.body as Partial<QueryResult> | null) : null;
 
   return (
     <FormPage
@@ -148,11 +140,11 @@ export function OperationTryPage() {
       {mode === "form" ? (
         <>
           {fields.length === 0 && <p className="text-sm text-muted">{t("svc.try.no_args")}</p>}
-          {params.map(field)}
+          <TryFields fields={params} values={values} onChange={setValue} />
           {body.length > 0 && (
             <fieldset className="space-y-3">
               <legend className="mb-1 text-sm font-medium">{t("svc.try.body")}</legend>
-              {body.map(field)}
+              <TryFields fields={body} values={values} onChange={setValue} />
             </fieldset>
           )}
         </>
@@ -165,9 +157,10 @@ export function OperationTryPage() {
           </details>
         </>
       )}
-      {result && (
+      {rows?.rows && rows.columns && <ResultTable result={rows as QueryResult} />}
+      {result && !rows?.rows && (
         <pre data-testid="call-result" aria-label={t("svc.try.result")} className="max-h-80 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-md border border-border p-2 font-mono text-xs">
-          {result}
+          {`${result.status}\n${JSON.stringify(result.body, null, 2)}`}
         </pre>
       )}
     </FormPage>

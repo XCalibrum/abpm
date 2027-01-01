@@ -92,6 +92,12 @@ class ObjectField(_Strict):
         ),
     )
 
+    column: str = Field(
+        default="",
+        max_length=200,
+        exclude_if=lambda v: not v,
+        description="Tylko obiekt zewnętrzny: kolumna źródła z wartością pola (puste = jak key).",
+    )
     transitions: Transitions | None = Field(
         default=None,
         exclude_if=lambda v: v is None,
@@ -335,6 +341,40 @@ def booking_problem(rule: Booking, fields: list[dict[str, Any]]) -> str | None:
     return None
 
 
+class External(_Strict):
+    """Źródło rekordów obiektu zewnętrznego: tabela albo zapytanie w usłudze z łącznikiem (np. baza danych)."""
+
+    service_id: str = Field(min_length=1, max_length=36)
+    environment: str = Field(
+        default="", max_length=20, description="Środowisko usługi, puste = domyślne."
+    )
+    source: Literal["table", "query"] = Field(
+        default="table", description="table: resource, query: zapytanie tylko do odczytu."
+    )
+    resource: str = Field(default="", max_length=400, description="Nazwa tabeli z listy usługi.")
+    query: str = Field(default="", max_length=20_000)
+    key: list[str] = Field(
+        min_length=1, max_length=5, description="Kolumny, które razem wskazują jeden wiersz."
+    )
+    allow_create: bool = False
+    allow_update: bool = False
+    allow_delete: bool = False
+
+    @model_validator(mode="after")
+    def _source(self) -> Self:
+        if self.source == "table":
+            self.query = ""
+            if not self.resource:
+                raise ValueError("Wybierz tabelę.")
+        else:
+            self.resource = ""
+            if not self.query:
+                raise ValueError("Wpisz zapytanie.")
+        if len(set(self.key)) != len(self.key) or not all(self.key):
+            raise ValueError("Kolumny klucza nie mogą się powtarzać ani być puste.")
+        return self
+
+
 class ObjectSpec(_Strict):
     #: ApiName obiektu: puste = z nazwy (przy tworzeniu) albo bez zmiany (przy zapisie); dawny klucz trafia do historii
     key: str = Field(default="", pattern=r"^([a-z][a-z0-9_]{0,39})?$")
@@ -385,6 +425,15 @@ class ObjectSpec(_Strict):
             "Rezerwacje bez nakładania: {start_field (pole daty albo daty z godziną), end_field, resource_field (np. "
             "lekarz, salka), free_field i free_values (np. status odwołana)}. Serwer odrzuca zapis na zajęty termin, "
             "także przy równoczesnych zapisach. Pominięte = bez zmiany, {start_field: ''} = wyłączone."
+        ),
+    )
+
+    external: External | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description=(
+            "Obiekt zewnętrzny: rekordy zostają w systemie usługi. Podaje się tylko przy tworzeniu, potem źródło "
+            "zmienia osobne działanie. Pola mają wtedy column."
         ),
     )
 

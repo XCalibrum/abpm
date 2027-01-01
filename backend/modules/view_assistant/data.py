@@ -117,8 +117,8 @@ async def _resolve_reference(
         return value
     await objects.access.load(s, actor, str(field.get("ref_object")))
     target = await objects.get_live(s, str(field.get("ref_object")))
-    found = await s.get(objects.ObjectRecord, value) if len(value) <= 36 else None
-    if found is not None and found.object_id == target.id and found.deleted_at is None:
+    found = await objects.records.find(s, value)
+    if found is not None and found.object_id == target.id:
         return value
     key = objects.records.title_key(target)
     rows: list[objects.ObjectRecord] = []

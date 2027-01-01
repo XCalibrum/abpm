@@ -17,12 +17,13 @@ from app.core.text import contains
 from modules import audit, forms
 from modules.identity import Principal, access
 from modules.objects import access as object_access
-from modules.objects import indexing, records
+from modules.objects import external, indexing, records
 from modules.objects.models import ObjectDef, ObjectDefVersion
 from modules.objects.spec import (
     COMPATIBLE,
     MAX_OBJECTS,
     Booking,
+    External,
     ObjectSpec,
     RecordLayout,
     ValidationRule,
@@ -42,6 +43,7 @@ def to_spec(obj: ObjectDef) -> ObjectSpec:
             "sections": obj.sections,
             "layouts": _pruned(obj.layouts, fields),
             "booking": booking_of(obj, fields),
+            "external": obj.external,
             # reguła wskazująca usunięte pole nie działa, więc wraca jako wyłączona
             "rules": [
                 {
@@ -206,6 +208,7 @@ def to_dict(obj: ObjectDef) -> dict[str, Any]:
         "layouts": _pruned(obj.layouts, [f for f in obj.fields if not f.get("hidden")]),
         "booking": booking_of(obj, [f for f in obj.fields if not f.get("hidden")]),
         "rules": rules_of(obj, [f for f in obj.fields if not f.get("hidden")]),
+        "external": obj.external,
         "version": obj.version,
         "published_version": obj.published_version,
         "has_unpublished_changes": has_unpublished_changes(obj),
@@ -381,6 +384,7 @@ def live(obj: ObjectDef) -> ObjectDef:
         layouts=obj.layouts,
         booking=obj.booking,
         rules=obj.rules,
+        external=obj.external,
         version=obj.published_version or obj.version,
         owner_id=obj.owner_id,
         visibility=obj.visibility,
@@ -397,6 +401,9 @@ async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectD
     """Nowy obiekt to szkic bez wersji. Rekordy przyjmuje dopiero po publikacji."""
     await _check_references(s, actor, spec, None)
     _check_rules(spec, {f.key for f in spec.fields})
+    if spec.external is not None:
+        _check_external(spec, spec.external)
+        await external.verify(s, actor, spec.external, [f.model_dump() for f in spec.fields])
     if (await s.scalar(select(func.count()).select_from(ObjectDef)) or 0) >= MAX_OBJECTS:
         raise Conflict("objects.limit", f"Najwyżej {MAX_OBJECTS} obiektów.")
     await _check_name(s, spec, None)
@@ -413,6 +420,7 @@ async def create(s: AsyncSession, actor: Principal, spec: ObjectSpec) -> ObjectD
         layouts=_layouts(spec),
         booking=_booking(spec.booking),
         rules=_rules(spec),
+        external=spec.external.model_dump() if spec.external else None,
         owner_id=actor.user_id,
         version=0,
     )
@@ -436,6 +444,8 @@ async def update(s: AsyncSession, actor: Principal, object_id: str, spec: Object
         obj.key_history = [*history, obj.key]
         obj.key = spec.key
     await _check_name(s, spec, obj.id)
+    if (source := external.of(obj)) is not None:
+        _check_external(spec, source)
     before = [f.get("ref_object") for f in obj.fields]
     await _check_references(s, actor, spec, obj.id, before)
     if spec.rules is not None:
@@ -508,12 +518,47 @@ async def set_rules(
     return obj
 
 
+def _check_external(spec: ObjectSpec, source: External) -> None:
+    """Obiekt zewnętrzny: pola, które źródło udźwignie, i bez reguły rezerwacji (nie ma blokady terminu)."""
+    external.check_fields(source, spec.fields)
+    if spec.booking is not None and spec.booking.start_field:
+        raise ValidationFailed(
+            "Popraw rezerwacje.",
+            [
+                Issue(
+                    "objects.bad_booking",
+                    "Obiekt zewnętrzny nie pilnuje rezerwacji, bo inne programy też zapisują do jego systemu.",
+                    "booking",
+                )
+            ],
+        )
+
+
+async def set_external(
+    s: AsyncSession, actor: Principal, object_id: str, source: External
+) -> ObjectDef:
+    """Zmienia źródło i prawa zapisu obiektu zewnętrznego. Działa od razu. Zwykłego obiektu nie da się przerobić na
+    zewnętrzny ani odwrotnie, bo jego rekordy zostałyby po drugiej stronie."""
+    obj = await get(s, object_id)
+    object_access.ensure_edit(actor, obj)
+    if not obj.external:
+        raise Conflict("objects.not_external", "Ten obiekt trzyma rekordy w XBPM.")
+    external.check_fields(source, to_spec(obj).fields)
+    await external.verify(s, actor, source, obj.published_fields or obj.fields)
+    obj.external = source.model_dump()
+    await s.flush()
+    _audit(s, actor, "object.update", obj, external=obj.external)
+    return obj
+
+
 async def set_booking(
     s: AsyncSession, actor: Principal, object_id: str, rule: Booking
 ) -> ObjectDef:
     """Włącza, zmienia albo wyłącza regułę rezerwacji. Działa od razu, więc pola muszą być opublikowane."""
     obj = await get(s, object_id)
     object_access.ensure_edit(actor, obj)
+    if rule.start_field and (source := external.of(obj)) is not None:
+        _check_external(to_spec(obj).model_copy(update={"booking": rule}), source)
     if rule.start_field:
         problem = booking_problem(rule, upgrade_fields(live(obj).fields))
         if problem:

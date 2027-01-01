@@ -485,6 +485,12 @@
       "date": "2026-12-31",
       "pl": "Style graficzne Wulkan, Kosmos, Podziemia i Kraina elfów z własnymi postaciami, także na schematach procesów i w XBPM Desktop w przeglądarce. Zwijana karta Agenci w ustawieniach procesów i przebiegów.",
       "en": "Volcano, space, dungeon and elf graphic looks with their own characters, also on process diagrams and in XBPM Desktop in the browser. A collapsible Agents card in process and run settings."
+    },
+    {
+      "commits": 810,
+      "date": "2027-01-01",
+      "pl": "Obiekty zewnętrzne: rekordy z baz danych i innych systemów na stronach, w procesach i u agentów, bez kopiowania. Usługi zewnętrzne z zapytaniami, których systemy dokładają dodatki. Reguły walidacji i przejścia wartości w obiektach.",
+      "en": "External objects: records from databases and other systems on pages, in processes and for agents, without copying. External services with queries, where add-ons supply the systems. Validation rules and value transitions in objects."
     }
   ]
 }

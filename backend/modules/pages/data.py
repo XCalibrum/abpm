@@ -130,18 +130,6 @@ def _number(v: Any) -> float | None:
     return float(v) if isinstance(v, int | float) and not isinstance(v, bool) else None
 
 
-def _measure(metric: str, values: list[Any], count: int) -> float | int | None:
-    if metric == "count":
-        return count
-    nums = [n for v in values if (n := _number(v)) is not None]
-    if not nums:
-        return None
-    result = {"sum": sum(nums), "avg": sum(nums) / len(nums), "min": min(nums), "max": max(nums)}[
-        metric
-    ]
-    return int(result) if result == int(result) else round(result, 2)
-
-
 async def _table(s: AsyncSession, c: Component, params: Params, offset: int = 0) -> dict[str, Any]:
     obj = await _object(s, c.object_id)
     rows, total = await objects.records.query_records(
@@ -163,18 +151,89 @@ async def _table(s: AsyncSession, c: Component, params: Params, offset: int = 0)
     }
 
 
-async def _all(s: AsyncSession, c: Component, params: Params) -> tuple[Any, list[Any]]:
-    obj = await _object(s, c.object_id)
-    rows, _ = await objects.records.query_records(
-        s, obj, filters=_filters(c.filters, params), limit=SCAN
-    )
-    return obj, rows
+class Tally:
+    """Liczby jednej grupy: z rekordów po kolei albo gotowe z systemu obiektu zewnętrznego. Dają się łączyć, więc
+    „Inne” i sumy serii nie potrzebują samych rekordów."""
+
+    __slots__ = ("count", "high", "low", "rows", "total")
+
+    def __init__(self) -> None:
+        self.rows = self.count = 0
+        self.total: float = 0
+        self.low: float | None = None
+        self.high: float | None = None
+
+    def add(self, value: Any) -> None:
+        n = _number(value)
+        self.merge_values(1, 0 if n is None else 1, n or 0, n, n)
+
+    def merge_values(
+        self, rows: int, count: int, total: float, low: float | None, high: float | None
+    ) -> None:
+        self.rows += rows
+        self.count += count
+        self.total += total
+        if low is not None:
+            self.low = low if self.low is None else min(self.low, low)
+        if high is not None:
+            self.high = high if self.high is None else max(self.high, high)
+
+    def merge(self, other: Tally) -> Tally:
+        self.merge_values(other.rows, other.count, other.total, other.low, other.high)
+        return self
+
+    def measure(self, metric: str) -> float | int | None:
+        if metric == "count":
+            return self.rows
+        if not self.count:
+            return None
+        result = {
+            "sum": self.total,
+            "avg": self.total / self.count,
+            "min": self.low or 0,
+            "max": self.high or 0,
+        }[metric]
+        return int(result) if result == int(result) else round(result, 2)
+
+
+def _merged(parts: list[Tally]) -> Tally:
+    out = Tally()
+    for part in parts:
+        out.merge(part)
+    return out
+
+
+async def _tallies(
+    s: AsyncSession, obj: Any, c: Component, params: Params, groups: list[tuple[str, bool]]
+) -> list[tuple[list[Any], Tally]]:
+    """Wartości pól grupujących i liczby grupy. Rekordy XBPM dają po jednej „grupie” na rekord, a obiekt zewnętrzny
+    liczy po swojej stronie, więc tabela z milionami wierszy też ma dokładny wynik."""
+    filters = _filters(c.filters, params)
+    out: list[tuple[list[Any], Tally]] = []
+    if obj.external:
+        for r in await objects.external.aggregate(s, obj, filters, groups=groups, field=c.field):
+            tally = Tally()
+            tally.merge_values(
+                int(r["rows"]),
+                int(r.get("count") or 0),
+                _number(r.get("sum")) or 0,
+                _number(r.get("min")),
+                _number(r.get("max")),
+            )
+            out.append((r["groups"], tally))
+        return out
+    rows, _ = await objects.records.query_records(s, obj, filters=filters, limit=SCAN)
+    for rec in rows:
+        tally = Tally()
+        tally.add(rec.data.get(c.field))
+        out.append(([rec.data.get(k) for k, _by_day in groups], tally))
+    return out
 
 
 async def _kpi(s: AsyncSession, c: Component, params: Params) -> dict[str, Any]:
-    _, rows = await _all(s, c, params)
-    value = _measure(c.metric, [r.data.get(c.field) for r in rows], len(rows))
-    return {"value": value, "metric": c.metric, "count": len(rows)}
+    obj = await _object(s, c.object_id)
+    whole = _merged([t for _, t in await _tallies(s, obj, c, params, [])])
+    return {"value": whole.measure(c.metric), "metric": c.metric, "count": whole.rows}
 
 
 EMPTY = "—"
@@ -238,43 +297,39 @@ def _running(values: list[float | int]) -> list[float | int]:
 
 async def _chart(s: AsyncSession, c: Component, params: Params) -> dict[str, Any]:
     """Wykres: grupy (oś X), opcjonalnie serie z drugiego pola, kolejność, „top N” z grupą „Inne” i suma narastająca."""
-    obj, rows = await _all(s, c, params)
+    obj = await _object(s, c.object_id)
     unit = _unit(c)
     with_series = bool(c.series_by) and c.chart not in ("pie", "donut")
-    vals: dict[str, list[Any]] = defaultdict(list)
-    cells: dict[tuple[str, str], list[Any]] = defaultdict(list)
-    per_series: dict[str, list[Any]] = defaultdict(list)
-    for r in rows:
-        xs = _buckets(_label_of(obj, c.group_by, r.data.get(c.group_by)), unit)
-        ss = (
-            _buckets(_label_of(obj, c.series_by, r.data.get(c.series_by)), "none")
-            if with_series
-            else {""}
-        )
+    groups_by = [(c.group_by, unit != "none"), *([(c.series_by, False)] if with_series else [])]
+    vals: dict[str, Tally] = defaultdict(Tally)
+    cells: dict[tuple[str, str], Tally] = defaultdict(Tally)
+    per_series: dict[str, Tally] = defaultdict(Tally)
+    for found, tally in await _tallies(s, obj, c, params, groups_by):
+        xs = _buckets(_label_of(obj, c.group_by, found[0]), unit)
+        ss = _buckets(_label_of(obj, c.series_by, found[1]), "none") if with_series else {""}
         if c.skip_empty:
             xs.discard(EMPTY)
             ss.discard(EMPTY)
         if not xs or not ss:
             continue
-        v = r.data.get(c.field)
         for x in xs:
-            vals[x].append(v)
+            vals[x].merge(tally)
             for sname in ss:
-                cells[(x, sname)].append(v)
+                cells[(x, sname)].merge(tally)
         for sname in ss:
-            per_series[sname].append(v)
+            per_series[sname].merge(tally)
 
-    def measure(values: list[Any]) -> float | int:
-        return _measure(c.metric, values, len(values)) or 0
+    def measure(parts: list[Tally]) -> float | int:
+        return _merged(parts).measure(c.metric) or 0
 
-    points: list[dict[str, Any]] = [{"label": k, "value": measure(v)} for k, v in vals.items()]
+    points: list[dict[str, Any]] = [{"label": k, "value": measure([v])} for k, v in vals.items()]
     _ordered(c, points, unit)
     members = {str(p["label"]): [str(p["label"])] for p in points}
     if c.top and len(points) > c.top:
         rest = [str(p["label"]) for p in points[c.top :]]
         points = points[: c.top]
         if c.others:
-            points.append({"label": OTHER, "value": measure([v for k in rest for v in vals[k]])})
+            points.append({"label": OTHER, "value": measure([vals[k] for k in rest])})
             members[OTHER] = rest
     truncated = len(points) > MAX_GROUPS
     points = points[:MAX_GROUPS]
@@ -284,14 +339,19 @@ async def _chart(s: AsyncSession, c: Component, params: Params) -> dict[str, Any
         names = sorted(per_series)
         groups = {n: [n] for n in names}
         if len(names) > MAX_SERIES:
-            big = sorted(names, key=lambda n: -float(measure(per_series[n])))[: MAX_SERIES - 1]
+            big = sorted(names, key=lambda n: -float(measure([per_series[n]])))[: MAX_SERIES - 1]
             kept = sorted(big)
             groups = {n: [n] for n in kept}
             groups[OTHER] = [n for n in names if n not in big]
         for name, parts in groups.items():
             values = [
                 measure(
-                    [v for x in members[str(p["label"])] for sn in parts for v in cells[(x, sn)]]
+                    [
+                        cells[(x, sn)]
+                        for x in members[str(p["label"])]
+                        for sn in parts
+                        if (x, sn) in cells
+                    ]
                 )
                 for p in points
             ]
@@ -306,13 +366,21 @@ async def filter_options(
     s: AsyncSession, c: Component, filters: FilterGroup | None = None
 ) -> dict[str, Any]:
     obj = await _object(s, c.object_id)
-    rows, _ = await objects.records.query_records(s, obj, filters=filters, limit=SCAN)
     # wartości do wyboru z pola filtra i z kolejnych pól (``columns``), każda wartość raz
     keys = list(dict.fromkeys([c.field, *c.columns]))
     seen: dict[str, str] = {}
-    for r in rows:
+    values: list[dict[str, Any]] = []
+    if obj.external:
+        tree = objects.records.as_tree(filters)
         for key in keys:
-            v = r.data.get(key)
+            found = await objects.external.aggregate(s, obj, tree, groups=[(key, False)])
+            values += [{key: r["groups"][0]} for r in found]
+    else:
+        rows, _ = await objects.records.query_records(s, obj, filters=filters, limit=SCAN)
+        values = [r.data for r in rows]
+    for data in values:
+        for key in keys:
+            v = data.get(key)
             for item in v if isinstance(v, list) else [v]:
                 if item not in (None, ""):
                     seen.setdefault(str(item), key)
@@ -454,8 +522,23 @@ async def _timeline(
     s: AsyncSession, c: Component, params: Params, window: Window
 ) -> dict[str, Any]:
     """Oś czasu: rekordy z datą początku (i końca) w oknie widoku, posortowane po początku, najwyżej ``limit``."""
-    obj, rows = await _all(s, c, params)
+    obj = await _object(s, c.object_id)
     lo, hi = window
+    filters = _filters(c.filters, params)
+    if obj.external:
+        # okno widoku sprawdza system źródłowy, żeby nie pobierać całej tabeli
+        near = [
+            *([Condition(field=c.start_field, op="lte", value=hi.isoformat())] if hi else []),
+            *(
+                [Condition(field=c.end_field or c.start_field, op="gte", value=lo.isoformat())]
+                if lo and not c.end_field
+                else []
+            ),
+        ]
+        filters = FilterGroup.model_construct(op="and", items=[filters, *near])
+    rows, _ = await objects.records.query_records(
+        s, obj, filters=filters, sort=c.start_field if obj.external else None, limit=SCAN
+    )
     items: list[tuple[datetime, Any, datetime | None]] = []
     for r in rows:
         start = moment(r.data.get(c.start_field))

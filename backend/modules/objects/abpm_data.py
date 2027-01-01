@@ -11,12 +11,15 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.errors import DomainError
 from modules import agents, mcp_gateway, runtime
-from modules.objects import access, records
+from modules.objects import access, external, records, service
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.vectors import VectorIndex, public_data
 
 TOOLS = ("objects_search", "objects_get")
+#: ile obiektów zewnętrznych pytać, gdy agent nie wskazał obiektu
+MAX_REMOTE = 3
 
 
 def tools_for(spec: agents.ResolvedAgentSpec) -> list[str]:
@@ -74,8 +77,12 @@ async def accessible_record(
     if spec is None:
         return "Ten agent nie ma włączonych danych z XBPM."
     allowed = {o.id: o for o in await _allowed(s, spec, grant.user_id)}
-    rec = await s.get(ObjectRecord, record_id.strip()) if record_id.strip() else None
-    if rec is None or rec.deleted_at is not None or rec.object_id not in allowed:
+    wanted = record_id.strip()
+    source = await external.owner_of(s, wanted)
+    if source is not None and source.id not in allowed:
+        return "Nie ma takiego rekordu albo agent nie ma do niego dostępu."
+    rec = await records.find(s, wanted)
+    if rec is None or rec.object_id not in allowed:
         return "Nie ma takiego rekordu albo agent nie ma do niego dostępu."
     return allowed[rec.object_id], rec
 
@@ -128,7 +135,29 @@ def builtins(
                 limit = int(args.get("limit", 5))
             except (TypeError, ValueError):
                 limit = 5
-            hits = await index.search(s, query, [o.id for o in objs], limit)
+            limit = max(1, min(limit, 20))
+            local = [o for o in objs if not o.external]
+            hits = await index.search(s, query, [o.id for o in local], limit) if local else []
+            remote = [o for o in objs if o.external]
+            # bez wskazanego obiektu najwyżej kilka zapytań do obcych systemów
+            for o in remote if args.get("object") else remote[:MAX_REMOTE]:
+                try:
+                    rows = await external.search_text(s, service.live(o), query, limit)
+                except DomainError as exc:
+                    if args.get("object"):
+                        return exc.message
+                    continue
+                hits += [
+                    {
+                        "object": o.name,
+                        "object_id": o.id,
+                        "record_id": r.id,
+                        "score": 1.0,
+                        "data": public_data(o, r.data),
+                    }
+                    for r in rows
+                ]
+            hits = hits[:limit]
             by_id = {o.id: o for o in objs}
             await _audit_reads(
                 s,

@@ -8,7 +8,7 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Issue, ValidationFailed
+from app.core.errors import Conflict, Issue, ValidationFailed
 from modules.identity import Principal
 from modules.objects import service
 from modules.objects.models import ObjectDef
@@ -18,6 +18,12 @@ FORMAT = "abpm.object/1"
 
 
 def export_object(obj: ObjectDef) -> dict[str, Any]:
+    if obj.external:
+        raise Conflict(
+            "objects.external_export",
+            f"„{obj.name}” to obiekt zewnętrzny: jego rekordy i usługa należą do tej instalacji, więc nie ma czego "
+            "przenieść. W drugiej instalacji utwórz go na tamtejszej usłudze.",
+        )
     spec = service.to_spec(obj)
     return {"format": FORMAT, **spec.model_dump(), "key": obj.key}
 

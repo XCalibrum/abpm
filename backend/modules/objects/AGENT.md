@@ -56,6 +56,13 @@ które czyta albo zapisuje rekordy, musi sprawdzić widoczność** i wiedzieć, 
 
 Tytuły rekordów z niewidocznego obiektu w polach „Odwołanie” zostają identyfikatorami (`labels_for`).
 
+## Obiekty zewnętrzne (`external.py`)
+- `ObjectDef.external` (`External`: usługa, środowisko, tabela albo zapytanie, kolumny klucza, prawa zapisu) działa od razu, bez wersji. Pole ma `column`. Zwykłego obiektu nie przerabia się na zewnętrzny ani odwrotnie.
+- Każdy odczyt i zapis idzie przez `records.py`, które kieruje do `external.py`. Nowy kod nie czyta `ObjectRecord` z bazy po id, tylko przez `records.get_record` albo `records.find`.
+- Id rekordu koduje klucz wiersza (`ext_<8 znaków id obiektu>_<base64>`, do 200 znaków). W audycie dłuższe zastępuje skrót (`audit_id`).
+- Właściciel obiektu musi móc edytować usługę, sprawdzane przy każdym użyciu. Limit czasu 20 s, jeden odczyt do 10 000 wierszy, liczenie (`aggregate`) bez limitu wierszy.
+- Zapis w systemie jest trwały od razu. Nie ma blokad, kosza, rezerwacji, wyzwalaczy rekordów, indeksu znaczeniowego, pól wielokrotnego wyboru i plików, a krok „Rozdziel” z wycofywaniem odmawia zapisu. Zapis z procesu jest w audycie i w rekordach przebiegu, nie w dzienniku skutków.
+
 ## (d) Granice
 - W przebiegu próbnym (bliźniak, A43) zapis idzie do warstwy próby (`overlay.py`), a odczyt łączy bazę z warstwą. Nowe zapytanie
   o rekordy używane przez kroki procesu musi uwzględnić `overlay.active()`.

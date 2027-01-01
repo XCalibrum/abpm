@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.32.0 (2027-01-01)
+- Liczniki, wykresy i wartości filtrów obiektu zewnętrznego liczy jego system, bez pobierania rekordów.
+
 ## 0.31.0 (2026-12-31)
 - Koniec podstron: znikają `parent_id`, `in_menu` i dziedziczenie stylu (`style_inherit`), migracja 0150. Menu między stronami robi się klockiem `navbar`.
 - `GET /api/pages/{id}/nav` oddaje już tylko `targets`. Pliki eksportu sprzed tej wersji nadal się wczytują.

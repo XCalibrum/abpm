@@ -162,8 +162,8 @@ def _label(obj: Any, rec: Any) -> str:
 async def record_label(s: AsyncSession, object_id: str, record_id: str) -> str | None:
     """Nazwa rekordu (pierwsze pole tekstowe obiektu) albo ``None``, gdy go nie ma."""
     obj = await _object(s, object_id)
-    rec = await s.get(objects.ObjectRecord, record_id)
-    if obj is None or rec is None or rec.object_id != object_id or rec.deleted_at is not None:
+    rec = await objects.records.find(s, record_id)
+    if obj is None or rec is None or rec.object_id != object_id:
         return None
     return _label(obj, rec)
 

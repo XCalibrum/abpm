@@ -23,7 +23,7 @@ from app.core.filter_expr import Condition, FilterGroup
 from app.core.text import ulower
 from modules import audit, files, forms
 from modules.identity import new_id
-from modules.objects import indexing, locks, overlay, scan, values
+from modules.objects import external, indexing, locks, overlay, scan, values
 from modules.objects.models import ObjectDef, ObjectRecord
 from modules.objects.spec import MAX_RECORDS, ObjectField
 
@@ -304,12 +304,27 @@ async def _resolve_files(s: AsyncSession, obj: ObjectDef, data: dict[str, Any]) 
         raise ValidationFailed("Popraw dane rekordu.", issues)
 
 
+def _bad_reference(f: dict[str, Any]) -> Issue:
+    return Issue(
+        "objects.bad_reference",
+        f"{f['label']}: wskazany rekord nie istnieje.",
+        f"data.{f['key']}",
+    )
+
+
 async def _check_references(s: AsyncSession, obj: ObjectDef, data: dict[str, Any]) -> None:
     """Pola „Odwołanie”: wskazany rekord musi istnieć w obiekcie docelowym (i nie być usunięty)."""
     issues: list[Issue] = []
     for f in _visible(obj):
         value = data.get(f["key"])
         if f["type"] != "reference" or value in (None, ""):
+            continue
+        target = await s.get(ObjectDef, f.get("ref_object", ""))
+        if target is not None and target.external:
+            try:
+                await external.get(s, target, str(value))
+            except NotFound:
+                issues.append(_bad_reference(f))
             continue
         found = await s.scalar(
             select(ObjectRecord.id).where(
@@ -322,13 +337,7 @@ async def _check_references(s: AsyncSession, obj: ObjectDef, data: dict[str, Any
         if touched:
             found = str(value) if alive else None
         if found is None:
-            issues.append(
-                Issue(
-                    "objects.bad_reference",
-                    f"{f['label']}: wskazany rekord nie istnieje.",
-                    f"data.{f['key']}",
-                )
-            )
+            issues.append(_bad_reference(f))
     if issues:
         raise ValidationFailed("Popraw dane rekordu.", issues)
 
@@ -336,6 +345,9 @@ async def _check_references(s: AsyncSession, obj: ObjectDef, data: dict[str, Any
 def _title_key(obj: ObjectDef) -> str | None:
     """Pole, którego wartość nazywa rekord w odwołaniach: pierwsze tekstowe (potem liczbowe) pole obiektu."""
     fields = _visible(obj)
+    if obj.external:  # kolumna klucza to zwykle kod albo numer, nazwa stoi obok
+        key = set(obj.external.get("key") or [])
+        fields.sort(key=lambda f: (f.get("column") or f["key"]) in key)
     for kinds in (("text",), ("textarea", "number", "date", "choice")):
         for f in fields:
             if f["type"] in kinds:
@@ -368,7 +380,11 @@ async def labels_for(
             target.id in HIDDEN_OBJECTS.get() or (visible is not None and not visible(target))
         ):
             target = None  # tytuły rekordów cudzego prywatnego obiektu zostają ukryte
-        if target is not None:
+        if target is not None and target.external:
+            key = _title_key(target)
+            for i, r in (await external.by_ids(s, target, ids)).items():
+                names[i] = str((key and r.data.get(key)) or i)
+        elif target is not None:
             key = _title_key(target)
             rows = await s.scalars(
                 select(ObjectRecord).where(
@@ -433,7 +449,7 @@ def audit_read(
             actor_id=actor_id,
             run_id=run_id,
             target_type="object_record",
-            target_id=record_id,
+            target_id=external.audit_id(record_id),
             data={
                 "object_id": obj.id,
                 "object": obj.name,
@@ -444,7 +460,23 @@ def audit_read(
         )
 
 
+async def find(s: AsyncSession, record_id: str) -> ObjectRecord | None:
+    """Rekord po samym identyfikatorze, także obiektu zewnętrznego. ``None``, gdy nie istnieje."""
+    obj = await external.owner_of(s, record_id)
+    if obj is not None:
+        from modules.objects.service import live  # lokalnie: service importuje records
+
+        try:
+            return await external.get(s, live(obj), record_id)
+        except NotFound:
+            return None
+    rec = await s.get(ObjectRecord, record_id) if 0 < len(record_id) <= 36 else None
+    return rec if rec is not None and rec.deleted_at is None else None
+
+
 async def get_record(s: AsyncSession, obj: ObjectDef, record_id: str) -> ObjectRecord:
+    if obj.external:
+        return await external.get(s, obj, record_id)
     layer = overlay.active()
     shadow = await layer.one(s, record_id) if layer is not None else None
     rec = shadow.as_record() if shadow else await s.get(ObjectRecord, record_id)
@@ -455,7 +487,7 @@ async def get_record(s: AsyncSession, obj: ObjectDef, record_id: str) -> ObjectR
 
 async def mark_origin(s: AsyncSession, rec: ObjectRecord, label: taint.Label) -> None:
     """Dopisuje do zapisanego rekordu obce pochodzenie. Nie zmienia czasu edycji ani historii rekordu."""
-    if label != taint.FOREIGN or rec.taint == taint.FOREIGN:
+    if label != taint.FOREIGN or rec.taint == taint.FOREIGN or external.is_external_id(rec.id):
         return
     await s.execute(
         update(ObjectRecord)
@@ -468,7 +500,7 @@ async def mark_origin(s: AsyncSession, rec: ObjectRecord, label: taint.Label) ->
 
 async def origin(s: AsyncSession, record_ids: list[str]) -> taint.Mark:
     """Pochodzenie danych z tych rekordów: własne dane firmy, a gdy któryś ma obce wartości, obce z nazwą obiektu."""
-    names: set[str] = set()
+    names = await external.foreign_names(s, record_ids)
     for start in range(0, len(record_ids), 500):
         names.update(
             await s.scalars(
@@ -528,6 +560,11 @@ async def create_record(
     created_by: str,
     run_id: str | None = None,
 ) -> ObjectRecord:
+    if obj.external:
+        clean = _validated(obj, data, None)
+        await values.check(s, obj, clean, None)
+        await _check_references(s, obj, clean)
+        return await external.create(s, obj, clean, actor_id=created_by, run_id=run_id)
     count = await s.scalar(
         select(func.count())
         .select_from(ObjectRecord)
@@ -567,6 +604,11 @@ async def update_record(
     run_id: str | None = None,
 ) -> ObjectRecord:
     rec = await get_record(s, obj, record_id)
+    if obj.external:
+        clean = _validated(obj, data, rec.data)
+        await values.check(s, obj, clean, dict(rec.data))
+        await _check_references(s, obj, clean)
+        return await external.update(s, obj, rec, clean, actor_id=actor_id, run_id=run_id)
     layer = overlay.active()
     if layer is None:
         await locks.ensure_free(s, rec.id, run_id)
@@ -592,6 +634,20 @@ async def update_record(
     return rec
 
 
+async def _find_by_value(s: AsyncSession, obj: ObjectDef, key: str, value: Any) -> list[str]:
+    """Identyfikatory rekordów z tą wartością pola: z indeksu albo z systemu obiektu zewnętrznego."""
+    if not obj.external:
+        return list(await indexing.find_by_value(s, obj, key, value, None))
+    tree = FilterGroup(items=[Condition(field=key, op="eq", value=value)])
+    rows, total = await external.query(s, obj, tree, limit=2)
+    if total > 1:
+        raise Conflict(
+            "objects.external_ambiguous",
+            f"W „{obj.name}” jest {total} rekordów z tą samą wartością pola dopasowania.",
+        )
+    return [r.id for r in rows]
+
+
 async def upsert_record(
     s: AsyncSession,
     obj: ObjectDef,
@@ -603,7 +659,7 @@ async def upsert_record(
 ) -> tuple[ObjectRecord, bool]:
     """Aktualizuje rekord o tej samej wartości pola unikalnego albo tworzy nowy. ``(rekord, utworzony)``."""
     field = next((f for f in _visible(obj) if f["key"] == key_field), None)
-    if field is None or not field.get("unique"):
+    if field is None or not (field.get("unique") or obj.external):
         raise ValidationFailed(
             "Popraw zapis do obiektu.",
             [Issue("objects.key_not_unique", f"Pole „{key_field}” nie jest unikalne.", "key")],
@@ -620,7 +676,7 @@ async def upsert_record(
                 )
             ],
         )
-    found = await indexing.find_by_value(s, obj, key_field, value, None)
+    found = await _find_by_value(s, obj, key_field, value)
     if found:
         return await update_record(
             s, obj, found[0], data, actor_id=created_by, run_id=run_id
@@ -649,7 +705,8 @@ async def upsert_by_keys(
     bad = [
         k
         for k in key_fields
-        if k not in visible or not (visible[k].get("unique") or visible[k].get("filterable"))
+        if k not in visible
+        or not (visible[k].get("unique") or visible[k].get("filterable") or obj.external)
     ]
     if bad:
         raise ValidationFailed(
@@ -672,7 +729,7 @@ async def upsert_by_keys(
         value = data.get(key)
         if value in (None, ""):
             continue
-        found = await indexing.find_by_value(s, obj, key, value, None)
+        found = await _find_by_value(s, obj, key, value)
         if found:
             return await update_record(
                 s, obj, found[0], data, actor_id=created_by, run_id=run_id
@@ -681,6 +738,9 @@ async def upsert_by_keys(
 
 
 async def delete_record(s: AsyncSession, obj: ObjectDef, record_id: str, *, actor_id: str) -> None:
+    if obj.external:
+        await external.delete(s, obj, record_id, actor_id=actor_id)
+        return
     rec = await get_record(s, obj, record_id)
     layer = overlay.active()
     if layer is not None:
@@ -822,6 +882,19 @@ async def query_records(
                 for k in [*bad, *([sort] if sort and sort not in keys else [])]
             ],
         )
+    if obj.external:
+        if updated_after is not None:
+            raise ValidationFailed(
+                "Popraw filtr.",
+                [
+                    Issue(
+                        "objects.external_updated",
+                        "Obiekt zewnętrzny nie ma czasu zmiany rekordu. Filtruj po jego polu z datą.",
+                        "updated_after",
+                    )
+                ],
+            )
+        return await external.query(s, obj, tree, sort=sort, desc=desc, limit=limit, offset=offset)
     # warunki na polach z indeksem robi SQL na indeksie, na pozostałych SQL na kolumnie JSON (``scan``). Python
     # dopasowuje tylko to, czego baza nie policzy tak samo (np. pole poufne). Składnik głównej grupy I idzie do
     # SQL tylko w całości

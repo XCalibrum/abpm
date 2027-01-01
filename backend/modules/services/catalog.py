@@ -1316,6 +1316,7 @@ class ServiceGateway:
         cred_id: str | None,
         timeout: float,
         run_id: str | None = None,
+        audit_in: AsyncSession | None = None,
     ) -> connectors.Connection:
         return await connectors.connect(
             connector,
@@ -1326,10 +1327,15 @@ class ServiceGateway:
             tokens=self.tokens,
             timeout=float(timeout),
             run_id=run_id,
+            audit_in=audit_in,
         )
 
     async def connection(
-        self, svc: Service, environment: str = "", run_id: str | None = None
+        self,
+        svc: Service,
+        environment: str = "",
+        run_id: str | None = None,
+        audit_in: AsyncSession | None = None,
     ) -> tuple[Any, connectors.Connection]:
         """Łącznik i połączenie usługi dla pracy poza operacjami: lista tabel, kolumny, obiekty zewnętrzne."""
         connectors.closed_in_twin()
@@ -1350,7 +1356,7 @@ class ServiceGateway:
         options = cfg["environments"][environment or cfg["active_environment"]]["options"]
         connector = connectors.get(cfg["connector"])
         return connector, await self._connect(
-            connector, options, cred_id, svc.timeout_seconds, run_id
+            connector, options, cred_id, svc.timeout_seconds, run_id, audit_in
         )
 
     async def _test_connector(self, svc: Service, environment: str) -> dict[str, Any]:

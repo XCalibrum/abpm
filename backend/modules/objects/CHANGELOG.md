@@ -1,5 +1,9 @@
 # Changelog: objects (A22)
 
+## 0.33.0 (2027-01-01)
+- Obiekty zewnętrzne (`external.py`, migracja 0152): rekordy zostają w systemie usługi z łącznikiem, a strony, procesy i agenci używają ich jak zwykłych. Dodawanie, zmiana i usuwanie włączane osobno.
+- `POST /objects/external/preview` (kolumny i proponowane pola), `PUT /objects/{id}/external`, `records.find` po samym id rekordu.
+
 ## 0.32.0 (2027-01-01)
 - Pole wyboru: przejścia wartości (`transitions`), lista zależna (`controlled_by`, `dependency`, także łańcuchowo).
 - Typ obiektu: pole `record_type` z `type_values` (wartości list dostępne dla typu).

@@ -3,83 +3,15 @@
 
 from __future__ import annotations
 
-import re
-import sqlite3
 from dataclasses import replace
 from decimal import Decimal
-from typing import Any, ClassVar
+from typing import Any
 
 import pytest
 
 from modules.services import connectors
 from modules.services.spec import OperationDef
-
-WRITES = ("insert", "update", "delete")
-
-
-class SqliteConnector:
-    """Łącznik próbny na prawdziwej bazie SQLite w pamięci."""
-
-    label: ClassVar = {"pl": "Próbna baza", "en": "Sample database"}
-    language = "sql"
-    example = "SELECT 1"
-    fields: ClassVar = [
-        {"key": "host", "label": {"pl": "Serwer", "en": "Host"}, "type": "text", "required": True},
-        {"key": "port", "label": {"pl": "Port", "en": "Port"}, "type": "number", "default": 5432},
-        {"key": "tls", "label": {"pl": "TLS", "en": "TLS"}, "type": "boolean", "default": True},
-    ]
-    credentials: ClassVar = ["basic"]
-
-    def __init__(self) -> None:
-        self.db = sqlite3.connect(":memory:", check_same_thread=False)
-        self.db.executescript(
-            "CREATE TABLE orders (id INTEGER PRIMARY KEY, city TEXT, total REAL);"
-            "INSERT INTO orders VALUES (1, 'Kraków', 10.5), (2, 'Gdynia', 20), (3, 'Kraków', 7);"
-        )
-        self.seen: list[connectors.Connection] = []
-        self.fail: Exception | None = None
-
-    def clean(self, options: dict[str, Any]) -> tuple[dict[str, Any], str]:
-        if " " in options["host"]:
-            raise ValueError("Adres serwera nie ma spacji.")
-        return options, f"sample://{options['host']}:{options['port']}"
-
-    def targets(self, options: dict[str, Any]) -> list[tuple[str, int]]:
-        return [(options["host"], options["port"])]
-
-    def check(self, text: str) -> dict[str, Any]:
-        word = text.split()[0].lower()
-        if word not in ("select", *WRITES):
-            return {"problems": [{"message": "Nieznane polecenie.", "line": 1, "column": 1}]}
-        return {
-            "read_only": word == "select",
-            "params": re.findall(r":([a-z_]+)", text),
-            "formatted": text.strip(),
-        }
-
-    async def test(self, conn: connectors.Connection) -> str:
-        self.seen.append(conn)
-        return "Próbna 1.0"
-
-    async def run(self, conn, text, values, *, max_rows, read_only):
-        self.seen.append(conn)
-        if self.fail:
-            raise self.fail
-        cur = self.db.execute(text, values)
-        if cur.description is None:
-            return {"rows": [], "affected": cur.rowcount}
-        names = [d[0] for d in cur.description]
-        rows = [dict(zip(names, r, strict=True)) for r in cur.fetchmany(max_rows + 1)]
-        return {"columns": [{"name": n, "type": "text"} for n in names], "rows": rows}
-
-    async def resources(self, conn, q, limit, offset):
-        return {"items": [{"name": "orders", "kind": "table", "description": ""}], "total": 1}
-
-    async def describe(self, conn, name):
-        return {
-            "columns": [{"name": "id", "type": "integer"}, {"name": "x", "type": "blob"}],
-            "key": ["id"],
-        }
+from modules.services.tests.sample_connector import SqliteConnector
 
 
 def _allow(container, *hosts: str) -> None:

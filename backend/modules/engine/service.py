@@ -2092,10 +2092,17 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
             else:
                 rec.status, rec.note = "running", ""
             st["at_seq"] = rec.seq
+            # błąd po zapisie w obcym systemie: kończy się ten sam, już zapisany rekord kroku
+            kept: str | None = None
             try:
                 if step.object_id is None:
                     raise DomainError("engine.object", "Krok nie ma wybranego obiektu.")
                 obj = await objects.get_live(s, step.object_id)
+                if obj.external:
+                    # rozmowa z innym systemem nie może trzymać blokady bazy. Wznowiony krok użyje tego rekordu
+                    run.state = {**run.state, "lock_wait": {"rec": rec.id}}
+                    await s.commit()
+                    kept = rec.id
                 await self.check_usable(s, run, obj, "Obiekt")
                 if step.kind == "object_save":
                     with objects.locks.writing(self._writer(run, st)):
@@ -2108,8 +2115,11 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 await s.rollback()  # zapisy tego kroku (rekordy, wpis historii) są wycofane
                 detail = "; ".join(i.message for i in exc.issues[:5])
                 failure = f"{exc.message} {detail}".strip()
+                if kept:
+                    return await self._fail_step(run_id, kept, step, failure)
             else:
                 self._end_rec(rec, "done", output=output)
+                st.pop("lock_wait", None)
                 read = (
                     await objects.records.origin(s, st["records"][step.id])
                     if step.kind == "object_read"
@@ -2755,6 +2765,8 @@ class Engine(Parallel, Checkpoints, Rewind, Locking, Holding, Twin):
                 await links.link(
                     s, st.get("root") or run.id, obj.id, saved.id, "created" if new else "updated"
                 )
+                if obj.external:  # wiersz jest już w innym systemie, więc ślad po nim też zostaje
+                    await s.commit()
             created, updated = created + new, updated + (not new)
             last = data
         if last is not None:

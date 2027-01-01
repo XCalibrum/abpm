@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import filter_expr
@@ -19,12 +19,13 @@ from app.deps import db_session, get_container, page_params
 from modules import audit
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
-from modules.objects import access, formula, portable, records, related, service, views
+from modules.objects import access, external, formula, portable, records, related, service, views
 from modules.objects.models import ObjectDef
 from modules.objects.spec import (
     MAX_LAYOUTS,
     MAX_RULES,
     Booking,
+    External,
     ObjectSpec,
     RecordLayout,
     ValidationRule,
@@ -98,6 +99,42 @@ async def create_object(
     body: ObjectSpec, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
 ) -> dict[str, Any]:
     obj = await service.create(s, p, body)
+    await s.commit()
+    return _out(p, obj, service.to_dict(obj))
+
+
+class ExternalPreviewIn(BaseModel):
+    #: ``key`` może być pusty: odpowiedź proponuje klucz tabeli
+    external: dict[str, Any]
+
+
+@router.post("/external/preview")
+async def preview_external(
+    body: ExternalPreviewIn,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Kolumny źródła i proponowane pola obiektu zewnętrznego."""
+    given = {**body.external, "key": body.external.get("key") or ["?"]}
+    try:
+        source = External.model_validate(given)
+    except ValidationError as e:
+        message = e.errors()[0]["msg"].removeprefix("Value error, ")
+        raise ValidationFailed(message, [Issue("objects.external", message, "external")]) from None
+    columns, key = await external.columns_of(s, p, source)
+    await s.commit()
+    return {"columns": columns, "key": key, "fields": external.suggest(columns)}
+
+
+@router.put("/{object_id}/external")
+async def update_external(
+    object_id: str,
+    body: External,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Źródło i prawa zapisu obiektu zewnętrznego (działa od razu, bez publikacji)."""
+    obj = await service.set_external(s, p, object_id, body)
     await s.commit()
     return _out(p, obj, service.to_dict(obj))
 
@@ -503,10 +540,13 @@ async def list_records(
     rows, total = await records.query_records(
         s, obj, filters=tree, sort=sort or None, desc=desc, limit=limit, offset=offset
     )
+    refs = await records.labels_for(s, obj, rows, _visible(p))
+    if obj.external:
+        await s.commit()  # ślad użycia poświadczenia
     return {
         "items": [records.record_dict(r) for r in rows],
         "total": total,
-        "refs": await records.labels_for(s, obj, rows, _visible(p)),
+        "refs": refs,
     }
 
 
@@ -525,7 +565,7 @@ async def record_access(
     limit, offset = page_params(limit, offset, 200)
     rows, total = await audit.query(
         s,
-        audit.AuditQuery(target_type="object_record", target_id=record_id),
+        audit.AuditQuery(target_type="object_record", target_id=external.audit_id(record_id)),
         limit=limit,
         offset=offset,
     )

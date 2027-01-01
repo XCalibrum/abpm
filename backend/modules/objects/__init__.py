@@ -2,7 +2,17 @@
 """A22 — baza obiektów użytkownika: definicje (faza A). Publiczne API modułu."""
 
 from app.core.filter_expr import FilterGroup
-from modules.objects import abpm_data, access, locks, overlay, records, related, vectors, views
+from modules.objects import (
+    abpm_data,
+    access,
+    external,
+    locks,
+    overlay,
+    records,
+    related,
+    vectors,
+    views,
+)
 from modules.objects.models import (
     ObjectDef,
     ObjectDefVersion,
@@ -26,18 +36,27 @@ from modules.objects.service import (
     search,
     set_api,
     set_booking,
+    set_external,
     set_rules,
     summary,
     to_dict,
     to_spec,
     update,
 )
-from modules.objects.spec import Booking, ObjectField, ObjectSpec, RecordLayout, ValidationRule
+from modules.objects.spec import (
+    Booking,
+    External,
+    ObjectField,
+    ObjectSpec,
+    RecordLayout,
+    ValidationRule,
+)
 from modules.objects.vectors import VectorIndex, public_data
 from modules.objects.views import ListViewSpec
 
 __all__ = [
     "Booking",
+    "External",
     "Filter",
     "FilterGroup",
     "ListViewSpec",
@@ -57,6 +76,7 @@ __all__ = [
     "create",
     "delete",
     "export_object",
+    "external",
     "get",
     "get_live",
     "ids_by_key",
@@ -74,6 +94,7 @@ __all__ = [
     "search",
     "set_api",
     "set_booking",
+    "set_external",
     "set_rules",
     "summary",
     "to_dict",

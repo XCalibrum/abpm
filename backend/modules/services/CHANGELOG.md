@@ -1,5 +1,8 @@
 # CHANGELOG — A07 services
 
+## 0.25.0 (2027-01-01)
+- Łącznik obsługuje wiersze (`select`, `aggregate`, `insert`, `update`, `delete`) dla obiektów zewnętrznych.
+
 ## 0.24.0 (2027-01-01)
 - Port łączników (`connectors.py`): usługa systemu z dodatku, np. bazy danych (`format` = `connector`). Środowisko ma wtedy `options`, a adres z nich wynika.
 - Operacja `protocol: "query"`: zapytanie zapisane, podane przy wywołaniu albo lista tabel. Parametry są wiązane, a `read_only` ustala łącznik z treści.

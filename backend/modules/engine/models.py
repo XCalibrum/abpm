@@ -128,7 +128,8 @@ class RunRecord(Base):
         String(36), ForeignKey("process_runs.id", ondelete="CASCADE"), index=True, nullable=False
     )
     object_id: Mapped[str] = mapped_column(String(36), nullable=False)
-    record_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    #: id rekordu obiektu zewnętrznego koduje klucz wiersza, więc jest dłuższe niż UUID
+    record_id: Mapped[str] = mapped_column(String(200), nullable=False)
     #: input (parametr procesu) | attached (dołączony przy starcie) | created | updated (zapis przez krok)
     role: Mapped[str] = mapped_column(String(12), nullable=False)
     label: Mapped[str] = mapped_column(String(160), default="", nullable=False)

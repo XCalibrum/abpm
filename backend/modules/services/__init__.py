@@ -67,6 +67,7 @@ from modules.services.spec import (
     ParamDef,
     QueryDef,
     environment_name,
+    humanize,
 )
 from modules.services.trace import BUSY, Found, Question, Seen, Ticket, TraceStore
 
@@ -116,6 +117,7 @@ __all__ = [
     "get",
     "held_message",
     "held_result",
+    "humanize",
     "import_definition",
     "kafka_security_options",
     "load_definition",

@@ -161,6 +161,7 @@ def build_container(settings: Settings) -> Container:
     oauth_login = OAuthLogin(http)
     credentials = CredentialStore(db.sessionmaker, refresher=oauth_login.refresh)
     gateway = ServiceGateway(db.sessionmaker, http, credentials)
+    objects.external.GATEWAY = gateway  # A22: rekordy obiektów zewnętrznych
     journal = effects.Journal(db.sessionmaker)
     waiting = effects.WaitingRoom(db.sessionmaker)
     gateway.effects = journal  # A41: co przebiegi zrobiły na zewnątrz

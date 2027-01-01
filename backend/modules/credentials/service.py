@@ -598,7 +598,10 @@ class CredentialStore:
             raw = json.dumps([cred.kind, cred.meta, cred.ciphertext], sort_keys=True)
             return cred.kind, hashlib.sha256(raw.encode()).hexdigest()
 
-    async def resolve(self, cred_id: str, *, run_id: str | None = None) -> ResolvedCredential:
+    async def resolve(
+        self, cred_id: str, *, run_id: str | None = None, audit_in: AsyncSession | None = None
+    ) -> ResolvedCredential:
+        """``audit_in``: ślad użycia trafia do tej sesji (i do jej transakcji), gdy wołający może trzymać zapis."""
         world.forbid("credentials.resolve", "Bliźniak nie otwiera poświadczeń.")
         async with self.sessionmaker() as s:
             cred = await _usable(s, cred_id)
@@ -612,7 +615,7 @@ class CredentialStore:
                     technical=type(exc).__name__,
                 ) from exc
             audit.record(
-                s,
+                audit_in or s,
                 action="credential.use",
                 actor_type=audit.ActorType.SYSTEM,
                 target_type="credential",

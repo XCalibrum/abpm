@@ -56,6 +56,11 @@ class Writer:
 _writer: ContextVar[Writer | None] = ContextVar("record_writer", default=None)
 
 
+def current_writer() -> Writer | None:
+    """Kto zapisuje rekordy w tym miejscu (krok procesu). ``scope`` ustawia krok „Rozdziel” z wycofywaniem."""
+    return _writer.get()
+
+
 @contextlib.contextmanager
 def writing(writer: Writer) -> Iterator[None]:
     token = _writer.set(writer)

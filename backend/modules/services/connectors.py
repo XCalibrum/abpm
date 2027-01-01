@@ -17,7 +17,17 @@ skutków, poczekalnię, MOCK i wystawienie operacji jako narzędzi MCP oraz krok
 - ``async run(conn, text, values, max_rows=, read_only=) -> {"columns": [{"name", "type"}], "rows": [{}], "truncated",
   "affected"}``,
 - ``async resources(conn, q, limit, offset) -> {"items": [{"name", "kind", "description"}], "total"}``,
-- ``async describe(conn, name) -> {"columns": [{"name", "type", "nullable"}], "key": [..]}``.
+- ``async describe(conn, name) -> {"columns": [{"name", "type", "nullable"}], "key": [..]}``,
+
+a dla obiektów zewnętrznych (``source`` to ``{"resource": nazwa}`` albo ``{"query": treść}``, ``where`` to ``None`` albo drzewo
+``{"op": "and"|"or", "items": [..]}`` z liśćmi ``{"column", "type", "op", "value"}``, ``op``: eq, ne, gt, gte, lt, lte, contains,
+null, not_null oraz ``{"op": "never"}``, a ``ne`` obejmuje też wiersze bez wartości i ``contains`` nie rozróżnia wielkości liter):
+
+- ``async select(conn, source, columns=, where=, order=[(kolumna, malejąco)], limit=, offset=) -> {"rows": [{}], "total"}``,
+- ``async aggregate(conn, source, groups=[{"column", "type", "by_day"}], column=, where=, limit=) -> [{"groups": [..], "rows",
+  "count", "sum", "min", "max"}]``,
+- ``async insert(conn, resource, key=[..], values=) -> {kolumna klucza: wartość}``,
+- ``async update(conn, resource, key={}, values=) -> liczba wierszy``, ``async delete(conn, resource, key={}) -> liczba``.
 
 ``conn`` to ``Connection``. Parametry w treści zapytania są zawsze wiązane przez sterownik, nigdy wklejane w tekst.
 """
@@ -37,6 +47,8 @@ from datetime import date, datetime, timedelta
 from datetime import time as clock
 from decimal import Decimal
 from typing import Any, Protocol
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import world
 from app.core.errors import DomainError, Issue, ValidationFailed
@@ -371,6 +383,7 @@ async def connect(
     tokens: TokenCache,
     timeout: float,
     run_id: str | None = None,
+    audit_in: AsyncSession | None = None,
 ) -> Connection:
     """Sprawdza adresy i poświadczenie. Samo połączenie otwiera łącznik przy pierwszym użyciu."""
     if cred_id is None and getattr(connector, "credential_required", False):
@@ -386,7 +399,7 @@ async def connect(
                 technical=exc.technical,
                 code="service.denied",
             ) from exc
-    cred = await credentials.resolve(cred_id, run_id=run_id) if cred_id else None
+    cred = await credentials.resolve(cred_id, run_id=run_id, audit_in=audit_in) if cred_id else None
     if cred is not None and cred.kind not in connector.credentials:
         raise ServiceCallError(
             "Ten system nie przyjmuje poświadczenia tego rodzaju.", code="service.credential_kind"
@@ -506,3 +519,64 @@ async def describe(connector: Any, conn: Connection, name: str) -> dict[str, Any
 def closed_in_twin() -> None:
     """Baza to prawdziwy świat: bliźniak jej nie zna."""
     world.forbid("services.call", code=world.UNKNOWN)
+
+
+# ---------------------------------------------------------------- wiersze (obiekty zewnętrzne)
+
+
+async def select_rows(
+    connector: Any,
+    conn: Connection,
+    source: dict[str, Any],
+    *,
+    columns: list[str],
+    where: dict[str, Any] | None,
+    order: list[tuple[str, bool]],
+    limit: int,
+    offset: int,
+) -> tuple[list[dict[str, Any]], int]:
+    found = await guarded(
+        conn,
+        connector.select(
+            conn, source, columns=columns, where=where, order=order, limit=limit, offset=offset
+        ),
+    )
+    return [plain(r) for r in found["rows"]], int(found["total"])
+
+
+async def aggregate_rows(
+    connector: Any,
+    conn: Connection,
+    source: dict[str, Any],
+    *,
+    groups: list[dict[str, Any]],
+    column: str | None,
+    where: dict[str, Any] | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    found = await guarded(
+        conn,
+        connector.aggregate(conn, source, groups=groups, column=column, where=where, limit=limit),
+    )
+    return [plain(r) for r in found]
+
+
+async def write_row(
+    connector: Any,
+    conn: Connection,
+    action: str,
+    resource: str,
+    *,
+    key: dict[str, Any],
+    values: dict[str, Any],
+) -> dict[str, Any]:
+    """``insert`` oddaje klucz nowego wiersza, ``update`` i ``delete`` liczbę zmienionych (``affected``)."""
+    if action == "insert":
+        done = await guarded(conn, connector.insert(conn, resource, key=list(key), values=values))
+        return {str(k): plain(v) for k, v in done.items()}
+    work = (
+        connector.update(conn, resource, key=key, values=values)
+        if action == "update"
+        else connector.delete(conn, resource, key=key)
+    )
+    return {"affected": int(await guarded(conn, work))}

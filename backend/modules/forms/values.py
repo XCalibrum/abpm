@@ -57,7 +57,7 @@ def _clean(f: FormField, raw: Any, path: str) -> tuple[Any, Issue | None]:
             return bad("wybierz plik")
         return {**raw, "id": fid} if isinstance(raw, dict) else {"id": fid}, None
     if f.type == "record":
-        if not isinstance(raw, str) or len(raw) > 36:
+        if not isinstance(raw, str) or len(raw) > 200:  # id rekordu obiektu zewnętrznego jest dłuższe
             return bad("wskaż rekord")
         return raw, None
     if f.type in ("user", "group"):

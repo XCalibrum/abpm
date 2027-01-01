@@ -1,5 +1,8 @@
 # CHANGELOG — A15 engine
 
+## 0.67.0 (2027-01-01)
+- Zapis i odczyt rekordów obiektu zewnętrznego. Ślad po każdym zapisanym wierszu zostaje także wtedy, gdy krok kończy się błędem.
+
 ## 0.66.0 (2026-12-31)
 - Krok usługi wywołuje środowisko z definicji albo ze zmiennej. Pusta zmienna zatrzymuje krok.
 

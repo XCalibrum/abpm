@@ -56,6 +56,8 @@ class ObjectDef(Audited, Owned, Shared, Foldered, Base):
     rules: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     #: reguła rezerwacji bez nakładania (``Booking``), działa od razu, bez wersji. ``null`` = brak
     booking: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    #: źródło rekordów obiektu zewnętrznego (``External``), działa od razu, bez wersji. ``null`` = rekordy w XBPM
+    external: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False

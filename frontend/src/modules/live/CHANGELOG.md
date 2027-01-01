@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.21.1 (2027-01-01)
+- Święta: Mikołaj w saniach ma oczy i usta.
+
 ## 0.21.0 (2027-01-01)
 - Styl „Święta”: Mikołaj, renifer, bałwan, piernikowy ludzik, elf i choinka dobierane po kolorze agenta, prezenty jako zadania, śnieżki, sanie z reniferami, choinka i padający śnieg.
 

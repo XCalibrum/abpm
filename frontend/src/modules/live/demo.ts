@@ -12,6 +12,8 @@ export interface DemoOptions {
   agents: number;
   ships: number;
   slots: number;
+  /** wszystkie uruchomienia należą do tej rozmowy (scena w trybie czatu, przykład wyglądu w Ustawieniach) */
+  conversationId?: string;
 }
 
 const NAMES = ["Analityk", "Księgowy", "Tłumacz", "Recenzent", "Researcher", "Kurier", "Audytor", "Redaktor", "Planista", "Testerka", "Archiwista", "Doradca"];
@@ -59,10 +61,10 @@ export function createDemoClient(opts: DemoOptions, tickMs = 150): LiveClient {
         let counter = 0;
         let hourRuns = 0;
         let hourFailed = 0;
-        const summary = (r: DemoRun): LiveRunSummary => ({ run_id: r.id, agent_id: agents[r.agent]!.id, agent_name: agents[r.agent]!.name, avatar: agents[r.agent]!.avatar, parent_run_id: r.parent, conversation_id: null, status: r.status, t: new Date().toISOString() });
+        const summary = (r: DemoRun): LiveRunSummary => ({ run_id: r.id, agent_id: agents[r.agent]!.id, agent_name: agents[r.agent]!.name, avatar: agents[r.agent]!.avatar, parent_run_id: r.parent, conversation_id: opts.conversationId ?? null, status: r.status, t: new Date().toISOString() });
         const emit = (kind: LiveKind, r: DemoRun, extra: Partial<LiveEvent> = {}) => {
           const a = agents[r.agent]!;
-          send({ t: new Date().toISOString(), kind, run_id: r.id, agent_id: a.id, agent_name: a.name, avatar: a.avatar, parent_run_id: r.parent, ...extra });
+          send({ t: new Date().toISOString(), kind, run_id: r.id, agent_id: a.id, agent_name: a.name, avatar: a.avatar, parent_run_id: r.parent, conversation_id: opts.conversationId ?? null, ...extra });
         };
         const running = () => [...runs.values()].filter((r) => r.status === "running" && !r.parent);
         const spawn = (parent: DemoRun | null) => {

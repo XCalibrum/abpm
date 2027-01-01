@@ -10,12 +10,14 @@ import { useCurrentUser } from "@/modules/shell";
 import { getLocale, useLocale } from "@/shared/i18n";
 import { useSaveStatus } from "@/shared/saveStatus";
 import { NameStore } from "./nameStore";
-import { parseAddress, refsOf, toSentence, type Lang } from "./translate";
+import { parseAddress, refsOf, toAddress, withQuery, type Lang } from "./translate";
 
 export const PENDING_PATH = "/__pending";
 export const MISSING_PATH = "/__missing";
 
 const lang = (locale: string): Lang => (locale === "pl" ? "pl" : "en");
+
+const sameQuery = (a: string, b: string) => new URLSearchParams(a).toString().split("&").sort().join("&") === new URLSearchParams(b).toString().split("&").sort().join("&");
 
 /** Nowe nazwy i zmiana języka przerysowują odnośniki. `navigate` zostaje tą samą funkcją (ten sam `navigator`). */
 function RefreshLinks({ stamp, children }: { stamp: string; children: ReactNode }) {
@@ -39,8 +41,9 @@ export function SentenceRouter({ children }: { children: ReactNode }) {
     const shown = (to: To) => {
       const path = typeof to === "string" ? parsePath(to) : to;
       if (path.pathname === undefined) return path;
-      const { canonical } = parseAddress(path.pathname, store);
-      return canonical === undefined ? path : { ...path, pathname: toSentence(canonical, lang(getLocale()), store, store.want) };
+      const { canonical, query } = parseAddress(path.pathname, store);
+      if (canonical === undefined) return path;
+      return { ...path, ...toAddress(canonical, withQuery(query, path.search ?? ""), lang(getLocale()), store, store.want) };
     };
     return {
       createHref: (to) => createPath(shown(to)),
@@ -50,10 +53,11 @@ export function SentenceRouter({ children }: { children: ReactNode }) {
     };
   }, [history, store]);
 
-  const { pathname: address, search, hash, state, key } = entry.location;
+  const { pathname: address, search: shownSearch, hash, state, key } = entry.location;
   const parsed = useMemo(() => parseAddress(address, store), [address, store, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const missing = parsed.pending?.some((ref) => store.failed(ref)) ?? false;
   const canonical = parsed.canonical ?? (missing ? MISSING_PATH : PENDING_PATH);
+  const search = withQuery(parsed.query, shownSearch);
   const location = useMemo(() => ({ pathname: canonical, search, hash, state, key }), [canonical, search, hash, state, key]);
 
   useEffect(() => store.setUser(user?.id), [store, user?.id]);
@@ -77,10 +81,12 @@ export function SentenceRouter({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (parsed.canonical === undefined) return;
     // w trakcie przechodzenia na inny ekran adres jest już nowy, a ten render jeszcze stary
-    if (parseAddress(window.location.pathname, store).canonical !== parsed.canonical) return;
-    const wanted = toSentence(parsed.canonical, lang(locale), store, store.want);
-    if (wanted !== window.location.pathname) window.history.replaceState(window.history.state, "", `${wanted}${window.location.search}${window.location.hash}`);
-  }, [store, parsed, locale, version]);
+    const now = parseAddress(window.location.pathname, store);
+    if (now.canonical !== parsed.canonical || !sameQuery(withQuery(now.query, window.location.search), search)) return;
+    const next = toAddress(parsed.canonical, search, lang(locale), store, store.want);
+    const wanted = `${next.pathname}${next.search}`;
+    if (wanted !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", `${wanted}${window.location.hash}`);
+  }, [store, parsed, search, locale, version]);
 
   return (
     <Router location={location} navigationType={entry.action} navigator={navigator}>

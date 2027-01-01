@@ -14,7 +14,9 @@ Każdy widok ma adres polski i angielski w formie zdania: `/edytuje/proces/urlop
 ## (c) Jak działa
 1. Ścieżki z `App.tsx` są kanoniczne. `useLocation`, `useParams`, `Link` i `navigate` używają tylko ich.
 2. `routes.ts` to jedyna tabela zdań, `translate.ts` tłumaczy w obie strony, `SentenceRouter` podpina to pod
-   historię przeglądarki. Zapytanie i hash nie są ruszane.
+   historię przeglądarki. Z zapytania do zdania przechodzi tylko wybór zakładki: `?tab=user` to
+   `/przegladam/zuzycie/zakladka/uzytkownik` (podzakładki `cli` i `mail` to kolejny segment). Słowa są w `TABS`
+   w `routes.ts`, nową zakładkę dopisz tam. Reszta zapytania i hash zostają.
 3. Segment z identyfikatorem to `nazwa-skrót`. Rozstrzyga skrót (od 8 znaków), nazwa jest ozdobą. Zanim nazwa
    jest znana, adres ma pełny identyfikator. Nazwy trzyma pamięć karty (`nameStore.ts`), czyszczona przy zmianie osoby.
 4. Stare adresy i drugi język działają zawsze. Podmiana na bieżący to `replaceState` z tym samym stanem wpisu.

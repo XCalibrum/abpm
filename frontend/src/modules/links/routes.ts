@@ -52,6 +52,40 @@ export const UNTRANSLATED: readonly string[] = [
   "*",
 ];
 
+/** Słowo przed nazwą zakładki na końcu zdania. */
+export const TAB_WORD: Sentences = { pl: "zakladka", en: "tab" };
+
+/** Wartości `?tab=` (i podzakładek) jako słowa adresu. Wartość spoza tabeli trafia do adresu bez tłumaczenia. */
+export const TABS: Record<string, Sentences> = {
+  // zużycie
+  process: s("proces", "process"),
+  agent: s("agent", "agent"),
+  user: s("uzytkownik", "user"),
+  model: s("model", "model"),
+  source: s("zrodlo", "source"),
+  calls: s("wywolania", "calls"),
+  // ustawienia
+  processes: s("procesy", "processes"),
+  optimization: s("optymalizacja", "optimization"),
+  login: s("logowanie", "login"),
+  mail: s("poczta", "mail"),
+  languages: s("jezyki", "languages"),
+  addons: s("dodatki", "addons"),
+  system: s("system", "system"),
+  general: s("ogolne", "general"),
+  account: s("konto", "account"),
+  templates: s("szablony", "templates"),
+  // użytkownicy i goście
+  users: s("uzytkownicy", "users"),
+  groups: s("grupy", "groups"),
+  roles: s("role", "roles"),
+  people: s("osoby", "people"),
+  settings: s("ustawienia", "settings"),
+  // współdzielenie
+  packages: s("paczki", "packages"),
+  import: s("import", "import"),
+};
+
 /** Foldery: ta sama strona (nowy albo zmiana) w każdym drzewie zasobów. */
 function folderRoutes(base: string, pl: string, en: string): RouteEntry[] {
   return [

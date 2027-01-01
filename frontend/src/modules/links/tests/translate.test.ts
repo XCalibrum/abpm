@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { describe, expect, it } from "vitest";
 import app from "../../../App.tsx?raw";
-import { ROUTES, UNTRANSLATED, type Kind } from "../routes";
-import { EMPTY_NAMES, findRoute, MAX_SLUG, parseAddress, refsOf, slug, toSentence, VARIANTS, type Lang, type Names } from "../translate";
+import { ROUTES, TABS, UNTRANSLATED, type Kind } from "../routes";
+import { EMPTY_NAMES, findRoute, MAX_SLUG, parseAddress, refsOf, slug, toAddress, toSentence, VARIANTS, withQuery, type Lang, type Names } from "../translate";
 
 const appRoutes = [...app.matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]!);
 
@@ -111,6 +111,25 @@ describe("tłumaczenie", () => {
     expect(toSentence("/config/objects/new", "pl", names)).toBe("/dodaje/obiekt");
     expect(parseAddress("/editing/process/urlopy-3f2a91c4", names).canonical).toBe(`/processes/${id}`);
     expect(parseAddress(`/processes/${id}`, names).canonical).toBe(`/processes/${id}`);
+  });
+
+  it("zakładkę i podzakładkę niesie końcówka zdania, reszta zapytania zostaje", () => {
+    const back = (path: string, search: string) => {
+      const shown = toAddress(path, search, "pl", names);
+      const parsed = parseAddress(shown.pathname, names);
+      return [`${shown.pathname}${shown.search}`, `${parsed.canonical}${withQuery(parsed.query, shown.search)}`];
+    };
+    expect(back("/usage", "?tab=user")).toEqual(["/przegladam/zuzycie/zakladka/uzytkownik", "/usage?tab=user"]);
+    expect(back("/settings", "?tab=system&api_client=new")).toEqual(["/edytuje/ustawienia/zakladka/system?api_client=new", "/settings?tab=system&api_client=new"]);
+    expect(back("/settings", "?tab=mail&mail=templates")).toEqual(["/edytuje/ustawienia/zakladka/poczta/szablony", "/settings?tab=mail&mail=templates"]);
+    expect(back("/settings", "?cli=copilot")).toEqual(["/edytuje/ustawienia/zakladka/cli/copilot", "/settings?tab=cli&cli=copilot"]);
+    expect(back("/usage", "?days=7")).toEqual(["/przegladam/zuzycie?days=7", "/usage?days=7"]);
+    expect(toAddress("/addons/udm/przestrzen/1/2/3", "?tab=a", "pl", names).search).toBe("?tab=a");
+  });
+
+  it("słowa zakładek wracają do tych samych wartości w obu językach", () => {
+    for (const value of Object.keys(TABS))
+      for (const lang of ["pl", "en"] as Lang[]) expect(parseAddress(toAddress("/usage", `?tab=${value}`, lang, names).pathname, names).query).toBe(`tab=${value}`);
   });
 
   it("rozstrzyga identyfikator, nazwa jest ozdobą", () => {

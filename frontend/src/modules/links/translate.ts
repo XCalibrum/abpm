@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /**
- * Tłumaczenie ścieżki kanonicznej na zdanie i z powrotem (czyste funkcje, tabela w `routes.ts`). Zapytanie i hash
- * nie są ruszane: tłumaczy się tylko ścieżka, segment po segmencie.
+ * Tłumaczenie ścieżki kanonicznej na zdanie i z powrotem (czyste funkcje, tabela w `routes.ts`). Z zapytania do
+ * zdania przechodzi tylko wybór zakładki (`?tab=user` to `/zakladka/uzytkownik`), reszta i hash zostają bez zmian.
  */
-import { ROUTES, type Kind, type RouteEntry, type Sentences } from "./routes";
+import { ROUTES, TAB_WORD, TABS, type Kind, type RouteEntry, type Sentences } from "./routes";
 
 export type Lang = "pl" | "en";
 
@@ -137,11 +137,62 @@ export const VARIANTS: readonly Variant[] = ROUTES.flatMap((entry) => {
   return [...add(entry, false), ...add(entry.view, false), ...add(entry.compact, true), ...add(entry.compact?.view, true)];
 });
 
-export type Parsed = { canonical: string; pending?: undefined } | { canonical?: undefined; pending: PendingRef[] };
+/** Parametry podzakładek: nazwa parametru to zarazem zakładka, do której należy. */
+const SUBTABS = ["cli", "mail"];
+const PLAIN = /^[a-z0-9_-]+$/i;
+const MARKERS: readonly string[] = [TAB_WORD.pl, TAB_WORD.en];
+
+const tabWord = (value: string, lang: Lang): string => TABS[value]?.[lang] ?? value;
+const tabValue = (word: string): string => Object.keys(TABS).find((value) => TABS[value]!.pl === word || TABS[value]!.en === word) ?? word;
+
+const pieces = (search: string): string[] => search.replace(/^\?/, "").split("&").filter(Boolean);
+const keyOf = (piece: string): string => piece.split("=")[0]!;
+const joined = (all: string[]): string => (all.length ? `?${all.join("&")}` : "");
+
+/** Zapytanie kanoniczne: to z paska adresu i zakładka odczytana ze ścieżki. */
+export function withQuery(query: string | undefined, search: string): string {
+  if (!query) return search;
+  const own = pieces(query);
+  const keys = own.map(keyOf);
+  return joined([...own, ...pieces(search).filter((piece) => !keys.includes(keyOf(piece)))]);
+}
+
+/** Adres do paska: zdanie, a wybrana zakładka jako jego końcówka zamiast parametru. */
+export function toAddress(pathname: string, search: string, lang: Lang, names: Names, want?: (ref: Ref) => void): { pathname: string; search: string } {
+  const sentence = toSentence(pathname, lang, names, want);
+  if (!findRoute(pathname)) return { pathname: sentence, search };
+  const all = pieces(search);
+  const value = (key: string) => {
+    const found = all.find((piece) => keyOf(piece) === key)?.slice(key.length + 1);
+    return found && PLAIN.test(found) ? found : undefined;
+  };
+  const named = value("tab");
+  const sub = SUBTABS.find((key) => (named === undefined || named === key) && value(key) !== undefined);
+  const tab = named ?? sub;
+  if (!tab) return { pathname: sentence, search };
+  const tail = [TAB_WORD[lang], tabWord(tab, lang), ...(sub ? [tabWord(value(sub)!, lang)] : [])];
+  return { pathname: `${sentence}/${tail.join("/")}`, search: joined(all.filter((piece) => keyOf(piece) !== "tab" && keyOf(piece) !== sub)) };
+}
+
+/** Końcówka „zakladka/…” zdania: ścieżka bez niej i zapytanie, które znaczy. */
+function splitTab(segments: string[]): { segments: string[]; query?: string } {
+  for (const size of [2, 3]) {
+    const at = segments.length - size;
+    if (at < 1 || !MARKERS.includes(segments[at]!)) continue;
+    const base = segments.slice(0, at);
+    if (!VARIANTS.some((variant) => match(variant.pattern, base))) continue;
+    const [tab, sub] = segments.slice(at + 1).map(tabValue);
+    if (sub !== undefined && !SUBTABS.includes(tab!)) continue;
+    return { segments: base, query: sub === undefined ? `tab=${tab}` : `tab=${tab}&${tab}=${sub}` };
+  }
+  return { segments };
+}
+
+export type Parsed = { canonical: string; query?: string; pending?: undefined } | { canonical?: undefined; query?: undefined; pending: PendingRef[] };
 
 /** Ścieżka z paska adresu: zdanie (PL albo EN) daje ścieżkę kanoniczną, inne wracają bez zmian. */
 export function parseAddress(pathname: string, names: Names): Parsed {
-  const segments = split(pathname);
+  const { segments, query } = splitTab(split(pathname));
   for (const variant of VARIANTS) {
     const raw = match(variant.pattern, segments);
     if (!raw) continue;
@@ -169,7 +220,7 @@ export function parseAddress(pathname: string, names: Names): Parsed {
         else return { pending: [{ kind: main.kind, ref: main.id }] };
       }
     }
-    return pending.length ? { pending } : { canonical: fill(entry.route, params) };
+    return pending.length ? { pending } : { canonical: fill(entry.route, params), query };
   }
   return { canonical: pathname };
 }

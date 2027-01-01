@@ -1,5 +1,8 @@
 # CHANGELOG — links
 
+## 0.6.0 (2027-01-01)
+- Wybrana zakładka jest częścią zdania (`/przegladam/zuzycie/zakladka/uzytkownik`) zamiast `?tab=user`. Stare adresy dalej działają.
+
 ## 0.5.1 (2026-12-29)
 
 - Urządzenia strony mają adresy pod usługą „Strona”, zniknął adres ekranu linku w edytorze.

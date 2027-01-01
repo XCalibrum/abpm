@@ -1,5 +1,9 @@
 # Changelog: objects (F11)
 
+## 0.27.0 (2027-01-01)
+- Typ obiektu: bez ApiName (zawsze `object_type`) i bez kluczy typów na ekranach, w ustawieniach pola tylko przejścia i strona typów.
+- Wymagany typ ma domyślny: nowy rekord dostaje go w formularzu i przy każdym zapisie.
+
 ## 0.26.3 (2027-01-01)
 - Listy wyboru: zdefiniowane przejścia i zależność oznaczone ptaszkiem i kolorem, bez liczb i opisów pod nazwą pola.
 

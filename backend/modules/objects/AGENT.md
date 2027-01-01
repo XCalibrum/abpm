@@ -40,6 +40,8 @@ Użytkownik definiuje typy obiektów z polami (jak encje w Salesforce). Rekordy 
 Przejścia, listy zależne i typ obiektu to właściwości pól, więc działają od publikacji. Reguły walidacji (`ObjectDef.rules`)
 działają od razu. Sprawdza je `create_record` i `update_record`, tylko dla tego, co zapis zmienia (reguły walidacji zawsze).
 Dozwolone wartości i strzałki liczy też przeglądarka (`frontend/src/modules/objects/valueRules.ts`), zmiany w obu miejscach.
+Klucz pola typu to zawsze `object_type` (nikt go nie ustawia i nie widać go na ekranach). Wymagany typ ma `default_type`,
+który `create_record` wpisuje do rekordu bez typu.
 Formuły to wyrażenia w składni Pythona z własnym, ograniczonym interpreterem (`formula.py`), nie Starlark.
 
 ## Dostęp

@@ -163,8 +163,9 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         'start: ["Nowe"]}. Serwer pozwala zmienić wartość tylko po strzałce, a nowy rekord zaczyna od start (puste = dowolnie). '
         'Lista zależna: na polu zależnym controlled_by: "kraj" (klucz pola choice) i dependency: {"Polska": ["Warszawa", "Kraków"]}. '
         "Można łańcuchowo. Wartości podajesz jako etykiety albo klucze opcji.",
-        "typ_obiektu": 'Typy rekordów to jedno pole systemowe: {key: "object_type", label: "Typ obiektu", type: "choice", '
+        "typ_obiektu": 'Typy rekordów to jedno pole systemowe: {label: "Typ obiektu", type: "choice", '
         'record_type: true, options: [{label: "Firma"}, {label: "Osoba"}], type_values: {"Firma": {"segment": ["Duży klient"]}}}. '
+        'Przy required: true pole default_type wskazuje typ nowego rekordu (domyślnie pierwszy). '
         "Pole listy bez wpisu dla typu pokazuje wszystkie wartości. Przejścia, listy zależne i typy działają po publikacji.",
         "reguly_walidacji": 'rules = lista {name, formula, message, field, active}, np. [{name: "Obrót", formula: "obrot < 0", '
         'message: "Obrót nie może być ujemny.", field: "obrot"}]. formula to warunek BŁĘDU: gdy jest prawdziwa, rekord się nie '

@@ -128,12 +128,12 @@ function RuleEditor({ objectId, ruleKey }: { objectId: string; ruleKey: string }
                 {fields.map((f) => (
                   <li key={f.key} className="flex flex-wrap items-center gap-1.5">
                     <button type="button" disabled={readOnly} className={CHIP} onClick={() => insert(f.key)} aria-label={t("obj.rule.insert_field", { name: f.label })}>
-                      {f.key}
+                      {f.record_type ? f.label : f.key}
                     </button>
-                    <span className="text-xs text-muted">{f.label}</span>
+                    {!f.record_type && <span className="text-xs text-muted">{f.label}</span>}
                     {f.options.map((o) => (
                       <button key={o.key} type="button" disabled={readOnly} className={CHIP} onClick={() => insert(`"${o.key}"`)} aria-label={t("obj.rule.insert_value", { name: o.label })} title={o.label}>
-                        &quot;{o.key}&quot;
+                        {f.record_type ? o.label : <>&quot;{o.key}&quot;</>}
                       </button>
                     ))}
                   </li>

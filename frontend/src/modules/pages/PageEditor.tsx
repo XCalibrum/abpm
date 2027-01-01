@@ -33,6 +33,7 @@ interface ObjField {
   label: string;
   type: string;
   date_format?: string;
+  options?: { key: string; label: string }[];
 }
 interface ObjItem {
   id: string;
@@ -158,6 +159,7 @@ function ComponentSettings({ typeName, pageId, c, objects, params, onChange }: {
 /** Filtr komponentu: wyrażenie z grupami I/LUB i nawiasami, wartość stała albo parametr filtra strony. */
 function Filters({ c, fields, params, onChange }: { c: Component; fields: ObjField[]; params: string[]; onChange: (patch: Partial<Component>) => void }) {
   const t = useT();
+  const optionsOf = (key: string) => fields.find((f) => f.key === key)?.options ?? [];
   return (
     <div className="rounded-lg border-2 border-border bg-raised/60 p-3">
       <FilterBuilder
@@ -167,10 +169,14 @@ function Filters({ c, fields, params, onChange }: { c: Component; fields: ObjFie
         onChange={(filters) => onChange({ filters })}
         recentKey={c.object_id ?? "pages"}
         empty={t("pages.c.filters_empty")}
-        valueText={(v) => (v === `param:${RECORD_PARAM}` ? t("pages.c.record_link") : typeof v === "string" && v === `param:${GUEST_PARAM}` ? t("pages.c.use_guest") : v === `param:${GUEST_EMAIL_PARAM}` ? t("pages.c.use_guest_email") : typeof v === "string" && v.startsWith("param:") ? t("pages.c.param_value", { name: v.slice(6) }) : String(v ?? ""))}
+        valueText={(v) => (v === `param:${RECORD_PARAM}` ? t("pages.c.record_link") : typeof v === "string" && v === `param:${GUEST_PARAM}` ? t("pages.c.use_guest") : v === `param:${GUEST_EMAIL_PARAM}` ? t("pages.c.use_guest_email") : typeof v === "string" && v.startsWith("param:") ? t("pages.c.param_value", { name: v.slice(6) }) : (fields.flatMap((f) => f.options ?? []).find((o) => o.key === v)?.label ?? String(v ?? "")))}
         renderValue={(f, setValue, name) => (
           <div className="space-y-1.5">
-            <InputField label={name} value={String(f.value ?? "")} onChange={setValue} />
+            {f.op !== "contains" && !String(f.value ?? "").startsWith("param:") && optionsOf(f.field).length > 0 ? (
+              <ChoiceField modal label={name} value={String(f.value ?? "") || null} onChange={setValue} choices={optionsOf(f.field).map((o) => ({ value: o.key, label: o.label }))} />
+            ) : (
+              <InputField label={name} value={String(f.value ?? "")} onChange={setValue} />
+            )}
             <div className="flex flex-wrap gap-1.5">
               {[...params, RECORD_PARAM, GUEST_PARAM, GUEST_EMAIL_PARAM].map((p) => (
                 <button key={p} type="button" onClick={() => setValue(`param:${p}`)} className="rounded-full border border-field px-2.5 py-0.5 text-xs text-muted hover:border-accent hover:text-accent">

@@ -560,6 +560,7 @@ async def create_record(
     created_by: str,
     run_id: str | None = None,
 ) -> ObjectRecord:
+    data = values.with_defaults(obj, data)
     if obj.external:
         clean = _validated(obj, data, None)
         await values.check(s, obj, clean, None)

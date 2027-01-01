@@ -16,7 +16,7 @@ function valueSettings(f: ObjectField, type: ObjectFieldType): Partial<ObjectFie
   return {
     ...(type === "choice" && f.transitions ? { transitions: f.transitions } : {}),
     ...(list && f.controlled_by ? { controlled_by: f.controlled_by, dependency: f.dependency ?? {} } : {}),
-    ...(type === "choice" && f.record_type ? { record_type: true, type_values: f.type_values ?? {} } : {}),
+    ...(type === "choice" && f.record_type ? { record_type: true, type_values: f.type_values ?? {}, default_type: f.default_type ?? "" } : {}),
   };
 }
 

@@ -132,6 +132,14 @@ class ObjectField(_Strict):
             "type_values zawęża wartości pozostałych list dla typu."
         ),
     )
+    default_type: str = Field(
+        default="",
+        exclude_if=lambda v: not v,
+        description=(
+            "Tylko wymagane pole record_type: typ nowego rekordu, gdy nikt go nie poda. Puste albo nieznane "
+            "zamienia się na pierwszy typ."
+        ),
+    )
     type_values: dict[str, dict[str, list[str]]] = Field(
         default_factory=dict,
         max_length=forms.MAX_OPTIONS,
@@ -510,6 +518,13 @@ class ObjectSpec(_Strict):
     @model_validator(mode="after")
     def _keys(self) -> Self:
         """Nadaje klucze z etykiet i pilnuje unikalności kluczy w obiekcie."""
+        # klucza typu obiektu nikt nie ustawia: zawsze ``object_type`` (z numerem, gdy zajęty)
+        for f in self.fields:
+            if f.record_type:
+                taken = {o.key for o in self.fields if o is not f}
+                f.key, n = "object_type", 2
+                while f.key in taken:
+                    f.key, n = f"object_type_{n}", n + 1
         used: set[str] = {f.key for f in self.fields if f.key}
         seen: set[str] = set()
         for f in self.fields:
@@ -554,6 +569,7 @@ class ObjectSpec(_Strict):
                 }
             if f.record_type:
                 f.type_values = _type_values(f, keys_of, by_key, known)
+            f.default_type = _default_type(f, keys_of[f.key]) if f.record_type else ""
         for f in self.fields:
             seen = {f.key}
             current = f
@@ -579,6 +595,15 @@ def _transitions(field: ObjectField, keys: dict[str, str]) -> Transitions | None
         start=list(dict.fromkeys(keys[v] for v in field.transitions.start if v in keys)),
         positions={keys[v]: p for v, p in field.transitions.positions.items() if v in keys},
     )
+
+
+def _default_type(field: ObjectField, keys: dict[str, str]) -> str:
+    """Wymagany typ ma zawsze domyślny, przy diagramie przejść spośród wartości początkowych."""
+    if not field.required:
+        return ""
+    allowed = (field.transitions.start if field.transitions else []) or [o.key for o in field.options]
+    given = keys.get(field.default_type, "")
+    return given if given in allowed else allowed[0]
 
 
 def _type_values(

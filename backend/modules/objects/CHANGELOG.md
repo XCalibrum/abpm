@@ -1,5 +1,8 @@
 # Changelog: objects (A22)
 
+## 0.34.0 (2027-01-01)
+- Typ obiektu: klucz pola zawsze `object_type`, wymagany typ ma `default_type` dla nowych rekordów.
+
 ## 0.33.0 (2027-01-01)
 - Obiekty zewnętrzne (`external.py`, migracja 0152): rekordy zostają w systemie usługi z łącznikiem, a strony, procesy i agenci używają ich jak zwykłych. Dodawanie, zmiana i usuwanie włączane osobno.
 - `POST /objects/external/preview` (kolumny i proponowane pola), `PUT /objects/{id}/external`, `records.find` po samym id rekordu.

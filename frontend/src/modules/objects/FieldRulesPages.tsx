@@ -219,7 +219,6 @@ function TypesEditor({ objectId }: { objectId: string }) {
   const readOnly = useReadOnly() || draft.object?.editable === false;
   const field = draft.fields.find((f) => f.record_type);
   const [label, setLabel] = useState("");
-  const [apiName, setApiName] = useState(TYPE_KEY);
   const [first, setFirst] = useState("");
   const [added, setAdded] = useState("");
   const [shownList, setShownList] = useState("");
@@ -231,7 +230,7 @@ function TypesEditor({ objectId }: { objectId: string }) {
   const create = async () => {
     const name = first.trim();
     if (!name) return;
-    const type: ObjectField = { key: apiName.trim() || TYPE_KEY, label: label.trim() || defaultLabel, type: "choice", required: false, unique: false, filterable: true, options: [{ key: typeKey(name, []), label: name }], section: draft.fields[0]?.section ?? "", record_type: true, type_values: {} };
+    const type: ObjectField = { key: TYPE_KEY, label: label.trim() || defaultLabel, type: "choice", required: false, unique: false, filterable: true, options: [{ key: typeKey(name, []), label: name }], section: draft.fields[0]?.section ?? "", record_type: true, type_values: {} };
     const next = [type, ...draft.fields];
     if (await draft.save(next)) draft.setFields(next);
   };
@@ -277,7 +276,6 @@ function TypesEditor({ objectId }: { objectId: string }) {
                   {field.options.map((o, i) => (
                     <li key={o.key} className="flex items-end gap-2">
                       <InputField className="min-w-0 flex-1" label={t("obj.types.name", { n: i + 1 })} value={o.label} onChange={(v) => draft.patch(field.key, { options: field.options.map((x) => (x.key === o.key ? { ...x, label: v } : x)) })} />
-                      <code className="hidden shrink-0 pb-2 font-mono text-xs text-muted sm:block">{o.key}</code>
                       <Editing>
                         <Button variant="ghost" aria-label={t("obj.types.remove", { name: o.label })} disabled={field.options.length === 1} onClick={() => draft.patch(field.key, { options: field.options.filter((x) => x.key !== o.key) })}>
                           <Trash2 size={14} aria-hidden />
@@ -329,17 +327,18 @@ function TypesEditor({ objectId }: { objectId: string }) {
         {field ? (
           <>
             <InputField label={t("obj.types.label")} translateRef={`object:${objectId}:f:${field.key}:label`} value={field.label} onChange={(v) => draft.patch(field.key, { label: v })} required />
-            <div className="flex items-baseline gap-2 text-xs text-muted">
-              <span>{t("obj.api_name")}</span>
-              <code className="font-mono text-text">{field.key}</code>
-            </div>
             <Switch checked={field.required} onChange={(required) => draft.patch(field.key, { required })} label={t("obj.types.required")} />
+            {field.required && (
+              <div className="space-y-1">
+                <p className="text-sm text-muted">{t("obj.types.default")}</p>
+                <ChoiceField modal label={t("obj.types.default")} value={field.options.some((o) => o.key === field.default_type) ? field.default_type! : (field.transitions?.start[0] ?? field.options[0]?.key ?? null)} onChange={(default_type) => draft.patch(field.key, { default_type })} choices={field.options.filter((o) => !field.transitions?.start.length || field.transitions.start.includes(o.key)).map((o) => ({ value: o.key, label: o.label }))} />
+              </div>
+            )}
           </>
         ) : (
           <Editing>
             <div className="space-y-3">
               <InputField label={t("obj.types.label")} value={label} onChange={setLabel} placeholder={defaultLabel} />
-              <InputField label={t("obj.api_name")} value={apiName} onChange={(v) => setApiName(v.toLowerCase().replace(/[^a-z0-9_]/g, ""))} />
               <InputField label={t("obj.types.first")} value={first} onChange={setFirst} />
               <Button variant="primary" onClick={() => void create()} disabled={!first.trim() || draft.busy}>
                 {t("obj.types.create")}

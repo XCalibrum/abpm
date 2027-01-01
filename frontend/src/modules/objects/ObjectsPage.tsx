@@ -67,6 +67,8 @@ export interface ObjectField {
   dependency?: Record<string, string[]>;
   /** systemowe pole „Typ obiektu”: opcje to typy, `type_values` zawęża inne listy */
   record_type?: boolean;
+  /** tylko wymagane pole typu: typ nowego rekordu */
+  default_type?: string;
   type_values?: Record<string, Record<string, string[]>>;
 }
 export interface Transitions {

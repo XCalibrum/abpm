@@ -276,3 +276,23 @@ def test_formula_rejects(source):
 def test_formula_does_not_repeat_text():
     with pytest.raises(formula.FormulaError):
         formula.evaluate(formula.parse('"a" * 1000000000 == ""'), formula.Context({}, None))
+
+
+async def test_record_type_key_is_fixed_and_required_type_has_a_default(client):
+    kind = {
+        "key": "moj_klucz",
+        "label": "Typ",
+        "type": "choice",
+        "record_type": True,
+        "required": True,
+        "options": [{"label": "Firma"}, {"label": "Osoba"}],
+    }
+    obj = await _object(client, [kind, {"label": "Opis"}])
+    field = obj["fields"][0]
+    assert field["key"] == "object_type" and field["default_type"] == "firma"
+    r = await _save(client, obj, {"opis": "x"})
+    assert r.status_code == 201 and r.json()["data"]["object_type"] == "firma"
+    chosen = await _object(client, [{**kind, "default_type": "Osoba"}], "Inny")
+    assert chosen["fields"][0]["default_type"] == "osoba"
+    optional = await _object(client, [{**kind, "required": False}], "Trzeci")
+    assert "default_type" not in optional["fields"][0]

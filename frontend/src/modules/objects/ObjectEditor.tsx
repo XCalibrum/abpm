@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { textField, useAssistantForm } from "@/shared/assistantForm";
 import type { AuditInfo, VersionState } from "@/modules/design_system";
-import { ArrowRightLeft, Database, Download, Table2, Trash2, Workflow } from "lucide-react";
+import { ArrowRightLeft, Database, Download, Shapes, Table2, Trash2, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, ChoiceField, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon, Editing } from "@/modules/design_system";
@@ -75,6 +75,21 @@ function FieldSettings({ field, onChange, objectId, columns }: { field: FormFiel
       filterable: next === "file" ? false : field.filterable,
     });
   const column = columnOf(field);
+  // typ obiektu jest polem systemowym: bez ApiName i zmiany rodzaju, wartości i flagi ma na swojej stronie
+  if ((field as unknown as ObjectField).record_type)
+    return (
+      <div className="flex flex-wrap gap-2">
+        {objectId && (
+          <>
+            <LinkButton to={`${BASE}/${objectId}/types`} variant="ghost">
+              <Shapes size={14} aria-hidden />
+              {t("obj.types.title")}
+            </LinkButton>
+            <ValueListLink to={`${BASE}/${objectId}/fields/${field.key}/flow`} icon={Workflow} text={t("obj.lists.flow")} defined={!!(field as unknown as ObjectField).transitions?.edges.length} />
+          </>
+        )}
+      </div>
+    );
   return (
     <>
       {columns && (
@@ -93,7 +108,7 @@ function FieldSettings({ field, onChange, objectId, columns }: { field: FormFiel
       {objectId && field.saved && (type === "choice" || type === "multi") && (
         <div className="flex flex-wrap gap-2">
           {type === "choice" && <ValueListLink to={`${BASE}/${objectId}/fields/${field.key}/flow`} icon={Workflow} text={t("obj.lists.flow")} defined={!!(field as unknown as ObjectField).transitions?.edges.length} />}
-          {!(field as unknown as ObjectField).record_type && <ValueListLink to={`${BASE}/${objectId}/fields/${field.key}/values`} icon={ArrowRightLeft} text={t("obj.lists.dep")} defined={!!(field as unknown as ObjectField).controlled_by} />}
+          <ValueListLink to={`${BASE}/${objectId}/fields/${field.key}/values`} icon={ArrowRightLeft} text={t("obj.lists.dep")} defined={!!(field as unknown as ObjectField).controlled_by} />
         </div>
       )}
       {type === "reference" && (
@@ -262,9 +277,11 @@ export function ObjectFormPage() {
       {FLAGS.filter((x) => f[x.key]).map((x) => (
         <span key={x.key} className="hidden shrink-0 text-xs text-muted sm:inline">· {t(x.label)}</span>
       ))}
-      <AdvancedOnly inline>
-        <code className="truncate font-mono text-xs" title={t("obj.api_name")}>{f.saved ? f.key : (f.api_key ?? slugify(f.label, "pole"))}</code>
-      </AdvancedOnly>
+      {!(f as unknown as ObjectField).record_type && (
+        <AdvancedOnly inline>
+          <code className="truncate font-mono text-xs" title={t("obj.api_name")}>{f.saved ? f.key : (f.api_key ?? slugify(f.label, "pole"))}</code>
+        </AdvancedOnly>
+      )}
     </>
   );
 

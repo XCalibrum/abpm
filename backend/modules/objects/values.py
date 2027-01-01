@@ -24,6 +24,14 @@ def _visible(obj: ObjectDef) -> list[dict[str, Any]]:
     return [f for f in obj.fields if not f.get("hidden")]
 
 
+def with_defaults(obj: Any, data: dict[str, Any]) -> dict[str, Any]:
+    """Nowy rekord bez typu dostaje domyślny."""
+    for f in _visible(obj):
+        if f.get("record_type") and f.get("default_type") and data.get(f["key"]) in (None, ""):
+            return {**data, f["key"]: f["default_type"]}
+    return data
+
+
 def allowed(obj: ObjectDef, key: str, data: Mapping[str, Any]) -> set[str] | None:
     """Wartości dozwolone dla pola przy tych danych rekordu (``None`` = wszystkie opcje)."""
     fields = {f["key"]: f for f in _visible(obj)}

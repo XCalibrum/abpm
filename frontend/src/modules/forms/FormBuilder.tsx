@@ -731,7 +731,7 @@ function FormBuilderInner({
           {mode.settings(field, (patch) => onChange(updateField(form, pos, patch)))}
         </>
       )}
-      {OPTION_TYPES.includes(field.type) && <OptionsEditor fieldKey={field.key} options={field.options} advanced={false} showKeys={mode.showKeys} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />}
+      {OPTION_TYPES.includes(field.type) && !(field as { record_type?: boolean }).record_type && <OptionsEditor fieldKey={field.key} options={field.options} advanced={false} showKeys={mode.showKeys} saved={savedKeys.get(field.key) ?? NO_KEYS} onChange={(options) => onChange(updateField(form, pos, { options }))} />}
       {problemAt(pos)
         .filter((m) => m !== t("form.problem.label"))
         .map((m) => (

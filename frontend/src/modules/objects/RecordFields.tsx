@@ -80,6 +80,14 @@ export function RecordFields({ objectId, fields, sections, values, onChange, err
   const narrowed = useMemo(() => narrowFields(fields, values, original), [fields, values, original]);
   const form = useMemo(() => formFor(narrowed, refOptions, sections), [narrowed, refOptions, sections]);
   const change = (next: Values) => onChange(pruneValues(fields, values, next));
+  // nowy rekord od razu dostaje domyślny typ, żeby zawężone listy pokazały właściwe wartości
+  const kind = fields.find((f) => f.record_type && f.default_type);
+  const blank = !readOnly && !!original && Object.keys(original).length === 0 && !!kind && !values[kind.key];
+  useEffect(() => {
+    if (blank) onChange({ ...values, [kind!.key]: kind!.default_type! });
+    // tylko gdy typ jest pusty: `onChange` bywa nową funkcją przy każdym rysowaniu
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blank]);
   return (
     <>
       <FormFill form={form} translateScope={objectId ? `object:${objectId}` : undefined} values={values} onChange={change} errors={errors} label={label} readOnly={readOnly} collapseScope={collapseScope} custom={custom} />

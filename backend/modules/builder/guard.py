@@ -22,6 +22,7 @@ from modules.builder.helpers import link_for
 GUARDED: dict[str, tuple[str, str]] = {
     "builder_add_operation": ("service", "service_id"),
     "builder_update_operation": ("service", "service_id"),
+    "builder_save_object_interface": ("service", "service_id"),
     "builder_update_skill": ("skill", "id"),
     "builder_update_knowledge": ("knowledge", "id"),
     "builder_add_knowledge_links": ("knowledge", "id"),

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Card, EmptyState, FormPage, InputField, LinkButton, Page, PickerChoiceField, ProgressIndicator, ToggleList, type PickerSource } from "@/modules/design_system";
 import { useConnectors } from "@/modules/services/connectors";
+import { useObjectMethods } from "@/modules/services/interfaces";
 import type { ServiceItem } from "@/modules/services/servicesApi";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { textField, useAssistantForm } from "@/shared/assistantForm";
@@ -12,7 +13,7 @@ import { emptySource, type External, type SourcePreview } from "./external";
 import { SourceFields, useService } from "./SourceFields";
 
 const BASE = "/config/objects";
-const SERVICES: PickerSource<ServiceItem> = { path: "/services?format=connector", folderScope: "services", toItem: (s) => ({ id: s.id, label: s.name, folder_id: s.folder_id }) };
+const SERVICES: PickerSource<ServiceItem> = { path: "/services?format=object_source", folderScope: "services", toItem: (s) => ({ id: s.id, label: s.name, folder_id: s.folder_id }) };
 
 /**
  * Nowy obiekt zewnętrzny (`/config/objects/new-external`): usługa, tabela albo zapytanie, klucz, prawa zapisu i pola
@@ -23,6 +24,9 @@ export function ExternalObjectPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const connectors = useConnectors();
+  const methods = useObjectMethods();
+  // źródłem jest system z dodatku albo zwykła usługa z kompletnym interfejsem
+  const sources = connectors && methods ? connectors.length + methods.length : null;
   const [name, setName] = useState("");
   const [source, setSource] = useState<External>(() => emptySource(""));
   const [found, setFound] = useState<SourcePreview | null>(null);
@@ -36,9 +40,9 @@ export function ExternalObjectPage() {
   const crumbs = [{ label: t("nav.objects"), to: BASE }];
 
   // usługę i tabelę wybiera człowiek w oknach
-  useAssistantForm(connectors?.length ? { fields: [textField("name", t("obj.name"), name, setName, { required: true })] } : null);
-  if (!connectors) return <ProgressIndicator active />;
-  if (!connectors.length)
+  useAssistantForm(sources ? { fields: [textField("name", t("obj.name"), name, setName, { required: true })] } : null);
+  if (sources === null) return <ProgressIndicator active />;
+  if (!sources)
     return (
       <Page title={t("obj.ext.new")} crumbs={crumbs}>
         <EmptyState icon={Database} text={t("svc.connector.none")} action={<LinkButton to="/settings?tab=addons">{t("svc.connector.addons")}</LinkButton>} />
@@ -120,7 +124,7 @@ export function ExternalObjectPage() {
             if (!seen) return;
             setFound(seen);
             setSkipped([]);
-            setName((now) => now || next.resource.split(".").pop() || "");
+            setName((now) => now || service.interfaces?.find((i) => i.id === next.resource)?.name || next.resource.split(".").pop() || "");
           }}
         />
       )}

@@ -564,6 +564,18 @@ class Addons:
                 out.update({f"{addon_id}.{kind}": c for kind, c in declared().items()})
         return out
 
+    def object_interface(self) -> Any | None:
+        """``router.object_interface`` pierwszego włączonego dodatku, który go ma: operacje zwykłej usługi jako źródło
+        obiektu zewnętrznego (opis: ``modules/services/interfaces.py``)."""
+        for manifest in self.installed():
+            try:
+                found = getattr(self.load(str(manifest["id"])).router, "object_interface", None)
+            except DomainError:
+                continue
+            if found is not None:
+                return found
+        return None
+
     async def credential_usage(self, s: Any, credential_id: str) -> list[str]:
         """``router.credential_usage(s, id)`` włączonych dodatków: gdzie poświadczenie jest używane
         (blokuje usunięcie)."""

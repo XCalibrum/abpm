@@ -14,9 +14,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.errors import DomainError
 from app.core.redaction import redact
 from modules import identity, mcp_gateway, services
-from modules.builder.helpers import actor_for, audit_write, explain
+from modules.builder.helpers import actor_for, audit_write, explain, parse
 
-CONNECTOR_TOOLS = ("builder_list_connectors", "builder_list_tables", "builder_check_query")
+CONNECTOR_TOOLS = (
+    "builder_list_connectors",
+    "builder_list_tables",
+    "builder_check_query",
+    "builder_list_object_interfaces",
+    "builder_save_object_interface",
+)
 MAX_LIMIT = 50
 MAX_ROWS = 50
 MAX_RESULT_CHARS = 6000
@@ -42,12 +48,16 @@ def _number(args: dict[str, Any], key: str, default: int, low: int, high: int) -
 def connector_tools(
     sessionmaker: async_sessionmaker[AsyncSession], gateway: services.ServiceGateway
 ) -> dict[str, mcp_gateway.BuiltinTool]:
-    async def _service(grant: mcp_gateway.Grant, args: dict[str, Any]) -> services.Service:
+    async def _service(
+        grant: mcp_gateway.Grant, args: dict[str, Any], *, http: bool = False
+    ) -> services.Service:
         async with sessionmaker() as s:
             actor = await actor_for(s, grant, _PERM)
             svc = await services.get(s, _text(args, "service_id"))
             identity.access.ensure_edit(actor, svc, "usługa")
-            if svc.format != services.connectors.FORMAT:
+            if svc.format != services.connectors.FORMAT and not (
+                http or services.settings_of(svc).get("interfaces")
+            ):
                 raise DomainError(
                     "builder.not_connector", "Ta usługa nie rozmawia zapytaniami, tylko operacjami."
                 )
@@ -129,18 +139,55 @@ def connector_tools(
             "rows": rows,
         }
 
+    async def list_interfaces(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        svc = await _service(grant, args, http=True)
+        found = services.interfaces.require_port()
+        raw = {
+            k: v.model_dump(by_alias=True)
+            for k, v in services.operations_of(svc).items()
+            if v.enabled
+        }
+        return {
+            "methods": found.methods(),
+            "interfaces": services.to_dict(svc)["interfaces"],
+            "suggestions": found.suggest(raw)[:MAX_LIMIT],
+        }
+
+    async def save_interface(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
+        spec = parse(services.interfaces.ObjectInterface, args.get("interface"), "interface")
+        async with sessionmaker() as s:
+            actor = await actor_for(s, grant, _PERM)
+            svc = await services.get(s, _text(args, "service_id"))
+            identity.access.ensure_edit(actor, svc, "usługa")
+            try:
+                saved = await services.save_interface(
+                    s, svc.id, actor, spec, _text(args, "id", required=False) or None
+                )
+            except DomainError as exc:
+                raise explain(exc) from None
+            audit_write(
+                s, grant, "builder.service.interface", "service", svc.id, interface=saved["id"]
+            )
+            await s.commit()
+            return next(i for i in services.to_dict(svc)["interfaces"] if i["id"] == saved["id"])
+
     text = {"type": "string"}
     environment = {"type": "string", "enum": ["", *services.ENVIRONMENTS]}
 
     def tool(
-        name: str, description: str, props: dict[str, Any], required: list[str], handler: Any
+        name: str,
+        description: str,
+        props: dict[str, Any],
+        required: list[str],
+        handler: Any,
+        read_only: bool = True,
     ) -> mcp_gateway.BuiltinTool:
         return mcp_gateway.BuiltinTool(
             name=name,
             description=description,
             input_schema={"type": "object", "properties": props, "required": required},
             handler=handler,
-            read_only=True,
+            read_only=read_only,
         )
 
     return {
@@ -185,6 +232,29 @@ def connector_tools(
                 },
                 ["service_id", "text"],
                 check_query,
+            ),
+            tool(
+                "builder_list_object_interfaces",
+                "Interfejs obiektu zewnętrznego zwykłej usługi (REST, SOAP): methods to metody, które trzeba "
+                "przypisać do operacji, interfaces to zapisane przypisania z tym, czego brakuje (problems), a "
+                "suggestions to przypisania odgadnięte z adresów operacji.",
+                {"service_id": text},
+                ["service_id"],
+                list_interfaces,
+            ),
+            tool(
+                "builder_save_object_interface",
+                "Zapisuje interfejs obiektu zewnętrznego usługi. Zacznij od suggestions z "
+                "builder_list_object_interfaces. Gdy wynik ma ready=true, usługa jest źródłem obiektów: resource to "
+                "id interfejsu (kolumny pokaże builder_list_tables z name). Pominięte id tworzy nowy interfejs.",
+                {
+                    "service_id": text,
+                    "id": text,
+                    "interface": services.interfaces.ObjectInterface.model_json_schema(),
+                },
+                ["service_id", "interface"],
+                save_interface,
+                read_only=False,
             ),
         )
     }

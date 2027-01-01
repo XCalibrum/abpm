@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { AuditInfo } from "@/modules/design_system";
+import type { ObjectInterface } from "./interfaces";
 /** Czy i jak da się cofnąć skutek operacji zapisu. */
 export type EffectClass = "unknown" | "reversible" | "restorable" | "compensable" | "irreversible";
 export const EFFECT_CLASSES: EffectClass[] = ["unknown", "reversible", "restorable", "compensable", "irreversible"];
@@ -125,6 +126,8 @@ export interface ServiceItem extends AuditInfo {
   operation_count: number;
   enabled_count: number;
   operations?: Operation[];
+  /** interfejsy obiektów zewnętrznych (dodatek Analyst) */
+  interfaces?: ObjectInterface[];
 }
 
 /** Odczyty operacji z czasem ważności: ile obsłużył wcześniejszy wynik (`hits`), a ile usługa (`reads`). */

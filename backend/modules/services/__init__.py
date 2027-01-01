@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
 """A07 — usługi zewnętrzne: import OpenAPI/WSDL, katalog, wywołania z ochroną SSRF. Publiczne API."""
 
-from modules.services import connectors
+from modules.services import connectors, interfaces
 from modules.services.auth import TokenCache
 from modules.services.brokers import (
     BROKER_FORMATS,
@@ -19,6 +19,7 @@ from modules.services.catalog import (
     load_definition,
     may_write,
     operations_of,
+    save_interface,
     search,
     settings_of,
     to_dict,
@@ -119,6 +120,7 @@ __all__ = [
     "held_result",
     "humanize",
     "import_definition",
+    "interfaces",
     "kafka_security_options",
     "load_definition",
     "local_servers",
@@ -131,6 +133,7 @@ __all__ = [
     "operations_of",
     "oversized",
     "response_mark",
+    "save_interface",
     "schema_controls",
     "search",
     "settings_of",

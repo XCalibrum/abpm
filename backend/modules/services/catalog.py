@@ -10,27 +10,29 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import time
+import unicodedata
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import world
 from app.core.db import utcnow
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.outbound import HttpFactory, OutboundDenied
-from app.core.redaction import url_secret_params
+from app.core.redaction import redact_message, url_secret_params
 from app.core.text import contains
 from modules import audit, files
 from modules.credentials import Credential, CredentialStore, UsageRef
 from modules.identity import Principal, access
 from modules.identity import library as shared
-from modules.services import brokers, client, connectors, trace
+from modules.services import brokers, client, connectors, interfaces, trace
 from modules.services.auth import TokenCache, credential_headers
 from modules.services.control import ToolWatch, operation_shape, schema_controls
 from modules.services.effect import (
@@ -64,6 +66,8 @@ from modules.services.spec import BROKER_PROTOCOLS as BROKER_OP_PROTOCOLS
 log = logging.getLogger(__name__)
 
 MAX_NAME = 120
+#: filtr listy usług: te, z których da się założyć obiekt zewnętrzny
+OBJECT_SOURCES = "object_source"
 FETCH_TIMEOUT = 20.0
 TEST_TIMEOUT = 15.0
 
@@ -257,6 +261,8 @@ def settings_of(svc: Service) -> dict[str, Any]:
         "external_data": isinstance(raw, dict) and raw.get("external_data") is True,
         "headers": dict(raw.get("headers") or {}) if isinstance(raw, dict) else {},
     }
+    if isinstance(raw, dict) and raw.get("interfaces"):
+        out["interfaces"] = list(raw["interfaces"])
     if svc.format in brokers.BROKER_FORMATS:
         out["broker"] = brokers.clean_broker_settings(
             svc.format, raw.get("broker") if isinstance(raw, dict) else None
@@ -311,6 +317,7 @@ async def _normalize_settings(
     fallback_broker: Any = None,
     fallback_external: bool = False,
     fallback_headers: dict[str, str] | None = None,
+    fallback_interfaces: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], str, str | None]:
     given_external = (settings or {}).get("external_data")
     if settings is None:
@@ -450,7 +457,27 @@ async def _normalize_settings(
         )
     if fmt == connectors.FORMAT:
         out["connector"] = str(connector or "")
+    # w ustawieniach są tylko przy imporcie paczki, zmieniają je ``save_interface`` i ``delete_interface``
+    if found := settings.get("interfaces") or fallback_interfaces:
+        out["interfaces"] = _clean_interfaces(found)
     return out, active_config["base_url"], active_config["credential_id"]
+
+
+def _clean_interfaces(found: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    try:
+        for raw in list(found)[: interfaces.MAX_INTERFACES]:
+            key = str(raw["id"])
+            if not OP_NAME.fullmatch(key) or key in {i["id"] for i in out}:
+                raise ValueError(key)
+            given = {k: v for k, v in raw.items() if k != "id"}
+            out.append({"id": key, **interfaces.ObjectInterface.model_validate(given).model_dump()})
+    except (KeyError, TypeError, ValueError, AttributeError):
+        message = "Interfejs obiektu zewnętrznego w tej usłudze jest uszkodzony."
+        raise ValidationFailed(
+            message, [Issue("services.interface", message, "settings.interfaces")]
+        ) from None
+    return out
 
 
 def _arg_value(args: dict[str, Any], path: str) -> Any:
@@ -570,6 +597,18 @@ def operations_of(svc: Service) -> dict[str, OperationDef]:
     return {name: OperationDef.model_validate(op) for name, op in svc.operations.items()}
 
 
+def interfaces_of(
+    bound: list[dict[str, Any]], operations: dict[str, OperationDef]
+) -> list[dict[str, Any]]:
+    """Interfejsy obiektów zewnętrznych usługi z tym, czego im brakuje. Bez dodatku lista jest pusta."""
+    found = interfaces.port() if bound else None
+    return [
+        {**i, "problems": missing, "ready": not missing}
+        for i in (bound if found else [])
+        for missing in [interfaces.problems(found, i, operations)]
+    ]
+
+
 def may_write(actor: Principal, svc: Service, op_name: str) -> bool:
     """Operację zapisującą (bez znacznika „tylko odczyt”) wywołuje i podpina do skilla tylko ten, kto edytuje usługę:
     idzie z poświadczeniem właściciela. Odczyty wystarczy widzieć."""
@@ -595,6 +634,8 @@ def _bindings(
 
 def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
     ops = operations_of(svc)
+    settings = settings_of(svc)
+    bound = settings.pop("interfaces", [])
     out: dict[str, Any] = {
         "id": svc.id,
         "name": svc.name,
@@ -604,7 +645,8 @@ def to_dict(svc: Service, *, with_operations: bool = False) -> dict[str, Any]:
         "credential_id": svc.credential_id,
         "folder_id": svc.folder_id,
         **access.sharing(svc),
-        "settings": settings_of(svc),
+        "settings": settings,
+        "interfaces": interfaces_of(bound, ops),
         "timeout_seconds": svc.timeout_seconds,
         "operation_count": len(ops),
         "enabled_count": sum(1 for o in ops.values() if o.enabled),
@@ -848,6 +890,7 @@ async def update(
             fallback_broker=settings_of(svc).get("broker"),
             fallback_external=settings_of(svc)["external_data"],
             fallback_headers=settings_of(svc)["headers"],
+            fallback_interfaces=settings_of(svc).get("interfaces"),
         )
         svc.settings = normalized
         svc.base_url = active_url
@@ -974,6 +1017,72 @@ async def delete_operation(s: AsyncSession, svc_id: str, actor: Principal, name:
     _audit(s, actor, "service.operation_delete", svc, operation=name)
 
 
+def _slug(name: str) -> str:
+    plain = unicodedata.normalize("NFKD", name.lower().replace("ł", "l"))
+    clean = re.sub(r"[^a-z0-9]+", "_", plain.encode("ascii", "ignore").decode()).strip("_")[:50]
+    return clean if clean[:1].isalpha() else f"obiekt_{clean}".rstrip("_")
+
+
+async def save_interface(
+    s: AsyncSession,
+    svc_id: str,
+    actor: Principal,
+    interface: interfaces.ObjectInterface,
+    key: str | None = None,
+) -> dict[str, Any]:
+    """Zapis przypisań metod, także niepełny. Identyfikator powstaje z nazwy i zostaje, bo wskazują go obiekty."""
+    interfaces.require_port()
+    svc = await get(s, svc_id)
+    if not interfaces.possible(svc.format):
+        message = "Ta usługa nie potrzebuje interfejsu obiektu zewnętrznego."
+        raise ValidationFailed(message, [Issue("services.interface", message, "name")])
+    settings = settings_of(svc)
+    bound: list[dict[str, Any]] = settings.get("interfaces", [])
+    name = " ".join(interface.name.split())
+    if not name or any(i["name"].lower() == name.lower() and i["id"] != key for i in bound):
+        message = "Podaj nazwę, której nie ma inny interfejs tej usługi."
+        raise ValidationFailed(message, [Issue("services.interface_name", message, "name")])
+    if key is None:
+        if len(bound) >= interfaces.MAX_INTERFACES:
+            message = f"Usługa może mieć do {interfaces.MAX_INTERFACES} interfejsów."
+            raise ValidationFailed(message, [Issue("services.interface", message, "name")])
+        base = _slug(name)
+        key, n = base, 2
+        while key in {i["id"] for i in bound}:
+            key, n = f"{base}_{n}", n + 1
+        bound = [*bound, {"id": key}]
+    elif key not in {i["id"] for i in bound}:
+        raise NotFound("interfejs usługi", key)
+    saved = {"id": key, **interface.model_dump(), "name": name}
+    svc.settings = {**settings, "interfaces": [saved if i["id"] == key else i for i in bound]}
+    _audit(s, actor, "service.interface_save", svc, interface=key)
+    return saved
+
+
+async def delete_interface(s: AsyncSession, svc_id: str, actor: Principal, key: str) -> None:
+    svc = await get(s, svc_id)
+    settings = settings_of(svc)
+    bound = settings.pop("interfaces", [])
+    left = [i for i in bound if i["id"] != key]
+    if len(left) == len(bound):
+        raise NotFound("interfejs usługi", key)
+    svc.settings = {**settings, **({"interfaces": left} if left else {})}
+    _audit(s, actor, "service.interface_delete", svc, interface=key)
+
+
+async def _object_sources(s: AsyncSession) -> Any:
+    """Warunek listy: system z dodatku albo usługa z kompletnym interfejsem obiektu zewnętrznego."""
+    bound = await s.scalars(
+        select(Service).where(cast(Service.settings, String).contains('"interfaces": [{'))
+    )
+    ids = [
+        svc.id
+        for svc in bound
+        if interfaces.ready(settings_of(svc).get("interfaces", []), operations_of(svc))
+    ]
+    return or_(Service.format == connectors.FORMAT, Service.id.in_(ids))
+
+
 async def delete(s: AsyncSession, svc_id: str, actor: Principal) -> None:
     svc = await get(s, svc_id)
     await s.delete(svc)
@@ -999,7 +1108,9 @@ async def search(
     fmt: str = "",
 ) -> tuple[list[Service], int]:
     stmt = select(Service)
-    if fmt:
+    if fmt == OBJECT_SOURCES:
+        stmt = stmt.where(await _object_sources(s))
+    elif fmt:
         stmt = stmt.where(Service.format == fmt)
     if actor is not None:
         stmt = shared.apply_filters(stmt, Service, actor, scope=scope)
@@ -1342,25 +1453,78 @@ class ServiceGateway:
     ) -> tuple[Any, connectors.Connection]:
         """Łącznik i połączenie usługi dla pracy poza operacjami: lista tabel, kolumny, obiekty zewnętrzne."""
         connectors.closed_in_twin()
-        if svc.format != connectors.FORMAT:
+        cfg = settings_of(svc)
+        if svc.format != connectors.FORMAT and not cfg.get("interfaces"):
             raise DomainError(
                 "services.not_connector",
                 f"Usługa „{svc.name}” nie ma tabel do przeglądania.",
                 status_code=409,
             )
-        cfg = settings_of(svc)
         if cfg["mock"]:
             raise DomainError(
                 "services.connector_mock",
                 f"Usługa „{svc.name}” działa w trybie MOCK, więc nie łączy się z systemem.",
                 status_code=409,
             )
-        _address, cred_id = environment_of(svc, cfg, environment)
+        address, cred_id = environment_of(svc, cfg, environment)
+        if svc.format != connectors.FORMAT:
+            return await self._interface(svc, cfg, address, cred_id, run_id, audit_in)
         options = cfg["environments"][environment or cfg["active_environment"]]["options"]
         connector = connectors.get(cfg["connector"])
         return connector, await self._connect(
             connector, options, cred_id, svc.timeout_seconds, run_id, audit_in
         )
+
+    async def _interface(
+        self,
+        svc: Service,
+        cfg: dict[str, Any],
+        address: str,
+        cred_id: str | None,
+        run_id: str | None,
+        audit_in: AsyncSession | None,
+    ) -> tuple[Any, connectors.Connection]:
+        """Operacje usługi jako łącznik obiektów zewnętrznych. Wywołania idą bez osobnej sesji bazy, bo obiekt bywa
+        czytany w środku transakcji przebiegu, a zapis rekordu ma wpis w audycie obiektu."""
+        found = interfaces.require_port()
+        operations = operations_of(svc)
+        cred = (
+            await self.credentials.resolve(cred_id, run_id=run_id, audit_in=audit_in)
+            if cred_id
+            else None
+        )
+        conn = connectors.Connection({}, cred, self.http, self.tokens, float(svc.timeout_seconds))
+
+        async def call(name: str, args: dict[str, Any]) -> tuple[int, Any]:
+            op = operations.get(name)
+            if op is None or not op.enabled or op.holds():
+                raise ServiceCallError(
+                    f"Operacja „{name}” jest niedostępna. Popraw interfejs obiektu zewnętrznego usługi „{svc.name}”.",
+                    code="service.operation_disabled",
+                )
+            result = await client.call(
+                base_url=address,
+                op=op,
+                args=args,
+                http=self.http,
+                timeout=conn.timeout,
+                credential=cred,
+                tokens=self.tokens,
+                service_headers=cfg["headers"],
+            )
+            if not result.ok and result.status not in (404, 410):
+                said = redact_message(json.dumps(result.body, ensure_ascii=False, default=str))
+                raise ServiceCallError(
+                    f"Usługa „{svc.name}” odrzuciła operację „{op.title or name}” (kod {result.status}): {said[:300]}",
+                    code="service.query_failed",
+                )
+            return result.status, result.body
+
+        raw = {k: v.model_dump(by_alias=True) for k, v in operations.items()}
+        bound = [
+            {**i, "ready": not i["problems"]} for i in interfaces_of(cfg["interfaces"], operations)
+        ]
+        return found.open(bound, raw, call), conn
 
     async def _test_connector(self, svc: Service, environment: str) -> dict[str, Any]:
         started = time.monotonic()

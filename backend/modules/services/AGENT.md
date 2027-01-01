@@ -87,3 +87,8 @@ Import swaggera buduje przykłady odpowiedzi (`examples.py`), nazwane przykłady
 
 **Pomoc AI przy zapytaniach** (`query_help.py`, `POST /services/{id}/assist-query`): AI dostaje instrukcję systemu (`ai_guide`
 łącznika albo ustawienie `services.query_guides`, osobno dla każdego systemu), nazwy tabel i kolumn. Nigdy nie dostaje wierszy z bazy ani poświadczeń i niczego nie uruchamia. Łącznik sprawdza odpowiedź, a błąd wraca do AI raz.
+
+**Interfejs obiektu zewnętrznego** (`interfaces.py`, dodatek Analyst): operacje usługi REST albo SOAP przypisane do metod, których
+wymaga dodatek. Leży w `Service.settings["interfaces"]`, a `to_dict` oddaje go osobno jako `interfaces` z `ready` i `problems`.
+Usługa jest źródłem obiektów (`format=object_source`) dopiero z kompletem metod. Wywołania idą z `gateway.connection`, bez wpisu
+`service.call`, bo zapis rekordu ma wpis w audycie obiektu. Operacja z poczekalnią nie może być metodą.

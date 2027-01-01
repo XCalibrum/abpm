@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Forbidden, NotFound
+from app.core.errors import Forbidden, Issue, NotFound, ValidationFailed
 from app.deps import db_session, get_container, page_params
 from modules import audit, settings
 from modules.identity import (
@@ -21,7 +21,14 @@ from modules.identity import (
     move_to_folder,
 )
 from modules.identity.deps import require, resource_guard
-from modules.services import OperationDef, catalog, connectors, query_help, templates
+from modules.services import (
+    OperationDef,
+    catalog,
+    connectors,
+    interfaces,
+    query_help,
+    templates,
+)
 from modules.services.models import Service
 from modules.services.spec import MAX_QUERY_CHARS, Environment
 
@@ -235,6 +242,13 @@ async def list_connectors(
     }
 
 
+@router.get("/object-interface")
+async def object_interface(_: Principal = Depends(view)) -> dict[str, Any]:
+    """Metody, których obiekt zewnętrzny wymaga od usługi. Bez dodatku lista jest pusta."""
+    found = interfaces.port()
+    return {"methods": found.methods() if found else []}
+
+
 @router.post("/connectors/{connector_id}/check")
 async def check_query(
     connector_id: str, body: QueryTextIn, _: Principal = Depends(view)
@@ -378,6 +392,84 @@ async def delete_operation(
     s: AsyncSession = Depends(db_session),
 ) -> None:
     await catalog.delete_operation(s, svc_id, p, op_name)
+    await s.commit()
+
+
+class InterfaceTryIn(BaseModel):
+    interface: interfaces.ObjectInterface
+    environment: Environment | None = None
+
+
+@router.get("/{svc_id}/interfaces/suggestions")
+async def suggest_interfaces(
+    svc_id: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
+    """Przypisania metod odgadnięte z adresów operacji usługi oraz strony i pola z nazw ich argumentów."""
+    operations = catalog.operations_of(await _editable(s, p, svc_id))
+    raw = {k: v.model_dump(by_alias=True) for k, v in operations.items() if v.enabled}
+    found = interfaces.require_port()
+    return {
+        "items": found.suggest(raw),
+        "guesses": {k: found.guess(op) for k, op in raw.items() if op["read_only"]},
+    }
+
+
+@router.post("/{svc_id}/interfaces/try")
+async def try_interface(
+    svc_id: str,
+    body: InterfaceTryIn,
+    request: Request,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Próba listy z niezapisanego interfejsu: kolumny i proponowane pole z identyfikatorem. Tylko czyta."""
+    svc = await _editable(s, p, svc_id)
+    s.expunge(svc)
+    svc.settings = {
+        **catalog.settings_of(svc),
+        "interfaces": [{"id": "proba", **body.interface.model_dump()}],
+    }
+    found = interfaces.require_port()
+    missing = interfaces.problems(found, svc.settings["interfaces"][0], catalog.operations_of(svc))
+    if "list" in missing:
+        raise ValidationFailed(
+            missing["list"], [Issue("services.interface", missing["list"], "methods.list")]
+        )
+    await s.close()
+    connector, conn = await get_container(request).services.connection(svc, body.environment or "")
+    return await connectors.describe(connector, conn, "proba")
+
+
+@router.post("/{svc_id}/interfaces", status_code=201)
+async def create_interface(
+    svc_id: str,
+    body: interfaces.ObjectInterface,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    await catalog.save_interface(s, svc_id, p, body)
+    await s.commit()
+    return catalog.to_dict(await catalog.get(s, svc_id), with_operations=True)
+
+
+@router.put("/{svc_id}/interfaces/{key}")
+async def update_interface(
+    svc_id: str,
+    key: str,
+    body: interfaces.ObjectInterface,
+    p: Principal = Depends(manage),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    await catalog.save_interface(s, svc_id, p, body, key)
+    await s.commit()
+    return catalog.to_dict(await catalog.get(s, svc_id), with_operations=True)
+
+
+@router.delete("/{svc_id}/interfaces/{key}", status_code=204)
+async def delete_interface(
+    svc_id: str, key: str, p: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> None:
+    await catalog.delete_interface(s, svc_id, p, key)
     await s.commit()
 
 

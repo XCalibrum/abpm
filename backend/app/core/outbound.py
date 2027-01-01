@@ -24,6 +24,7 @@ import ssl
 import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -236,6 +237,13 @@ def _pin(request: httpx.Request, ip: str) -> httpx.Request:
     )
 
 
+@lru_cache(maxsize=1)
+def default_tls() -> ssl.SSLContext:
+    """Jeden kontekst TLS z domyślnymi urzędami. Budowa trwa ponad 0,2 s i zatrzymuje cały węzeł, więc nie robi jej
+    każde żądanie."""
+    return httpx.create_ssl_context()
+
+
 class GuardedTransport(httpx.AsyncBaseTransport):
     """Sprawdza politykę przy każdym żądaniu i łączy się dokładnie ze sprawdzonym adresem IP."""
 
@@ -246,7 +254,7 @@ class GuardedTransport(httpx.AsyncBaseTransport):
         max_seconds: float = 120.0,
     ):
         self.policy = policy
-        self.inner = inner or httpx.AsyncHTTPTransport(retries=0)
+        self.inner = inner or httpx.AsyncHTTPTransport(retries=0, verify=default_tls())
         self.max_seconds = max_seconds
 
     async def _send(self, request: httpx.Request, addresses: list[str] | None) -> httpx.Response:

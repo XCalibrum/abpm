@@ -1,5 +1,8 @@
 # CHANGELOG — services
 
+## 0.30.0 (2027-01-01)
+- „Interfejs obiektu zewnętrznego” przy operacjach usługi: przypisanie metod, strony, pola wyszukiwania i próba listy.
+
 ## 0.29.0 (2027-01-01)
 - „Pomoc AI” przy edytorze zapytania: pisze i poprawia zapytanie w języku systemu, także w źródle obiektu zewnętrznego.
 - Kafelek i filtr usług pokazują system, np. PostgreSQL albo Redis.

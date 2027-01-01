@@ -1,5 +1,8 @@
 # Changelog: objects (F11)
 
+## 0.32.0 (2027-01-01)
+- Nowy obiekt zewnętrzny wybiera też usługi z kompletnym interfejsem.
+
 ## 0.31.0 (2027-01-01)
 - Obiekt zewnętrzny ma zieloną odznakę na liście, przy rekordach i przy wyborze obiektu na stronie.
 - Lista obiektów ma filtr „Wewnętrzne” i „Zewnętrzne”.

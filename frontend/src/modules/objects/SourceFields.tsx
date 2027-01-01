@@ -52,7 +52,9 @@ export function SourceFields({ service, value, columns, busy = false, onChange }
   }, [value.source, value.query]);
 
   if (!connectors) return <ProgressIndicator active />;
-  if (!connector || !isConnector(service)) return <Alert>{t("svc.connector.off")}</Alert>;
+  // zwykła usługa z interfejsem ma gotowe rodzaje rekordów, a nie język zapytań
+  const plain = !isConnector(service);
+  if (plain ? !service.interfaces?.length : !connector) return <Alert>{t(plain ? "svc.iface.off" : "svc.connector.off")}</Alert>;
 
   const load = async (next: External) => {
     const turn = ++asked.current;
@@ -75,6 +77,9 @@ export function SourceFields({ service, value, columns, busy = false, onChange }
   const setEnvironment = (environment: string) => (chosen ? void load({ ...value, environment }) : onChange({ ...value, environment }));
   const problem = checked?.ok ? (!checked.read_only ? "obj.ext.query_reads" : checked.params.length ? "obj.ext.query_params" : null) : null;
   const fresh = text.trim() !== "" && (value.source !== "query" || text !== value.query);
+  const bound = plain ? service.interfaces?.find((i) => i.id === value.resource) : undefined;
+  const rights = plain ? RIGHTS.filter((r) => !!bound?.methods[r.replace("allow_", "")]?.operation) : RIGHTS;
+  const pickLabel = t(plain ? "obj.ext.pick_interface" : "obj.ext.pick_table");
   const free = columns.filter((c) => !value.key.includes(c.name));
 
   return (
@@ -82,15 +87,16 @@ export function SourceFields({ service, value, columns, busy = false, onChange }
       {(active.length > 1 || !!value.environment) && (
         <Segmented<string> label={t("svc.call.environment")} value={value.environment} onChange={setEnvironment} options={[{ value: "", label: t("svc.call.environment.default") }, ...active.map((e) => ({ value: e as string, label: t(`svc.environment.${e}`) }))]} />
       )}
-      <Segmented<External["source"]> label={t("obj.ext.source")} value={mode} onChange={setMode} options={[{ value: "table", label: t("obj.ext.table") }, { value: "query", label: t("obj.ext.query") }]} />
-      {mode === "table" ? (
+      {!plain && <Segmented<External["source"]> label={t("obj.ext.source")} value={mode} onChange={setMode} options={[{ value: "table", label: t("obj.ext.table") }, { value: "query", label: t("obj.ext.query") }]} />}
+      {plain || !connector || mode === "table" ? (
         <div className="space-y-1">
-          <Button aria-label={`${t("choice.choose")}: ${t("svc.query.pick_table")}`} onClick={() => setPicking(true)} className="h-auto max-w-full justify-start text-left">
+          <Button aria-label={`${t("choice.choose")}: ${plain ? pickLabel : t("svc.query.pick_table")}`} onClick={() => setPicking(true)} className="h-auto max-w-full justify-start text-left">
             <Table2 size={14} aria-hidden className="shrink-0" />
-            <span className="min-w-0 whitespace-normal break-all">{value.resource || t("obj.ext.pick_table")}</span>
+            <span className="min-w-0 whitespace-normal break-all">{bound?.name || value.resource || pickLabel}</span>
           </Button>
           <ResourceDialog
             open={picking}
+            title={plain ? pickLabel : undefined}
             onOpenChange={setPicking}
             serviceId={service.id}
             environment={value.environment}
@@ -141,11 +147,11 @@ export function SourceFields({ service, value, columns, busy = false, onChange }
               </Editing>
             )}
           </fieldset>
-          {value.source === "table" && (
+          {value.source === "table" && rights.length > 0 && (
             <fieldset className="space-y-1">
               <legend className="mb-1 text-sm text-muted">{t("obj.ext.rights")}</legend>
               <div className="flex flex-wrap gap-x-5 gap-y-1">
-                {RIGHTS.map((r) => (
+                {rights.map((r) => (
                   <Switch key={r} checked={value[r]} disabled={busy} onChange={(on) => onChange({ ...value, [r]: on })} label={t(`obj.ext.${r}`)} />
                 ))}
               </div>

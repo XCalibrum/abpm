@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { textField, useAssistantForm } from "@/shared/assistantForm";
-import { CheckCircle2, ListChecks, Pencil, Play, Plug, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { Boxes, CheckCircle2, ListChecks, Pencil, Play, Plug, Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useLocalized } from "@/shared/fieldTranslations";
@@ -14,6 +14,9 @@ import { CredentialPicker } from "./CredentialPicker";
 import { ConnectorFields } from "./ConnectorFields";
 import { isComplete, isConnector, queryBadge, say, useConnectors, withDefaults, type Connector, type Options } from "./connectors";
 import { HeadersField } from "./HeadersField";
+import { canHaveInterface, useObjectMethods, type ObjectInterface } from "./interfaces";
+import { ObjectInterfaceDialog } from "./ObjectInterfaceDialog";
+import { ObjectInterfaces } from "./ObjectInterfaces";
 import type { Credential } from "./credentialKinds";
 import { ENVIRONMENTS, type Environment, type ServiceItem, type ServiceSettings, type TestResult } from "./servicesApi";
 
@@ -65,6 +68,9 @@ export function ServiceDetailPage() {
   const [testing, setTesting] = useState(false);
   const [checks, setChecks] = useState<Partial<Record<Environment, TestResult | "busy">>>({});
   const [deleting, setDeleting] = useState(false);
+  const methods = useObjectMethods();
+  /** okno interfejsu: `null` zamknięte, `new` nowy */
+  const [iface, setIface] = useState<ObjectInterface | "new" | null>(null);
   // środowisko wybrane w przełączniku, któremu brakuje adresu: widok przełącza się od razu, włączenie po wpisaniu adresu
   const [pendingEnv, setPendingEnv] = useState<Environment | null>(null);
 
@@ -291,10 +297,18 @@ export function ServiceDetailPage() {
           collapseKey="service.operations"
           flush
           actions={
-            <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/new`}>
-              <Plus size={14} aria-hidden />
-              {t(system ? "svc.query.add" : isBroker(svc) ? "svc.broker.operation_add" : "svc.operation.add")}
-            </LinkButton></Editing>
+            <>
+              {!!methods?.length && canHaveInterface(svc) && (svc.operations ?? []).length > 0 && (
+                <Editing><Button variant="ghost" onClick={() => setIface("new")}>
+                  <Boxes size={14} aria-hidden />
+                  {t("svc.iface.title")}
+                </Button></Editing>
+              )}
+              <Editing><LinkButton variant="ghost" to={`/config/services/${svc.id}/operations/new`}>
+                <Plus size={14} aria-hidden />
+                {t(system ? "svc.query.add" : isBroker(svc) ? "svc.broker.operation_add" : "svc.operation.add")}
+              </LinkButton></Editing>
+            </>
           }
         >
           <ul className="divide-y divide-border">
@@ -331,7 +345,9 @@ export function ServiceDetailPage() {
               </li>
             ))}
           </ul>
+          <ObjectInterfaces svc={svc} methods={methods ?? []} onEdit={setIface} onSaved={() => void load()} />
         </Card>
+        {iface && methods && <ObjectInterfaceDialog svc={svc} methods={methods} edited={iface === "new" ? null : iface} onClose={() => setIface(null)} onSaved={setSvc} />}
         <AuditCard audit={svc} />
       </div>
 

@@ -1,5 +1,9 @@
 # Changelog: objects (A22)
 
+## 0.36.0 (2027-01-01)
+- Obiekt zewnętrzny z usługi z interfejsem. Prawa zapisu, których system nie ma, są odrzucane.
+- Odczyt bez wybranej kolejności mówi o tym łącznikowi (`any_order`), więc system może oddać samą stronę.
+
 ## 0.35.0 (2027-01-01)
 - Reguła walidacji może mieć warunki (`when`, jak filtr, z `empty` i `filled`) zamiast formuły.
 

@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.94.0 (2027-01-01)
+- `builder_list_object_interfaces`, `builder_save_object_interface`: zwykła usługa jako źródło obiektów zewnętrznych.
+
 ## 0.93.0 (2027-01-01)
 - `builder_set_page_style` przyjmuje `system_off` i `look`, pominięty `css` zostaje bez zmian.
 

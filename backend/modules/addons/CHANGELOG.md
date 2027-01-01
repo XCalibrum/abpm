@@ -1,5 +1,8 @@
 # addons
 
+## 0.18.0 (2027-01-01)
+- `router.object_interface`: dodatek zamienia operacje zwykłej usługi w źródło obiektów.
+
 ## 0.17.1 (2027-01-01)
 - Katalog: Analyst (bazy danych jako usługi i obiekty).
 

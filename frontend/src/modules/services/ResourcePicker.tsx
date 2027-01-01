@@ -22,9 +22,9 @@ export const describeResource = (serviceId: string, name: string, environment?: 
   api<ResourceColumns>(`/services/${serviceId}/resources/describe?name=${encodeURIComponent(name)}&${at(environment)}`);
 
 /** Okno wyboru tabeli (kolekcji, indeksu) systemu: szukanie i strony liczy sam system. */
-export function ResourceDialog({ open, onOpenChange, serviceId, environment, value, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; serviceId: string; environment?: string | null; value: string | null; onPick: (name: string) => void }) {
+export function ResourceDialog({ open, onOpenChange, serviceId, environment, value, title, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; serviceId: string; environment?: string | null; value: string | null; /** tytuł okna, gdy źródłem nie jest tabela */ title?: string; onPick: (name: string) => void }) {
   const t = useT();
-  const label = t("svc.query.pick_table");
+  const label = title ?? t("svc.query.pick_table");
   return (
     <PickerDialog<Resource>
       open={open}
@@ -35,7 +35,7 @@ export function ResourceDialog({ open, onOpenChange, serviceId, environment, val
         <ChoiceList
           label={label}
           value={value}
-          choices={rows.map((r) => ({ value: r.name, label: r.name, detail: [KINDS.includes(r.kind) ? t(`svc.query.kind.${r.kind}`) : r.kind, r.description].filter(Boolean).join(" · ") }))}
+          choices={rows.map((r) => (r.kind === "interface" ? { value: r.name, label: r.description, detail: r.name } : { value: r.name, label: r.name, detail: [KINDS.includes(r.kind) ? t(`svc.query.kind.${r.kind}`) : r.kind, r.description].filter(Boolean).join(" · ") }))}
           onChange={onPick}
         />
       )}

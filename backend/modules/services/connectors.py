@@ -19,7 +19,8 @@ skutków, poczekalnię, MOCK i wystawienie operacji jako narzędzi MCP oraz krok
 - ``async run(conn, text, values, max_rows=, read_only=) -> {"columns": [{"name", "type"}], "rows": [{}], "truncated",
   "affected"}``,
 - ``async resources(conn, q, limit, offset) -> {"items": [{"name", "kind", "description"}], "total"}``,
-- ``async describe(conn, name) -> {"columns": [{"name", "type", "nullable"}], "key": [..]}``,
+- ``async describe(conn, name) -> {"columns": [{"name", "type", "nullable"}], "key": [..]}``, opcjonalnie
+  ``writes`` (które z ``insert``, ``update``, ``delete`` działają, brak = wszystkie),
 - ``commands() -> {"resources": [..], "describe": [..]}``: opcjonalnie polecenia, które naprawdę idą do systemu przy
   liście tabel i przy kolumnach tabeli (ekran operacji pokazuje je człowiekowi),
 - ``async hints(conn, known) -> str``: opcjonalny dopisek do opisu danych dla pomocy AI (np. indeksy), bez wartości
@@ -35,7 +36,7 @@ null, not_null oraz ``{"op": "never"}``, a ``ne`` obejmuje też wiersze bez wart
 - ``async insert(conn, resource, key=[..], values=) -> {kolumna klucza: wartość}``,
 - ``async update(conn, resource, key={}, values=) -> liczba wierszy``, ``async delete(conn, resource, key={}) -> liczba``.
 
-``conn`` to ``Connection``. Parametry w treści zapytania są zawsze wiązane przez sterownik, nigdy wklejane w tekst.
+``conn`` to ``Connection``. ``conn.extra["any_order"]`` przy ``select`` znaczy, że nikt nie wybrał kolejności. Parametry w treści zapytania są zawsze wiązane przez sterownik, nigdy wklejane w tekst.
 """
 
 from __future__ import annotations
@@ -77,6 +78,8 @@ COLUMN_TYPES = ("text", "integer", "number", "boolean", "date", "datetime", "jso
 MAX_RESULT_BYTES = 2 * 1024 * 1024
 MAX_CELL_CHARS = 20_000
 MAX_OPTIONS_CHARS = 20_000
+#: zapisy wiersza, które umie tabela
+WRITES = ("insert", "update", "delete")
 PARAM_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 
 
@@ -522,7 +525,12 @@ async def describe(connector: Any, conn: Connection, name: str) -> dict[str, Any
         }
         for c in raw.get("columns") or []
     ]
-    return {"resource": name, "columns": columns, "key": [str(k) for k in raw.get("key") or []]}
+    return {
+        "resource": name,
+        "columns": columns,
+        "key": [str(k) for k in raw.get("key") or []],
+        "writes": [w for w in WRITES if w in raw.get("writes", WRITES)],
+    }
 
 
 def closed_in_twin() -> None:

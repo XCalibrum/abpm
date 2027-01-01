@@ -133,12 +133,19 @@ async def _open(
 async def columns_of(
     s: AsyncSession, actor: Principal, ext: External
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """Kolumny źródła i proponowany klucz (dla zapytania: z pierwszych wierszy, bez klucza)."""
+    columns, key, _writes = await source_of(s, actor, ext)
+    return columns, key
+
+
+async def source_of(
+    s: AsyncSession, actor: Principal, ext: External
+) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    """Kolumny źródła, proponowany klucz (dla zapytania: z pierwszych wierszy, bez klucza) i możliwe zapisy."""
     await ensure_service(s, actor, ext)
     connector, conn = await _connection(s, ext)
     if ext.source == "table":
         found = await services.connectors.describe(connector, conn, ext.resource)
-        return found["columns"], found["key"]
+        return found["columns"], found["key"], found["writes"]
     problem = _query_problem(services.connectors.check(connector, ext.query))
     if problem:
         raise ValidationFailed(
@@ -147,10 +154,14 @@ async def columns_of(
     result = await services.connectors.run_text(
         connector, conn, ext.query, {}, max_rows=50, read_only=True
     )
-    return [
-        {**c, "type": _guess(c, [r.get(c["name"]) for r in result["rows"]]), "nullable": True}
-        for c in result["columns"]
-    ], []
+    return (
+        [
+            {**c, "type": _guess(c, [r.get(c["name"]) for r in result["rows"]]), "nullable": True}
+            for c in result["columns"]
+        ],
+        [],
+        [],
+    )
 
 
 def _query_problem(found: dict[str, Any]) -> str | None:
@@ -232,7 +243,20 @@ async def verify(
     s: AsyncSession, actor: Principal, ext: External, fields: list[dict[str, Any]]
 ) -> None:
     """Kolumny pól i klucza istnieją w źródle (pyta system)."""
-    columns, _key = await columns_of(s, actor, ext)
+    columns, _key, writes = await source_of(s, actor, ext)
+    if refused := [
+        what
+        for on, kind, what in (
+            (ext.allow_create, "insert", "dodawania"),
+            (ext.allow_update, "update", "zmiany"),
+            (ext.allow_delete, "delete", "usuwania"),
+        )
+        if on and kind not in writes
+    ]:
+        message = f"Ten system nie ma {' ani '.join(refused)} rekordów."
+        raise ValidationFailed(
+            message, [Issue("objects.external_write", message, "external.source")]
+        )
     names = {c["name"] for c in columns}
     missing = [
         Issue("objects.external_column", f"Brak kolumny „{k}” w źródle.", "external.key")
@@ -490,6 +514,8 @@ async def query(
     order = [(k, True) for k in ext.key]
     if sort in fields:
         order = [(_column(fields[sort]), desc), *((k, False) for k in ext.key)]
+    # nikt nie wybrał kolejności, więc system bez sortowania może oddać stronę w swojej
+    conn.extra["any_order"] = sort not in fields
     rows, total = await services.connectors.select_rows(
         connector,
         conn,

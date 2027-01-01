@@ -60,6 +60,7 @@ Tytuły rekordów z niewidocznego obiektu w polach „Odwołanie” zostają ide
 
 ## Obiekty zewnętrzne (`external.py`)
 - `ObjectDef.external` (`External`: usługa, środowisko, tabela albo zapytanie, kolumny klucza, prawa zapisu) działa od razu, bez wersji. Pole ma `column`. Zwykłego obiektu nie przerabia się na zewnętrzny ani odwrotnie.
+- Źródłem jest usługa z łącznikiem albo zwykła usługa z interfejsem (`services/interfaces.py`), gdzie `resource` to id interfejsu.
 - Każdy odczyt i zapis idzie przez `records.py`, które kieruje do `external.py`. Nowy kod nie czyta `ObjectRecord` z bazy po id, tylko przez `records.get_record` albo `records.find`.
 - Id rekordu koduje klucz wiersza (`ext_<8 znaków id obiektu>_<base64>`, do 200 znaków). W audycie dłuższe zastępuje skrót (`audit_id`).
 - Właściciel obiektu musi móc edytować usługę, sprawdzane przy każdym użyciu. Limit czasu 20 s, jeden odczyt do 10 000 wierszy, liczenie (`aggregate`) bez limitu wierszy.

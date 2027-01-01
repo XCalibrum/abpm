@@ -29,6 +29,7 @@ import { DomainLoginCard } from "./DomainLoginCard";
 import { ApiClientFormPage, ApiClientsCard } from "./ApiClientsCard";
 import { ExtAppsCard } from "./ExtAppsCard";
 import { CommandFormPage, CommandsCard } from "./CommandsCard";
+import { CanvasPreview } from "./CanvasPreview";
 import { LogoCard } from "./LogoCard";
 import { LookPreview } from "./LookPreview";
 import { OptimizationTab } from "./OptimizationTab";
@@ -152,7 +153,8 @@ export function SettingsPage() {
       {tab === "processes" && (
         <>
           <Card title={t("settings.canvas")} icon={Palette} collapseKey="settings-canvas">
-            <div className="space-y-4">
+            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="min-w-0 space-y-4">
               <Row label={t("settings.canvas.style")}>
                 <Segmented<CanvasStyle>
                   label={t("settings.canvas.style")}
@@ -170,6 +172,8 @@ export function SettingsPage() {
                 />
               </Row>
               {(errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]) && <p className="text-xs text-danger">{errors[CANVAS_KEY] ?? errors[DIRECTION_KEY]}</p>}
+            </div>
+            <CanvasPreview />
             </div>
           </Card>
           <Card title={t("settings.agents")} icon={Bot} collapseKey="settings-agents">

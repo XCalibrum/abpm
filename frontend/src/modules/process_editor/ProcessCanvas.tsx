@@ -77,6 +77,8 @@ interface Props {
   heightClass?: string;
   /** dopasuj widok do ekranu przy każdej zmianie rozmiaru kanwy (np. przesuwanie podziału kolumn) */
   fitOnResize?: boolean;
+  /** mały przykład (Ustawienia): cały proces w oknie, bez mapki, przycisków widoku i przewijania */
+  preview?: boolean;
 }
 
 const PALETTE_KEY = "abpm.palette.collapsed";
@@ -345,7 +347,7 @@ function KindMenu({ spec, point, poolName, onPick, onClose }: { spec: ProcessSpe
   );
 }
 
-function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenAgent, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks, timing }: Props) {
+function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPool, onOpenAgent, onOpenStart, readOnly = false, pick, trail, changed, follow = false, heightClass, fitOnResize = false, busy = false, onOpenCheckpoint, marks, timing, preview = false }: Props) {
   const t = useT();
   const { resolved } = useTheme();
   const style = useCanvasStyle();
@@ -908,6 +910,11 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
               // start czytelny: szerokość dopasowana (najwyżej 100%), widok od góry procesu
               const w = box.current?.clientWidth ?? 0;
               if (!w) return;
+              if (preview) {
+                const h = box.current?.clientHeight ?? 0;
+                const all = Math.min(1, (w - 16) / layout.width, (h - 16) / layout.height);
+                return void rf.setViewport({ x: (w - layout.width * all) / 2, y: (h - layout.height * all) / 2, zoom: all });
+              }
               if (horizontal) {
                 // poziomo: wysokość dopasowana, widok od początku procesu
                 const h = box.current?.clientHeight ?? 0;
@@ -938,9 +945,9 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
             proOptions={{ hideAttribution: true }}
           >
             <Background variant={BackgroundVariant.Dots} gap={28} size={1.5} />
-            {wide && !trail && <MiniMap nodeBorderRadius={style === "neutral" ? 0 : undefined} ariaLabel={t("process.minimap")} pannable zoomable nodeColor={(n) => (n.type === "step" ? "rgb(var(--muted) / 0.6)" : "transparent")} />}
-            {horizontal && <CanvasScrollbars controls={boxId} width={layout.width} height={layout.height} />}
-            <ViewControls spec={spec} view={mute} focused={focusKinds.length > 0} onClearFocus={() => setFocus(null)}
+            {wide && !trail && !preview && <MiniMap nodeBorderRadius={style === "neutral" ? 0 : undefined} ariaLabel={t("process.minimap")} pannable zoomable nodeColor={(n) => (n.type === "step" ? "rgb(var(--muted) / 0.6)" : "transparent")} />}
+            {horizontal && !preview && <CanvasScrollbars controls={boxId} width={layout.width} height={layout.height} />}
+            {!preview && <ViewControls spec={spec} view={mute} focused={focusKinds.length > 0} onClearFocus={() => setFocus(null)}
               onNotice={setNotice}
               onUnfoldAll={
                 fold.folded.size > 0
@@ -950,7 +957,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
                     }
                   : undefined
               }
-            />
+            />}
             {undo && (
               <Panel position="top-center" className="!mt-3">
                 <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm shadow-glow animate-fade-in">

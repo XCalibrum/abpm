@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "@/App";
+import { setSystemPageLook } from "@/shared/look";
 import { ADMIN, mockApi, renderApp } from "@/test/utils";
 import { formatCost } from "../UsagePage";
 
@@ -80,6 +81,19 @@ describe("Wykorzystanie AI", () => {
     expect(link).toHaveTextContent("błąd");
     await waitFor(() => expect(calls.some((c) => c.path.startsWith("/usage/calls?") && c.path.includes("process_id=p1"))).toBe(true));
     expect(screen.getByRole("button", { name: "Filtry: Proces (1)" })).toBeInTheDocument();
+  });
+
+  it("kafelki i wykres biorą systemowy styl graficzny stron", async () => {
+    api();
+    setSystemPageLook("neon");
+    try {
+      renderApp(<App />, { route: "/usage" });
+      const tile = await screen.findByLabelText("Koszt: $1.50");
+      expect(tile.closest("[data-xlook]")).toHaveAttribute("data-xlook", "neon");
+      expect(screen.getByRole("img", { name: /Wykorzystanie w czasie/ }).closest('[data-xlook="neon"]')).not.toBeNull();
+    } finally {
+      setSystemPageLook("plain");
+    }
   });
 
   it("sortuje widok i zmienia okres", async () => {

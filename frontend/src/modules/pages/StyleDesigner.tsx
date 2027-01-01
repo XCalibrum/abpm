@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 /** Podwidok elementu „Style”: wygląd opisany słowami, agent układa style, podgląd, poprawki i cofanie. */
-import { Undo2, Wand2 } from "lucide-react";
+import { Palette, Undo2, Wand2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Alert, Button, Card, ProgressIndicator, Segmented } from "@/modules/design_system";
+import { Alert, Button, Card, ChoiceField, ProgressIndicator, Segmented, Switch } from "@/modules/design_system";
 import { AdvancedOnly } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { PAGE_LOOKS, toPageLook, type PageLook } from "@/shared/pageLooks";
+import { previewLook } from "./PageStyle";
 import type { Component } from "./pagesApi";
 import { StylePreview } from "./StylePreview";
 
@@ -52,15 +54,15 @@ export function StyleDesigner({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [preview, setPreview] = useState<{ css: string } | null>(null);
+  const [preview, setPreview] = useState<{ css: string; system: PageLook } | null>(null);
   const [theme, setTheme] = usePreviewTheme();
   const css = c.css ?? "";
 
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      api<{ css: string; dropped: number }>("/pages/style/preview", { method: "POST", body: { css }, signal: ctrl.signal }).then(
-        (r) => setPreview({ css: r.css }),
+      api<{ css: string; system_look?: string }>("/pages/style/preview", { method: "POST", body: { css }, signal: ctrl.signal }).then(
+        (r) => setPreview({ css: r.css, system: toPageLook(r.system_look) }),
         (e: unknown) => {
           if ((e as Error).name !== "AbortError") setError(humanMessage(e));
         },
@@ -102,6 +104,14 @@ export function StyleDesigner({
 
   return (
     <>
+      <Card title={t("pages.style.look_section")} icon={Palette} collapseKey="page.style.look" info={t("pages.style.look_info")}>
+        <Switch checked={!!c.system_off} onChange={(on) => onChange({ system_off: on, look: "" })} label={t("pages.style.system_off")} />
+        {c.system_off ? (
+          <ChoiceField label={t("pages.style.look")} value={toPageLook(c.look)} onChange={(v) => onChange({ look: toPageLook(v) })} choices={PAGE_LOOKS.map((v) => ({ value: v, label: t(`pages.look.${v}`) }))} />
+        ) : (
+          preview && <p className="text-sm text-muted">{t("pages.style.system_now", { name: t(`pages.look.${preview.system}`) })}</p>
+        )}
+      </Card>
       <Card title={t("pages.style.describe")} icon={Wand2} collapseKey="page.style.describe" info={t("pages.style.info")}>
         <div className="space-y-1">
           <label htmlFor={promptId} className="text-sm text-muted">
@@ -177,7 +187,7 @@ export function StyleDesigner({
           />
         }
       >
-        {preview ? <StylePreview css={preview.css} components={components} /> : <ProgressIndicator active step={t("pages.loading")} />}
+        {preview ? <StylePreview css={preview.css} look={previewLook(c, preview.system)} components={components} /> : <ProgressIndicator active step={t("pages.loading")} />}
       </Card>
       <AdvancedOnly>
         <Card title={t("pages.style.code")} collapseKey="page.style.code">

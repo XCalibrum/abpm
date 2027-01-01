@@ -147,25 +147,30 @@ def page_tools(
 
     async def set_page_style(grant: mcp_gateway.Grant, args: dict[str, Any]) -> Any:
         page_id = _id(args)
-        css = args.get("css", "")
-        if not isinstance(css, str):
+        css = args.get("css")
+        if css is not None and not isinstance(css, str):
             raise DomainError("builder.bad_args", "css to tekst.")
-        try:
-            cleaned = pages.clean_css(css)
-        except ValueError as exc:
-            raise DomainError("builder.bad_args", str(exc)) from None
         async with sessionmaker() as s:
             await actor_for(s, grant, PERMISSION)
             spec = pages.to_spec(await pages.get(s, page_id), draft=True).model_dump()
         others = [c for c in spec["components"] if c["type"] != "style"]
-        if cleaned.css:
-            old = next((c for c in spec["components"] if c["type"] == "style"), None)
+        old = next((c for c in spec["components"] if c["type"] == "style"), None)
+        # pominięte pole zostaje jak było
+        try:
+            cleaned = pages.clean_css((old or {}).get("css", "") if css is None else css)
+        except ValueError as exc:
+            raise DomainError("builder.bad_args", str(exc)) from None
+        system_off = args.get("system_off", (old or {}).get("system_off", False)) is True
+        look = args.get("look", (old or {}).get("look", "")) if system_off else ""
+        if cleaned.css or system_off:
             used = {c["id"] for c in others}
             free = next(f"style_{n}" for n in range(1, 100) if f"style_{n}" not in used)
             others.append(
                 {
                     **(old or {"id": free, "type": "style"}),
                     "css": cleaned.css,
+                    "system_off": system_off,
+                    "look": look,
                 }
             )
         out = await save(grant, {"spec": {**spec, "components": others}}, page_id)
@@ -228,7 +233,11 @@ def page_tools(
                 name="builder_set_page_style",
                 description=(
                     "Ustawia wygląd strony (element „Style”, niewidoczny na gotowej stronie) w SZKICU: css to CAŁY "
-                    "arkusz (pusty usuwa własne style). "
+                    "arkusz (pusty usuwa własne style, pominięty zostawia). "
+                    "Styl graficzny (kreski, wykresy, karty, bez zmiany kolorów wykresów) bierze się z ustawienia "
+                    "ui.page_style dla wszystkich stron. system_off=true wyłącza go na tej stronie, wtedy look wybiera "
+                    "własny: plain (zwykły), aurora (zorza pod matowym szkłem, płynne linie), sketch (ołówek na kartce z notesu), "
+                    "neon (świecące diody na ciemnym tle), gazette (papier, ryciny i szeryfy), blocks (miękka plastelina). "
                     "Selektory działają tylko w kontenerze strony: body, .xp-menu, .xp-menu-link, .xp-section, "
                     '.xp-section-title, .xp-block[data-type="kpi"], .xp-card, .xp-card header, .xp-card h2, '
                     ".xp-button, .xp-kpi-value, .xp-table, .xp-tile, .xp-kanban-column, .xp-slot, .xp-form, wizytówka: "
@@ -242,6 +251,11 @@ def page_tools(
                     "properties": {
                         "id": {"type": "string"},
                         "css": {"type": "string"},
+                        "system_off": {"type": "boolean"},
+                        "look": {
+                            "type": "string",
+                            "enum": ["", "plain", "aurora", "sketch", "neon", "gazette", "blocks"],
+                        },
                     },
                     "required": ["id"],
                 },

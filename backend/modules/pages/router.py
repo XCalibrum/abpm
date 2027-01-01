@@ -16,6 +16,7 @@ from app.core.errors import Issue, ValidationFailed
 from app.core.listing import id_set
 from app.core.revision import guarded
 from app.deps import db_session, get_container, page_params
+from modules import settings
 from modules.identity import FolderMeta, Permission, Principal, audited_route, move_to_folder
 from modules.identity.deps import current_user, require
 from modules.pages import (
@@ -136,10 +137,16 @@ class StylePreviewIn(BaseModel):
 
 
 @router.post("/style/preview")
-async def style_preview(body: StylePreviewIn, _: Principal = Depends(manage)) -> dict[str, Any]:
+async def style_preview(
+    body: StylePreviewIn, _: Principal = Depends(manage), s: AsyncSession = Depends(db_session)
+) -> dict[str, Any]:
     """Podgląd w edytorze: CSS oczyszczony i zawężony do kontenera ``preview``."""
     own = style.clean(body.css)
-    return {"css": service.scoped_css(own.css, "preview"), "dropped": own.dropped}
+    return {
+        "css": service.scoped_css(own.css, "preview"),
+        "dropped": own.dropped,
+        "system_look": await settings.get_value(s, settings.PAGE_LOOK),
+    }
 
 
 @router.post("/style/generate")
@@ -154,8 +161,9 @@ async def style_generate(
 async def page_style(
     page_id: str, me: Principal = Depends(current_user), s: AsyncSession = Depends(db_session)
 ) -> dict[str, str]:
-    """Style opublikowanej strony (z dziedziczonymi), zawężone do jej kontenera."""
-    return {"css": service.page_css(await service.view_for(s, me, page_id))}
+    """Style opublikowanej strony zawężone do jej kontenera i jej styl graficzny."""
+    page = await service.view_for(s, me, page_id)
+    return {"css": service.page_css(page), "look": await service.page_look(s, page)}
 
 
 @router.get("/{page_id}/export")

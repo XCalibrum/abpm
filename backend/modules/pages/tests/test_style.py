@@ -288,3 +288,32 @@ async def test_builder_sets_style(client, container):
     await call(id=page["id"], css="")
     saved = (await client.get(f"/api/pages/{page['id']}?draft=true")).json()["components"]
     assert [c["type"] for c in saved] == ["markdown"]
+
+
+def test_page_look_only_when_system_style_off() -> None:
+    off = Component(id="s", type="style", system_off=True, look="neon")
+    assert (off.system_off, off.look) == (True, "neon")
+    # bez wyłączenia stylu systemowego własny wybór nie zostaje
+    assert Component(id="s", type="style", look="neon").look == ""
+    other = Component(id="m", type="markdown", text="a", system_off=True, look="neon")
+    assert (other.system_off, other.look) == (False, "")
+    with pytest.raises(ValueError):
+        Component(id="s", type="style", system_off=True, look="disco")
+
+
+async def test_served_look_comes_from_settings_unless_page_turns_it_off(client):
+    plain = await _page(client, _spec("Systemowa"))
+    own = _spec("Własna")
+    own["components"].append({"id": "s", "type": "style", "system_off": True, "look": "sketch"})
+    own = await _page(client, own)
+
+    async def look(page: dict) -> str:
+        return (await client.get(f"/api/pages/{page['id']}/style")).json()["look"]
+
+    assert (await look(plain), await look(own)) == ("plain", "sketch")
+    assert (
+        await client.put("/api/settings/ui.page_style", json={"value": "neon"})
+    ).status_code == 200
+    assert (await look(plain), await look(own)) == ("neon", "sketch")
+    preview = await client.post("/api/pages/style/preview", json={"css": ""})
+    assert preview.json()["system_look"] == "neon"

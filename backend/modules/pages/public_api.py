@@ -240,6 +240,7 @@ async def _view(
         },
         "nav": {"targets": targets},
         "css": service.page_css(page),
+        "look": await service.page_look(s, page),
     }
 
 

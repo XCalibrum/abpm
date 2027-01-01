@@ -18,7 +18,7 @@ import { PageAddon } from "./AddonBlock";
 import { PageChat } from "./PageChat";
 import { PageForm } from "./PageForm";
 import { PageButton } from "./PageButton";
-import { StyledFrame, usePageCss } from "./PageStyle";
+import { StyledFrame, usePageStyle } from "./PageStyle";
 import { Timeline } from "./Timeline";
 import { COLUMNS_CLASS, groupsOf } from "./layout";
 import { Calendar } from "./Calendar";
@@ -458,7 +458,7 @@ export function PageViewPage() {
   const raw = search.get("params");
   const { params, keep } = usePageParams(pageId, raw);
   const nav = useNav(pageId);
-  const css = usePageCss(pageId);
+  const pageStyle = usePageStyle(pageId);
   const { folders } = useFolders("pages");
   useEffect(() => {
     setError(null);
@@ -493,7 +493,7 @@ export function PageViewPage() {
     >
       {error && <Alert>{error}</Alert>}
       {!page && !error && <ProgressIndicator active step={t("pages.loading")} />}
-      <StyledFrame scope={pageId} css={css}>
+      <StyledFrame scope={pageId} css={pageStyle.css} look={pageStyle.look}>
         {page && page.components.length === 0 && <EmptyState icon={LayoutDashboard} text={t("pages.empty_page")} />}
         {page && <PageBody components={page.components} {...shared} />}
       </StyledFrame>

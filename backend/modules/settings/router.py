@@ -22,6 +22,7 @@ from modules.settings.registry import (
     LOGO,
     LOOK,
     OPENHANDS_PYTHON,
+    PAGE_LOOK,
     REGISTRY,
     SEASON,
     THEME,
@@ -47,6 +48,7 @@ async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, An
     return {
         "look": str(await service.get_value(s, LOOK)),
         "canvas": str(await service.get_value(s, CANVAS_STYLE)),
+        "page_style": str(await service.get_value(s, PAGE_LOOK)),
         "direction": str(await service.get_value(s, CANVAS_DIRECTION)),
         "logo": str(await service.get_value(s, LOGO) or ""),
         "season": str(await service.get_value(s, SEASON)),

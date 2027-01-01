@@ -7,7 +7,7 @@ import { Segmented } from "@/modules/design_system";
 import { useT } from "@/shared/i18n";
 import { isSite, type Component } from "./pagesApi";
 import { PageBody } from "./PageView";
-import { StyledFrame, usePreviewCss } from "./PageStyle";
+import { previewLook, StyledFrame, usePreviewStyle } from "./PageStyle";
 import { PREVIEW } from "./StylePreview";
 
 const SIZES = { computer: { width: 1280, height: 800 }, phone: { width: 390, height: 760 } };
@@ -70,14 +70,14 @@ export function DevicePreview({ components }: { components: Component[] }) {
   const t = useT();
   const [device, setDevice] = useState<Device>("computer");
   const style = components.find((c) => c.type === "style");
-  const css = usePreviewCss(style?.css ?? "");
+  const { css, systemLook } = usePreviewStyle(style?.css ?? "");
   const site = isSite(components);
   return (
     <div className="space-y-3">
       <Segmented<Device> label={t("pages.site.device")} value={device} onChange={setDevice} options={(["computer", "phone"] as Device[]).map((d) => ({ value: d, label: t(`pages.site.device.${d}`) }))} />
       <DeviceFrame key={device} device={device} title={t("pages.site.preview")}>
         <div className={site ? undefined : "p-3"}>
-          <StyledFrame scope="preview" css={css} flush={site}>
+          <StyledFrame scope="preview" css={css} look={previewLook(style, systemLook)} flush={site}>
             <PageBody components={components} pageId="preview" {...PREVIEW} />
           </StyledFrame>
         </div>

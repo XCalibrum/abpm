@@ -1,7 +1,7 @@
 {
   "id": "A23",
   "name": "pages",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "status": "IN PROGRESS",
   "source": "nowy (ADR-002, plan: todo/baza.md)",
   "provides": [
@@ -18,7 +18,7 @@
     "API urządzeń (bez sesji, token w ciasteczku HttpOnly): POST /api/kiosk/pair, GET /api/kiosk/{slug}/manifest.webmanifest, /icon.png, /session i trasy stron jak dla gości pod /api/kiosk/{slug}",
     "`save_publication`, `publication_preview`, `publication_state`, `rotate_publication`, `remove_publication`, `DELETE_HOOKS`: link publiczny, zgoda i ramka (trasy w usłudze „Strona”, A19)",
     "API publiczne: /api/public-pages/{token}… i /api/bridge/public-pages/… (bez sesji, tylko zatwierdzone komponenty, limity, audyt page.public_write)",
-    "API: GET /api/pages/{id}/style (CSS opublikowanej strony), POST /api/pages/style/preview i /style/generate (object.manage)"
+    "API: GET /api/pages/{id}/style (CSS i styl graficzny `look` opublikowanej strony), POST /api/pages/style/preview i /style/generate (object.manage)"
   ],
   "requires": [
     "A03",

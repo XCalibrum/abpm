@@ -155,6 +155,10 @@ LOOKS = (
     "dogs",
     "christmas",
 )
+#: styl graficzny generowanych stron (kreski, wykresy, karty; kolory zostają z definicji), dla wszystkich stron,
+#: chyba że element „Style” strony wyłącza styl systemowy
+PAGE_LOOK = "ui.page_style"
+PAGE_LOOKS = ("plain", "aurora", "sketch", "neon", "gazette", "blocks")
 #: styl schematu procesu (kanwy) dla wszystkich użytkowników
 CANVAS_STYLE = "ui.canvas_style"
 CANVAS_STYLES = ("standard", "neutral", "neurolink", "volcano", "water", "earth")
@@ -219,12 +223,12 @@ REPAIR_AGENT = "repair.agent_id"
 #: Asystent AI (krótkie zapytania: asystent pól, podpowiedzi): wykonawca i model; pusty model = domyślny wykonawcy
 ASSIST_RUNTIME = "runtime.assist_runtime"
 ASSIST_MODEL = "runtime.assist_model"
+#: instrukcje pomocy AI przy zapytaniach zmienione przez administratora: łącznik -> tekst (brak = domyślna)
+QUERY_GUIDES = "services.query_guides"
 #: AI poola systemowego (pola AI podglądu i zadania manualnego, streszczenie startu, parametry podprocesu):
 #: pusty wykonawca = jak Asystent AI, pusty model = domyślny wykonawcy
 PROCESS_RUNTIME = "processes.system_runtime"
 PROCESS_MODEL = "processes.system_model"
-#: instrukcje pomocy AI przy zapytaniach zmienione przez administratora: łącznik -> tekst (brak = domyślna)
-QUERY_GUIDES = "services.query_guides"
 #: agent od stylów stron (systemowy): pusty wykonawca = jak „Asystent AI”, pusty model = domyślny wykonawcy
 STYLE_RUNTIME = "pages.style_runtime"
 STYLE_MODEL = "pages.style_model"
@@ -351,14 +355,15 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(COMPILER_MIN_TRACES, "int", 20, minimum=5, maximum=200),
         SettingDef(RESULTS_AI_DIGEST, "bool", True),
         SettingDef(REPAIR_AGENT, "text", ""),
+        SettingDef(PAGE_LOOK, "choice", "plain", choices=PAGE_LOOKS),
         SettingDef(ASSIST_RUNTIME, "choice", "claude-cli", choices=RUNTIMES),
         SettingDef(ASSIST_MODEL, "text", "haiku"),
+        SettingDef(QUERY_GUIDES, "texts", {}),
         SettingDef(PROCESS_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PROCESS_MODEL, "text", ""),
         SettingDef(STYLE_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(STYLE_MODEL, "text", ""),
         SettingDef(STYLE_EFFORT, "choice", "", choices=EFFORTS),
-        SettingDef(QUERY_GUIDES, "texts", {}),
         SettingDef(PAGE_HELPER_RUNTIME, "choice", "", choices=("", *RUNTIMES)),
         SettingDef(PAGE_HELPER_MODEL, "text", ""),
         SettingDef(PAGE_HELPER_EFFORT, "choice", "", choices=EFFORTS),

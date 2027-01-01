@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.33.0 (2027-01-01)
+- Ustawienie `ui.page_style`: styl graficzny wszystkich stron (zwykły, aurora, szkic, neon, gazeta, bryły), także w `GET /api/settings/public` jako `page_style`.
+
 ## 0.32.0 (2027-01-01)
 - Rodzaj ustawienia `texts` (nazwa i tekst) oraz `services.query_guides`.
 

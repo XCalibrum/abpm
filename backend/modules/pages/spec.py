@@ -65,6 +65,8 @@ ChartLegend = Literal["auto", "bottom", "right", "none"]
 Palette = Literal["default", "cool", "warm", "mono"]
 NumberFormat = Literal["auto", "integer", "decimal", "compact", "percent"]
 ClockStyle = Literal["digital", "analog", "text"]
+#: style graficzne stron, te same co w ustawieniu ``ui.page_style``
+PageLook = Literal["", "plain", "aurora", "sketch", "neon", "gazette", "blocks"]
 #: oś czasu: zakres widoku (``auto`` = dopasowany do rekordów) i kierunek osi
 TimelineScale = Literal["auto", "day", "week", "month", "quarter", "year"]
 Orientation = Literal["horizontal", "vertical"]
@@ -393,6 +395,9 @@ class Component(_Strict):
     #: „style” (widoczny tylko w edytorze): dodatkowy CSS strony, zawsze oczyszczony (``pages.style``). Dotyczy
     #: kontenera strony, klasy ``xp-*``
     css: str = Field(default="", max_length=style.MAX_CSS)
+    #: „style”: strona nie bierze stylu graficznego z Ustawień (``ui.page_style``), tylko ``look`` (pusty = zwykły)
+    system_off: bool = False
+    look: PageLook = ""
     #: klocki wizytówki: pozycje (przyciski, kafle, pytania, linki), mały nadtytuł (sekcja, baner), druga linia
     #: nagłówka banera w kolorze akcentu, punkty pod banerem i dopisek na dole stopki (np. prawa autorskie)
     points: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
@@ -425,6 +430,9 @@ class Component(_Strict):
             self.css = style.clean(self.css).css
         else:
             self.css = ""
+            self.system_off = False
+        if not self.system_off:
+            self.look = ""
         if t in OBJECT_TYPES and not self.object_id:
             raise ValueError("Wybierz obiekt dla komponentu.")
         if t in ("kpi", "chart") and self.metric != "count" and not self.field:

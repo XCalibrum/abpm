@@ -1,45 +1,52 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-/** Kontener strony, za który chwytają style (element „Style”). CSS przychodzi z serwera już oczyszczony i zawężony. */
+/** Kontener strony, za który chwytają style (element „Style”). CSS przychodzi z serwera już oczyszczony i zawężony,
+ *  a `look` to styl graficzny strony (`data-xlook`, reguły w `looks.css`). */
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
+import { PageLookContext, toPageLook, type PageLook } from "@/shared/pageLooks";
+import "./looks.css";
 
 /** Ramka z `contain: paint` należy do aplikacji i style do niej nie sięgają: nic nie wyjdzie poza treść strony. */
-export function StyledFrame({ scope, css, children, flush = false }: { scope: string; css: string; children: ReactNode; /** strona WWW: bez marginesów, sekcje od krawędzi do krawędzi */ flush?: boolean }) {
+export function StyledFrame({ scope, css, look, children, flush = false }: { scope: string; css: string; look?: string; children: ReactNode; /** strona WWW: bez marginesów, sekcje od krawędzi do krawędzi */ flush?: boolean }) {
+  const shown = toPageLook(look);
   return (
     <div className={css ? cn("xp-frame", flush && "xp-frame-flush") : undefined}>
       {css && <style>{css}</style>}
-      <div data-xpage={scope} className={flush ? "xpage" : "xpage space-y-6"}>
-        {children}
+      <div data-xpage={scope} data-xlook={shown} data-xpage-flush={flush ? "" : undefined} className={flush ? "xpage" : "xpage space-y-6"}>
+        <PageLookContext.Provider value={shown}>{children}</PageLookContext.Provider>
       </div>
     </div>
   );
 }
 
-/** Style opublikowanej strony razem z dziedziczonymi po stronach nadrzędnych. Błąd = strona bez dodatkowych stylów. */
-export function usePageCss(pageId: string): string {
-  const [found, setFound] = useState<{ id: string; css: string } | null>(null);
+/** Style opublikowanej strony i jej styl graficzny. Błąd = strona bez dodatkowych stylów. */
+export function usePageStyle(pageId: string): { css: string; look: PageLook } {
+  const [found, setFound] = useState<{ id: string; css: string; look: PageLook } | null>(null);
   useEffect(() => {
     let live = true;
-    api<{ css?: string }>(`/pages/${pageId}/style`).then(
-      (r) => live && setFound({ id: pageId, css: typeof r?.css === "string" ? r.css : "" }),
+    api<{ css?: string; look?: string }>(`/pages/${pageId}/style`).then(
+      (r) => live && setFound({ id: pageId, css: typeof r?.css === "string" ? r.css : "", look: toPageLook(r?.look) }),
       () => live && setFound(null),
     );
     return () => {
       live = false;
     };
   }, [pageId]);
-  return found?.id === pageId ? found.css : "";
+  return found?.id === pageId ? found : { css: "", look: "plain" };
 }
 
-/** Style szkicu dla podglądu w edytorze (zawężone do kontenera „preview”). */
-export function usePreviewCss(css: string): string {
-  const [found, setFound] = useState("");
+/** Styl graficzny w edytorze: własny z elementu „Style” po wyłączeniu systemowego, inaczej z Ustawień. */
+export const previewLook = (style: { system_off?: boolean; look?: string } | undefined, system: PageLook): PageLook => (style?.system_off ? toPageLook(style.look) : system);
+
+/** Style szkicu dla podglądu w edytorze (zawężone do kontenera „preview”) i systemowy styl graficzny. */
+export function usePreviewStyle(css: string): { css: string; systemLook: PageLook } {
+  const [found, setFound] = useState<{ css: string; systemLook: PageLook }>({ css: "", systemLook: "plain" });
   useEffect(() => {
     let live = true;
-    api<{ css?: string }>("/pages/style/preview", { method: "POST", body: { css } }).then(
-      (r) => live && setFound(typeof r?.css === "string" ? r.css : ""),
-      () => live && setFound(""),
+    api<{ css?: string; system_look?: string }>("/pages/style/preview", { method: "POST", body: { css } }).then(
+      (r) => live && setFound({ css: typeof r?.css === "string" ? r.css : "", systemLook: toPageLook(r?.system_look) }),
+      () => live && setFound({ css: "", systemLook: "plain" }),
     );
     return () => {
       live = false;

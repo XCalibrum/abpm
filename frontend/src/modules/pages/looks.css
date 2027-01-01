@@ -1,0 +1,141 @@
+/* SPDX-License-Identifier: LicenseRef-ABPM */
+/*
+ * Style graficzne stron (`data-xlook` na kontenerze strony). Zmieniają tło, kształty i prezentację, kolory wykresów
+ * zostają z definicji. Tło kontenera ma zerową wagę (`:where`), a reszta tę samą co własny CSS strony (element
+ * „Style”), który stoi później, więc zawsze wygrywa.
+ */
+
+:where([data-xlook]:not([data-xlook="plain"], [data-xpage-flush])) { padding: 20px; border-radius: 20px; }
+
+/* ---------------------------------------------------------------- wspólne: wejście wykresów */
+@media (prefers-reduced-motion: no-preference) {
+  .xc-grow { transform-box: fill-box; transform-origin: bottom; animation: xc-grow 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.08) both; }
+  .xc-bar { transform-origin: left; animation: xc-widen 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .xc-draw { stroke-dasharray: 1; animation: xc-draw 1.2s ease-out both; }
+  .xc-fade { animation: xc-fade 0.9s ease-out both; }
+  .xc-pulse { transform-box: fill-box; transform-origin: center; animation: xc-pulse 2.4s ease-in-out infinite; }
+}
+@keyframes xc-grow { from { transform: scaleY(0); } }
+@keyframes xc-widen { from { transform: scaleX(0); } }
+@keyframes xc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes xc-fade { from { opacity: 0; } }
+@keyframes xc-pulse { 50% { transform: scale(1.5); opacity: 0.08; } }
+
+/* słupek poziomy: pasek w kolorze serii (currentColor) */
+.xc-track { position: relative; height: 0.9rem; }
+.xc-bar { position: absolute; top: 0; bottom: 0; background: currentColor; }
+.xc-target { position: absolute; top: -2px; bottom: -2px; border-left: 2px dashed rgb(var(--text)); }
+
+/* kafelki z liczbami (Wykorzystanie AI): mniejsze niż karty, bez taśmy i mocnych cieni */
+[data-xlook="aurora"] .xp-stat { border-radius: 18px; }
+[data-xlook="sketch"] .xp-stat::before { display: none; }
+[data-xlook="blocks"] .xp-stat { border-radius: 20px; }
+[data-xlook="gazette"] .xp-stat { padding-left: 0; padding-right: 0; }
+
+/* ---------------------------------------------------------------- aurora: zorza pod matowym szkłem */
+:where([data-xlook="aurora"]) {
+  background:
+    radial-gradient(42rem 26rem at 4% 0%, rgb(96 165 250 / 0.5), transparent 70%),
+    radial-gradient(38rem 28rem at 98% 8%, rgb(192 132 252 / 0.45), transparent 70%),
+    radial-gradient(40rem 26rem at 80% 100%, rgb(45 212 191 / 0.38), transparent 70%),
+    radial-gradient(36rem 24rem at 8% 96%, rgb(251 146 190 / 0.38), transparent 70%),
+    rgb(var(--bg));
+}
+[data-xlook="aurora"] .xp-card { border-radius: 24px; border-color: rgb(255 255 255 / 0.7); background: rgb(var(--surface) / 0.66); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 18px 40px -22px rgb(49 46 129 / 0.45); }
+.dark [data-xlook="aurora"] .xp-card { border-color: rgb(255 255 255 / 0.12); }
+[data-xlook="aurora"] .xp-card > header { border-bottom-color: transparent; }
+[data-xlook="aurora"] .xp-section-title { border-bottom-color: transparent; font-size: 1.5rem; letter-spacing: -0.02em; }
+[data-xlook="aurora"] .xp-block[data-type="kpi"] .xp-card {
+  --text: 255 255 255; --muted: 226 232 255; --raised: 90 80 200;
+  color: #fff; border-color: rgb(255 255 255 / 0.3);
+  background: radial-gradient(18rem 12rem at 100% 0%, rgb(190 60 170), transparent 75%), linear-gradient(115deg, rgb(37 99 235), rgb(109 40 217));
+}
+[data-xlook="aurora"] .xp-kpi-value { font-size: 3.5rem; line-height: 1; letter-spacing: -0.045em; }
+[data-xlook="aurora"] .xp-table { border: 0; border-radius: 16px; }
+[data-xlook="aurora"] .xp-table thead { background: rgb(var(--text) / 0.05); }
+[data-xlook="aurora"] .xp-tile { border-radius: 18px; border-color: transparent; background: rgb(var(--surface) / 0.7); }
+[data-xlook="aurora"] :is(.xp-slot, .xp-button) { border-radius: 999px; }
+[data-xlook="aurora"] .xc-track { height: 0.75rem; border-radius: 999px; background: rgb(var(--text) / 0.06); }
+[data-xlook="aurora"] .xc-bar { border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, currentColor 35%, transparent), currentColor); }
+[data-xlook="aurora"] .xc-bar[data-rest] { opacity: 0.65; }
+
+/* ---------------------------------------------------------------- szkic: kartka z notesu, taśma i zakreślacz */
+:where([data-xlook="sketch"]) {
+  --paper: 253 251 244; --pen: 44 48 66; --marker: 255 226 89;
+  font-family: "Segoe Print", "Bradley Hand", "Comic Neue", cursive;
+  background: radial-gradient(rgb(var(--pen) / 0.2) 1px, transparent 1.3px) 0 0 / 18px 18px, rgb(var(--paper));
+}
+:where(.dark [data-xlook="sketch"]) { --paper: 30 34 44; --pen: 226 230 240; --marker: 128 104 20; }
+[data-xlook="sketch"] .xp-card { position: relative; border: 1.5px solid rgb(var(--pen) / 0.55); border-radius: 3px 9px 4px 12px / 10px 4px 12px 3px; background: rgb(var(--surface)); box-shadow: 0 10px 18px -12px rgb(0 0 0 / 0.4); transform: rotate(-0.35deg); }
+[data-xlook="sketch"] .xp-column > :nth-child(even) .xp-card { transform: rotate(0.4deg); }
+[data-xlook="sketch"] .xp-card::before { content: ""; position: absolute; z-index: 1; top: -11px; left: calc(50% - 42px); width: 84px; height: 22px; background: rgb(var(--marker) / 0.6); transform: rotate(-2.5deg); clip-path: polygon(0 0, 3% 20%, 0 40%, 3% 60%, 0 80%, 2% 100%, 98% 100%, 100% 80%, 97% 60%, 100% 40%, 97% 20%, 100% 0); pointer-events: none; }
+[data-xlook="sketch"] .xp-column { padding-top: 8px; }
+[data-xlook="sketch"] .xp-column > * + * { margin-top: 24px; }
+[data-xlook="sketch"] .xp-card > header { border-bottom-color: transparent; }
+[data-xlook="sketch"] .xp-section-title { width: fit-content; border: 0; padding: 0 0.6rem; font-size: 1.5rem; background: linear-gradient(177deg, transparent 52%, rgb(var(--marker) / 0.85) 53%, rgb(var(--marker) / 0.85) 90%, transparent 91%); }
+[data-xlook="sketch"] .xp-kpi-value { width: fit-content; margin: 0 0 0.25rem 0.25rem; padding: 0.1rem 1.5rem; font-size: 3rem; line-height: 1.25; border: 2.5px solid rgb(var(--accent)); border-radius: 48% 52% 55% 45% / 58% 46% 54% 42%; transform: rotate(-2deg); }
+[data-xlook="sketch"] .xp-table { border: 0; }
+[data-xlook="sketch"] .xp-table thead { background: transparent; color: rgb(var(--text)); border-bottom: 2px solid rgb(var(--pen) / 0.7); }
+[data-xlook="sketch"] .xp-table tbody tr { border-color: rgb(var(--pen) / 0.18); }
+[data-xlook="sketch"] :is(.xp-tile, .xp-slot, .xp-button) { border: 1.5px solid rgb(var(--pen) / 0.55); border-radius: 12px 4px 10px 5px / 5px 11px 4px 12px; }
+[data-xlook="sketch"] .xc-bar { background: repeating-linear-gradient(-52deg, currentColor 0 2px, transparent 2px 6px); border: 2px solid currentColor; border-radius: 3px 10px 4px 8px / 8px 4px 9px 3px; }
+
+/* ---------------------------------------------------------------- neon: nocne centrum dowodzenia */
+[data-xlook="neon"] {
+  --bg: 6 8 18; --surface: 12 15 30; --raised: 24 29 54; --border: 46 56 100; --field: 116 132 180;
+  --text: 236 240 255; --muted: 150 162 208; --accent: 92 190 255;
+  --lvl1: 80 200 255; --lvl2: 200 130 255; --lvl3: 60 240 200;
+  --kind-publish: 255 110 210; --kind-event: 255 160 80; --kind-gate: 255 215 70; --kind-form: 90 240 140;
+  --kind-sub: 180 140 255; --kind-wait: 160 175 215; --kind-end: 255 100 120; --advanced: 255 150 60;
+}
+:where([data-xlook="neon"]) {
+  color: rgb(var(--text)); color-scheme: dark;
+  background:
+    radial-gradient(40rem 22rem at 12% 0%, rgb(56 90 220 / 0.38), transparent 70%),
+    radial-gradient(40rem 24rem at 95% 100%, rgb(170 50 200 / 0.3), transparent 70%),
+    linear-gradient(rgb(120 150 255 / 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgb(120 150 255 / 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
+    rgb(var(--bg));
+}
+[data-xlook="neon"] .xp-card { position: relative; border-color: rgb(var(--border) / 0.8); border-radius: 12px; background: linear-gradient(180deg, rgb(24 30 60 / 0.85), rgb(var(--surface) / 0.9)); }
+[data-xlook="neon"] .xp-card::before { content: ""; position: absolute; top: -1px; left: 18px; width: 72px; height: 2px; background: rgb(var(--accent)); box-shadow: 0 0 12px 1px rgb(var(--accent)); pointer-events: none; }
+[data-xlook="neon"] .xp-card > header { border-bottom-color: transparent; }
+[data-xlook="neon"] .xp-card h2 { color: rgb(var(--muted)); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.16em; }
+[data-xlook="neon"] .xp-section-title { border-bottom-color: rgb(var(--border)); }
+[data-xlook="neon"] .xp-kpi-value { font-size: 3.75rem; line-height: 1; font-weight: 300; letter-spacing: -0.02em; text-shadow: 0 0 26px rgb(var(--accent) / 0.9); }
+[data-xlook="neon"] .xp-table { border: 0; }
+[data-xlook="neon"] .xp-table thead { background: transparent; color: rgb(var(--accent)); text-transform: uppercase; letter-spacing: 0.1em; }
+[data-xlook="neon"] .xc-track { background: repeating-linear-gradient(90deg, rgb(var(--raised)) 0 5px, transparent 5px 8px); }
+[data-xlook="neon"] .xc-bar { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 8px); filter: drop-shadow(0 0 5px currentColor); }
+
+/* ---------------------------------------------------------------- gazeta: papier, ryciny i szeryfy */
+:where([data-xlook="gazette"]) { background: rgb(var(--bg)); color: rgb(var(--text)); font-family: Georgia, "Times New Roman", serif; }
+:root:not(.dark) [data-xlook="gazette"] { --bg: 250 244 232; --surface: 250 244 232; --raised: 241 232 214; --border: 212 200 176; --field: 122 110 88; --text: 34 28 22; --muted: 98 86 68; }
+[data-xlook="gazette"] .xp-card { border: 0; border-top: 4px double rgb(var(--text)); border-radius: 0; background: transparent; }
+[data-xlook="gazette"] .xp-card > header { padding-left: 0; padding-right: 0; border-bottom: 0; }
+[data-xlook="gazette"] .xp-card > :not(header) { padding-left: 0; padding-right: 0; }
+[data-xlook="gazette"] .xp-card h2 { font-size: 1.3rem; line-height: 1.5; font-weight: 700; letter-spacing: -0.015em; }
+[data-xlook="gazette"] .xp-section-title { padding: 0.35rem 0; border-top: 1px solid rgb(var(--text)); border-bottom: 1px solid rgb(var(--text)); text-align: center; font-size: 2.25rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.03em; }
+[data-xlook="gazette"] .xp-column + .xp-column { position: relative; }
+[data-xlook="gazette"] .xp-kpi-value { font-size: 5rem; line-height: 0.95; font-weight: 400; letter-spacing: -0.05em; font-variant-numeric: lining-nums; }
+[data-xlook="gazette"] :is(.xp-table td, .xc-num) { font-variant-numeric: lining-nums tabular-nums; }
+[data-xlook="gazette"] .xp-table { border: 0; border-bottom: 1px solid rgb(var(--text)); border-radius: 0; }
+[data-xlook="gazette"] .xp-table thead { background: transparent; color: rgb(var(--text)); font-style: italic; border-bottom: 1px solid rgb(var(--text)); }
+[data-xlook="gazette"] :is(.xp-tile, .xp-slot, .xp-button) { border-radius: 0; }
+[data-xlook="gazette"] .xc-bar { border: 1px solid currentColor; }
+[data-xlook="gazette"] .xc-bar[data-rest] { background: repeating-linear-gradient(45deg, currentColor 0 2px, transparent 2px 4px); }
+
+/* ---------------------------------------------------------------- bryły: miękka plastelina */
+:where([data-xlook="blocks"]) { background: linear-gradient(160deg, rgb(236 240 250), rgb(246 238 246)); }
+:where(.dark [data-xlook="blocks"]) { background: linear-gradient(160deg, rgb(24 28 40), rgb(32 26 40)); }
+[data-xlook="blocks"] .xp-card { border: 0; border-radius: 28px; box-shadow: 0 14px 28px -14px rgb(70 70 120 / 0.28), inset 0 -5px 10px rgb(90 90 150 / 0.07), inset 0 4px 6px rgb(255 255 255 / 0.9); }
+.dark [data-xlook="blocks"] .xp-card { box-shadow: 0 14px 28px -14px rgb(0 0 0 / 0.6), inset 0 -5px 10px rgb(0 0 0 / 0.2), inset 0 2px 4px rgb(255 255 255 / 0.08); }
+[data-xlook="blocks"] .xp-card > header { border-bottom-color: transparent; }
+[data-xlook="blocks"] .xp-section-title { border-bottom-color: transparent; font-size: 1.5rem; font-weight: 800; }
+[data-xlook="blocks"] .xp-kpi-value { width: fit-content; padding: 0.35rem 1.5rem; border-radius: 24px; font-size: 2.75rem; line-height: 1.2; font-weight: 800; color: rgb(var(--accent)); background: rgb(var(--accent) / 0.12); box-shadow: inset 0 -4px 8px rgb(var(--accent) / 0.14), inset 0 3px 5px rgb(255 255 255 / 0.5); }
+.dark [data-xlook="blocks"] .xp-kpi-value { box-shadow: none; }
+[data-xlook="blocks"] .xp-table { border: 0; border-radius: 18px; }
+[data-xlook="blocks"] .xp-tile { border: 0; border-radius: 20px; }
+[data-xlook="blocks"] :is(.xp-slot, .xp-button) { border-radius: 16px; }
+[data-xlook="blocks"] .xc-track { height: 1.1rem; border-radius: 999px; background: rgb(var(--text) / 0.05); box-shadow: inset 0 2px 4px rgb(60 60 100 / 0.12); }
+[data-xlook="blocks"] .xc-bar { border-radius: 999px; box-shadow: inset 0 4px 4px rgb(255 255 255 / 0.35), inset 0 -3px 4px rgb(0 0 0 / 0.1); }

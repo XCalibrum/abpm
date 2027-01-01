@@ -2,6 +2,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { syncTranslations } from "./translations";
 import { api } from "./api";
+import { toPageLook, type PageLook } from "./pageLooks";
 import { isSeason, setSeason } from "./season";
 import { setThemeDefault } from "./theme";
 
@@ -100,6 +101,22 @@ export function useCanvasStyle(): CanvasStyle {
   return useSyncExternalStore(subscribe, () => canvas, () => "standard");
 }
 
+/** Systemowy styl graficzny stron (`ui.page_style`) dla wykresów poza stronami, np. w „Wykorzystaniu AI”. */
+let pageLook: PageLook = "plain";
+
+export function setSystemPageLook(next: PageLook): void {
+  if (next === pageLook) return;
+  pageLook = next;
+  listeners.forEach((cb) => cb());
+}
+
+export function useSystemPageLook(): PageLook {
+  useEffect(() => {
+    void syncLook();
+  }, []);
+  return useSyncExternalStore(subscribe, () => pageLook, () => "plain");
+}
+
 /** Kierunek schematu procesu: ustawienie systemowe `ui.canvas_direction` (Ustawienia, Procesy). */
 export type CanvasDirection = "vertical" | "horizontal";
 export const DIRECTION_KEY = "ui.canvas_direction";
@@ -139,10 +156,11 @@ export function useCanvasDirection(): CanvasDirection {
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
   void syncTranslations();
-  loading = api<{ look?: string; canvas?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
+  loading = api<{ look?: string; canvas?: string; page_style?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
     (r) => {
       if (isLook(r.look)) setLook(r.look);
       if (isCanvasStyle(r.canvas)) setCanvasStyle(r.canvas);
+      setSystemPageLook(toPageLook(r.page_style));
       if (isCanvasDirection(r.direction)) setCanvasDirection(r.direction);
       if (isSeason(r.season)) setSeason(r.season);
       setThemeDefault(r.theme);

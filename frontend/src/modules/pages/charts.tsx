@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useT } from "@/shared/i18n";
 import { cn } from "@/shared/cn";
+import { usePageLook } from "@/shared/pageLooks";
+import { COLUMN_SHARE, LookColumn, LookLine, LookPie, MarkDefs, MAX_COLUMN } from "./chartLooks";
 import type { ChartKind, ChartLegend, ChartStack, NumberFormat, Palette } from "./pagesApi";
 
 export interface Point {
@@ -144,12 +146,14 @@ export function prepare(points: Point[], series: Series[], stack: ChartStack, ta
 /** Słupki poziome: etykieta, pasek (albo segmenty serii) i liczba. Czytelne i bez przewijania. */
 function BarChart({ points, series, look, fmt, label }: { points: Point[]; series: Series[]; look: ChartLook; fmt: Fmt; label: string }) {
   const name = useLabel();
+  const styled = usePageLook() !== "plain";
   const p = prepare(points, series, look.stack, look.target);
   const multi = p.series.length > 1;
   const grouped = multi && look.stack === "none";
   const span = p.max - p.min || 1;
   const x = (v: number) => ((v - p.min) / span) * 100;
   const total = (i: number) => p.series.reduce((s, x) => s + (x.values[i] ?? 0), 0);
+  const best = Math.max(...points.map((pt) => pt.value));
   return (
     <ul aria-label={label} className="space-y-1.5">
       {points.map((pt, i) => {
@@ -160,6 +164,22 @@ function BarChart({ points, series, look, fmt, label }: { points: Point[]; serie
             <span className="truncate" title={name(pt.label)}>
               {name(pt.label)}
             </span>
+            {styled ? (
+              <div role="img" aria-label={`${name(pt.label)}: ${multi ? p.series.map((s) => `${name(s.label)} ${fmt(s.values[i] ?? 0)}`).join(", ") : fmt(pt.value)}`} className="min-w-0 space-y-1">
+                {(grouped ? p.series.map((_, k) => [k]) : [p.series.map((_, k) => k)]).map((row, r) => (
+                  <div key={r} className="xc-track">
+                    {row.map((k) => {
+                      const s = p.series[k];
+                      const [a, b] = p.spans[k]?.[i] ?? [0, 0];
+                      const lo = Math.min(a, b);
+                      const width = Math.max(multi ? 0 : 0.5, x(Math.max(a, b)) - x(lo));
+                      return width > 0 ? <span key={k} className="xc-bar" data-rest={!multi && pt.value < best ? "" : undefined} title={`${multi ? `${name(s?.label ?? "")}, ` : ""}${name(pt.label)}: ${fmt(s?.values[i] ?? 0)}`} style={{ left: `${x(lo)}%`, width: `${width}%`, color: paletteColor(look.palette, multi ? k : 0, multi ? s?.label : pt.label) }} /> : null;
+                    })}
+                    {look.target !== null && !p.percent && <span aria-hidden className="xc-target" style={{ left: `${x(look.target)}%` }} />}
+                  </div>
+                ))}
+              </div>
+            ) : (
             <svg role="img" aria-label={`${name(pt.label)}: ${multi ? p.series.map((s) => `${name(s.label)} ${fmt(s.values[i] ?? 0)}`).join(", ") : fmt(pt.value)}`} viewBox={`0 0 100 ${rows * 8}`} preserveAspectRatio="none" className="w-full" style={{ height: `${rows * 0.75}rem` }}>
               {look.grid && <rect x="0" y="0" width="100" height={rows * 8} rx="1" fill="rgb(var(--raised))" />}
               {p.series.map((s, k) => {
@@ -175,7 +195,8 @@ function BarChart({ points, series, look, fmt, label }: { points: Point[]; serie
               })}
               {look.target !== null && !p.percent && <line x1={x(look.target)} x2={x(look.target)} y1="0" y2={rows * 8} stroke="rgb(var(--text))" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />}
             </svg>
-            <span className="tabular-nums text-muted">{text}</span>
+            )}
+            <span className="xc-num tabular-nums text-muted">{text}</span>
           </li>
         );
       })}
@@ -208,6 +229,9 @@ function useWidth() {
 function XYChart({ points, series, look, fmt, label }: { points: Point[]; series: Series[]; look: ChartLook; fmt: Fmt; label: string }) {
   const name = useLabel();
   const [box, W] = useWidth();
+  const pageLook = usePageLook();
+  const styled = pageLook === "plain" ? null : pageLook;
+  const uid = useId().replace(/:/g, "");
   const H = W > 700 ? 280 : 220;
   const p = prepare(points, series, look.kind === "line" ? "none" : look.stack, look.target);
   const ticks = niceTicks(p.min, p.max);
@@ -226,6 +250,9 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
   const cx = (i: number) => left + band * i + band / 2;
   const multi = p.series.length > 1;
   const grouped = look.kind === "column" && multi && look.stack === "none";
+  const colorOf = (k: number, i: number) => paletteColor(look.palette, multi ? k : 0, multi ? p.series[k]?.label : look.kind === "column" ? points[i]?.label : undefined);
+  const colors = [...new Set(p.series.flatMap((_, k) => points.map((_, i) => colorOf(k, i))))];
+  const best = Math.max(...points.map((pt) => pt.value));
   // etykieta pod osią: litera ma około 6 px, dłuższe są skracane do 12 znaków
   const labelW = Math.min(12, Math.max(...points.map((pt) => name(pt.label).length), 1)) * 6 + 10;
   const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor(plotW / labelW))));
@@ -234,10 +261,11 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
   const valueOf = (k: number, i: number) => (p.percent ? `${Math.round((p.spans[k]?.[i]?.[1] ?? 0) - (p.spans[k]?.[i]?.[0] ?? 0))}%` : fmt(p.series[k]?.values[i] ?? 0));
   return (
     <div ref={box}>
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${points.map((pt, i) => `${name(pt.label)} ${multi ? p.series.map((s) => `${name(s.label)} ${fmt(s.values[i] ?? 0)}`).join(", ") : fmt(pt.value)}`).join("; ")}`} className="h-auto w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}: ${points.map((pt, i) => `${name(pt.label)} ${multi ? p.series.map((s) => `${name(s.label)} ${fmt(s.values[i] ?? 0)}`).join(", ") : fmt(pt.value)}`).join("; ")}`} className={cn("h-auto w-full", styled && "overflow-visible")}>
+      {styled && <MarkDefs look={styled} uid={uid} colors={colors} width={W} height={H} />}
       {ticks.map((v) => (
         <g key={v}>
-          {look.grid && <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} stroke="rgb(var(--border))" strokeWidth="1" />}
+          {look.grid && <line x1={left} x2={W - right} y1={y(v)} y2={y(v)} stroke="rgb(var(--border))" strokeWidth="1" strokeOpacity={styled ? 0.7 : undefined} strokeDasharray={styled && styled !== "gazette" ? "2 5" : undefined} />}
           <text x={left - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10" fill="rgb(var(--muted))">
             {axisFmt(v)}
           </text>
@@ -256,18 +284,22 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
         p.series.map((s, k) =>
           points.map((pt, i) => {
             const [a, b] = p.spans[k]?.[i] ?? [0, 0];
-            const inner = band * 0.72;
+            const inner = styled ? Math.min(band * (grouped ? 0.72 : COLUMN_SHARE[styled]), MAX_COLUMN * (grouped ? p.series.length : 1)) : band * 0.72;
             const w = grouped ? inner / p.series.length : inner;
             const x0 = left + band * i + (band - inner) / 2 + (grouped ? w * k : 0);
             const yTop = y(Math.max(a, b));
             const h = Math.max(0, y(Math.min(a, b)) - yTop);
             return (
               <g key={`${k}-${pt.label}`}>
+                {styled ? (
+                  h > 0 && <LookColumn look={styled} uid={uid} index={colors.indexOf(colorOf(k, i))} color={colorOf(k, i)} x={x0 + 1} y={yTop} w={Math.max(1, w - 2)} h={h} top={b > 0 && (!multi || grouped || k === p.series.length - 1)} rest={!multi && pt.value < best} title={`${multi ? `${name(s.label)}, ` : ""}${name(pt.label)}: ${fmt(s.values[i] ?? 0)}`} delay={Math.min(i * 50, 600)} />
+                ) : (
                 <rect x={x0 + 1} y={yTop} width={Math.max(1, w - 2)} height={h} rx="2" fill={paletteColor(look.palette, multi ? k : 0, multi ? s.label : pt.label)} stroke={multi && !grouped ? "rgb(var(--surface))" : undefined} strokeWidth="1">
                   <title>{`${multi ? `${name(s.label)}, ` : ""}${name(pt.label)}: ${fmt(s.values[i] ?? 0)}`}</title>
                 </rect>
+                )}
                 {showValues && h > 0 && (!multi || grouped || k === p.series.length - 1) && (
-                  <text x={x0 + w / 2} y={yTop - 3} textAnchor="middle" fontSize="9" fill="rgb(var(--text))">
+                  <text x={x0 + w / 2} y={yTop - (styled ? 6 : 3)} textAnchor="middle" fontSize={styled ? 11 : 9} fontWeight={styled && !multi && pt.value === best ? 700 : undefined} fill="rgb(var(--text))">
                     {multi && !grouped ? (p.percent ? "" : fmt(p.series.reduce((sum, x) => sum + (x.values[i] ?? 0), 0))) : valueOf(k, i)}
                   </text>
                 )}
@@ -282,6 +314,18 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
           const line = pts.map(([px, py], i) => `${i === 0 ? "M" : "L"} ${px} ${py}`).join(" ");
           const base = points.map((_, i) => [cx(i), y(p.spans[k]?.[i]?.[0] ?? 0)] as const).reverse();
           const area = `${line} ${base.map(([px, py]) => `L ${px} ${py}`).join(" ")} Z`;
+          if (styled)
+            return (
+              <g key={s.label || k}>
+                <LookLine look={styled} uid={uid} index={colors.indexOf(color)} color={color} pts={pts} base={[...base].reverse()} area={look.kind === "area"} titles={points.map((pt, i) => `${multi ? `${name(s.label)}, ` : ""}${name(pt.label)}: ${valueOf(k, i)}`)} />
+                {showValues &&
+                  pts.map(([px, py], i) => (
+                    <text key={i} x={px} y={py - 11} textAnchor="middle" fontSize="11" fontWeight={i === n - 1 ? 700 : undefined} fill="rgb(var(--text))">
+                      {valueOf(k, i)}
+                    </text>
+                  ))}
+              </g>
+            );
           return (
             <g key={s.label || k}>
               {look.kind === "area" && <path d={area} fill={color} fillOpacity={multi && look.stack === "none" ? 0.15 : 0.3} />}
@@ -328,6 +372,9 @@ function XYChart({ points, series, look, fmt, label }: { points: Point[]; series
 function PieChart({ points, look, fmt, label }: { points: Point[]; look: ChartLook; fmt: Fmt; label: string }) {
   const t = useT();
   const name = useLabel();
+  const pageLook = usePageLook();
+  const styled = pageLook === "plain" ? null : pageLook;
+  const uid = useId().replace(/:/g, "");
   const total = points.reduce((s, p) => s + Math.max(0, p.value), 0);
   if (total <= 0) return <p className="text-sm text-muted">{t("pages.no_data")}</p>;
   const donut = look.kind === "donut";
@@ -341,33 +388,40 @@ function PieChart({ points, look, fmt, label }: { points: Point[]; look: ChartLo
     const d = part >= 0.9999 ? "M 50 5 A 45 45 0 1 1 49.99 5 Z" : `M 50 50 L ${pt(a0)} A 45 45 0 ${large} 1 ${pt(angle)} Z`;
     const mid = (a0 + angle) / 2;
     const r = donut ? 37 : 30;
-    return { p, i, d, part, lx: 50 + r * Math.cos(mid), ly: 50 + r * Math.sin(mid) };
+    return { p, i, d, part, from: (a0 + Math.PI / 2) / (Math.PI * 2), lx: 50 + r * Math.cos(mid), ly: 50 + r * Math.sin(mid) };
   });
   const legend = look.legend === "auto" ? "right" : look.legend;
+  const arcs = slices.map((s) => ({ color: paletteColor(look.palette, s.i, s.p.label), from: s.from, part: s.part, title: `${name(s.p.label)}: ${fmt(s.p.value)} (${Math.round(s.part * 100)}%)` }));
+  const colors = [...new Set(arcs.map((a) => a.color))];
+  // cienki pierścień nie mieści napisów, więc procenty stoją wtedy w legendzie
+  const inside = look.show_values && !(styled && donut);
+  const percent = (part: number) => `${Math.round(part * 100)}%`;
   return (
     <figure aria-label={label} className={cn("flex items-center gap-4", legend === "bottom" ? "flex-col" : "flex-wrap")}>
-      <svg viewBox="0 0 100 100" role="img" aria-label={points.map((p) => `${name(p.label)}: ${fmt(p.value)}`).join(", ")} className="h-44 w-44 shrink-0">
-        {slices.map((s) => (
+      <svg viewBox="0 0 100 100" role="img" aria-label={points.map((p) => `${name(p.label)}: ${fmt(p.value)}`).join(", ")} className={cn("h-44 w-44 shrink-0", styled && "overflow-visible")}>
+        {styled && <MarkDefs look={styled} uid={uid} colors={colors} width={100} height={100} />}
+        {styled && <LookPie look={styled} uid={uid} colors={colors} slices={arcs} donut={donut} />}
+        {!styled && slices.map((s) => (
           <path key={s.p.label} d={s.d} fill={paletteColor(look.palette, s.i, s.p.label)} stroke="rgb(var(--surface))" strokeWidth="0.8">
             <title>{`${name(s.p.label)}: ${fmt(s.p.value)} (${Math.round(s.part * 100)}%)`}</title>
           </path>
         ))}
-        {donut && <circle cx="50" cy="50" r="28" fill="rgb(var(--surface))" />}
+        {donut && !styled && <circle cx="50" cy="50" r="28" fill="rgb(var(--surface))" />}
         {donut && (
-          <text x="50" y="53" textAnchor="middle" fontSize="9" fontWeight="600" fill="rgb(var(--text))">
+          <text x="50" y={styled ? 54 : 53} textAnchor="middle" fontSize={styled ? Math.min(14, 80 / Math.max(1, fmt(total).length)) : 9} fontWeight={styled ? 700 : 600} fill="rgb(var(--text))">
             {fmt(total)}
           </text>
         )}
-        {look.show_values &&
+        {inside &&
           slices
             .filter((s) => s.part >= 0.07)
             .map((s) => (
-              <text key={s.p.label} x={s.lx} y={s.ly + 2} textAnchor="middle" fontSize="6" fontWeight="600" fill="rgb(var(--surface))">
+              <text key={s.p.label} x={s.lx} y={s.ly + 2} textAnchor="middle" fontSize="6" fontWeight="600" {...(styled === "sketch" || styled === "gazette" ? { fill: "rgb(var(--text))", stroke: "rgb(var(--surface))", strokeWidth: 2, paintOrder: "stroke" } : { fill: "rgb(var(--surface))" })}>
                 {Math.round(s.part * 100)}%
               </text>
             ))}
       </svg>
-      {legend !== "none" && <Legend vertical={legend === "right"} items={slices.map((s) => ({ label: name(s.p.label), color: paletteColor(look.palette, s.i, s.p.label), extra: look.show_values ? fmt(s.p.value) : `${Math.round(s.part * 100)}%` }))} />}
+      {legend !== "none" && <Legend vertical={legend === "right"} items={slices.map((s) => ({ label: name(s.p.label), color: paletteColor(look.palette, s.i, s.p.label), extra: look.show_values ? (styled && donut ? `${fmt(s.p.value)} (${percent(s.part)})` : fmt(s.p.value)) : `${Math.round(s.part * 100)}%` }))} />}
     </figure>
   );
 }

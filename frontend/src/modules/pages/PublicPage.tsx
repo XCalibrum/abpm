@@ -31,6 +31,7 @@ export interface PublicView {
   page?: { id: string; name: string; description: string; components: Component[] };
   nav?: PageNav;
   css?: string;
+  look?: string;
 }
 
 /** w ramce na obcej stronie nagłówek i tło zostają tamtej stronie */
@@ -96,7 +97,7 @@ export function PublicContent({ view, refresh = 0 }: { view: PublicView & { page
   // na stronie WWW szczegóły rekordu mają ten sam margines co sekcje
   const inset = site ? "mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6" : undefined;
   return (
-    <StyledFrame scope={page.id} css={view.css ?? ""} flush={site}>
+    <StyledFrame scope={page.id} css={view.css ?? ""} look={view.look} flush={site}>
       {!site && <h1 className="xp-title break-words text-xl font-semibold">{page.name}</h1>}
       {record ? (
         <div className={inset}>

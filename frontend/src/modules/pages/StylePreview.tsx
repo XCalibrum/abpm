@@ -77,11 +77,11 @@ const nothing = () => undefined;
 /** Parametry `PageBody` w podglądzie: bez danych i bez zapisów. */
 export const PREVIEW = { params: {}, setParam: nothing, setParams: nothing, targets: {}, version: 0, changed: nothing, sample: sampleOf };
 
-export function StylePreview({ css, components }: { css: string; components: Component[] }) {
+export function StylePreview({ css, look, components }: { css: string; look?: string; components: Component[] }) {
   const t = useT();
   return (
     <div role="group" aria-label={t("pages.style.preview")} className="min-w-0 rounded-lg border border-dashed border-border p-2">
-      <StyledFrame scope="preview" css={css}>
+      <StyledFrame scope="preview" css={css} look={look}>
         {components.every((c) => c.type === "style") && <p className="text-sm text-muted">{t("pages.canvas_empty")}</p>}
         <PageBody components={components} pageId="preview" {...PREVIEW} />
       </StyledFrame>

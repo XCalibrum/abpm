@@ -9,10 +9,11 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, InfoTip, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
-import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, setCanvasDirection, setCanvasStyle, setLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
+import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, setCanvasDirection, setCanvasStyle, setLook, setSystemPageLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
+import { PAGE_LOOK_KEY, PAGE_LOOKS, toPageLook } from "@/shared/pageLooks";
 import { setThemeDefault, THEME_KEY, type ThemePreference } from "@/shared/theme";
 import { KEYS, useSettings } from "./api";
 import { KnowledgeAgentCard } from "./KnowledgeAgentCard";
@@ -292,6 +293,14 @@ export function SettingsPage() {
                   value={look}
                   onChange={(v) => isLook(v) && void save(LOOK_KEY, v).then((ok) => ok && setLook(v))}
                   choices={LOOKS.map((v) => ({ value: v, label: t(`settings.look.style.${v}`) }))}
+                />
+              </Row>
+              <Row label={t("settings.page_style")}>
+                <ChoiceField
+                  label={t("settings.page_style")}
+                  value={toPageLook(items[PAGE_LOOK_KEY]?.value)}
+                  onChange={(v) => void save(PAGE_LOOK_KEY, v).then((ok) => ok && setSystemPageLook(toPageLook(v)))}
+                  choices={PAGE_LOOKS.map((v) => ({ value: v, label: t(`pages.look.${v}`) }))}
                 />
               </Row>
               <Row label={t("settings.season")}>

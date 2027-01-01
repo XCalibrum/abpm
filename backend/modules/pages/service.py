@@ -14,7 +14,7 @@ from app.core import filter_expr
 from app.core.errors import Conflict, DomainError, Issue, NotFound, ValidationFailed
 from app.core.revision import revision
 from app.core.text import contains
-from modules import agents, audit, identity, objects, processes
+from modules import agents, audit, identity, objects, processes, settings
 from modules.identity import Principal
 from modules.pages import addon_blocks, style
 from modules.pages.models import Page, PagePublication, PageShare, PageVersion
@@ -437,6 +437,14 @@ def scoped_css(css: str, scope: str) -> str:
         return style.clean(css, scope).css
     except ValueError:
         return ""
+
+
+async def page_look(s: AsyncSession, page: Page) -> str:
+    """Styl graficzny opublikowanej strony: z Ustawień, chyba że element „Style” wyłącza styl systemowy."""
+    for c in page.published_components or []:
+        if c.get("type") == "style" and c.get("system_off"):
+            return str(c.get("look") or "plain")
+    return str(await settings.get_value(s, settings.PAGE_LOOK))
 
 
 def page_css(page: Page) -> str:

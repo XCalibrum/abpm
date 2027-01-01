@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PAGE_SIZES, entityResolver, Alert, Card, EmptyState, EntitiesFilter, MultiChoiceField, Page, Pagination, PERSON_SOURCE, Segmented, Tabs, usePageSize, type PickerSource, FilterRow } from "@/modules/design_system";
 import { Chart, type ChartLook } from "@/modules/pages/charts";
+import { StyledFrame } from "@/modules/pages/PageStyle";
 import { api, humanMessage } from "@/shared/api";
 import { pageParams, useAssistantList, type ListParam } from "@/shared/assistantList";
 import { useLocale, useT } from "@/shared/i18n";
+import { useSystemPageLook } from "@/shared/look";
 import { formatDuration } from "./RunMetrics";
 import { formatTime } from "./runsFormat";
 import { useFilterState } from "@/shared/filterState";
@@ -112,7 +114,7 @@ function bucketLabel(at: string, unit: Summary["unit"]): string {
 
 function Tile({ icon: Icon, label, value, detail }: { icon: LucideIcon; label: string; value: string; detail?: string }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-3">
+    <div className="xp-card xp-stat rounded-lg border border-border bg-surface p-3">
       <p className="flex items-center gap-1.5 text-xs text-muted">
         <Icon size={14} aria-hidden />
         {label}
@@ -133,6 +135,7 @@ function Tile({ icon: Icon, label, value, detail }: { icon: LucideIcon; label: s
 export function UsagePage() {
   const t = useT();
   const num = useNumber();
+  const pageLook = useSystemPageLook();
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "process";
   const [period, setPeriod] = useFilterState<Period>("period", "month");
@@ -247,20 +250,22 @@ export function UsagePage() {
       )}
       {error && <Alert>{error}</Alert>}
       {summary && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-          <Tile icon={Coins} label={t("usage.tile.cost")} value={priced ? formatCost(summary.cost_usd) : "—"} detail={priced ? (summary.priced_calls < summary.calls ? t("usage.tile.cost_part", { count: summary.priced_calls }) : undefined) : t("usage.tile.cost_none")} />
-          <Tile icon={Hash} label={t("usage.tile.tokens")} value={num.compact(summary.tokens)} detail={t("usage.tile.tokens_detail", { input: num.compact(summary.input_tokens), output: num.compact(summary.output_tokens), cache: num.compact(summary.cache_read_tokens + summary.cache_write_tokens) })} />
-          <Tile icon={BarChart3} label={t("usage.tile.calls")} value={num.whole(summary.calls)} detail={summary.errors ? t("usage.tile.errors", { count: summary.errors }) : undefined} />
-          <Tile icon={Clock} label={t("usage.tile.avg")} value={formatDuration(summary.avg_ms)} detail={summary.turns ? t("usage.tile.turns", { count: num.whole(summary.turns) }) : undefined} />
-          <Tile icon={Timer} label={t("usage.tile.max")} value={formatDuration(summary.max_ms)} />
-        </div>
-      )}
-      {summary && summary.calls > 0 && (
-        <Card title={t("usage.chart")} icon={BarChart3} actions={<Segmented label={t("usage.chart.metric")} value={metric} onChange={setMetric} options={METRICS.map((m) => ({ value: m, label: t(`usage.metric.${m}`) }))} />}>
-          <div className="mx-auto max-w-3xl">
-            <Chart points={summary.series.map((b) => ({ label: bucketLabel(b.at, summary.unit), value: metricOf(b) }))} look={look} fmt={chartFmt} label={t("usage.chart")} />
+        <StyledFrame scope="usage" css="" look={pageLook}>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <Tile icon={Coins} label={t("usage.tile.cost")} value={priced ? formatCost(summary.cost_usd) : "—"} detail={priced ? (summary.priced_calls < summary.calls ? t("usage.tile.cost_part", { count: summary.priced_calls }) : undefined) : t("usage.tile.cost_none")} />
+            <Tile icon={Hash} label={t("usage.tile.tokens")} value={num.compact(summary.tokens)} detail={t("usage.tile.tokens_detail", { input: num.compact(summary.input_tokens), output: num.compact(summary.output_tokens), cache: num.compact(summary.cache_read_tokens + summary.cache_write_tokens) })} />
+            <Tile icon={BarChart3} label={t("usage.tile.calls")} value={num.whole(summary.calls)} detail={summary.errors ? t("usage.tile.errors", { count: summary.errors }) : undefined} />
+            <Tile icon={Clock} label={t("usage.tile.avg")} value={formatDuration(summary.avg_ms)} detail={summary.turns ? t("usage.tile.turns", { count: num.whole(summary.turns) }) : undefined} />
+            <Tile icon={Timer} label={t("usage.tile.max")} value={formatDuration(summary.max_ms)} />
           </div>
-        </Card>
+        {summary.calls > 0 && (
+          <Card className="xp-card" title={t("usage.chart")} icon={BarChart3} actions={<Segmented label={t("usage.chart.metric")} value={metric} onChange={setMetric} options={METRICS.map((m) => ({ value: m, label: t(`usage.metric.${m}`) }))} />}>
+            <div className="mx-auto max-w-3xl">
+              <Chart points={summary.series.map((b) => ({ label: bucketLabel(b.at, summary.unit), value: metricOf(b) }))} look={look} fmt={chartFmt} label={t("usage.chart")} />
+            </div>
+          </Card>
+        )}
+        </StyledFrame>
       )}
       {summary && summary.calls === 0 && <EmptyState icon={BarChart3} text={t("usage.empty")} />}
       <Tabs<Tab> label={t("usage.tabs")} value={tab} onChange={setTab} items={TABS.map((v) => ({ value: v, label: t(`usage.tab.${v}`), icon: TAB_ICONS[v] }))} />

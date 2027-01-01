@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.36.0 (2027-01-01)
+- Ustawienie „Styl graficzny stron”. Dotychczasowy „Styl graficzny” nazywa się „Motyw i maskotki”.
+
 ## 0.35.0 (2027-01-01)
 - Karta „Pomoc AI w zapytaniach”: osobna instrukcja dla każdego systemu, z przywracaniem domyślnej.
 

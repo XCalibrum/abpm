@@ -27,6 +27,7 @@ function previewPages(root: string): PageApi {
 interface View {
   page: { id: string; components: Component[] };
   css?: string;
+  look?: string;
 }
 
 const nothing = () => undefined;
@@ -106,7 +107,7 @@ export function PagePreview({ serviceId, rootId, page, choice, setChoice, publis
       <div role="group" aria-label={`${t("pages.public.preview")}: ${page.name}`} className="min-w-0">
         <PageApiContext.Provider value={pages}>
           <NoAiAssist>
-            <StyledFrame scope={view.page.id} css={view.css ?? ""} flush={false}>
+            <StyledFrame scope={view.page.id} css={view.css ?? ""} look={view.look} flush={false}>
               <div className="space-y-3">{view.page.components.filter((c) => c.type !== "style").map(element)}</div>
             </StyledFrame>
           </NoAiAssist>

@@ -1,5 +1,8 @@
 # CHANGELOG — F07 runs
 
+## 0.47.0 (2027-01-01)
+- „Wykorzystanie AI”: kafelki i wykres w systemowym stylu graficznym stron.
+
 ## 0.47.0 (2026-12-31)
 - „Przebieg w czasie”: na szerszym ekranie schemat po lewej, a szczegóły kroku, droga i podsumowanie po prawej. Po przewodzie schematu biegnie smuga wskazująca wybraną chwilę. Klik w bloczek wybiera go w drodze przebiegu, kolejne kliki przechodzą po rundach. „Dane wejściowe” to zwijana sekcja, bez osobnego „Pokaż” w środku.
 

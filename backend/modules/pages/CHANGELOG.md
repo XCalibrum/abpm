@@ -1,5 +1,8 @@
 # Changelog: pages (A23)
 
+## 0.33.0 (2027-01-01)
+- Styl graficzny stron: element „Style” ma `system_off` i `look`, `GET /api/pages/{id}/style` i widok gościa oddają `look` (z ustawienia `ui.page_style`), podgląd oddaje `system_look`.
+
 ## 0.32.0 (2027-01-01)
 - Liczniki, wykresy i wartości filtrów obiektu zewnętrznego liczy jego system, bez pobierania rekordów.
 

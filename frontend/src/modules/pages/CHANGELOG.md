@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.37.0 (2027-01-01)
+- Pięć stylów graficznych stron (wykresy, karty, tabele, liczby; kolory z definicji wykresu). W elemencie „Style” można wyłączyć styl systemowy i wybrać własny strony.
+
 ## 0.36.0 (2027-01-01)
 - Przejście na kolejną stronę listy, wybór w filtrze i zmiana zakresu pokazują loader nad przygaszonymi dotychczasowymi danymi (tabela, liczby, wykresy, galeria, tablica, kalendarz, oś czasu).
 - Wybór obiektu w ustawieniach komponentu oznacza obiekty zewnętrzne.

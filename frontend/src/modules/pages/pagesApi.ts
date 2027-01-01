@@ -234,6 +234,9 @@ export interface Component {
   movable?: boolean;
   /** „style” (tylko w edytorze): CSS strony i dziedziczenie po stronie nadrzędnej */
   css?: string;
+  /** „style”: bez stylu graficznego z Ustawień, tylko własny `look` (pusty = zwykły) */
+  system_off?: boolean;
+  look?: string;
   /** klocki wizytówki */
   items?: SiteItem[];
   eyebrow?: string;

@@ -1,4 +1,4 @@
-The English version of the application tour, for teams working in English. Each step is one menu tab: XBPM takes you to the screen and the octopus in the bottom left corner explains what it is for.
+The English version of the application tour, for teams working in English. Each step is one menu tab: XBPM takes you to the screen and the mascot in the bottom left corner explains what it is for.
 
 ## How to use it
 

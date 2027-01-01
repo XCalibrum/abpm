@@ -1,4 +1,4 @@
-Angielska wersja przewodnika po aplikacji, dla zespołów pracujących po angielsku. Każdy krok to jedna zakładka menu: XBPM przenosi na ekran, a ośmiornica w lewym dolnym rogu tłumaczy, do czego on służy.
+Angielska wersja przewodnika po aplikacji, dla zespołów pracujących po angielsku. Każdy krok to jedna zakładka menu: XBPM przenosi na ekran, a maskotka w lewym dolnym rogu tłumaczy, do czego on służy.
 
 ## Jak użyć
 

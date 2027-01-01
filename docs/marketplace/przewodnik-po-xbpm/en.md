@@ -1,4 +1,4 @@
-A guide that walks you through the whole application, in Polish. Each step is one menu tab: you click a step in the column on the right, XBPM takes you to the screen and the octopus in the bottom left corner tells you what it is for.
+A guide that walks you through the whole application, in Polish. Each step is one menu tab: you click a step in the column on the right, XBPM takes you to the screen and the mascot in the bottom left corner tells you what it is for.
 
 ## What it covers
 

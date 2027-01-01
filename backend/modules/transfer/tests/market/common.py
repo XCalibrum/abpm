@@ -76,5 +76,5 @@ def guide(name: str, description: str, steps: list[dict[str, Any]]) -> dict[str,
 
 
 def present(title: str, text: str, **where: str) -> dict[str, Any]:
-    """Krok „Prezentuj”: dymek ośmiornicy z tekstem (HTML) na wskazanym ekranie (`route` albo `menu` i `item_name`)."""
+    """Krok „Prezentuj”: dymek maskotki z tekstem (HTML) na wskazanym ekranie (`route` albo `menu` i `item_name`)."""
     return step("present", title, text, **where)

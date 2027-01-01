@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.31.0 (2027-01-01)
+- Postać w tekstach nazywa się „maskotka” (dawniej „ośmiornica”), bo zależy od stylu.
+
 ## 0.30.0 (2027-01-01)
 - `ui.look` przyjmuje `christmas`.
 

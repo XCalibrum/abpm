@@ -62,7 +62,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
                 "route": "/settings",
             },
         ],
-        "uwaga": "Krok present (Prezentuj): po wejściu w krok XBPM przechodzi na wskazany ekran, a ośmiornica w lewym "
+        "uwaga": "Krok present (Prezentuj): po wejściu w krok XBPM przechodzi na wskazany ekran, a maskotka w lewym "
         "dolnym rogu pokazuje dymek z tekstem (HTML z edytora) i zostaje, aż użytkownik go zamknie. Ekran to menu "
         "(opcjonalnie z item_id elementu: otwiera się lista bez zapamiętanych filtrów, a element jest na niej "
         "podświetlony) albo route, np. /settings, /runs, /config/users. text jest obowiązkowy. "
@@ -493,7 +493,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "(checkpoints, remove_checkpoints). Przykład: "
         '{"id": "sumy", "title": "Sprawdź sumy", "after": ["policz"], "instructions": "Czy brutto to netto plus VAT."}',
         "kanaly_aplikacji": "channels (Dostępny w): lista aplikacji zewnętrznych, z których osoba uruchomi proces, "
-        "każdy rodzaj najwyżej raz. kind: desktop (ośmiornica na pulpicie, tekst zaznaczony w dowolnej aplikacji), "
+        "każdy rodzaj najwyżej raz. kind: desktop (maskotka na pulpicie, tekst zaznaczony w dowolnej aplikacji), "
         "mail (Outlook, Gmail, otwarta wiadomość), salesforce (rekord Salesforce), mobile (aplikacja na telefon: "
         "tekst wpisany albo udostępniony z innej aplikacji). input_key: klucz parametru z inputs, "
         "do którego trafia tekst (pusty = dane wejściowe przebiegu). mail (tylko kind mail): {subject, body, sender, "
@@ -554,7 +554,7 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "zadanie, a krok idzie dalej, gdy wszyscy odpowiedzą. split=false: jedno wspólne zadanie.",
         "powiadomienie_dla_grupy": "Zadanie do odhaczenia: krok manual z ack=true (bez formularza), title i "
         'instructions to tytuł i treść, które mogą zawierać wstawki {input:<parametr>}, np. title "{input:tytul}". '
-        "Człowiek widzi treść i przycisk „Zrobione”. notify=true (manual i review): ośmiornica na pulpicie pokazuje "
+        "Człowiek widzi treść i przycisk „Zrobione”. notify=true (manual i review): maskotka na pulpicie pokazuje "
         "nowe zadanie jako powiadomienie systemowe. Gotowy wzorzec: inputs [{label: Odbiorcy, key: odbiorcy, type: "
         "group}, {label: Tytuł, key: tytul, type: text}, {label: Treść, key: tresc, type: textarea}], pool systemowy, "
         'krok manual {ack: true, notify: true, title: "{input:tytul}", instructions: "{input:tresc}", assignees: '

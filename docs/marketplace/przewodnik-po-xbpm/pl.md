@@ -1,4 +1,4 @@
-Przewodnik, który oprowadza po całej aplikacji. Każdy krok to jedna zakładka menu: klikasz krok w kolumnie po prawej, XBPM przenosi Cię na ekran, a ośmiornica w lewym dolnym rogu opowiada, do czego on służy.
+Przewodnik, który oprowadza po całej aplikacji. Każdy krok to jedna zakładka menu: klikasz krok w kolumnie po prawej, XBPM przenosi Cię na ekran, a maskotka w lewym dolnym rogu opowiada, do czego on służy.
 
 ## Co obejmuje
 

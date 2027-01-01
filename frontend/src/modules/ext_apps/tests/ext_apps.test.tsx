@@ -152,7 +152,7 @@ describe("Dostępny w aplikacjach", () => {
       "PUT /processes/w1": (body) => ((saved = body as ProcessSpec), { json: detail(saved) }),
     });
     renderApp(<App />, { route: "/processes/w1/channels" });
-    await user.click(await screen.findByRole("switch", { name: "Dostępny: Ośmiornica na pulpicie" }));
+    await user.click(await screen.findByRole("switch", { name: "Dostępny: Maskotka na pulpicie" }));
     await user.click(screen.getByRole("radio", { name: "Pytanie" }));
     await user.click(screen.getByRole("switch", { name: "Pokaż wynik od razu w aplikacji" }));
     expect(screen.queryByRole("radiogroup", { name: "Temat trafia do" })).not.toBeInTheDocument();

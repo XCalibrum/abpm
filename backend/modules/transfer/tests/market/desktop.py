@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Ośmiornica na pulpicie: dwa procesy dla aplikacji XBPM Desktop (zaznacz tekst, wybierz proces, odbierz wynik)."""
+"""Maskotka na pulpicie: dwa procesy dla aplikacji XBPM Desktop (zaznacz tekst, wybierz proces, odbierz wynik)."""
 
 from __future__ import annotations
 
@@ -11,19 +11,19 @@ SLUG = "osmiornica-na-pulpicie"
 CATEGORY = "automation"
 KIND = "package"
 
-KNOWLEDGE = "Wiedza firmy dla ośmiornicy"
+KNOWLEDGE = "Wiedza firmy dla maskotki"
 SKILL = "Tekst z pulpitu"
 AGENT = "Asystent na pulpicie"
 ANSWER = "Odpowiedz na pytanie z wiedzy"
 ENGLISH = "Popraw angielski"
-GUIDE = "Ośmiornica na pulpicie: pierwsze uruchomienie"
+GUIDE = "Maskotka na pulpicie: pierwsze uruchomienie"
 
-KNOWLEDGE_TEXT = """Tu wpisz wiedzę, z której ośmiornica ma odpowiadać na pytania: zasady firmy, cenniki, \
+KNOWLEDGE_TEXT = """Tu wpisz wiedzę, z której maskotka ma odpowiadać na pytania: zasady firmy, cenniki, \
 odpowiedzi na częste pytania klientów. Możesz też podpiąć do skilla „Tekst z pulpitu” folder z dokumentami \
 albo stronę z dokumentacją."""
 
 SKILL_TEXT = """Dostajesz tekst zaznaczony przez użytkownika w innej aplikacji na jego komputerze (w parametrze \
-wejściowym „Tekst”). Twoja odpowiedź wraca prosto do okienka ośmiornicy, a użytkownik może ją skopiować albo \
+wejściowym „Tekst”). Twoja odpowiedź wraca prosto do okienka maskotki, a użytkownik może ją skopiować albo \
 wkleić w miejsce zaznaczenia.
 
 Zasady:
@@ -126,14 +126,14 @@ def build() -> dict[str, Any]:
         ),
         _process(
             ANSWER,
-            "Zaznacz pytanie w dowolnej aplikacji, a ośmiornica odpowie na nie z wiedzy firmy.",
+            "Zaznacz pytanie w dowolnej aplikacji, a maskotka odpowie na nie z wiedzy firmy.",
             "Odpowiedź z wiedzy",
             ANSWER_TASK,
             agent,
         ),
         _process(
             ENGLISH,
-            "Zaznacz tekst po angielsku (albo po polsku), a ośmiornica odda poprawioną wersję do wklejenia.",
+            "Zaznacz tekst po angielsku (albo po polsku), a maskotka odda poprawioną wersję do wklejenia.",
             "Poprawiony tekst",
             ENGLISH_TASK,
             agent,
@@ -151,7 +151,7 @@ def build() -> dict[str, Any]:
                 step(
                     "verify",
                     "Wiedza firmy",
-                    "Otwórz wiedzę i wpisz to, z czego ośmiornica ma odpowiadać. Możesz też podpiąć do skilla "
+                    "Otwórz wiedzę i wpisz to, z czego maskotka ma odpowiadać. Możesz też podpiąć do skilla "
                     "„Tekst z pulpitu” folder z dokumentami.",
                     menu="knowledge",
                     item_name=KNOWLEDGE,
@@ -168,7 +168,7 @@ def build() -> dict[str, Any]:
                     "Aplikacja XBPM Desktop",
                     "<p>Pobierz instalator z <b>github.com/XCalibrum/xbpm-desktop</b> (zakładka Releases), wpisz adres "
                     "XBPM i zaloguj się w przeglądarce. Potem zaznacz tekst w dowolnej aplikacji i kliknij małą "
-                    "ośmiornicę obok kursora albo naciśnij <b>Ctrl+Alt+Spacja</b>. Dostęp aplikacji odbierzesz tutaj, w Moich "
+                    "maskotkę obok kursora albo naciśnij <b>Ctrl+Alt+Spacja</b>. Dostęp aplikacji odbierzesz tutaj, w Moich "
                     "ustawieniach, w sekcji Połączone aplikacje.</p>",
                     route="/account/settings",
                 ),
@@ -183,7 +183,7 @@ def build() -> dict[str, Any]:
         ),
     ]
     return package(
-        "Ośmiornica na pulpicie",
+        "Maskotka na pulpicie",
         "Dwa procesy dla aplikacji XBPM Desktop: odpowiedź z wiedzy firmy i poprawa tekstu po angielsku.",
         items,
     )

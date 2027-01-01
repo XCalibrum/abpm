@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-ABPM
-"""Przewodnik po aplikacji (PL i EN): jedna pozycja menu na krok, ośmiornica tłumaczy, do czego służy ekran."""
+"""Przewodnik po aplikacji (PL i EN): jedna pozycja menu na krok, maskotka tłumaczy, do czego służy ekran."""
 
 from __future__ import annotations
 
@@ -170,10 +170,10 @@ def build(lang: str) -> dict[str, Any]:
     steps = [
         present(
             "Witaj w XBPM" if pl else "Welcome to XBPM",
-            "<p>Przejdziemy po wszystkich zakładkach menu. Przy każdej ośmiornica powie, do czego służy. "
+            "<p>Przejdziemy po wszystkich zakładkach menu. Przy każdej maskotka powie, do czego służy. "
             "Kliknij krok w kolumnie po prawej, a przeniosę Cię na ekran. Dymek zamkniesz „x” albo „Rozumiem”.</p>"
             if pl
-            else "<p>We will visit every tab of the menu. At each one the octopus will tell you what it is for. "
+            else "<p>We will visit every tab of the menu. At each one the mascot will tell you what it is for. "
             "Click a step in the column on the right and I will take you to the screen. Close the bubble with “x” or “Got it”.</p>",
         )
     ]

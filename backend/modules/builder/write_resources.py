@@ -661,7 +661,7 @@ def write_resource_tools(
             tool(
                 "builder_set_process_channels",
                 "Ustawia, w których aplikacjach zewnętrznych proces jest dostępny (szkic, potem publikacja): "
-                "desktop (ośmiornica na pulpicie, zaznaczony tekst), mail (Outlook, Gmail), salesforce. "
+                "desktop (maskotka na pulpicie, zaznaczony tekst), mail (Outlook, Gmail), salesforce. "
                 "Schemat: builder_get_schema process, pole kanaly_aplikacji.",
                 {
                     "id": text,

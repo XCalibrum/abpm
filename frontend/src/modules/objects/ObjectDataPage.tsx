@@ -3,12 +3,13 @@ import { useLocalizedObject } from "./localize";
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, HeaderPager, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup, useAutoSave, Editing } from "@/modules/design_system";
+import { Alert, Button, ChoiceField, ConfirmDialog, describeFilter, EmptyState, emptyFilter, FilterBar, FilterBuilder, FormPage, HeaderPager, LinkButton, Page, pruneFilter, Segmented, toFilterTree, type FilterGroup, useAutoSave, Editing, ReadOnlyProvider, useReadOnly } from "@/modules/design_system";
 import { useCurrentUser } from "@/modules/shell/CurrentUser";
 import type { Values } from "@/modules/forms";
 import { api, ApiError, humanMessage } from "@/shared/api";
 import { useLocalizedMany } from "@/shared/fieldTranslations";
 import { useT } from "@/shared/i18n";
+import { allows, type External } from "./external";
 import { useFilterValues } from "./filterValues";
 import { useAssistantView } from "@/modules/view_assistant/screen";
 import { markFields } from "@/shared/agentMarks";
@@ -33,6 +34,7 @@ interface ObjectDetail {
   fields: ObjectField[];
   sections?: ObjectSection[] | null;
   layouts?: RecordLayout[];
+  external?: External | null;
 }
 function useObject(objectId: string) {
   const [rawObject, setObject] = useState<ObjectDetail | null>(null);
@@ -151,7 +153,8 @@ export function ObjectDataPage() {
   const { renderValue, valueText } = useFilterValues(all);
   const query = useMemo(() => {
     const tree = pruneFilter(filter);
-    const searchKey = all[0]?.key ?? "";
+    // źródło zewnętrzne szuka tylko w tekście, a pierwszą kolumną bywa tam numer
+    const searchKey = ((object?.external && all.find((f) => f.type === "text" || f.type === "textarea")) || all[0])?.key ?? "";
     const items = [...(tree.items.length ? [tree] : []), ...(search && searchKey ? [{ field: searchKey, op: "contains", value: search }] : [])];
     const out = new URLSearchParams();
     if (viewId) out.set("view", viewId);
@@ -161,7 +164,7 @@ export function ObjectDataPage() {
       if (sort.desc) out.set("desc", "true");
     }
     return out.toString();
-  }, [filter, search, all, viewId, sort]);
+  }, [filter, search, all, object?.external, viewId, sort]);
 
   const ready = !!object && views !== null;
   useEffect(() => {
@@ -245,10 +248,10 @@ export function ObjectDataPage() {
             <Download size={14} aria-hidden />
             {t("obj.export")}
           </a>
-          <Editing><LinkButton to={`${BASE}/${objectId}/data/new`} variant="primary">
+          {object && allows(object, "allow_create") && <Editing><LinkButton to={`${BASE}/${objectId}/data/new`} variant="primary">
             <Plus size={14} aria-hidden />
             {t("obj.record.new")}
-          </LinkButton></Editing>
+          </LinkButton></Editing>}
         </>
       }
     >
@@ -380,13 +383,15 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
   const back = `${BASE}/${objectId}/data`;
   const secret = useMemo(() => new Set((object?.fields ?? []).filter((f) => f.confidential).map((f) => f.key)), [object]);
   /** każdy zapis rekordu może uruchomić wyzwalacze, więc zmiany z kilku pól idą razem */
-  const auto = useAutoSave(editing && loaded ? values : null, () => submit(), 4000);
+  const outer = useReadOnly();
+  const locked = editing && !allows(object, "allow_update");
+  const auto = useAutoSave(editing && loaded && !locked ? values : null, () => submit(), 4000);
   const marked = useRef<string[]>([]);
   useEffect(() => {
     if (marked.current.length) markFields(marked.current);
   });
   useAssistantView(
-    object && loaded
+    object && loaded && !locked
       ? {
           kind: "record",
           objectId,
@@ -467,7 +472,7 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
     }
   };
   return (
-    <>
+    <ReadOnlyProvider value={outer || locked}>
       <FormPage
         title={editing ? t("obj.record.edit") : t("obj.record.new")}
         crumbs={[{ label: t("nav.objects"), to: BASE }, { label: object?.name ?? "…", to: back }]}
@@ -476,24 +481,24 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
         auto={editing ? auto : undefined}
         submitLabel={editing ? undefined : t("agent.create")}
         busy={busy}
-        below={editing ? <RelatedRecords objectId={objectId} recordId={recordId} /> : undefined}
+        below={editing ? <ReadOnlyProvider value={outer}><RelatedRecords objectId={objectId} recordId={recordId} /></ReadOnlyProvider> : undefined}
         errors={loadError ? [loadError, ...errors] : errors}
         extraActions={
           editing ? (
-            <>
+            <ReadOnlyProvider value={outer}>
               <QuickActionsMenu objectId={objectId} recordId={recordId} />
               <RunForRecord objectId={objectId} recordId={recordId} />
-              <Editing><Button variant="ghost" aria-label={t("obj.record.delete")} onClick={() => setDeleting(true)}>
+              {allows(object, "allow_delete") && <Editing><Button variant="ghost" aria-label={t("obj.record.delete")} onClick={() => setDeleting(true)}>
                 <Trash2 size={14} aria-hidden />
-              </Button></Editing>
-            </>
+              </Button></Editing>}
+            </ReadOnlyProvider>
           ) : undefined
         }
       >
         {loaded && <LaidRecordFields objectId={objectId} object={raw} values={values} onChange={setValues} errors={fieldErrors} label={object?.name ?? ""} original={stored} />}
         {editing && <RecordRuns objectId={objectId} recordId={recordId} />}
       </FormPage>
-      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t("obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />
-    </>
+      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("obj.record.delete_title")} message={t(object?.external ? "obj.ext.record_delete" : "obj.record.delete_confirm")} confirmLabel={t("common.delete")} onConfirm={remove} />
+    </ReadOnlyProvider>
   );
 }

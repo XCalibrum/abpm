@@ -53,6 +53,7 @@ export function fromForm(form: Form, defaultTitle: (n: number) => string, keepKe
         ref_object: type === "reference" ? (f.ref_object ?? "") : "",
         section: sections[i]!.title,
         ...(f.confidential ? { confidential: true } : {}),
+        ...((f as { column?: string }).column ? { column: (f as { column?: string }).column } : {}),
         ...(type === "date" && f.date_format && f.date_format !== "date" ? { date_format: f.date_format } : {}),
         ...valueSettings(f as unknown as ObjectField, type),
       };

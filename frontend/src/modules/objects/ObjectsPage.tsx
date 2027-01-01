@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import type { FileRef } from "@/modules/forms";
 import type { AuditInfo, VersionState } from "@/modules/design_system";
-import { Database, ListChecks, Table2 } from "lucide-react";
+import { Database, ListChecks, Plug, Table2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { FileImportButton, FolderView, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { FileImportButton, FolderView, LinkButton, Tile, TileActions, TileIcon } from "@/modules/design_system";
+import { useConnectors } from "@/modules/services/connectors";
 import { useAdvancedView } from "@/modules/shell";
 import { api, humanMessage } from "@/shared/api";
 import { LocalizedText } from "@/shared/LocalizedText";
 import { useT } from "@/shared/i18n";
+import type { External } from "./external";
 
 const BASE = "/config/objects";
 
@@ -52,6 +54,8 @@ export interface ObjectField {
   options: ObjectOption[];
   /** pole „Odwołanie”: id obiektu, do którego rekordów się odwołuje (wartość pola = id rekordu) */
   ref_object?: string;
+  /** obiekt zewnętrzny: kolumna źródła (puste = jak klucz pola) */
+  column?: string;
   /** sekcja pola w widoku obiektu i formularzu rekordu (puste = bez sekcji) */
   section?: string;
   /** wartość szyfrowana w bazie, bez filtrowania, unikalności i wyszukiwania, agent widzi [POUFNE] */
@@ -83,6 +87,8 @@ export interface ObjectSummary extends AuditInfo, VersionState {
   visibility?: "private" | "public";
   /** definicję i udostępnienie zmienia właściciel albo administrator */
   editable?: boolean;
+  /** rekordy leżą w systemie usługi, a nie w XBPM */
+  external?: External | null;
 }
 interface ObjectDetail extends ObjectSummary {
   fields: ObjectField[];
@@ -93,6 +99,7 @@ export function ObjectsPage() {
   const t = useT();
   const { advanced } = useAdvancedView();
   const navigate = useNavigate();
+  const connectors = useConnectors();
   return (
     <FolderView<ObjectSummary>
       base={BASE}
@@ -107,7 +114,14 @@ export function ObjectsPage() {
       nameOf={(o) => o.name}
       folderOf={(o) => o.folder_id}
       metaPath={(o) => `/objects/${o.id}`}
-      extraActions={({ fail }) => (
+      extraActions={({ fail, withFolder }) => (
+        <>
+        {!!connectors?.length && (
+          <LinkButton to={withFolder(`${BASE}/new-external`)}>
+            <Plug size={14} aria-hidden />
+            {t("obj.ext.new")}
+          </LinkButton>
+        )}
         <FileImportButton
           onLoad={(data) =>
             api<ObjectDetail>("/objects/import", { method: "POST", body: data }).then(
@@ -119,6 +133,7 @@ export function ObjectsPage() {
         >
           {t("obj.import")}
         </FileImportButton>
+        </>
       )}
       renderTile={(o, { dnd, reload, fail }) => (
         <Tile
@@ -148,6 +163,14 @@ export function ObjectsPage() {
               <ListChecks size={12} aria-hidden />
               {t("obj.field_count", { count: o.field_count })}
             </>,
+            ...(o.external
+              ? [
+                  <>
+                    <Plug size={12} aria-hidden />
+                    {t("obj.ext.badge")}
+                  </>,
+                ]
+              : []),
           ]}
         />
       )}

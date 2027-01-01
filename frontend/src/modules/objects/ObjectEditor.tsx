@@ -4,12 +4,14 @@ import type { AuditInfo, VersionState } from "@/modules/design_system";
 import { ArrowRightLeft, Database, Download, Table2, Trash2, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Button, Card, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon, Editing } from "@/modules/design_system";
+import { Button, Card, ChoiceField, ChoiceList, ConfirmDialog, FormPage, InputField, LinkButton, VersionActions, VersionStatus, Segmented, Switch, TextArea, IconField, TileIcon, Editing } from "@/modules/design_system";
 import { PresenceMark, SyncNotice, useTouched, useVersioned } from "@/modules/presence";
 import { api, ApiError, humanMessage, type ApiIssue } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { allFields, FormBuilder, problems, slugify, type Form, type FormField, type Values } from "@/modules/forms";
 import { AdvancedOnly, useAdvancedView } from "@/modules/shell";
+import { EXTERNAL_TYPES, useSourceColumns, type External, type SourceColumn } from "./external";
+import { ExternalSourceCard } from "./ExternalSourceCard";
 import { ObjectApiCard } from "./ObjectApiCard";
 import { QuickActionsCard } from "./QuickActionsCard";
 import { RecordTriggersCard } from "./RecordTriggersCard";
@@ -32,6 +34,7 @@ interface ObjectDetail extends AuditInfo, VersionState {
   fields: ObjectField[];
   sections?: ObjectSection[] | null;
   api_enabled?: boolean;
+  external?: External | null;
   visibility?: "private" | "public";
   editable?: boolean;
 }
@@ -55,7 +58,7 @@ function ApiName({ value, locked, onChange, error }: { value: string; locked: bo
 }
 
 /** Ustawienia pola obiektu w oknie kreatora: ApiName, typ, cel odwołania i flagi. */
-function FieldSettings({ field, onChange, objectId }: { field: FormField; onChange: (patch: Partial<FormField>) => void; objectId?: string }) {
+function FieldSettings({ field, onChange, objectId, columns }: { field: FormField; onChange: (patch: Partial<FormField>) => void; objectId?: string; /** obiekt zewnętrzny: kolumny źródła do wyboru */ columns?: SourceColumn[] }) {
   const t = useT();
   const type = field.type as ObjectFieldType;
   const [targets, setTargets] = useState<{ id: string; name: string }[]>([]);
@@ -71,12 +74,19 @@ function FieldSettings({ field, onChange, objectId }: { field: FormField; onChan
       unique: NOT_UNIQUE.includes(next) ? false : field.unique,
       filterable: next === "file" ? false : field.filterable,
     });
+  const column = columnOf(field);
   return (
     <>
+      {columns && (
+        <div className="space-y-1">
+          <p className="text-sm text-muted">{t("obj.ext.column")}</p>
+          <ChoiceField modal label={t("obj.ext.column")} buttonLabel={column || t("obj.ext.column_pick")} value={column || null} onChange={(next) => onChange({ column: next } as Partial<FormField>)} choices={columns.map((c) => ({ value: c.name, label: c.name, detail: c.type }))} />
+        </div>
+      )}
       <AdvancedOnly>
         <ApiName value={field.saved ? field.key : (field.api_key ?? slugify(field.label, "pole"))} locked={!!field.saved} onChange={(api_key) => onChange({ api_key })} />
       </AdvancedOnly>
-      <Segmented<ObjectFieldType> label={t("obj.field_type")} value={type} onChange={setType} options={FIELD_TYPES.map((v) => ({ value: v, label: t(`obj.type.${v}`) }))} />
+      <Segmented<ObjectFieldType> label={t("obj.field_type")} value={type} onChange={setType} options={(columns ? EXTERNAL_TYPES : FIELD_TYPES).map((v) => ({ value: v, label: t(`obj.type.${v}`) }))} />
       {type === "date" && (
         <Segmented<"date" | "datetime" | "time"> label={t("form.date.format")} value={field.date_format ?? "date"} onChange={(date_format) => onChange({ date_format })} options={(["date", "datetime", "time"] as const).map((v) => ({ value: v, label: t(`form.date.format.${v}`) }))} />
       )}
@@ -104,14 +114,17 @@ function FieldSettings({ field, onChange, objectId }: { field: FormField; onChan
       )}
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         <Switch checked={field.required} onChange={(required) => onChange({ required })} label={t("obj.field_required")} />
-        <Switch checked={!!field.unique} onChange={(unique) => onChange({ unique })} label={t("obj.field_unique")} disabled={NOT_UNIQUE.includes(type) || !!field.confidential} />
-        <Switch checked={!!field.filterable} onChange={(filterable) => onChange({ filterable })} label={t("obj.field_filterable")} disabled={type === "file" || !!field.confidential} />
+        {!columns && <Switch checked={!!field.unique} onChange={(unique) => onChange({ unique })} label={t("obj.field_unique")} disabled={NOT_UNIQUE.includes(type) || !!field.confidential} />}
+        {!columns && <Switch checked={!!field.filterable} onChange={(filterable) => onChange({ filterable })} label={t("obj.field_filterable")} disabled={type === "file" || !!field.confidential} />}
         <Switch checked={!!field.confidential} onChange={(confidential) => onChange({ confidential, ...(confidential ? { unique: false, filterable: false } : {}) })} label={t("obj.field_confidential")} disabled={type === "file" || type === "reference"} />
       </div>
       <p className="text-xs text-muted">{t(field.confidential ? "obj.field_confidential_on" : "obj.field_confidential_hint")}</p>
     </>
   );
 }
+
+/** Kolumna źródła pola obiektu zewnętrznego (w kreatorze pole niesie ją dalej bez zmian). */
+const columnOf = (field: FormField): string => (field as { column?: string }).column ?? "";
 
 /** Podgląd: ten sam formularz rekordu co w Danych obiektu. */
 function RecordPreview({ form }: { form: Form }) {
@@ -180,6 +193,8 @@ export function ObjectFormPage() {
   }, [editing, objectId, seen, show]);
 
   const { related, dialogs } = useRelatedBlocks(editing ? objectId : null);
+  const external = audit?.external ?? null;
+  const columns = useSourceColumns(audit?.editable === false ? null : external);
 
   const folder = params.get("folder") ?? audit?.folder_id ?? null;
   const back = folder ? `${BASE}?folder=${folder}` : BASE;
@@ -188,6 +203,11 @@ export function ObjectFormPage() {
     if (found) {
       const label = form.sections[found.pos.s]?.fields[found.pos.f]?.label || t("form.field.default_label");
       setErrors([`${label}: ${t(`form.problem.${found.code}`)}`]);
+      return false;
+    }
+    const unbound = external && allFields(form).find((f) => f.type !== "image" && !f.saved && !columnOf(f));
+    if (unbound) {
+      setErrors([`${unbound.label}: ${t("obj.ext.column_pick")}`]);
       return false;
     }
     const titles = form.sections.map((s) => s.title.trim()).filter(Boolean);
@@ -246,6 +266,9 @@ export function ObjectFormPage() {
   };
   const detail = (f: FormField) => (
     <>
+      {external && f.type !== "image" && (
+        <span className={`hidden min-w-0 truncate text-xs sm:inline ${f.saved || columnOf(f) ? "text-muted" : "text-danger"}`}>· {columnOf(f) || (f.saved ? f.key : t("obj.ext.column_pick"))}</span>
+      )}
       {FLAGS.filter((x) => f[x.key]).map((x) => (
         <span key={x.key} className="hidden shrink-0 text-xs text-muted sm:inline">· {t(x.label)}</span>
       ))}
@@ -304,21 +327,23 @@ export function ObjectFormPage() {
           // po wczytaniu: kreator zapamiętuje wtedy zapisane klucze opcji
           (!editing || audit) && (
             <>
+              {external && <ExternalSourceCard objectId={objectId} external={external} columns={columns} onSaved={(next) => setAudit((now) => now && { ...now, external: next })} />}
               <FormBuilder
                 key={sync.epoch}
+                allowed={external ? [...EXTERNAL_TYPES, "image"] : undefined}
                 translateScope={editing ? `object:${objectId}` : undefined}
                 form={form}
                 onChange={setForm}
-                record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} objectId={editing ? objectId : undefined} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
+                record={{ settings: (field, patch) => <FieldSettings field={field} onChange={patch} objectId={editing ? objectId : undefined} columns={external ? columns : undefined} />, preview: () => <RecordPreview form={form} />, error: issueAt, detail, showKeys: advanced, related }}
               />
               {dialogs}
               {editing && audit && <ValueListsCard objectId={objectId} fields={audit.fields} />}
-              {editing && audit && <RecordTypesCard objectId={objectId} fields={audit.fields} />}
+              {editing && audit && !external && <RecordTypesCard objectId={objectId} fields={audit.fields} />}
               {editing && <ValidationRulesCard objectId={objectId} />}
               {editing && <RecordLayoutsCard objectId={objectId} />}
               {editing && <QuickActionsCard objectId={objectId} />}
-              {editing && <RecordTriggersCard objectId={objectId} />}
-              {editing && audit?.key && <ObjectApiCard objectId={objectId} objectKey={audit.key} enabled={!!audit.api_enabled} published={audit.published_version != null} />}
+              {editing && audit && !external && <RecordTriggersCard objectId={objectId} />}
+              {editing && audit?.key && !external && <ObjectApiCard objectId={objectId} objectKey={audit.key} enabled={!!audit.api_enabled} published={audit.published_version != null} />}
             </>
           )
         }
@@ -327,10 +352,10 @@ export function ObjectFormPage() {
             <>
               <PresenceMark kind="object" id={objectId} />
               {audit && <VersionActions apiBase={`/objects/${objectId}`} uiBase={`${BASE}/${objectId}`} state={audit} onChanged={() => window.location.reload()} />}
-              <a href={`/api/objects/${objectId}/export`} download={`${name || "obiekt"}.json`} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
+              {audit && !external && <a href={`/api/objects/${objectId}/export`} download={`${name || "obiekt"}.json`} className="inline-flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:bg-raised hover:text-text">
                 <Download size={14} aria-hidden />
                 {t("obj.export_def")}
-              </a>
+              </a>}
               <LinkButton to={`${BASE}/${objectId}/data`} variant="ghost">
                 <Table2 size={14} aria-hidden />
                 {t("obj.data")}

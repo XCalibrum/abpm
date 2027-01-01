@@ -107,7 +107,7 @@ export interface FolderViewProps<T> {
   /** rodzaj elementu z eksportem i importem: na liście pojawia się „Importuj” */
   transfer?: TransferKind;
   /** własne przyciski akcji obok „Nowy folder” (np. import z pliku) */
-  extraActions?: (ctx: { fail: (message: string) => void; reload: () => Promise<void> }) => ReactNode;
+  extraActions?: (ctx: { fail: (message: string) => void; reload: () => Promise<void>; /** adres nowego elementu w otwartym folderze */ withFolder: (to: string) => string }) => ReactNode;
   /** cała lista naraz (filtrowanie i strony w przeglądarce) */
   fetchItems?: (scope: Scope) => Promise<T[]>;
   /** strony, szukanie, sortowanie i filtry na serwerze (zamiast `fetchItems`) */
@@ -462,7 +462,7 @@ export function FolderView<T>({ base, scope: folderScope, title, visibility = tr
         </Button>
       )}
       {viewActions}
-      {!readOnly && extraActions?.({ fail: setError, reload: load })}
+      {!readOnly && extraActions?.({ fail: setError, reload: load, withFolder })}
       {!readOnly && transfer && <ImportButton kind={transfer} onImported={() => void load()} onError={setError} />}
       {!readOnly && (
         <>

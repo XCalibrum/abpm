@@ -62,6 +62,7 @@ import { FieldFlowPage, FieldValuesPage, RecordTypesPage } from "@/modules/objec
 import { ValidationRulePage } from "@/modules/objects/ValidationRulePage";
 import { QuickActionFormPage } from "@/modules/objects/QuickActionFormPage";
 import { RecordTriggerFormPage } from "@/modules/objects/RecordTriggerFormPage";
+import { ExternalObjectPage } from "@/modules/objects/ExternalObjectPage";
 import { ObjectFormPage, ObjectsPage } from "@/modules/objects/ObjectsPage";
 import { TriggerEventsPage } from "@/modules/triggers/TriggerEvents";
 import { GuestGroupPage } from "@/modules/guests/GroupPage";
@@ -247,6 +248,7 @@ export function App() {
           <Route path="config/objects/:objectId/history" element={<ResourceVersionPage kind="history" param="objectId" apiPrefix="/objects" uiPrefix="/config/objects" listLabelKey="nav.objects" listTo="/config/objects" />} />
           <Route path="config/pages/:pageId/publish" element={<ResourceVersionPage kind="publish" param="pageId" apiPrefix="/pages" uiPrefix="/config/pages" listLabelKey="nav.pages_config" listTo="/config/pages" />} />
           <Route path="config/pages/:pageId/history" element={<ResourceVersionPage kind="history" param="pageId" apiPrefix="/pages" uiPrefix="/config/pages" listLabelKey="nav.pages_config" listTo="/config/pages" />} />
+          <Route path="config/objects/new-external" element={<ExternalObjectPage />} />
           <Route path="config/objects/:objectId" element={<ObjectFormPage />} />
           <Route path="config/objects/:objectId/data" element={<ObjectDataPage />} />
           <Route path="config/objects/:objectId/data/:recordId" element={<RecordFormPage />} />

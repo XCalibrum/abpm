@@ -259,6 +259,7 @@ export const ROUTES: readonly RouteEntry[] = [
   // obiekty i rekordy
   r("config/objects", "przegladam/obiekty", "browsing/objects"),
   r("config/objects/new", "dodaje/obiekt", "adding/object"),
+  r("config/objects/new-external", "dodaje/obiekt-zewnetrzny", "adding/external-object"),
   r("config/objects/:objectId", "edytuje/obiekt/:objectId", "editing/object/:objectId", {
     kinds: OBJECT,
     view: s("podgladam/obiekt/:objectId", "viewing/object/:objectId"),

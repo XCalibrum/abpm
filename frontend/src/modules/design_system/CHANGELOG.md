@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.56.1 (2027-01-01)
+- `FolderView.extraActions` dostaje `withFolder`: własny przycisk tworzenia zakłada element w otwartym folderze.
+
 ## 0.56.0 (2027-01-01)
 - `CodeEditor`: wspólny edytor kodu (numery linii, kolory, podpowiedzi, błędy z miejscem). Długa linia się zawija, bez poziomego paska.
 

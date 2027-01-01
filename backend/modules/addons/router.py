@@ -20,6 +20,7 @@ from modules.addons.agent_servers import AgentServers
 from modules.addons.deps import addons_of, get_addons
 from modules.addons.public import dispatch_public
 from modules.addons.service import CATALOG, MAX_ZIP_BYTES, Addons
+from modules.guides import service as guides_service
 from modules.identity import Permission, Principal
 from modules.identity.deps import current_user, require
 from modules.services import connectors as service_connectors
@@ -50,6 +51,7 @@ def connect_servers(state: Any) -> None:
     state.container.addon_field_owner = addons.field_owner
     pages.ADDON_BLOCKS[:] = [addons]
     service_connectors.PROVIDERS[:] = [addons]
+    guides_service.READ_ALOUD[:] = [addons]
 
 
 def _public(addons: Addons, manifest: dict[str, Any], enabled: bool = True) -> dict[str, Any]:

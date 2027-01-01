@@ -1,5 +1,8 @@
 # addons
 
+## 0.19.0 (2027-01-01)
+- `router.read_aloud`: dodatek czyta na głos teksty platformy (kroki „Prezentuj” przewodników).
+
 ## 0.18.0 (2027-01-01)
 - `router.object_interface`: dodatek zamienia operacje zwykłej usługi w źródło obiektów.
 

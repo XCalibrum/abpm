@@ -382,3 +382,73 @@ async def test_present_step_points_at_screen_item_or_nothing(client):
     assert progress.status_code in (200, 201)
     synced = (await client.get(f"/api/guides/{made.json()['id']}/progress")).json()
     assert synced["done"] == []  # prezentacja nie zaznacza się sama
+
+
+class _Speaker:
+    """Udawany dodatek z odsłuchem: pamięta, co i w jakim języku miał przeczytać."""
+
+    def __init__(self) -> None:
+        self.said: list[tuple[str, str]] = []
+        self.up = True
+
+    def read_aloud(self) -> _Speaker:
+        return self
+
+    async def available(self, _language: str) -> bool:
+        return self.up
+
+    async def say(self, text: str, language: str) -> bytes:
+        self.said.append((text, language))
+        return b"RIFF-udawane"
+
+
+def _listen_guide(name: str = "Odsłuch") -> dict:
+    step = {
+        "kind": "present",
+        "title": "Ustawienia poczty",
+        "text": "<p>Tu ustawisz <b>SMTP</b>&nbsp;i port.</p><ul><li>Zapisz</li></ul>",
+        "route": "/settings",
+        "listen": True,
+    }
+    return {"name": name, "steps": [step]}
+
+
+async def test_listen_reads_only_the_saved_step(client, monkeypatch):
+    speaker = _Speaker()
+    monkeypatch.setattr("modules.guides.service.READ_ALOUD", [speaker])
+    assert (await client.get("/api/guides/listen")).json() == {"installed": True}
+    made = (await client.post("/api/guides", json=_listen_guide())).json()
+    assert made["steps"][0]["listen"] is True
+    url = f"/api/guides/{made['id']}/steps/{made['steps'][0]['id']}/listen"
+    assert (await client.get(url)).json() == {"available": True}
+    got = await client.post(url)
+    assert got.status_code == 200, got.text
+    text = "Ustawienia poczty.\nTu ustawisz SMTP\xa0i port.\nZapisz"
+    assert speaker.said == [(text, "pl")]
+    speaker.up = False  # serwer mowy nie odpowiada: ikony nie ma
+    assert (await client.get(url)).json() == {"available": False}
+
+
+async def test_without_speech_addon_import_skips_listen(client, monkeypatch):
+    speaker = _Speaker()
+    monkeypatch.setattr("modules.guides.service.READ_ALOUD", [speaker])
+    made = (await client.post("/api/guides", json=_listen_guide())).json()
+    file = (await client.get(f"/api/guides/{made['id']}/export")).json()
+    assert file["steps"][0]["listen"] is True
+
+    kept = (await client.post("/api/guides/import", json={"file": file})).json()
+    assert kept["listen_skipped"] == [] and kept["guide"]["steps"][0]["listen"] is True
+
+    monkeypatch.setattr("modules.guides.service.READ_ALOUD", [])
+    assert (await client.get("/api/guides/listen")).json() == {"installed": False}
+    plain = (await client.post("/api/guides/import", json={"file": file})).json()
+    assert plain["listen_skipped"] == ["Ustawienia poczty"]
+    assert "listen" not in plain["guide"]["steps"][0]
+    step = made["steps"][0]["id"]
+    url = f"/api/guides/{made['id']}/steps/{step}/listen"
+    assert (await client.get(url)).json() == {"available": False}
+    assert (await client.post(url)).status_code == 409
+
+    sent = await client.post("/api/transfer/guide/import", json={**file, "format": "abpm.guide/1"})
+    assert sent.status_code in (200, 201), sent.text
+    assert "Odsłuch w krokach: Ustawienia poczty" in sent.json()["note"]

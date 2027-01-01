@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Download, IdCard, ListOrdered, Play, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, AutoSaveStatus, Button, Card, ConfirmDialog, InputField, LinkButton, Modal, Page, RichTextView, ShareButton, Switch, useAutoSave } from "@/modules/design_system";
 import { api, humanMessage } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -26,6 +26,7 @@ const draftOf = (step: GuideStep, uid: string): DraftStep => ({
   agent_name: step.agent_name ?? "",
   prompt: step.prompt ?? "",
   show_comments: step.show_comments ?? false,
+  listen: step.listen ?? false,
   route: step.route ?? "",
 });
 
@@ -39,6 +40,7 @@ const payload = (s: DraftStep) => ({
   ...(s.kind !== "talk" && s.on_record ? { on_record: true, item_id: s.item_id, item_name: s.item_name, ...(s.kind === "verify" ? { record_id: s.record_id, record_name: s.record_name } : {}) } : s.kind === "verify" ? { item_id: s.item_id, item_name: s.item_name } : {}),
   ...(s.kind === "talk" ? { agent_id: s.agent_id, prompt: s.prompt } : {}),
   ...(s.kind === "verify" && s.show_comments ? { show_comments: true } : {}),
+  ...(s.kind === "present" && s.listen ? { listen: true } : {}),
 });
 
 /** Czego brakuje w kroku (klucze tekstów); pusta lista, gdy krok jest kompletny. */
@@ -77,6 +79,8 @@ function Editor({ guide }: { guide: Guide | null }) {
   const t = useT();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  // co pominął import pliku (przekazane przez listę przewodników, która po imporcie otwiera ten ekran)
+  const importNotes = (useLocation().state as { importNotes?: string[] } | null)?.importNotes ?? [];
   const folder = params.get("folder");
   const back = guide?.folder_id || folder ? `/guides?folder=${guide?.folder_id ?? folder}` : "/guides";
   const counter = useRef(0);
@@ -98,7 +102,7 @@ function Editor({ guide }: { guide: Guide | null }) {
     if (!readOnly) api<{ items: MenuOption[] }>("/guides/menus").then((r) => setMenus(r.items), (e: unknown) => setError(humanMessage(e)));
   }, [readOnly]);
 
-  const blank = (kind: StepKind): DraftStep => ({ uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", on_record: false, record_id: null, record_name: "", agent_id: null, agent_name: "", prompt: "", show_comments: false, route: "" });
+  const blank = (kind: StepKind): DraftStep => ({ uid: uid(), id: "", kind, title: "", text: "", menu: "", item_id: null, item_name: "", on_record: false, record_id: null, record_name: "", agent_id: null, agent_name: "", prompt: "", show_comments: false, listen: false, route: "" });
 
   const run = async (action: () => Promise<unknown>, to: string) => {
     setBusy(true);
@@ -193,6 +197,11 @@ function Editor({ guide }: { guide: Guide | null }) {
       }
     >
       {error && <Alert>{error}</Alert>}
+      {importNotes.map((note) => (
+        <p key={note} role="status" className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
+          {note}
+        </p>
+      ))}
       <Modal open={confirming} onOpenChange={setConfirming} title={name.trim() ? t("guides.gap.title_modal") : t("guides.gap.name_required")}>
         <div className="space-y-3">
           {!name.trim() && <p className="text-sm">{t("guides.gap.name")}</p>}

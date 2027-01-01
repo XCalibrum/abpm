@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { Bot, ClipboardCheck, MessageCircle, Megaphone, PlusCircle, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, ChoiceField, InputField, RichTextField, Switch, TextArea } from "@/modules/design_system";
+import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
 import { SCREENS, promptParts, type MenuOption, type StepKind } from "./model";
 import { TargetPicker } from "./TargetPicker";
@@ -23,6 +24,8 @@ export interface DraftStep {
   agent_name: string;
   prompt: string;
   show_comments: boolean;
+  /** Prezentuj: ikona odsłuchu w dymku */
+  listen: boolean;
   /** Prezentuj: ekran bez pozycji menu z elementami (np. ustawienia) */
   route: string;
 }
@@ -46,12 +49,28 @@ export function PromptPreview({ text }: { text: string }) {
   );
 }
 
+/** Czy jest dodatek z odsłuchem (np. Talker). Bez niego przełącznika w kroku nie ma. */
+function useListenInstalled(ask: boolean): boolean {
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    if (!ask) return;
+    let current = true;
+    api<{ installed: boolean }>("/guides/listen").then(
+      (r) => current && setInstalled(Boolean(r.installed)),
+      () => undefined,
+    );
+    return () => void (current = false);
+  }, [ask]);
+  return installed;
+}
+
 /** Pola kroku (bez ramki i nagłówka): rozwijają się pod bloczkiem na schemacie. */
 export function StepFields({ guideId, step, menus, onChange }: { guideId?: string; step: DraftStep; menus: MenuOption[]; onChange: (next: DraftStep) => void }) {
   const t = useT();
   const [picking, setPicking] = useState<"item" | "record" | false>(false);
   const set = (patch: Partial<DraftStep>) => onChange({ ...step, ...patch });
   const menu = menus.find((m) => m.key === step.menu);
+  const canListen = useListenInstalled(step.kind === "present");
   const choices = menus.map((m) => ({ value: m.key, label: t(m.label_key) }));
   return (
     <div className="space-y-3">
@@ -115,6 +134,7 @@ export function StepFields({ guideId, step, menus, onChange }: { guideId?: strin
       )}
       {step.kind === "verify" && <Switch checked={!!step.show_comments} onChange={(show_comments) => set({ show_comments })} label={t("guides.step.show_comments")} />}
       <RichTextField translateRef={guideId && step.id ? `guide:${guideId}:s:${step.id}:text` : undefined} label={step.kind === "create" ? t("guides.step.text_create") : step.kind === "verify" ? t("guides.step.text_verify") : step.kind === "present" ? t("guides.step.text_present") : t("guides.step.text_talk")} value={step.text} onChange={(text) => set({ text })} minRows={3} />
+      {step.kind === "present" && canListen && <Switch checked={!!step.listen} onChange={(listen) => set({ listen })} label={t("guides.step.listen")} />}
       {step.kind === "talk" && (
         <>
           <TextArea mono assist label={t("guides.step.prompt")} value={step.prompt} onChange={(prompt) => set({ prompt })} rows={4} placeholder={t("guides.step.prompt_placeholder")} />

@@ -477,7 +477,9 @@ async def import_package(
         except DomainError as exc:  # jeden element nie zatrzymuje reszty
             results.append({**row, "status": "failed", "message": _why(exc)})
             continue
-        results.append({**row, "status": "created", "id": made["id"], "message": ""})
+        results.append(
+            {**row, "status": "created", "id": made["id"], "message": made.get("note", "")}
+        )
         if kind == "page":
             imported_pages.append((results[-1], file))
     # strony publikujemy na końcu: mogą wskazywać na siebie nawzajem

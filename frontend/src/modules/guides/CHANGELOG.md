@@ -1,5 +1,9 @@
 # guides (frontend) — historia zmian
 
+## 0.5.0 (2027-01-01)
+- Przełącznik „Włącz możliwość odsłuchu” w kroku „Prezentuj” i ikona odsłuchu w dymku (tylko gdy serwer mowy działa).
+- Po imporcie edytor pokazuje, co zostało pominięte i czego nie znaleziono.
+
 ## 0.4.0 (2026-12-30)
 - Otwarty czat z agentem nie zasłania już kroków: kolumna staje obok niego, a poniżej 1280 px nad nim.
 

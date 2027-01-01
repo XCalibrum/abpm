@@ -576,6 +576,18 @@ class Addons:
                 return found
         return None
 
+    def read_aloud(self) -> Any | None:
+        """``router.read_aloud`` pierwszego włączonego dodatku, który go ma: odsłuch tekstów platformy (kroki
+        „Prezentuj” przewodników). ``available(język) -> bool`` i ``say(tekst, język) -> WAV``."""
+        for manifest in self.installed():
+            try:
+                found = getattr(self.load(str(manifest["id"])).router, "read_aloud", None)
+            except DomainError:
+                continue
+            if found is not None:
+                return found
+        return None
+
     async def credential_usage(self, s: Any, credential_id: str) -> list[str]:
         """``router.credential_usage(s, id)`` włączonych dodatków: gdzie poświadczenie jest używane
         (blokuje usunięcie)."""

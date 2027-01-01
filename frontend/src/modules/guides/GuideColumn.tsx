@@ -139,7 +139,7 @@ function Column({ id, onFinished }: { id: string; onFinished: (name: string) => 
             current={s.id === first}
             onOpen={(shown) => {
               const target = stepTarget(s);
-              if (s.kind === "present") showPresented({ guideId: id, stepId: s.id, title: shown.title, text: shown.text });
+              if (s.kind === "present") showPresented({ guideId: id, stepId: s.id, title: shown.title, text: shown.text, listen: s.listen });
               if (!target) return;
               const pointed = s.kind === "present" && !s.missing && s.item_id;
               showSpotlight(pointed ? { base: target.to, id: s.item_id!, name: s.item_name ?? "" } : null);

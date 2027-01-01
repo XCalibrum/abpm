@@ -276,3 +276,44 @@ describe("edycja zapisanego przewodnika", () => {
     expect(screen.queryByRole("button", { name: "Zapisz" })).toBeNull();
   });
 });
+
+describe("odsłuch w dymku", () => {
+  const show = () => act(() => showPresented({ guideId: "g1", stepId: "p1", title: "Poczta", text: "Tu SMTP", listen: true }));
+
+  it("ikona jest tylko, gdy serwer mowy działa", async () => {
+    const calls = mockApi({ "GET /me": () => ({ json: ADMIN }), "GET /guides/g1/steps/p1/listen": () => ({ json: { available: false } }) });
+    renderApp(<PresentOctopus lifted={false} />);
+    show();
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith("/guides/g1/steps/p1/listen"))).toBe(true));
+    expect(screen.queryByRole("button", { name: "Odsłuchaj" })).toBeNull();
+  });
+
+  it("klik odtwarza nagranie, a błąd chowa ikonę", async () => {
+    const started = vi.fn();
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        destination = {};
+        resume = async () => undefined;
+        close = async () => undefined;
+        decodeAudioData = async () => ({});
+        createBufferSource = () => ({ connect: vi.fn(), start: started, stop: vi.fn() });
+      },
+    );
+    let fail = false;
+    mockApi({
+      "GET /me": () => ({ json: ADMIN }),
+      "GET /guides/g1/steps/p1/listen": () => ({ json: { available: true } }),
+      "POST /guides/g1/steps/p1/listen": () => (fail ? { status: 502, json: { error: { code: "guides.listen_failed", message: "x", issues: [] } } } : { json: { audio: "UklGRg==" } }),
+    });
+    renderApp(<PresentOctopus lifted={false} />);
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Odsłuchaj" }));
+    await waitFor(() => expect(started).toHaveBeenCalled());
+    fail = true;
+    await userEvent.click(screen.getByRole("button", { name: "Zatrzymaj odsłuch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Odsłuchaj" }));
+    expect(await screen.findByText("Odsłuch jest teraz niedostępny.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Odsłuchaj" })).toBeNull();
+  });
+});

@@ -1,5 +1,8 @@
 # CHANGELOG: transfer
 
+## 0.13.2 (2027-01-01)
+- Import przewodnika z odsłuchem do systemu bez dodatku z mową mówi w wyniku, że odsłuch pominięto.
+
 ## 0.13.1 (2026-12-30)
 - Import procesu nie włącza powłoki przy danych spoza firmy.
 

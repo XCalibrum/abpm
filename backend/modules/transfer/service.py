@@ -390,7 +390,14 @@ async def _create_item(
             return {"id": command.id, "kind": kind, "name": command.id}
         if kind == "guide":
             done = await guides_service.import_guide(s, actor, {"format": format_of(kind), **body})
-            return {"id": done["guide"]["id"], "kind": kind, "name": done["guide"]["name"]}
+            made_guide = {
+                "id": done["guide"]["id"],
+                "kind": kind,
+                "name": done["guide"]["name"],
+            }
+            if note := guides_service.listen_note(done["listen_skipped"]):
+                made_guide["note"] = note
+            return made_guide
         svc = await services.create_service(
             s,
             actor=actor,

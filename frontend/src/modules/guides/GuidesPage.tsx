@@ -24,11 +24,14 @@ export function GuidesPage({ canManage = true }: { canManage?: boolean }) {
         canManage ? (
           <FileImportButton
             onLoad={(file) =>
-              api<{ guide: Guide; unresolved: string[] }>("/guides/import", { method: "POST", body: { file } }).then(
+              api<{ guide: Guide; unresolved: string[]; listen_skipped?: string[] }>("/guides/import", { method: "POST", body: { file } }).then(
                 async (r) => {
                   await reload();
-                  if (r.unresolved.length > 0) fail(t("guides.import_unresolved", { steps: r.unresolved.join(", ") }));
-                  navigate(`/guides/${r.guide.id}`);
+                  const importNotes = [
+                    r.unresolved.length > 0 && t("guides.import_unresolved", { steps: r.unresolved.join(", ") }),
+                    r.listen_skipped?.length && t("guides.import_listen_skipped", { steps: r.listen_skipped.join(", ") }),
+                  ].filter(Boolean);
+                  navigate(`/guides/${r.guide.id}`, { state: { importNotes } });
                 },
                 (e: unknown) => fail(humanMessage(e)),
               )

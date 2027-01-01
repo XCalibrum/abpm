@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import html
+import logging
 import re
 from datetime import datetime
 from typing import Any, Literal
@@ -13,12 +15,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
-from app.core.errors import Issue, NotFound, ValidationFailed
+from app.core.errors import DomainError, Issue, NotFound, ValidationFailed
 from app.core.text import contains
-from modules import agents, audit, chat, identity, objects
+from modules import agents, audit, chat, identity, objects, translations
 from modules.guides import targets
 from modules.guides.models import Guide, GuideProgress
 from modules.identity import Principal, access, new_id
+
+log = logging.getLogger("abpm.guides")
 
 KIND = "przewodnik"
 FORMAT = "abpm.guide/1"
@@ -26,6 +30,16 @@ MAX_STEPS = 50
 StepKind = Literal["create", "verify", "talk", "present"]
 #: ekran bez własnego celu w menu (np. „/settings”), do którego może prowadzić krok „Prezentuj”
 ROUTE = re.compile(r"^/[A-Za-z0-9_\-./]{0,198}$")
+
+
+#: źródła odsłuchu kroków „Prezentuj” (dodatki), ustawia ``addons.connect_servers``. Każde ma ``read_aloud()``,
+#: które oddaje obiekt z ``available(język)`` i ``say(tekst, język) -> WAV`` albo ``None``.
+READ_ALOUD: list[Any] = []
+
+
+def reader() -> Any | None:
+    """Odsłuch z włączonego dodatku (np. Talker). ``None``: ten system nie umie czytać na głos."""
+    return next((found for p in READ_ALOUD if (found := p.read_aloud()) is not None), None)
 
 
 class StepSpec(BaseModel):
@@ -50,6 +64,8 @@ class StepSpec(BaseModel):
     show_comments: bool = False
     #: Prezentuj: ekran w aplikacji, gdy krok nie wskazuje pozycji menu (np. ustawienia)
     route: str = Field(default="", max_length=200)
+    #: Prezentuj: w dymku jest ikona odsłuchu (gdy dodatek z mową, np. Talker, działa)
+    listen: bool = False
 
 
 class GuideSpec(BaseModel):
@@ -144,6 +160,8 @@ def _clean(steps: list[StepSpec]) -> list[dict[str, Any]]:
         if st.kind == "present":
             data.update(menu=st.menu, item_id=st.item_id if st.menu else None, route=st.route)
             data["item_name"] = st.item_name if st.menu and st.item_id else ""
+            if st.listen:
+                data["listen"] = True
         if st.kind == "talk":
             data.update(agent_id=st.agent_id, prompt=st.prompt)
         if st.kind == "verify" and st.show_comments:
@@ -505,6 +523,8 @@ async def export(s: AsyncSession, me: Principal, guide_id: str) -> dict[str, Any
             out.update(agent_name=st.get("agent_name", ""), prompt=st["prompt"])
         if st.get("show_comments"):
             out["show_comments"] = True
+        if st.get("listen"):
+            out["listen"] = True
         steps.append(out)
     return {"format": FORMAT, "name": item.name, "description": item.description, "steps": steps}
 
@@ -516,6 +536,9 @@ async def import_guide(s: AsyncSession, me: Principal, data: dict[str, Any]) -> 
         raise ValidationFailed(message, [_issue("guides.format", message, "file")])
     steps: list[StepSpec] = []
     unresolved: list[str] = []
+    #: kroki z odsłuchem, którego ten system nie umie dać
+    silent: list[str] = []
+    speaks = reader() is not None
     for raw in data["steps"][:MAX_STEPS]:
         st = StepSpec(
             kind=raw.get("kind", "create"),
@@ -530,6 +553,11 @@ async def import_guide(s: AsyncSession, me: Principal, data: dict[str, Any]) -> 
             route=str(raw.get("route", "")),
         )
         if st.kind == "present":
+            if raw.get("listen"):
+                if speaks:
+                    st.listen = True
+                else:
+                    silent.append(st.title)
             if st.menu and st.item_name:
                 st.item_id = await targets.id_by_name(s, me, st.menu, st.item_name)
                 if st.item_id is None:
@@ -562,4 +590,85 @@ async def import_guide(s: AsyncSession, me: Principal, data: dict[str, Any]) -> 
         name = f"{base} ({n})"
     spec = GuideSpec(name=name, description=str(data.get("description", ""))[:1000], steps=steps)
     item = await create(s, me, spec, strict=False)
-    return {"guide": await to_dict(s, item, me), "unresolved": unresolved}
+    return {
+        "guide": await to_dict(s, item, me),
+        "unresolved": unresolved,
+        "listen_skipped": silent,
+    }
+
+
+def listen_note(steps: list[str]) -> str:
+    """Komunikat po imporcie do systemu bez odsłuchu (pusty, gdy nic nie pominięto)."""
+    if not steps:
+        return ""
+    return (
+        f"Odsłuch w krokach: {', '.join(steps)} został pominięty i nie będzie pokazywany, "
+        "bo ten system nie ma dodatku z odsłuchem (Talker)."
+    )
+
+
+# --- odsłuch -----------------------------------------------------------------------------------------
+
+#: litery, po których poznajemy polski tekst bez tłumaczenia
+_POLISH = re.compile("[ąćęłńśźż]", re.IGNORECASE)
+_ENGLISH = re.compile(r"\b(the|and|you|your|here|is|are)\b", re.IGNORECASE)
+_BLOCK_END = re.compile(r"</(p|div|li|h[1-6]|tr|blockquote)>|<br\s*/?>", re.IGNORECASE)
+
+
+def plain_text(value: str) -> str:
+    """Tekst z edytora (HTML) jako zwykłe zdania: akapity i punkty w osobnych wierszach."""
+    text = html.unescape(re.sub(r"<[^>]*>", "", _BLOCK_END.sub("\n", value)))
+    return "\n".join(line for line in (x.strip() for x in text.splitlines()) if line)
+
+
+def _language_of(text: str) -> str:
+    """Język tekstu bez tłumaczenia: platforma nie zapisuje, w jakim autor go napisał."""
+    if _POLISH.search(text):
+        return "pl"
+    return "en" if len(_ENGLISH.findall(text)) >= 2 else "pl"
+
+
+async def speech_of(
+    s: AsyncSession, me: Principal, guide_id: str, step_id: str, locale: str
+) -> tuple[str, str]:
+    """Co przeczytać w dymku kroku (tytuł i treść, w języku użytkownika, gdy jest tłumaczenie) i w jakim języku.
+    Czytany jest tylko zapisany tekst kroku z włączonym odsłuchem, nigdy tekst z żądania."""
+    item = await get(s, me, guide_id)
+    step = next((st for st in item.steps if st["id"] == step_id), None)
+    if step is None or step["kind"] != "present" or not step.get("listen"):
+        raise NotFound("odsłuch kroku", step_id)
+    prefix = f"guide:{item.id}:s:{step_id}:"
+    found = await translations.resolve_fields(s, [prefix + "title", prefix + "text"], locale[:16])
+    title = found.get(prefix + "title") or step["title"]
+    body = plain_text(found.get(prefix + "text") or step["text"])
+    if title and title[-1].isalnum():
+        title += "."
+    text = "\n".join(x for x in (title, body) if x)
+    return text, locale[:2].lower() if found else _language_of(text)
+
+
+async def can_listen(language: str) -> bool:
+    """Czy teraz da się przeczytać w tym języku (dodatek jest i jego serwer mowy odpowiada)."""
+    speaker = reader()
+    if speaker is None:
+        return False
+    try:
+        return bool(await speaker.available(language))
+    except Exception:  # cudzy kod: błąd dodatku to po prostu brak ikony
+        log.warning("Odsłuch z dodatku nie odpowiada", exc_info=True)
+        return False
+
+
+async def say(text: str, language: str) -> bytes:
+    speaker = reader()
+    if speaker is None:
+        raise DomainError("guides.no_listen", "Odsłuch nie jest teraz dostępny.", status_code=409)
+    try:
+        return bytes(await speaker.say(text, language))
+    except DomainError:
+        raise
+    except Exception:
+        log.warning("Odsłuch z dodatku nie udał się", exc_info=True)
+        raise DomainError(
+            "guides.listen_failed", "Nie udało się przygotować nagrania.", status_code=502
+        ) from None

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
@@ -49,6 +50,12 @@ async def list_guides(
 async def menus(me: Principal = Depends(manage)) -> dict[str, Any]:
     """Pozycje menu, które można wskazać w kroku."""
     return {"items": targets.catalog()}
+
+
+@router.get("/listen")
+async def listen_installed(me: Principal = Depends(manage)) -> dict[str, Any]:
+    """Czy edytor ma pokazać przełącznik odsłuchu (jest dodatek z mową)."""
+    return {"installed": service.reader() is not None}
 
 
 @router.get("/targets/objects/{object_id}/records")
@@ -209,6 +216,32 @@ async def unmark_step(
     out = await service.mark(s, me, guide_id, step_id, done=False)
     await s.commit()
     return out
+
+
+@router.get("/{guide_id}/steps/{step_id}/listen")
+async def listen_state(
+    guide_id: str,
+    step_id: str,
+    locale: str = "pl",
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    """Czy dymek ma pokazać ikonę odsłuchu."""
+    _, language = await service.speech_of(s, me, guide_id, step_id, locale)
+    return {"available": await service.can_listen(language)}
+
+
+@router.post("/{guide_id}/steps/{step_id}/listen")
+async def listen_step(
+    guide_id: str,
+    step_id: str,
+    locale: str = "pl",
+    me: Principal = Depends(current_user),
+    s: AsyncSession = Depends(db_session),
+) -> dict[str, Any]:
+    text, language = await service.speech_of(s, me, guide_id, step_id, locale)
+    await s.rollback()  # synteza trwa: nie trzymamy transakcji
+    return {"audio": base64.b64encode(await service.say(text, language)).decode()}
 
 
 @router.post("/{guide_id}/reset")

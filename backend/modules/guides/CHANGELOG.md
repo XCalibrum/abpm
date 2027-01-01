@@ -1,5 +1,9 @@
 # guides — historia zmian
 
+## 0.5.0 (2027-01-01)
+- Krok „Prezentuj” ma opcję odsłuchu (`listen`). Tekst kroku czyta dodatek z `router.read_aloud` (Talker): `GET /api/guides/listen` oraz `GET` i `POST /api/guides/{id}/steps/{krok}/listen`.
+- Import do systemu bez takiego dodatku pomija odsłuch, wgrywa przewodnik i podaje pominięte kroki (`listen_skipped`).
+
 ## 0.4.0 (2026-12-31)
 - Krok „Prezentuj” ze wskazanym elementem prowadzi na listę zamiast do szczegółów: filtry listy są chwilowo zawieszone, otwiera się folder i strona z elementem, a element ma obramowanie (do zamknięcia dymka).
 

@@ -26,6 +26,8 @@ export interface GuideStep {
   missing?: boolean;
   /** Zweryfikuj: po przejściu do kroku otwiera się kolumna komentarzy elementu */
   show_comments?: boolean;
+  /** Prezentuj: w dymku jest ikona odsłuchu */
+  listen?: boolean;
   /** ekran w aplikacji, do którego prowadzi krok (lista menu albo element) */
   route?: string;
 }
@@ -156,6 +158,7 @@ export interface Presented {
   title: string;
   /** treść z edytora (HTML) */
   text: string;
+  listen?: boolean;
 }
 
 let presented: Presented | null = null;

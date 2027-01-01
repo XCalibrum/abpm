@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { RichTextView } from "@/modules/design_system";
 import { LAYER_TOP } from "@/modules/design_system/modalLayer";
-import { showPresented, usePresented } from "@/modules/guides";
+import { ListenButton, showPresented, usePresented } from "@/modules/guides";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
@@ -35,9 +35,10 @@ export function PresentOctopus({ lifted }: { lifted: boolean }) {
         </button>
         <p className="mb-1 font-semibold">{shown.title}</p>
         <RichTextView value={shown.text} />
-        <button
-          type="button"
-          className="mt-2 rounded-md border border-accent/60 px-2 py-1 text-xs font-medium text-accent hover:bg-accent/10"
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            className="rounded-md border border-accent/60 px-2 py-1 text-xs font-medium text-accent hover:bg-accent/10"
           onClick={() => {
             void api(`/guides/${shown.guideId}/steps/${shown.stepId}/done`, { method: "POST" }).catch(() => undefined);
             close();
@@ -45,6 +46,8 @@ export function PresentOctopus({ lifted }: { lifted: boolean }) {
         >
           {t("guides.present.understood")}
         </button>
+          {shown.listen && <ListenButton key={`${shown.guideId}:${shown.stepId}`} guideId={shown.guideId} stepId={shown.stepId} />}
+        </div>
       </div>
     </div>
   );

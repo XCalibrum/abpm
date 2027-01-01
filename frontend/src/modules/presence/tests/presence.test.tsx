@@ -27,6 +27,9 @@ describe("znacznik edytowania", () => {
   it("puls nie jest zapisem widocznym dla użytkownika", () => {
     expect(isTrackedSave("PUT", "/presence/process/w1")).toBe(false);
     expect(isTrackedSave("POST", "/tasks/t1/claim/renew")).toBe(false);
+    // sprawdzenie i próba zapytania niczego nie zapisują, a operacja usługi tak
+    for (const path of ["/services/connectors/analyst.baza/check", "/services/s1/query", "/objects/external/preview"]) expect(isTrackedSave("POST", path)).toBe(false);
+    expect(isTrackedSave("POST", "/services/s1/operations")).toBe(true);
     expect(isTrackedSave("POST", "/tasks/t1/claim")).toBe(true);
     expect(isTrackedSave("POST", "/auth/login")).toBe(false);
   });

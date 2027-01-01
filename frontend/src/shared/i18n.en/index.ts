@@ -515,6 +515,7 @@ export const EN: Record<string, string> = {
   "pages.c.object_pick": "Pick the object the component works on. Further settings appear after picking.",
   "empty.objects": "There is no object yet. Define a data type with fields.",
   "obj.new": "New object",
+  "obj.ext.search": "Search in {name}",
   "obj.ext.new": "New external object",
   "obj.ext.badge": "external",
   "obj.ext.title": "Source",

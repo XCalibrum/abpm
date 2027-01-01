@@ -555,6 +555,7 @@ const PL: Record<string, string> = {
   "pages.c.object_pick": "Wybierz obiekt, na którym komponent pracuje. Dalsze ustawienia pojawią się po wyborze.",
   "empty.objects": "Nie ma jeszcze żadnego obiektu. Zdefiniuj typ danych z polami.",
   "obj.new": "Nowy obiekt",
+  "obj.ext.search": "Szukaj w polu {name}",
   "obj.ext.new": "Nowy obiekt zewnętrzny",
   "obj.ext.badge": "zewnętrzny",
   "obj.ext.title": "Źródło",

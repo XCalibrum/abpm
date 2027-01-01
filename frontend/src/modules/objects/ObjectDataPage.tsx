@@ -151,10 +151,11 @@ export function ObjectDataPage() {
   const linkAt = fields.findIndex((f) => f.type !== "file");
   const filterFields = useMemo(() => all.filter((f) => f.type !== "file").map((f) => ({ key: f.key, label: f.label, type: f.type })), [all]);
   const { renderValue, valueText } = useFilterValues(all);
+  // źródło zewnętrzne szuka w pierwszym polu tekstowym, bo pierwszą kolumną bywa tam numer
+  const searched = (object?.external && all.find((f) => f.type === "text" || f.type === "textarea")) || all[0];
   const query = useMemo(() => {
     const tree = pruneFilter(filter);
-    // źródło zewnętrzne szuka tylko w tekście, a pierwszą kolumną bywa tam numer
-    const searchKey = ((object?.external && all.find((f) => f.type === "text" || f.type === "textarea")) || all[0])?.key ?? "";
+    const searchKey = searched?.key ?? "";
     const items = [...(tree.items.length ? [tree] : []), ...(search && searchKey ? [{ field: searchKey, op: "contains", value: search }] : [])];
     const out = new URLSearchParams();
     if (viewId) out.set("view", viewId);
@@ -164,7 +165,7 @@ export function ObjectDataPage() {
       if (sort.desc) out.set("desc", "true");
     }
     return out.toString();
-  }, [filter, search, all, object?.external, viewId, sort]);
+  }, [filter, search, searched, viewId, sort]);
 
   const ready = !!object && views !== null;
   useEffect(() => {
@@ -263,7 +264,7 @@ export function ObjectDataPage() {
           setSearch(v);
           setPage(1);
         }}
-        searchLabel={t("obj.record.search")}
+        searchLabel={object?.external && searched ? t("obj.ext.search", { name: searched.label }) : t("obj.record.search")}
         label={t("obj.filters")}
         active={summary ? [summary] : []}
       >
@@ -368,17 +369,22 @@ function RecordForm({ objectId, recordId }: { objectId: string; recordId: string
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // sam fakt wczytania, nie obiekt: dochodzące tłumaczenia nie mogą pobrać rekordu drugi raz i nadpisać wpisanego tekstu
+  const defined = !!object;
   useEffect(() => {
-    if (!editing || !object) return;
+    if (!editing || !defined) return;
+    let alive = true;
     api<{ data: Record<string, unknown> }>(`/objects/${objectId}/records/${recordId}`).then(
       (r) => {
+        if (!alive) return;
         setValues(r.data);
         setStored(r.data as Values);
         setLoaded(true);
       },
-      (e: unknown) => setErrors([humanMessage(e)]),
+      (e: unknown) => alive && setErrors([humanMessage(e)]),
     );
-  }, [editing, object, objectId, recordId]);
+    return () => void (alive = false);
+  }, [editing, defined, objectId, recordId]);
 
   const back = `${BASE}/${objectId}/data`;
   const secret = useMemo(() => new Set((object?.fields ?? []).filter((f) => f.confidential).map((f) => f.key)), [object]);

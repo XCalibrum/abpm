@@ -144,10 +144,10 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
   // dopasowanie po przerysowaniu kafelków w nowych miejscach
   const fit = () => setTimeout(() => void rf.fitView({ maxZoom: 1, padding: 0.2 }), 50);
   const arranged = (next: Transitions) => arrange(options.map((o) => o.key).filter((k) => next.positions[k]), next, horizontal);
-  /** `moved` to ręczne przesunięcie: zostaje do następnej zmiany strzałek albo wartości. */
-  const change = (next: Partial<Transitions>, moved = false) => {
+  /** Przy „Automatycznie” także ręcznie przesunięty kafelek wraca na miejsce z układu. */
+  const change = (next: Partial<Transitions>) => {
     const merged = { ...flow, positions, ...next };
-    if (!auto || moved) return onChange(merged);
+    if (!auto) return onChange(merged);
     onChange({ ...merged, positions: arranged(merged) });
     fit();
   };
@@ -236,7 +236,7 @@ function Canvas({ options, flow, onChange, readOnly }: { options: ObjectOption[]
             edgeTypes={EDGE_TYPES}
             colorMode={theme.resolved}
             onNodesChange={onNodesChange}
-            onNodeDragStop={(_e, node) => change({ positions: { ...positions, [node.id]: { x: Math.round(node.position.x), y: Math.round(node.position.y) } } }, true)}
+            onNodeDragStop={(_e, node) => change({ positions: { ...positions, [node.id]: { x: Math.round(node.position.x), y: Math.round(node.position.y) } } })}
             onConnect={connect}
             onConnectEnd={connectOnCard}
             connectionRadius={40}

@@ -497,6 +497,12 @@
       "date": "2027-01-01",
       "pl": "Diagram przejść wartości: kierunek strzałki z ciągnięcia, puszczenie na kafelku łączy, strzałkę usuwa się kliknięciem. Nowy styl Święta.",
       "en": "Value transition diagram: the arrow follows the drag direction, dropping on a card connects, a clicked arrow can be removed. New Christmas style."
+    },
+    {
+      "commits": 830,
+      "date": "2027-01-01",
+      "pl": "Układ automatyczny diagramu przejść, reguły walidacji klikane jak filtr, domyślny typ obiektu i maskotka w tekstach.",
+      "en": "Automatic layout of the transition diagram, validation rules built like a filter, a default object type and the mascot in texts."
     }
   ]
 }

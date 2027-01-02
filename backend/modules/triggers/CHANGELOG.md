@@ -1,5 +1,8 @@
 # CHANGELOG — A19 triggers
 
+## 0.41.1 (2027-01-02)
+- Manifest deklaruje zależność od `objects`.
+
 ## 0.41.0 (2027-01-01)
 - Usługa „Rekord zewnętrzny” (`kind = record`): zakłada ją pole daty zmiany obiektu zewnętrznego, odpytuje go co kilka
   minut i dla każdego zmienionego rekordu publikuje zdarzenie. Stan odpytywania w `record_watch_state` (migracja `0153`).

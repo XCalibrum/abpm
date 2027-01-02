@@ -1,7 +1,7 @@
 {
   "id": "A31",
   "name": "guides",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "status": "DONE",
   "source": "nowy",
   "provides": [
@@ -9,7 +9,7 @@
     "`GuideSpec`, `StepSpec`, `create`, `get`, `search`, `delete`",
     "API: /api/guides (lista, CRUD, meta, export, import), /menus i /targets/{menu} (wybór elementu), /{id}/progress, start, steps/{id}/done, reset"
   ],
-  "requires": ["A03", "A04", "A06", "A07", "A08", "A10", "A11", "A14", "A19", "A22", "A23", "A29", "core (db, errors, text)"],
+  "requires": ["A36", "A03", "A04", "A06", "A07", "A08", "A10", "A11", "A14", "A19", "A22", "A23", "A29", "core (db, errors, text)"],
   "api_requires": ["A03 (deps: current_user, require)"],
   "tests": "pytest modules/guides"
 }

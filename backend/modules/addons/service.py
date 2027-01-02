@@ -136,6 +136,17 @@ CATALOG: dict[str, dict[str, Any]] = {
         "url": "https://github.com/XCalibrum/xbpm-pilot/releases/latest/download/xbpm-pilot.zip",
         "homepage": "https://github.com/XCalibrum/xbpm-pilot",
     },
+    "tester": {
+        "name": "Tester",
+        "description": {
+            "pl": "Testy wymagań: z wymagań powstają punkty, a ścieżka klikana na stronie albo w programie "
+            "udowadnia, czy każdy działa.",
+            "en": "Requirement tests: requirements become points, and a click path on a page or in a program "
+            "proves whether each one works.",
+        },
+        "url": "https://github.com/XCalibrum/xbpm-tester/releases/latest/download/xbpm-tester.zip",
+        "homepage": "https://github.com/XCalibrum/xbpm-tester",
+    },
 }
 
 

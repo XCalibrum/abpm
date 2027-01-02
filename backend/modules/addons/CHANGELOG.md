@@ -1,5 +1,9 @@
 # addons
 
+## 0.22.0 (2027-01-02)
+- Dodatek Tester w katalogu.
+- Manifest deklaruje zależność od `guides`.
+
 ## 0.21.0 (2027-01-02)
 - Pliki, które dodatek zapisuje na prośbę agenta (np. obrazy X-Render), trafiają też do Biblioteki.
 

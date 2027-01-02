@@ -1,5 +1,8 @@
 # guides — historia zmian
 
+## 0.5.1 (2027-01-02)
+- Manifest deklaruje zależność od `translations`.
+
 ## 0.5.0 (2027-01-01)
 - Krok „Prezentuj” ma opcję odsłuchu (`listen`). Tekst kroku czyta dodatek z `router.read_aloud` (Talker): `GET /api/guides/listen` oraz `GET` i `POST /api/guides/{id}/steps/{krok}/listen`.
 - Import do systemu bez takiego dodatku pomija odsłuch, wgrywa przewodnik i podaje pominięte kroki (`listen_skipped`).

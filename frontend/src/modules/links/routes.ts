@@ -128,6 +128,7 @@ export const ROUTES: readonly RouteEntry[] = [
   // testy wymagań (dodatek Tester)
   r("addons/tester", "przegladam/testy", "browsing/tests"),
   r("addons/tester/new/test", "dodaje/test", "adding/test"),
+  r("addons/tester/machines/list", "przegladam/maszyny-testowe", "browsing/test-machines"),
   r("addons/tester/:testId", "edytuje/test/:testId", "editing/test/:testId", { kinds: { testId: "x.tester.test" } }),
   r("addons/tester/:testId/point/:pointId", "edytuje/punkt/:pointId/testu/:testId", "editing/point/:pointId/of-test/:testId", { kinds: { testId: "x.tester.test" } }),
   r("addons/tester/:testId/run/:runId", "wykonuje/przejscie/:runId/testu/:testId", "running/pass/:runId/of-test/:testId", { kinds: { testId: "x.tester.test" } }),

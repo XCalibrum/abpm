@@ -1,5 +1,8 @@
 # CHANGELOG — links
 
+## 0.7.0 (2027-01-02)
+- Adresy zestawów testów dodatku Tester (`przegladam/zestawy-testow`, `edytuje/zestaw-testow/:suiteId`, przejście zestawu).
+
 ## 0.6.0 (2027-01-01)
 - Wybrana zakładka jest częścią zdania (`/przegladam/zuzycie/zakladka/uzytkownik`) zamiast `?tab=user`. Stare adresy dalej działają.
 

@@ -539,6 +539,10 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
         "{file, download}. Dalsze kroki i formularze biorą go jako tool:<krok>.<narzędzie>.file (np. "
         "tool:krok.stamp.file, tool:krok.arrange.file, tool:krok.edit.file), a kolejny agent dostaje to samo źródło "
         "w swoim wejściu i podaje narzędziu jako file. Wynik do pobrania: pole typu file z tym źródłem.",
+        "grafiki": "Ikony 3D, grafiki i jednostronicowe dokumenty z ikonami (PNG, JPG, PDF) robi dodatek X-Render "
+        "(serwer MCP o tej nazwie: find_icons, render_icons, render_scene, render_document). Narzędzia oddają "
+        "files z polem show, które agent wstawia do odpowiedzi, żeby pokazać obraz w czacie. W procesie plik to "
+        "tool:<krok>.render_document.files.0.file.",
         "stale_dane_startu": "Stałe wartości z trigger.params są wartościami domyślnymi przy starcie manual, form i object (przy event "
         "dokłada je samo zdarzenie): "
         "formularz startu pokazuje je wypełnione, a start bez podanej wartości bierze stałą. Parametr może więc "

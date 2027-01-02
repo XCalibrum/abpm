@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.97.0 (2027-01-02)
+- Przewodnik opisuje dodatek X-Render (ikony 3D, grafiki i dokumenty).
+
 ## 0.96.0 (2027-01-01)
 - `builder_set_record_interval`: odstęp odpytywania usługi „Rekord zewnętrzny”. `builder_set_object_source` opisuje `changed_field`.
 

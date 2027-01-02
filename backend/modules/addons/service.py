@@ -105,6 +105,17 @@ CATALOG: dict[str, dict[str, Any]] = {
         "url": "https://github.com/XCalibrum/x-reader/releases/latest/download/x-reader.zip",
         "homepage": "https://github.com/XCalibrum/x-reader",
     },
+    "x-render": {
+        "name": "X-Render",
+        "description": {
+            "pl": "Grafiki i dokumenty z ikonami 3D dla agentów: ikony, sceny i strony z kartami jako PNG, JPG "
+            "albo PDF. Renderuje Blender w osobnym procesie.",
+            "en": "Images and documents with 3D icons for agents: icons, scenes and card pages as PNG, JPG or PDF. "
+            "Blender renders them in a separate process.",
+        },
+        "url": "https://github.com/XCalibrum/x-render/releases/latest/download/x-render.zip",
+        "homepage": "https://github.com/XCalibrum/x-render",
+    },
     "analyst": {
         "name": "Analyst",
         "description": {

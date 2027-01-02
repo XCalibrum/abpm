@@ -5,16 +5,18 @@ import { Link, useInRouterContext } from "react-router-dom";
 /**
  * Bezpieczny, mały renderer Markdown dla odpowiedzi agentów (bez `innerHTML`):
  * nagłówki, akapity, listy, tabele `| a | b |`, bloki kodu, **pogrubienie**, `kod`, [link](adres), gołe adresy
- * i obrazy `![opis](/api/artifacts/id/preview)` (obraz spoza XBPM staje się zwykłym linkiem).
+ * i obrazy `![opis](/api/artifacts/id/preview)` albo `![opis](/api/files/id)` (obraz spoza XBPM staje się zwykłym
+ * linkiem). Adres `/api/…` w zwykłym linku to pobranie pliku, nie ekran aplikacji.
  * Linki http(s) otwierają się w nowej karcie bez dostępu do okna XBPM, a odnośniki do ekranów XBPM
  * (`[nazwa](/agents/id)`, adres od jednego ukośnika) prowadzą wewnątrz aplikacji.
  */
 
 // adres wewnętrzny zaczyna się od jednego ukośnika; „//” i „/\” przeglądarka czyta jako inny serwer (otwarte przekierowanie)
-// obraz `![opis](adres)`: tylko podgląd wyniku agenta (`/api/artifacts/<id>/preview`) jest wstawiany jako <img>;
+// obraz `![opis](adres)`: tylko podgląd wyniku agenta (`/api/artifacts/<id>/preview`) i plik z XBPM (`/api/files/<id>`,
+// np. z narzędzia dodatku) jest wstawiany jako <img>;
 // obraz z internetu zostaje linkiem, bo automatyczne pobranie cudzego adresu pozwalałoby wyciec dane (np. z wstrzykniętego polecenia)
 // nazwa pliku z katalogu roboczego (`![wykres](wykres.png)`, `[raport](raport.pdf)`) działa tylko, gdy czat zna wyniki uruchomienia
-const INLINE = /(!\[[^\]]*\]\((?:\/api\/artifacts\/[\w-]+\/preview|https?:\/\/[^)\s\\]+|[\w.][^)\s\\:]*)\)|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:(?:https?:\/\/|\/(?![/\\]))[^)\s\\]+|[\w.][^)\s\\:]*)\)|https?:\/\/[^\s<>"'`)\]\\]+)/g;
+const INLINE = /(!\[[^\]]*\]\((?:\/api\/artifacts\/[\w-]+\/preview|\/api\/files\/[\w-]+|https?:\/\/[^)\s\\]+|[\w.][^)\s\\:]*)\)|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:(?:https?:\/\/|\/(?![/\\]))[^)\s\\]+|[\w.][^)\s\\:]*)\)|https?:\/\/[^\s<>"'`)\]\\]+)/g;
 
 /** Plik wyniku uruchomienia, do którego agent może się odwołać nazwą lub ścieżką z katalogu roboczego. */
 export type ResultFile = { id: string; name: string; location: string };
@@ -74,7 +76,8 @@ export function inline(text: string, files: ResultFile[] = []): ReactNode[] {
       const close = token.indexOf("](");
       const href = token.slice(close + 2, -1);
       const label = token.slice(1, close);
-      if (href.startsWith("/")) out.push(<InternalLink key={key++} to={href} label={label} />);
+      if (href.startsWith("/api/files/")) out.push(<a key={key++} href={href} className="link">{label}</a>);
+      else if (href.startsWith("/")) out.push(<InternalLink key={key++} to={href} label={label} />);
       else if (/^https?:/.test(href)) out.push(link(href, label, key++));
       else {
         const file = findFile(files, href);

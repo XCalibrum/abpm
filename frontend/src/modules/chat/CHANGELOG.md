@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.16.0 (2027-01-02)
+- Markdown: obraz `![opis](/api/files/id)` pokazuje się w odpowiedzi (pliki z narzędzi dodatków), a link do `/api/files/` pobiera plik.
+
 ## 0.15.0 (2026-12-31)
 - Panel agenta: „Poprzednie rozmowy” przy tym samym elemencie (okno z szukaniem i stronami).
 

@@ -9,7 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, InfoTip, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
-import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, themePhoto, pagePhoto, canvasPhoto, setCanvasDirection, setCanvasStyle, setLook, setSystemPageLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
+import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, themePhoto, pagePhoto, canvasPhoto, hasPagePhoto, setCanvasDirection, setCanvasStyle, setLook, setSystemPageLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
 import { PHOTO_READY } from "@/shared/photoMeta";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
 import { api } from "@/shared/api";
@@ -323,7 +323,7 @@ export function SettingsPage() {
               </Row>
               {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
               {PHOTO_READY.looks.includes(look) && photoSwitch(themePhoto, "settings.look.photo")}
-              {PHOTO_READY.pages.includes(toPageLook(items[PAGE_LOOK_KEY]?.value)) && photoSwitch(pagePhoto, "settings.page_photo")}
+              {hasPagePhoto(toPageLook(items[PAGE_LOOK_KEY]?.value), look) && photoSwitch(pagePhoto, "settings.page_photo")}
               <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} info={t("shell.advanced.info")} />
             </div>
             <LookPreview theme={theme} pageLook={toPageLook(items[PAGE_LOOK_KEY]?.value)} />

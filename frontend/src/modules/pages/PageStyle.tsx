@@ -4,20 +4,24 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/shared/api";
 import { cn } from "@/shared/cn";
-import { pagePhoto, photoUrl } from "@/shared/look";
-import { PHOTO_READY } from "@/shared/photoMeta";
+import { hasPagePhoto, pagePhoto, photoUrl, useLook } from "@/shared/look";
 import { PageLookContext, toPageLook, type PageLook } from "@/shared/pageLooks";
+import { useTheme } from "@/shared/theme";
 import "./looks.css";
 
 /** Ramka z `contain: paint` należy do aplikacji i style do niej nie sięgają: nic nie wyjdzie poza treść strony. */
 export function StyledFrame({ scope, css, look, children, flush = false }: { scope: string; css: string; look?: string; children: ReactNode; /** strona WWW: bez marginesów, sekcje od krawędzi do krawędzi */ flush?: boolean }) {
   const shown = toPageLook(look);
   const photo = pagePhoto.use();
+  const theme = useLook();
+  const { resolved } = useTheme();
+  // „Zwykły” nie ma własnego motywu graficznego, więc bierze tło wybranego motywu (dzień albo noc)
+  const banner = shown === "plain" ? photoUrl(resolved === "dark" ? "night" : "day", theme) : photoUrl(shown, "pages");
   return (
     <div className={css ? cn("xp-frame", flush && "xp-frame-flush") : undefined}>
       {css && <style>{css}</style>}
       <div data-xpage={scope} data-xlook={shown} data-xpage-flush={flush ? "" : undefined} className={flush ? "xpage" : "xpage space-y-6"}>
-        {photo && PHOTO_READY.pages.includes(shown) && <img src={photoUrl(shown, "pages")} alt="" data-testid="page-photo" className={cn("h-44 w-full object-cover", !flush && "rounded-xl")} />}
+        {photo && hasPagePhoto(shown, theme) && <img src={banner} alt="" data-testid="page-photo" className={cn("h-44 w-full object-cover object-[75%_80%]", !flush && "rounded-xl")} />}
         <PageLookContext.Provider value={shown}>{children}</PageLookContext.Provider>
       </div>
     </div>

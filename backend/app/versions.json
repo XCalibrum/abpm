@@ -521,6 +521,12 @@
       "date": "2027-01-02",
       "pl": "Dodatek X-Render potrafi robić zdjęcia z opisu przez własny serwer obrazów",
       "en": "The X-Render add-on can make pictures from a description through your own image server"
+    },
+    {
+      "commits": 870,
+      "date": "2027-01-02",
+      "pl": "Tryb fotorealistyczny: zdjęcia zamiast rysunków w motywach i maskotkach, stylach stron i schemacie procesu, nowy układ bitwy w Dzienniku na żywo",
+      "en": "Photorealistic mode: photos instead of drawings in themes and mascots, page styles and the process diagram, new battle layout in the Live log"
     }
   ]
 }

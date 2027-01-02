@@ -103,6 +103,8 @@ export function usePhoto(look?: Look): boolean {
   const active = useLook();
   return on && PHOTO_READY.looks.includes(look ?? active);
 }
+/** Czy styl stron ma zdjęcie: „Zwykły” pożycza je od motywu, pozostałe style mają własne. */
+export const hasPagePhoto = (style: PageLook, look: Look): boolean => (style === "plain" ? PHOTO_READY.looks.includes(look) : PHOTO_READY.pages.includes(style));
 export const photoUrl = (name: string, folder: string = current): string => `/photo/${folder}/${name}.webp`;
 
 let loading: Promise<void> | null = null;

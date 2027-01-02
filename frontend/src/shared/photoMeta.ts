@@ -83,7 +83,6 @@ export const PHOTO_READY: Record<"looks" | "canvas" | "pages", string[]> = {
     "blocks",
     "gazette",
     "neon",
-    "plain",
     "sketch"
   ]
 };

@@ -125,6 +125,12 @@ export const ROUTES: readonly RouteEntry[] = [
   r("addons/pilot/:pilotId", "uzywam/pilota/:pilotId", "using/remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
   r("addons/pilot/:pilotId/edit", "edytuje/pilota/:pilotId", "editing/remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
   r("addons/pilot/:pilotId/edit/:elementId", "edytuje/przycisk/:elementId/pilota/:pilotId", "editing/button/:elementId/of-remote/:pilotId", { kinds: { pilotId: "x.pilot.pilot" } }),
+  // testy wymagań (dodatek Tester)
+  r("addons/tester", "przegladam/testy", "browsing/tests"),
+  r("addons/tester/new/test", "dodaje/test", "adding/test"),
+  r("addons/tester/:testId", "edytuje/test/:testId", "editing/test/:testId", { kinds: { testId: "x.tester.test" } }),
+  r("addons/tester/:testId/point/:pointId", "edytuje/punkt/:pointId/testu/:testId", "editing/point/:pointId/of-test/:testId", { kinds: { testId: "x.tester.test" } }),
+  r("addons/tester/:testId/run/:runId", "wykonuje/przejscie/:runId/testu/:testId", "running/pass/:runId/of-test/:testId", { kinds: { testId: "x.tester.test" } }),
   // procesy
   r("processes", "przegladam/procesy", "browsing/processes"),
   r("processes/new", "dodaje/proces", "adding/process"),

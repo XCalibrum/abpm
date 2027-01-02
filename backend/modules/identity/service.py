@@ -93,6 +93,10 @@ class Permission(StrEnum):
     #: rozmowy głosowe (dodatek Talker): podgląd z dziennikiem, tworzenie i zmiany
     TALKER_VIEW = "talker.view"
     TALKER_MANAGE = "talker.manage"
+    #: testy wymagań (dodatek Tester): podgląd z wynikami, tworzenie i zmiany, wykonywanie
+    TESTER_VIEW = "tester.view"
+    TESTER_MANAGE = "tester.manage"
+    TESTER_RUN = "tester.run"
 
 
 class Role(StrEnum):
@@ -136,6 +140,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[str]] = {
             Permission.SHARING_MANAGE,
             Permission.REMOTE_MANAGE,
             Permission.TALKER_MANAGE,
+            Permission.TESTER_MANAGE,
+            Permission.TESTER_RUN,
         }
     ),
     Role.AGENT_AUTHOR: frozenset(
@@ -191,6 +197,9 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.GUIDE_MANAGE,
         Permission.LIBRARY_VIEW,
         Permission.LIBRARY_MANAGE,
+        Permission.TESTER_VIEW,
+        Permission.TESTER_MANAGE,
+        Permission.TESTER_RUN,
     ),
     "monitoring": (Permission.MONITOR_VIEW, Permission.AUDIT_READ, Permission.USAGE_VIEW),
     "configuration": (

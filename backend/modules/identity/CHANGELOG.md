@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.22.0 (2027-01-02)
+- Uprawnienia `tester.view`, `tester.manage` i `tester.run` (dodatek Tester, grupa Praca). Domyślnie tworzy i wykonuje autor procesów.
+
 ## 0.21.1 (2027-01-01)
 - W przerwie na przenoszenie bazy odczyt nie przedłuża sesji zapisem.
 

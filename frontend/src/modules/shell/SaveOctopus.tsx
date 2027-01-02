@@ -4,7 +4,7 @@ import { Check, Loader2, TriangleAlert, X } from "lucide-react";
 import { LAYER_TOP } from "@/modules/design_system/modalLayer";
 import { cn } from "@/shared/cn";
 import { hasKey, useT } from "@/shared/i18n";
-import { isCritterLook, useLook } from "@/shared/look";
+import { isCritterLook, useLook, usePhoto } from "@/shared/look";
 import { dismissSaveStatus, useSaveStatus } from "@/shared/saveStatus";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 
@@ -23,6 +23,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
   const t = useT();
   const look = useLook();
   const neuro = look === "neuro";
+  const photo = usePhoto();
   const live = useSaveStatus();
   // ostatni widoczny stan zostaje na czas odpływania, potem ośmiornica znika z drzewa
   const [shown, setShown] = useState(live);
@@ -56,7 +57,7 @@ export function SaveOctopus({ lifted }: { lifted: boolean }) {
       style={{ zIndex: LAYER_TOP }}
       className={cn("fixed left-2 flex max-w-[calc(100vw-1rem)] items-end gap-1", leaving ? "save-octo-out" : "save-octo-in", lifted ? "bottom-16" : "bottom-2", !failed && "pointer-events-none")}
     >
-      <LoginOctopus mood={mood} hue={hue} className={cn("pointer-events-none shrink-0 [&_.login-octo-clickable]:pointer-events-none", neuro ? "h-20 w-28" : isCritterLook(look) ? "h-14 w-12" : "octo-small h-9 w-14")} />
+      <LoginOctopus mood={mood} hue={hue} className={cn("pointer-events-none shrink-0 [&_.login-octo-clickable]:pointer-events-none", photo || isCritterLook(look) ? "h-14 w-12" : neuro ? "h-20 w-28" : isCritterLook(look) ? "h-14 w-12" : "octo-small h-9 w-14")} />
       <div
         key={status.phase}
         className={cn(

@@ -3,8 +3,9 @@ import type { ComponentType } from "react";
 import { AntarcticScene } from "../Antarctic";
 import { Camel } from "../Camel";
 import { EgyptScene } from "../Egypt";
-import type { CritterLook } from "../look";
+import { usePhoto, type CritterLook } from "../look";
 import { Penguin, type PenguinProps } from "../Penguin";
+import { PhotoBackdrop, PhotoFigure } from "../photo";
 import { Mascot } from "./Mascot";
 import type { WorldId } from "./mascots";
 import { RoomScene, YardScene } from "./petScenes";
@@ -35,7 +36,7 @@ const mascot = (world: WorldId): ComponentType<PenguinProps> => {
   return Character;
 };
 
-export const CRITTERS: Record<CritterLook, Critter> = {
+const DRAWN: Record<CritterLook, Critter> = {
   penguins: { Character: Penguin, Scene: AntarcticScene, strike: "#dff1ff", ledge: "inset-x-[-8%] h-[16%] rounded-[50%] bg-[#dceefb] shadow-[0_6px_0_#8fb4d6]", frame: "bg-[#0a1b36]" },
   egypt: { Character: Camel, Scene: EgyptScene, strike: "#e0b04a", ledge: "inset-x-[2%] h-[12%] rounded-sm bg-[#d9b477] shadow-[0_6px_0_#96693a]", frame: "bg-[#3d2a18]" },
   volcano: { Character: mascot("volcano"), Scene: VolcanoScene, strike: "#ff8a2a", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#4a2f30] shadow-[0_6px_0_#ff6a1f]", frame: "bg-[#2a1520]", night: true },
@@ -46,3 +47,12 @@ export const CRITTERS: Record<CritterLook, Critter> = {
   dogs: { Character: mascot("dogs"), Scene: YardScene, strike: "#fff3a0", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#6fae4a] shadow-[0_6px_0_#8a6038]", frame: "bg-[#5f9c40]", day: true },
   christmas: { Character: mascot("christmas"), Scene: ChristmasScene, strike: "#ffd45c", ledge: "inset-x-[-2%] h-[13%] rounded-[45%] bg-[#f4f7ff] shadow-[0_6px_0_#9db4d6]", frame: "bg-[#0b1538]", night: true },
 };
+
+/** Rysunek albo zdjęcie, zależnie od ustawienia „Fotorealistyczne”. */
+function withPhoto(look: CritterLook, { Character: Drawn, Scene: DrawnScene, ...rest }: Critter): Critter {
+  const Character = (props: PenguinProps) => (usePhoto(look) ? <PhotoFigure look={look} {...props} /> : <Drawn {...props} />);
+  const Scene = (props: SceneProps) => (usePhoto(look) ? <PhotoBackdrop className={props.className} /> : <DrawnScene {...props} />);
+  return { ...rest, Character, Scene };
+}
+
+export const CRITTERS = Object.fromEntries(Object.entries(DRAWN).map(([look, critter]) => [look, withPhoto(look as CritterLook, critter)])) as Record<CritterLook, Critter>;

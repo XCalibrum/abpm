@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.24.0 (2027-01-02)
+- Układ bitwy ze zdjęciami działa też w motywie morskim.
+
 ## 0.23.0 (2027-01-02)
 - Tryb fotorealistyczny ma nowy układ bitwy: agent po lewej, zadania na torze (w toku, kolejka, złapane, nieudane), w Zatoce osobna karta na agenta.
 

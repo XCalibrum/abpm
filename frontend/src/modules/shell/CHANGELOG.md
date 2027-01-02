@@ -1,5 +1,8 @@
 # CHANGELOG — F01 shell
 
+## 0.36.0 (2027-01-02)
+- Logowanie, tło i maskotka zapisu mają tryb fotorealistyczny w motywach z kompletem zdjęć.
+
 ## 0.35.0 (2026-12-31)
 - Przyciski dodawania, edycji, importu i usuwania widzi tylko ten, kto ma uprawnienie do zmiany na danym ekranie (`writeRequiredFor`). Wcześniej odmowa pojawiała się dopiero po kliknięciu.
 

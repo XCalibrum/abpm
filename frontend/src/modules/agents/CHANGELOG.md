@@ -1,5 +1,8 @@
 # CHANGELOG — F04 agents
 
+## 0.33.0 (2027-01-02)
+- Lista agentów w trybie fotorealistycznym pokazuje zdjęcia postaci także w motywie morskim.
+
 ## 0.32.0 (2027-01-02)
 - Maskotka i ryby na liście agentów mają wersję fotorealistyczną.
 

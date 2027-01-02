@@ -10,7 +10,8 @@ import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useCurrentUser } from "./CurrentUser";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { LogoMark } from "./Logo";
-import { isCritterLook, useLogo, useLook } from "@/shared/look";
+import { isCritterLook, useLogo, useLook, usePhoto } from "@/shared/look";
+import { PhotoBackdrop } from "@/shared/photo";
 import { CRITTERS } from "@/shared/worlds";
 import { LoginOctopus, type OctoMood } from "./LoginOctopus";
 
@@ -40,15 +41,22 @@ function Hero() {
   const company = useLogo();
   const look = useLook();
   const drones = look === "drones";
-  const critters = isCritterLook(look);
+  const photo = usePhoto();
+  const critters = photo || isCritterLook(look);
   const Scene = isCritterLook(look) ? CRITTERS[look].Scene : null;
   // pole dronów i tła części stylów są zawsze ciemne, więc napisy na nich są jasne także w jasnym motywie
   const night = isCritterLook(look) && !!CRITTERS[look].night;
   const day = isCritterLook(look) && !!CRITTERS[look].day;
-  const ink = night ? "text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.85)]" : day ? "text-slate-900 [text-shadow:0_1px_10px_rgb(255_255_255/0.9)]" : drones ? "text-slate-100" : "text-text";
+  const ink = photo || night ? "text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.85)]" : day ? "text-slate-900 [text-shadow:0_1px_10px_rgb(255_255_255/0.9)]" : drones ? "text-slate-100" : "text-text";
   return (
     <section className="lc-hero relative hidden flex-1 overflow-hidden lg:block">
-      {Scene ? (
+      {photo ? (
+        <>
+          <PhotoBackdrop className="absolute inset-0" />
+          {/* zdjęcia dzienne bywają jasne: przyciemnienie pod hasłem */}
+          <span aria-hidden className="absolute inset-x-0 top-0 h-2/3 bg-gradient-to-b from-black/60 to-transparent" />
+        </>
+      ) : Scene ? (
         <Scene className="!absolute inset-0" />
       ) : drones ? (
         <DroneBattle town className="absolute inset-0" />
@@ -66,7 +74,7 @@ function Hero() {
       <p className={`lc-rise absolute inset-x-12 text-5xl font-bold leading-[1.1] tracking-tight ${critters ? "top-28" : "bottom-14"} ${ink}`}>
         {t("auth.classic.tagline.work")}
         <br />
-        <span className={night ? "text-amber-300" : day ? "text-orange-800" : drones ? "text-teal-300" : "text-accent"}>{t("auth.classic.tagline.decide")}</span>
+        <span className={photo || night ? "text-amber-300" : day ? "text-orange-800" : drones ? "text-teal-300" : "text-accent"}>{t("auth.classic.tagline.decide")}</span>
       </p>
     </section>
   );
@@ -87,7 +95,8 @@ export function ClassicLogin({ domain, canReset }: { domain: string | null; canR
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
   const onDomain = !!domain && mode === "domain";
-  const critters = isCritterLook(useLook());
+  const look = useLook();
+  const critters = usePhoto() || isCritterLook(look);
   // postać stylu nad formularzem: patrzy w pole loginu, przy haśle zasłania oczy
   const [focus, setFocus] = useState<"user" | "pass" | null>(null);
   const mood: OctoMood = busy ? "happy" : error ? "oops" : focus === "pass" ? "shy" : focus === "user" ? "look-down" : "idle";

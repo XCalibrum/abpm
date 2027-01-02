@@ -1,5 +1,8 @@
 # Changelog: pages (F12)
 
+## 0.38.0 (2027-01-02)
+- Styl stron w trybie fotorealistycznym dodaje zdjęcie na górze strony, gdy styl ma już swoje zdjęcie.
+
 ## 0.37.0 (2027-01-01)
 - Pięć stylów graficznych stron (wykresy, karty, tabele, liczby; kolory z definicji wykresu). W elemencie „Style” można wyłączyć styl systemowy i wybrać własny strony.
 

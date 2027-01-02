@@ -72,6 +72,8 @@ async def test_look_is_a_system_setting_visible_without_login(client):
     assert (await client.get("/api/settings/public")).json() == {
         "look": "sea",
         "photo": False,
+        "page_photo": False,
+        "canvas_photo": False,
         "canvas": "standard",
         "page_style": "plain",
         "direction": "vertical",
@@ -83,6 +85,8 @@ async def test_look_is_a_system_setting_visible_without_login(client):
     assert (await client.get("/api/settings/public")).json() == {
         "look": "neuro",
         "photo": False,
+        "page_photo": False,
+        "canvas_photo": False,
         "canvas": "standard",
         "page_style": "plain",
         "direction": "vertical",

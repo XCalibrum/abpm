@@ -155,8 +155,10 @@ LOOKS = (
     "dogs",
     "christmas",
 )
-#: fotorealistyczne grafiki zamiast rysunków w motywie (na razie Pingwiny), widoczne też przed zalogowaniem
+#: fotorealistyczne grafiki zamiast rysunków: w motywie, na stronach i w tle schematu, widoczne też przed zalogowaniem
 LOOK_PHOTO = "ui.look_photo"
+PAGE_PHOTO = "ui.page_photo"
+CANVAS_PHOTO = "ui.canvas_photo"
 #: styl graficzny generowanych stron (kreski, wykresy, karty; kolory zostają z definicji), dla wszystkich stron,
 #: chyba że element „Style” strony wyłącza styl systemowy
 PAGE_LOOK = "ui.page_style"
@@ -328,6 +330,8 @@ REGISTRY: dict[str, SettingDef] = {
         SettingDef(LIVE_AGENT_LOG, "bool", True),
         SettingDef(LOOK, "choice", "sea", choices=LOOKS),
         SettingDef(LOOK_PHOTO, "bool", False),
+        SettingDef(PAGE_PHOTO, "bool", False),
+        SettingDef(CANVAS_PHOTO, "bool", False),
         SettingDef(CANVAS_STYLE, "choice", "standard", choices=CANVAS_STYLES),
         SettingDef(CANVAS_DIRECTION, "choice", "vertical", choices=CANVAS_DIRECTIONS),
         SettingDef(SEASON, "choice", "none", choices=SEASONS),

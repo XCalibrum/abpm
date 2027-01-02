@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.100.0 (2027-01-02)
+- Przewodnik stylu stron opisuje zdjęcie z trybu fotorealistycznego (`ui.page_photo`).
+
 ## 0.99.0 (2027-01-02)
 - Schemat procesu opisuje `refs` kroku task.
 

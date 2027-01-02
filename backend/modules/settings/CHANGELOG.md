@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.36.0 (2027-01-02)
+- Ustawienia `ui.page_photo` i `ui.canvas_photo`: fotorealistyczne style stron i schematu procesu, widoczne przed zalogowaniem.
+
 ## 0.35.0 (2027-01-02)
 - Ustawienie `ui.look_photo`: fotorealistyczne grafiki w motywie, widoczne też przed zalogowaniem.
 

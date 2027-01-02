@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.69.0 (2027-01-02)
+- Styl schematu procesu w trybie fotorealistycznym ma zdjęcie w tle płótna, gdy styl ma już swoje zdjęcie.
+
 ## 0.68.0 (2027-01-02)
 - Zadanie agenta: sekcja „Wskazane elementy XBPM” z wyborem w oknie (`ElementRefsField`).
 

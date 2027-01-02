@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode,
 import { cn } from "@/shared/cn";
 import { DroneIcon } from "@/shared/drones";
 import type { PenguinProps } from "@/shared/Penguin";
-import { isCritterLook, useLook } from "@/shared/look";
+import { isCritterLook, useLook, usePhoto } from "@/shared/look";
+import { PhotoFigure } from "@/shared/photo";
 import { CRITTERS } from "@/shared/worlds";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { useTheme } from "@/shared/theme";
@@ -267,6 +268,8 @@ export function LoginOctopus(props: LoginOctopusProps) {
   const look = useLook();
   const { resolved } = useTheme();
   const [randomHue] = useState(() => Math.floor(Math.random() * 360));
+  const photo = usePhoto();
+  if (photo && !isCritterLook(look)) return <LoginPenguin Critter={PhotoFigure} mood={props.mood} color={`rgb(${hueRgb(props.hue ?? randomHue, resolved === "dark")})`} className={props.className} />;
   if (isCritterLook(look)) return <LoginPenguin Critter={CRITTERS[look].Character} mood={props.mood} color={`rgb(${hueRgb(props.hue ?? randomHue, resolved === "dark")})`} className={props.className} />;
   if (look === "sea") return <SeaLoginOctopus {...props} />;
   const { mood, hue = randomHue, className } = props;

@@ -465,3 +465,13 @@
     animation: none !important;
   }
 }
+
+/* ---------------------------------------------------------------- zdjęcie w tle (`ui.canvas_photo`) */
+[data-canvas-photo] .react-flow {
+  background: linear-gradient(rgb(var(--bg) / 0.3), rgb(var(--bg) / 0.3)), var(--canvas-photo) center / cover !important;
+}
+[data-canvas-photo] .react-flow__background,
+[data-canvas-photo] .react-flow::before,
+[data-canvas-photo] .react-flow::after {
+  display: none !important;
+}

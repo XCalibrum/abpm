@@ -6,10 +6,13 @@ import { describe, expect, it } from "vitest";
 /** Kontrast tokenów kolorów (WCAG 2.1): tekst ≥ 4.5:1, elementy interfejsu (obramowania pól) ≥ 3:1. */
 const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf-8");
 /** Tokeny jednego motywu: tylko blok `:root` albo `:root.dark` (lokalne nadpisania, np. `.login-paper`, nie są motywem). */
+function themeBlock(selector: string): string {
+  // blok motywu może dzielić reguły z podglądem (`:root,` + `.preview-light`)
+  const start = css.search(new RegExp(`^${selector.replace(/\./g, "\\.")}\\s*[,{]`, "m"));
+  return css.slice(start, css.indexOf("}", start));
+}
 function themeTokens(selector: string): Record<string, number[]> {
-  const start = css.indexOf(`
-${selector} {`);
-  const block = css.slice(start, css.indexOf("}", start));
+  const block = themeBlock(selector);
   const out: Record<string, number[]> = {};
   for (const m of block.matchAll(/--([a-z]+):\s*(\d+)\s+(\d+)\s+(\d+);/g)) out[m[1] as string] = [Number(m[2]), Number(m[3]), Number(m[4])];
   return out;
@@ -54,11 +57,7 @@ describe("kontrast kolorów rodzajów bloczków", () => {
     return out;
   };
   // tylko bloki motywów, bez lokalnych nadpisań dalej w pliku (np. karta logowania ma własne jasne kolory)
-  const block = (selector: string) => {
-    const start = css.indexOf(`\n${selector} {`);
-    return css.slice(start, css.indexOf("}", start));
-  };
-  const [light, dark] = [block(":root"), block(":root.dark")];
+  const [light, dark] = [themeBlock(":root"), themeBlock(":root.dark")];
   const KINDS = ["agent", "form", "object", "publish", "sub", "event", "gate", "wait", "end"];
   it.each([["jasny", theme(light)], ["ciemny", theme(dark)]] as const)("motyw %s", (_, tk) => {
     const r = (a: number[], b: number[]) => {

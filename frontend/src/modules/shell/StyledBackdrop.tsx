@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { DroneBattle } from "@/shared/drones";
-import { isCritterLook, useLook } from "@/shared/look";
+import { isCritterLook, useLook, usePhoto } from "@/shared/look";
+import { PhotoBackdrop } from "@/shared/photo";
 import { CRITTERS } from "@/shared/worlds";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { OceanBackdrop } from "./OceanBackdrop";
@@ -11,6 +12,7 @@ import { OceanBackdrop } from "./OceanBackdrop";
  */
 export function StyledBackdrop({ dusk = false, error = false }: { dusk?: boolean; error?: boolean }) {
   const look = useLook();
+  if (usePhoto()) return <PhotoBackdrop className="absolute inset-0" />;
   if (look === "sea") return <OceanBackdrop dusk={dusk} ships={false} />;
   if (isCritterLook(look)) {
     const { Scene } = CRITTERS[look];

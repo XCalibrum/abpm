@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { cn } from "./cn";
-import { photoUrl, usePhoto } from "./look";
-import { useTheme } from "./theme";
 import { Penguin } from "./Penguin";
 
 /** Płatki śniegu: stałe pozycje (bez losowania przy każdym rysowaniu). */
@@ -35,18 +33,6 @@ function Fish({ y, size, dur, delay, back = false }: { y: number; size: number; 
  * `flock` = false chowa pingwiny na krach (gdy na ekranie jest już własny).
  */
 export function AntarcticScene({ flock = true, className }: { flock?: boolean; className?: string }) {
-  const photo = usePhoto();
-  const { resolved } = useTheme();
-  if (photo) {
-    return (
-      <div aria-hidden data-testid="antarctic" className={cn("peng-scene pointer-events-none overflow-hidden", className)}>
-        <img src={photoUrl(resolved === "dark" ? "night" : "day", "penguins")} alt="" className="absolute inset-0 h-full w-full object-cover object-[75%_100%]" />
-        {SNOW.map((s, i) => (
-          <span key={i} className="peng-snow" style={{ left: `${s.left}%`, width: s.size, height: s.size, animationDuration: `${s.dur}s`, animationDelay: `${s.delay}s` }} />
-        ))}
-      </div>
-    );
-  }
   return (
     <div aria-hidden data-testid="antarctic" className={cn("peng-scene pointer-events-none overflow-hidden", className)}>
       <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full">

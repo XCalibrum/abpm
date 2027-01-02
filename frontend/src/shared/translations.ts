@@ -6,7 +6,7 @@ export type TranslationsData = { languages: Language[]; overrides: Record<string
 
 /** Pobiera języki i nadpisane teksty (bez logowania, błąd zostawia ostatnie znane). */
 export function syncTranslations(): Promise<void> {
-  return api<TranslationsData>("/translations").then(applyTranslations, () => undefined);
+  return api<TranslationsData>("/translations").then(applyTranslations).catch(() => undefined);
 }
 
 export const addLanguage = (code: string, name: string) =>

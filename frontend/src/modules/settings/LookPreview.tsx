@@ -41,7 +41,7 @@ export function LookPreview({ theme, pageLook }: { theme: ThemePreference; pageL
             <span className="block rounded-md bg-accent py-1 text-center font-semibold text-bg">{t("auth.login")}</span>
           </div>
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 [&_[data-testid=page-photo]]:h-14">
           <StyledFrame scope="look-preview" css="" look={pageLook}>
             <div className="xp-tile rounded-md border border-border bg-surface p-2">
               <p className="xp-kpi-value text-xl font-semibold tabular-nums">128</p>

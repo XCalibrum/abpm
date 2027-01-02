@@ -235,7 +235,7 @@ def page_tools(
                     "Ustawia wygląd strony (element „Style”, niewidoczny na gotowej stronie) w SZKICU: css to CAŁY "
                     "arkusz (pusty usuwa własne style, pominięty zostawia). "
                     "Styl graficzny (kreski, wykresy, karty, bez zmiany kolorów wykresów) bierze się z ustawienia "
-                    "ui.page_style dla wszystkich stron. system_off=true wyłącza go na tej stronie, wtedy look wybiera "
+                    "ui.page_style dla wszystkich stron. Ustawienie ui.page_photo (przełącznik „Fotorealistyczne” w Ustawieniach) dodaje do stylu zdjęcie na górze strony, więc nie rób na to osobnego elementu. system_off=true wyłącza go na tej stronie, wtedy look wybiera "
                     "własny: plain (zwykły), aurora (zorza pod matowym szkłem, płynne linie), sketch (ołówek na kartce z notesu), "
                     "neon (świecące diody na ciemnym tle), gazette (papier, ryciny i szeryfy), blocks (miękka plastelina). "
                     "Selektory działają tylko w kontenerze strony: body, .xp-menu, .xp-menu-link, .xp-section, "

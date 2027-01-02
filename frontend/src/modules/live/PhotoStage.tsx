@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
-import { photoUrl, useLook } from "@/shared/look";
+import { isCritterLook, photoUrl, useLook } from "@/shared/look";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useTheme } from "@/shared/theme";
 import { agentColor } from "./scene/draw";
@@ -180,6 +180,7 @@ export function PhotoStage({ client, conversationId, onSelect, onStats, classNam
   const pickAgent = (id: string) => onSelect?.({ kind: "agent", id });
   const background = photoUrl(compact || resolved === "dark" ? "bay" : "day", look);
   const solo = view.stations[0];
+  const hud = (key: string) => t(look === "drones" || isCritterLook(look) ? `live.hud.${look}.${key}` : `live.hud.${key}`);
 
   return (
     <div aria-hidden data-testid="sea-scene" data-photo="" className={cn("relative w-full select-none overflow-hidden rounded-lg border border-border bg-[#0c1e33]", className)}>
@@ -195,7 +196,7 @@ export function PhotoStage({ client, conversationId, onSelect, onStats, classNam
         )
       ) : (
         <>
-          <div className="absolute inset-0 overflow-y-auto p-3 pt-14">
+          <div className="absolute inset-0 overflow-y-auto overflow-x-hidden p-3 pt-14">
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(25rem,100%),1fr))] gap-3">
               {view.stations.map((s) => (
                 // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
@@ -227,10 +228,10 @@ export function PhotoStage({ client, conversationId, onSelect, onStats, classNam
           </div>
           <div data-testid="sea-hud" className="absolute right-3 top-3 flex gap-3 rounded-full bg-slate-950/55 px-4 py-1.5 text-xs tabular-nums text-white backdrop-blur">
             <span>
-              {t(`live.hud.${look}.agents`)} <b>{view.counts.foregroundAgents + view.counts.horizonAgents}</b>
+              {hud("agents")} <b>{view.counts.foregroundAgents + view.counts.horizonAgents}</b>
             </span>
             <span>
-              {t(`live.hud.${look}.ships`)} <b>{view.counts.runs}</b>
+              {hud("ships")} <b>{view.counts.runs}</b>
             </span>
             <span>
               {t("live.hud.queued")} <b>{view.counts.queued}</b>

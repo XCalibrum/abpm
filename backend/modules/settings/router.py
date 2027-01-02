@@ -15,6 +15,7 @@ from modules.identity.deps import current_user, require
 from modules.settings import claude_cli, copilot_cli, cursor_cli, openhands, service
 from modules.settings.registry import (
     CANVAS_DIRECTION,
+    CANVAS_PHOTO,
     CANVAS_STYLE,
     CLAUDE_CLI_PATH,
     COPILOT_CLI_PATH,
@@ -24,6 +25,7 @@ from modules.settings.registry import (
     LOOK_PHOTO,
     OPENHANDS_PYTHON,
     PAGE_LOOK,
+    PAGE_PHOTO,
     REGISTRY,
     SEASON,
     THEME,
@@ -49,6 +51,8 @@ async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, An
     return {
         "look": str(await service.get_value(s, LOOK)),
         "photo": bool(await service.get_value(s, LOOK_PHOTO)),
+        "page_photo": bool(await service.get_value(s, PAGE_PHOTO)),
+        "canvas_photo": bool(await service.get_value(s, CANVAS_PHOTO)),
         "canvas": str(await service.get_value(s, CANVAS_STYLE)),
         "page_style": str(await service.get_value(s, PAGE_LOOK)),
         "direction": str(await service.get_value(s, CANVAS_DIRECTION)),

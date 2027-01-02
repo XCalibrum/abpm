@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { usePhoto } from "@/shared/look";
+import { PhotoBackdrop } from "@/shared/photo";
 import { useEffect, useRef } from "react";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { drawSinkingShip, type SunkShip } from "./sinkingShip";
@@ -44,7 +46,11 @@ function vesselX(v: Vessel, w: number, L: number, time: number): number {
  * ``sunk`` to statki zatopione błędnym hasłem (`sinkingShip.ts`), rysowane też przy schowanych statkach.
  * Animacja stoi w ukrytej karcie i przy ograniczonym ruchu (wtedy jedna nieruchoma klatka).
  */
-export function OceanBackdrop({ dusk = false, ships: showShips = true, sunk = NO_SHIPS }: { dusk?: boolean; ships?: boolean; sunk?: SunkShip[] }) {
+export function OceanBackdrop(props: Parameters<typeof DrawnOcean>[0]) {
+  return usePhoto() ? <PhotoBackdrop className="absolute inset-0" /> : <DrawnOcean {...props} />;
+}
+
+function DrawnOcean({ dusk = false, ships: showShips = true, sunk = NO_SHIPS }: { dusk?: boolean; ships?: boolean; sunk?: SunkShip[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)", false);
   const mood = useRef({ from: dusk ? 1 : 0, to: dusk ? 1 : 0, at: 0 });

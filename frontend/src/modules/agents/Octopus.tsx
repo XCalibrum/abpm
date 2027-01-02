@@ -4,7 +4,8 @@ import type { ComponentProps } from "react";
 import { calmColor } from "@/shared/calm";
 import { cn } from "@/shared/cn";
 import { TowerIcon } from "@/shared/drones";
-import { isCritterLook, photoUrl, useLook, usePhoto, type CritterLook } from "@/shared/look";
+import { isCritterLook, photoUrl, useLook, usePhoto, type Look } from "@/shared/look";
+import { PhotoFigure } from "@/shared/photo";
 import { CRITTERS } from "@/shared/worlds";
 import { Shapes } from "@/shared/worlds/Mascot";
 import { TASKS, type WorldId } from "@/shared/worlds/mascots";
@@ -370,20 +371,27 @@ const BADGES = [[14, 82], [146, 82], [8, 111], [152, 111], [13, 140], [147, 140]
 
 /** Zadania jako ryby: małe rybki płyną od krawędzi do pingwina (do sześciu naraz). */
 function Fishes({ count }: { count: number }) {
-  const photo = usePhoto();
   const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
   return (
     <g aria-hidden data-testid="octo-ships">
       {from.slice(0, Math.min(6, Math.max(0, count))).map(([x, y], i) => (
         <g key={i} className="octo-ship" style={{ ["--sx" as string]: `${x - 80}px`, ["--sy" as string]: `${y - 80}px`, animationDelay: `${i * 0.6}s` }}>
-          {photo ? (
-            <image href={photoUrl("task", "penguins")} x={62} y={73} width={36} height={12.7} />
-          ) : (
-            <>
-              <path d="M 73 80 C 77 75, 84 75, 88 80 C 84 85, 77 85, 73 80 Z M 74 80 L 68 76 L 68 84 Z" fill="#f59f1b" stroke="#b96d00" strokeWidth={0.8} />
-              <circle cx={84} cy={79} r={1} fill="#10131c" />
-            </>
-          )}
+          <path d="M 73 80 C 77 75, 84 75, 88 80 C 84 85, 77 85, 73 80 Z M 74 80 L 68 76 L 68 84 Z" fill="#f59f1b" stroke="#b96d00" strokeWidth={0.8} />
+          <circle cx={84} cy={79} r={1} fill="#10131c" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Zadania w trybie fotorealistycznym: to samo miejsce i ruch co rysunkowe, do sześciu naraz. */
+function PhotoTasks({ look, count }: { look: Look; count: number }) {
+  const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
+  return (
+    <g aria-hidden data-testid="octo-ships">
+      {from.slice(0, Math.min(6, Math.max(0, count))).map(([x, y], i) => (
+        <g key={i} className="octo-ship" style={{ ["--sx" as string]: `${x - 80}px`, ["--sy" as string]: `${y - 80}px`, animationDelay: `${i * 0.6}s` }}>
+          <image href={photoUrl("task", look)} x={62} y={66} width={36} height={27} />
         </g>
       ))}
     </g>
@@ -429,8 +437,10 @@ function Scarabs({ count }: { count: number }) {
  * Styl `penguins` (i `egypt`, z wielbłądem): pingwin pokazuje to samo co ośmiornica. Skille, narzędzia i wiedza to plakietki przy skrzydłach,
  * model to korona, nutka albo błyskawica, praca to szybsze machanie, zadania to ryby.
  */
-function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memory = "remember", anonymize = false, accessory = "none", eyes = "normal", load, tasks = 0, variant = "arms", strike, state = "idle", className, look }: ComponentProps<typeof SvgOctopus> & { look: CritterLook }) {
-  const { Character: Critter, strike: strikeColor } = CRITTERS[look];
+function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memory = "remember", anonymize = false, accessory = "none", eyes = "normal", load, tasks = 0, variant = "arms", strike, state = "idle", className, look }: ComponentProps<typeof SvgOctopus> & { look: Look }) {
+  const photo = usePhoto();
+  // w trybie fotorealistycznym także style bez rysunkowej postaci (morski, neuronowy, drony) mają zdjęcie
+  const { Character: Critter, strike: strikeColor } = isCritterLook(look) ? CRITTERS[look] : { Character: PhotoFigure, strike: "#dff1ff" };
   const busy = load !== undefined;
   const level = Math.max(0, Math.min(1, load ?? 0));
   const fill = AVATAR_HEX[color];
@@ -461,7 +471,7 @@ function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memor
         })}
         {strike && <Strike key={strike.key} x={strike.x} y={strike.y} color={strikeColor} />}
         {memory === "forget" && <Forgetful />}
-        {busy && variant === "ships" && (look === "penguins" ? <Fishes count={tasks} /> : look === "egypt" ? <Scarabs count={tasks} /> : <WorldTasks world={look} color={fill} count={tasks} />)}
+        {busy && variant === "ships" && (photo || !isCritterLook(look) ? <PhotoTasks look={look} count={tasks} /> : look === "penguins" ? <Fishes count={tasks} /> : look === "egypt" ? <Scarabs count={tasks} /> : <WorldTasks world={look} color={fill} count={tasks} />)}
       </g>
     </svg>
   );
@@ -471,8 +481,9 @@ function PenguinAgent({ color, skills, tools, knowledge, model = "sonnet", memor
 export function Octopus(props: ComponentProps<typeof SvgOctopus>) {
   const look = useLook();
   const { resolved } = useTheme();
+  const photo = usePhoto();
+  if (photo || isCritterLook(look)) return <PenguinAgent {...props} look={look} />;
   if (look === "sea") return <SvgOctopus {...props} />;
-  if (isCritterLook(look)) return <PenguinAgent {...props} look={look} />;
   const { color, load, state = "idle", strike, accessory = "none", eyes = "normal", className } = props;
   const energy = state === "aiming" ? 0.7 : state === "hit" ? 0.9 : load === undefined ? 0.14 : 0.14 + Math.max(0, Math.min(1, load)) * 0.6;
   if (look === "drones") return <TowerIcon className={cn("aspect-[17/22]", className)} color={AVATAR_HEX[color]} state={state === "hit" ? "hit" : state === "aiming" ? "aiming" : "idle"} energy={energy} shot={strike?.key ?? 0} />;

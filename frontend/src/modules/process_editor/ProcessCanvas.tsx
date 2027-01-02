@@ -4,12 +4,13 @@ import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, ReactFlowProv
 import "@xyflow/react/dist/style.css";
 import { AlertTriangle, ChevronDown, ChevronUp, ChevronsLeft, ChevronsLeftRight, ChevronsRight, Eye, EyeOff, Maximize, Minus, OctagonAlert, Plus, ShieldCheck, X } from "lucide-react";
 import { ConfirmDialog } from "@/modules/design_system";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSubprocessStarts } from "./subprocessStart";
 import { collapsedOf, collapseGroups, GROUP_ZOOM, useGroups } from "./grouping";
 import { cn } from "@/shared/cn";
 import { useT } from "@/shared/i18n";
-import { useCanvasDirection, useCanvasStyle } from "@/shared/look";
+import { canvasPhoto, photoUrl, useCanvasDirection, useCanvasStyle } from "@/shared/look";
+import { PHOTO_READY } from "@/shared/photoMeta";
 import { useMediaQuery } from "@/shared/useMediaQuery";
 import { useTheme } from "@/shared/theme";
 import "./canvas.css";
@@ -351,6 +352,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
   const t = useT();
   const { resolved } = useTheme();
   const style = useCanvasStyle();
+  const photo = canvasPhoto.use() && PHOTO_READY.canvas.includes(style);
   const horizontal = useCanvasDirection() === "horizontal";
   // neurolink, lawa i woda są zawsze ciemne, ziemia zawsze jasna, niezależnie od motywu aplikacji
   const theme = CANVAS_THEMES[style].scheme ?? resolved;
@@ -880,7 +882,7 @@ function Canvas({ processId, spec, pools, issues, onChange, onOpenStep, onOpenPo
 
   return (
     <CanvasContext.Provider value={api}>
-      <div data-canvas-style={style} data-direction={horizontal ? "horizontal" : "vertical"} className={cn("flex overflow-hidden rounded-lg border border-border", heightClass ?? "h-[calc(100dvh-11.5rem)] min-h-[28rem]")}>
+      <div data-canvas-style={style} data-canvas-photo={photo ? "" : undefined} style={photo ? ({ "--canvas-photo": `url("${photoUrl(style, "canvas")}")` } as CSSProperties) : undefined} data-direction={horizontal ? "horizontal" : "vertical"} className={cn("flex overflow-hidden rounded-lg border border-border", heightClass ?? "h-[calc(100dvh-11.5rem)] min-h-[28rem]")}>
         {(!readOnly || busy) && (
           <div className={cn("flex transition-opacity motion-reduce:transition-none", busy && "opacity-50")} {...(busy ? { inert: "" } : {})}>
             <Palette

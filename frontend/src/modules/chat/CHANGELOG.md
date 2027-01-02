@@ -1,5 +1,8 @@
 # CHANGELOG — F05 chat
 
+## 0.17.0 (2027-01-02)
+- Maskotka z klipem w trybie fotorealistycznym jest zdjęciem postaci z motywu.
+
 ## 0.16.0 (2027-01-02)
 - Markdown: obraz `![opis](/api/files/id)` pokazuje się w odpowiedzi (pliki z narzędzi dodatków), a link do `/api/files/` pobiera plik.
 

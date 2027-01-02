@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { syncTranslations } from "./translations";
 import { api } from "./api";
 import { toPageLook, type PageLook } from "./pageLooks";
+import { PHOTO_READY } from "./photoMeta";
 import { isSeason, setSeason } from "./season";
 import { setThemeDefault } from "./theme";
 
@@ -64,38 +65,45 @@ export function setLook(look: Look): void {
   listeners.forEach((cb) => cb());
 }
 
-/** Fotorealistyczne grafiki zamiast rysunków (`ui.look_photo`). Pliki w `public/photo/<styl>/`. */
-export const PHOTO_KEY = "ui.look_photo";
-export const PHOTO_LOOKS: readonly Look[] = ["penguins"];
-const PHOTO_CACHE = "abpm.photo.cache";
-let photo = (() => {
-  try {
-    return localStorage.getItem(PHOTO_CACHE) === "1";
-  } catch {
-    return false;
-  }
-})();
-
-export const readPhoto = (): boolean => photo && PHOTO_LOOKS.includes(current);
-export const photoUrl = (name: string, look: Look = current): string => `/photo/${look}/${name}.webp`;
-
-export function setPhoto(next: boolean): void {
-  if (next === photo) return;
-  photo = next;
-  try {
-    localStorage.setItem(PHOTO_CACHE, next ? "1" : "0");
-  } catch {
-    /* tylko na tę sesję */
-  }
-  listeners.forEach((cb) => cb());
+/** Fotorealistyczne grafiki zamiast rysunków, osobno dla motywu, stylów stron i schematu procesu. */
+function photoFlag(key: string, cacheKey: string) {
+  let on = (() => {
+    try {
+      return localStorage.getItem(cacheKey) === "1";
+    } catch {
+      return false;
+    }
+  })();
+  const read = (): boolean => on;
+  const set = (next: boolean): void => {
+    if (next === on) return;
+    on = next;
+    try {
+      localStorage.setItem(cacheKey, next ? "1" : "0");
+    } catch {
+      /* tylko na tę sesję */
+    }
+    listeners.forEach((cb) => cb());
+  };
+  const use = (): boolean => {
+    useEffect(() => {
+      void syncLook();
+    }, []);
+    return useSyncExternalStore(subscribe, read, () => false);
+  };
+  return { key, read, set, use };
 }
 
-export function usePhoto(): boolean {
-  useEffect(() => {
-    void syncLook();
-  }, []);
-  return useSyncExternalStore(subscribe, readPhoto, () => false);
+export const themePhoto = photoFlag("ui.look_photo", "abpm.photo.cache");
+export const pagePhoto = photoFlag("ui.page_photo", "abpm.photo.pages.cache");
+export const canvasPhoto = photoFlag("ui.canvas_photo", "abpm.photo.canvas.cache");
+/** Zdjęcia zamiast rysunków: tylko gdy przełącznik jest włączony i styl ma komplet plików. */
+export function usePhoto(look?: Look): boolean {
+  const on = themePhoto.use();
+  const active = useLook();
+  return on && PHOTO_READY.looks.includes(look ?? active);
 }
+export const photoUrl = (name: string, folder: string = current): string => `/photo/${folder}/${name}.webp`;
 
 let loading: Promise<void> | null = null;
 
@@ -189,10 +197,12 @@ export function useCanvasDirection(): CanvasDirection {
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
   void syncTranslations();
-  loading = api<{ photo?: boolean; look?: string; canvas?: string; page_style?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
+  loading = api<{ photo?: boolean; page_photo?: boolean; canvas_photo?: boolean; look?: string; canvas?: string; page_style?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
     (r) => {
       if (isLook(r.look)) setLook(r.look);
-      if (typeof r.photo === "boolean") setPhoto(r.photo);
+      for (const [flag, value] of [[themePhoto, r.photo], [pagePhoto, r.page_photo], [canvasPhoto, r.canvas_photo]] as const) {
+        if (typeof value === "boolean") flag.set(value);
+      }
       if (isCanvasStyle(r.canvas)) setCanvasStyle(r.canvas);
       setSystemPageLook(toPageLook(r.page_style));
       if (isCanvasDirection(r.direction)) setCanvasDirection(r.direction);

@@ -587,3 +587,16 @@ html[data-look="sea"] svg.clip .octo-detail { display: none; }
 tr[data-spotlight] { outline-offset: -3px; background-color: rgb(var(--accent) / 0.08); }
 @keyframes spotlight-glow { 0%, 100% { box-shadow: 0 0 0 4px rgb(var(--accent) / 0.12), 0 0 14px rgb(var(--accent) / 0.25); } 50% { box-shadow: 0 0 0 9px rgb(var(--accent) / 0.16), 0 0 30px rgb(var(--accent) / 0.5); } }
 @media (prefers-reduced-motion: reduce) { [data-spotlight] { animation: none; box-shadow: 0 0 0 6px rgb(var(--accent) / 0.15); } }
+
+/* bitwa w trybie fotorealistycznym (`modules/live/PhotoStage`) */
+.photo-task { transition: left 0.8s cubic-bezier(0.3, 0.7, 0.3, 1), top 0.9s ease-in, opacity 0.7s, transform 0.8s; }
+.photo-swim { animation: photo-swim 1.6s ease-in-out infinite; }
+.photo-call { animation: photo-call 0.9s ease-in-out infinite alternate; }
+.photo-breathe { animation: photo-breathe 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes photo-swim { 50% { translate: -3px 2px; rotate: -3deg; } }
+@keyframes photo-call { from { translate: 0 2px; opacity: 0.4; } to { translate: 0 -2px; opacity: 1; } }
+@keyframes photo-breathe { 50% { scale: 1.03 0.98; } }
+@media (prefers-reduced-motion: reduce) {
+  .photo-task { transition: none; }
+  .photo-swim, .photo-call, .photo-breathe { animation: none; }
+}

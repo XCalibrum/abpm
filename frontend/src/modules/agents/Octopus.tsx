@@ -377,7 +377,7 @@ function Fishes({ count }: { count: number }) {
       {from.slice(0, Math.min(6, Math.max(0, count))).map(([x, y], i) => (
         <g key={i} className="octo-ship" style={{ ["--sx" as string]: `${x - 80}px`, ["--sy" as string]: `${y - 80}px`, animationDelay: `${i * 0.6}s` }}>
           {photo ? (
-            <image href={photoUrl("fish")} x={62} y={73} width={36} height={12.7} />
+            <image href={photoUrl("task", "penguins")} x={62} y={73} width={36} height={12.7} />
           ) : (
             <>
               <path d="M 73 80 C 77 75, 84 75, 88 80 C 84 85, 77 85, 73 80 Z M 74 80 L 68 76 L 68 84 Z" fill="#f59f1b" stroke="#b96d00" strokeWidth={0.8} />

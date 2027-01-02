@@ -52,7 +52,7 @@ export function Penguin({ color, mood = "idle", gaze, eyes, hidePupils = false, 
         <g className={move ? `${move}bounce` : undefined}>
           <g className={mood === "oops" && !still ? "peng-no" : undefined}>
             {/* kadr zdjęć: stopy w y=172, czubek głowy w y=8, jak w rysunku */}
-            <image href={photoUrl(pose)} x={-14.2} y={-7.6} width={188.4} height={188.4} />
+            <image href={photoUrl(pose, "penguins")} x={-14.2} y={-7.6} width={188.4} height={188.4} />
             <g data-testid="penguin-scarf" transform="translate(80 45) scale(0.6) translate(-80 -90)">
               <path d="M 49 84 Q 80 98, 111 84 L 114 93 Q 80 110, 46 93 Z" fill={color} />
               <path d="M 96 97 L 108 94 L 112 124 L 100 127 Z" fill={color} />

@@ -77,19 +77,7 @@ let photo = (() => {
 })();
 
 export const readPhoto = (): boolean => photo && PHOTO_LOOKS.includes(current);
-export const photoUrl = (name: string): string => `/photo/penguins/${name}.webp`;
-
-const images = new Map<string, HTMLImageElement>();
-/** Obraz do rysowania na canvasie; `null`, dopóki się wczytuje. */
-export function photoImage(name: string): HTMLImageElement | null {
-  let image = images.get(name);
-  if (!image) {
-    image = new Image();
-    image.src = photoUrl(name);
-    images.set(name, image);
-  }
-  return image.complete && image.naturalWidth > 0 ? image : null;
-}
+export const photoUrl = (name: string, look: Look = current): string => `/photo/${look}/${name}.webp`;
 
 export function setPhoto(next: boolean): void {
   if (next === photo) return;

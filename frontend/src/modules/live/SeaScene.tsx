@@ -5,7 +5,8 @@ import type { OctopusAccessory, OctopusEyes } from "@/modules/agents/octopusLook
 import { TowerIcon } from "@/shared/drones";
 import { EyeStyle, WornAccessory } from "@/modules/agents/Octopus";
 import { useT } from "@/shared/i18n";
-import { isCritterLook, useLook, type Look } from "@/shared/look";
+import { isCritterLook, useLook, usePhoto, type Look } from "@/shared/look";
+import { PhotoStage } from "./PhotoStage";
 import { CRITTERS } from "@/shared/worlds";
 import { NeuralOctopus } from "@/shared/NeuralOctopus";
 import { type LiveClient, type LiveMessage } from "@/shared/live";
@@ -37,7 +38,7 @@ export interface SeaStats {
   horizon: HorizonAgent[];
 }
 
-interface Props {
+export interface Props {
   client: LiveClient;
   traits?: Record<string, AgentTraits>;
   /** tryb kompaktowy czatu: jedna ośmiornica, tylko statki tej rozmowy */
@@ -51,7 +52,7 @@ interface Props {
 const COLORS: AvatarColor[] = ["blue", "teal", "green", "amber", "orange", "red", "pink", "violet"];
 const DEFAULT_TRAITS: AgentTraits = { skills: 0, tools: 0, knowledge: 0, model: "sonnet", memory: "remember" };
 
-function toSnapshot(client: LiveClient): LiveMessage {
+export function toSnapshot(client: LiveClient): LiveMessage {
   const s = client.getState();
   return { type: "snapshot", snapshot: { t: "", runs: Object.values(s.runs), slots: s.slots, queued: s.queued, last_hour: s.lastHour } };
 }
@@ -134,7 +135,12 @@ const OctoCell = memo(
 );
 
 /** Scena Zatoki: warstwa canvas (statki, łucznicy, pociski, fale) i ośmiornice jako elementy DOM w tym samym układzie. */
-export function SeaScene({ client, traits, conversationId, effects = true, onSelect, onStats, className }: Props) {
+export function SeaScene(props: Props) {
+  // tryb fotorealistyczny ma własny układ bitwy (stanowisko i tor)
+  return usePhoto() ? <PhotoStage {...props} /> : <DrawnScene {...props} />;
+}
+
+function DrawnScene({ client, traits, conversationId, effects = true, onSelect, onStats, className }: Props) {
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);

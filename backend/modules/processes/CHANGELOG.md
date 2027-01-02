@@ -1,5 +1,8 @@
 # CHANGELOG — A14 processes
 
+## 0.47.0 (2027-01-02)
+- Zadanie agenta ma `refs`: wskazane elementy XBPM (obiekt, strona, formularz, proces).
+
 ## 0.46.0 (2026-12-31)
 - `POST /api/processes/script/check|format|run`: sprawdzanie, formatowanie i próba kodu kroku „Skrypt”.
 

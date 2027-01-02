@@ -148,7 +148,7 @@ class Restriction:
 RestrictionProvider = Callable[[AsyncSession, AgentRun], Awaitable["Restriction | None"]]
 #: narzędzia XBPM i wbudowane, które zostają uruchomieniu tylko do odczytu
 READ_ONLY_BUILTINS = frozenset({"Read", "Glob", "Grep"})
-READ_ONLY_XBPM = frozenset({"step_read", "memory_search"})
+READ_ONLY_XBPM = frozenset({"step_read", "memory_search", "element_read"})
 MEMORY_HINT = (
     "\n\n# Pamięć\nMasz pamięć z poprzednich zadań. Zanim zaczniesz, wywołaj `memory_search` z najważniejszymi "
     "słowami zadania; ważne wnioski i rozwiązania problemów zapisuj przez `memory_save`."

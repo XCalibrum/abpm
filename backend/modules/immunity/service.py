@@ -36,7 +36,7 @@ MAX_DAYS = 365
 #: ile dokumentów wiedzy wymieniamy z nazwy jako źródła
 MAX_TITLES = 5
 _KNOWLEDGE = frozenset({"knowledge_search", "knowledge_read", "knowledge_relation_search"})
-_RECORDS = frozenset({"objects_search", "objects_get"})
+_RECORDS = frozenset({"objects_search", "objects_get", "element_read"})
 #: wynik obcy dla przebiegu z narzędziami poza bramą nie jest mu przekazywany
 WITHHELD = (
     "Wynik zawiera dane spoza firmy, a ten agent ma narzędzia, których XBPM nie pilnuje (np. powłokę albo zapis "

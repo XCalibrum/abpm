@@ -233,6 +233,15 @@ class Rule(_Strict):
     value_from: str = Field(default="", max_length=300)
 
 
+class ElementRef(_Strict):
+    """Wskazany w zadaniu element XBPM: agent dostaje go do czytania (z prawami osoby uruchamiającej proces)."""
+
+    kind: Literal["object", "page", "form", "process"]
+    id: str = Field(min_length=1, max_length=36)
+    #: nazwa z chwili wskazania (do pokazania, gdy elementu już nie ma)
+    name: str = Field(default="", max_length=200)
+
+
 class Step(_Strict):
     """Krok w poolu. Położenie na kanwie wynika z grafu (autolayout F06) — nie jest zapisywane."""
 
@@ -243,6 +252,8 @@ class Step(_Strict):
     #: zadanie: dodatkowy focus w tym procesie (cel pracy agenta jest w jego definicji) · przegląd: kryteria
     #: · bramka: pytanie, które rozstrzyga gałąź · oczekiwanie, koniec: puste
     instructions: str = Field(default="", max_length=20_000)
+    #: zadanie: wskazane elementy XBPM (dane obiektu, strona, formularz, proces)
+    refs: list[ElementRef] = Field(default_factory=list, max_length=10)
     #: zadanie: agent może dopytać człowieka o doprecyzowanie (A16)
     ask_human: bool = False
     #: zadanie: człowiek akceptuje wynik przed dalszym krokiem; odrzucenie = poprawka w tym kroku (A16)

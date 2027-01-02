@@ -48,12 +48,22 @@ export interface ToolScope {
   servers: { server_id: string; tools: string[] | null }[];
 }
 
+export type ElementRefKind = "object" | "page" | "form" | "process";
+
+/** Element XBPM wskazany w zadaniu agenta (agent dostaje go do czytania). */
+export interface ElementRef {
+  kind: ElementRefKind;
+  id: string;
+  name: string;
+}
+
 export interface Step {
   id: string;
   pool: string;
   kind: StepKind;
   title: string;
   instructions: string;
+  refs?: ElementRef[];
   /** zadanie: agent może dopytać człowieka o doprecyzowanie */
   ask_human?: boolean;
   /** zadanie: człowiek akceptuje wynik przed dalszym krokiem (odrzucenie = poprawka w tym kroku) */

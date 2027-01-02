@@ -32,6 +32,7 @@ from app.core.errors import install_error_handlers
 from app.core.locale import LocaleMiddleware
 from app.core.maintenance import MaintenanceMiddleware
 from app.core.nulguard import NulGuardMiddleware
+from app.element_refs import router as element_refs_router
 from app.leader import leader_loop
 from app.version import VERSION
 from app.web import mount_web
@@ -342,6 +343,7 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         form_library_router,
         library_router,
         links_router,
+        element_refs_router,
         addons_router,
         guests_router,
         guest_catalog_router,

@@ -10,6 +10,7 @@ import { HUMAN_ICONS, HUMAN_OPTIONS, KIND_ICONS, type HumanOption } from "./node
 import { externalEffects, forkBody } from "./forks";
 import { setParallel } from "./joins";
 import { branchMode, ForkBranches, GateFields, type Branch } from "./BranchSections";
+import { ElementRefsField } from "./ElementRefsField";
 import { ForkFields, JoinFields, type ForkDraft } from "./ForkFields";
 import { formatMinutes, nextOf, removeStep, reworkOf, tidySystemPool, updateStep, type ProcessDetail, type Step } from "./processApi";
 import { ObjectStepFields, applyDraft, draftOf } from "./ObjectStepFields";
@@ -140,6 +141,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
 
   const [title, setTitle] = useState(existing.title);
   const [instructions, setInstructions] = useState(existing.instructions);
+  const [refs, setRefs] = useState(existing.refs ?? []);
   const [scope, setScope] = useState(existing.scope ?? null);
   const [scopeFallback, setScopeFallback] = useState(existing.scope_fallback ?? true);
   const [maxRounds, setMaxRounds] = useState(String(existing.max_rounds));
@@ -172,7 +174,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       instructions: kind === "end" || kind === "wait" || kind === "object_save" || kind === "object_read" || kind === "service_call" || kind === "script" || kind === "loop" || kind === "loop_end" || kind === "fork" || kind === "join" ? "" : instructions,
       ask_human: kind === "task" && human.ask_human,
       approval: kind === "task" && human.approval,
-      ...(kind === "task" ? { scope, scope_fallback: scopeFallback, skip_hold: skipHold } : {}),
+      ...(kind === "task" ? { refs, scope, scope_fallback: scopeFallback, skip_hold: skipHold } : {}),
       max_rounds: Math.min(10, Math.max(1, Number(maxRounds) || 3)),
       ...(kind === "fork" ? { branch_names: forkDraft.names.map((n) => n.trim()), transaction: forkDraft.transaction, lock_timeout_seconds: Math.min(86400, Math.max(1, Math.floor(Number(forkDraft.timeout) || 300))) } : {}),
       ...(kind === "join" ? { join_mode: joinMode } : {}),
@@ -211,7 +213,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       ]}
       cancelTo={base}
       onSubmit={submit}
-      autoSave={[parallel, title, instructions, scope, scopeFallback, maxRounds, minutes, sub, objectDraft, serviceDraft, scriptDraft, skipHold, human, branches, byData, loopDraft, forkDraft, joinMode]}
+      autoSave={[parallel, title, instructions, refs, scope, scopeFallback, maxRounds, minutes, sub, objectDraft, serviceDraft, scriptDraft, skipHold, human, branches, byData, loopDraft, forkDraft, joinMode]}
       busy={busy}
       errors={saveErrors}
       extraActions={
@@ -230,6 +232,7 @@ function StepForm({ process, existing, save, saveErrors, notice, touch }: { proc
       <div className="space-y-4" {...touch}>
       <StepKindHeader kind={kind} title={title} setTitle={setTitle} />
       {kind === "task" && <RichTextField label={t("process.instructions.task")} value={instructions} onChange={setInstructions} placeholder={t("process.instructions.task_placeholder")} minRows={3} />}
+      {kind === "task" && <ElementRefsField value={refs} onChange={setRefs} />}
       {kind === "task" && agentId && <ToolScopeField agentId={agentId} scope={scope} setScope={setScope} fallback={scopeFallback} setFallback={setScopeFallback} />}
       {kind === "subprocess" && <TextArea label={t("process.instructions.sub")} value={instructions} onChange={setInstructions} rows={2} />}
       {kind === "subprocess" && <SubprocessFields spec={spec} selfId={process.id} stepId={existing.id} draft={sub} setDraft={setSub} />}

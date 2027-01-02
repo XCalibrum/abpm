@@ -13,7 +13,15 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import command_tools, cooperation, deletes, graphics, icon_access, mail_tools
+from app import (
+    command_tools,
+    cooperation,
+    deletes,
+    element_refs,
+    graphics,
+    icon_access,
+    mail_tools,
+)
 from app.core import crypto, db_target, local_dirs
 from app.core.config import Settings
 from app.core.db import Database
@@ -216,6 +224,8 @@ def build_container(settings: Settings) -> Container:
     runs.restriction_providers.append(engine_checkpoints.restriction_for_run)  # punkt kontrolny
     runs.run_tool_providers.append(task_assistant.tools_for_run)  # A16: asystent zadania
     runs.run_tool_providers.append(engine_excerpts.tools_for_run)  # A15: step_read
+    runs.run_tool_providers.append(element_refs.tools_for_run)  # wskazane elementy XBPM kroku
+    runs.prompt_providers.append(element_refs.prompt_for)
     runs.prompt_providers.append(task_assistant.prompt_for)
     runs.run_tool_providers.append(view_assistant.tools_for_run)  # A51: czat na ekranie
     runs.prompt_providers.append(view_assistant.prompt_for)
@@ -310,6 +320,7 @@ def build_container(settings: Settings) -> Container:
         knowledge_tools.builtins(),
         task_assistant.builtins(db.sessionmaker),
         engine_excerpts.builtins(db.sessionmaker),
+        element_refs.builtins(db.sessionmaker),
         view_assistant.builtins(db.sessionmaker, app_ref),
     )
     mcp_dynamic = [command_tools.dynamic_tools(db.sessionmaker)]

@@ -1,5 +1,8 @@
 # CHANGELOG — F06 process_editor
 
+## 0.68.0 (2027-01-02)
+- Zadanie agenta: sekcja „Wskazane elementy XBPM” z wyborem w oknie (`ElementRefsField`).
+
 ## 0.67.1 (2027-01-01)
 - Krok „Skrypt” używa wspólnego `CodeEditor`. Operacja z zapytaniem w kroku „Wywołaj usługę” ma samą nazwę, bez metody HTTP.
 

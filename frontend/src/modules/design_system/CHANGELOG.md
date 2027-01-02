@@ -1,5 +1,8 @@
 # CHANGELOG — design_system
 
+## 0.61.0 (2027-01-02)
+- `EntryList`: `onInsert` dodaje przy pozycji przycisk, który wstawia następną zaraz pod nią.
+
 ## 0.60.0 (2027-01-01)
 - `TileActions`: `undeletable` chowa kosz elementu, który usuwa coś innego.
 

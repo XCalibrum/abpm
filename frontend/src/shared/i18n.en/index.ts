@@ -2122,6 +2122,7 @@ export const EN: Record<string, string> = {
   "list.add": "Add",
   "list.done": "Done",
   "list.edit": "Edit: {name}",
+  "list.insert": "Insert below: {name}",
   "list.remove": "Remove: {name}",
   "list.move": "Move: {name}",
   "list.key": "Name",

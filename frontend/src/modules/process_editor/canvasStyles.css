@@ -475,3 +475,9 @@
 [data-canvas-photo] .react-flow::after {
   display: none !important;
 }
+
+/* Jasne style w ciemnym motywie: zdjęcie tylko jako delikatna faktura, inaczej linie giną w szarości. */
+:root.dark [data-canvas-photo][data-canvas-style="standard"] .react-flow,
+:root.dark [data-canvas-photo][data-canvas-style="neutral"] .react-flow {
+  background: linear-gradient(rgb(var(--bg) / 0.86), rgb(var(--bg) / 0.86)), var(--canvas-photo) center / cover !important;
+}

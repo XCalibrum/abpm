@@ -2170,6 +2170,7 @@ const PL: Record<string, string> = {
   "list.add": "Dodaj",
   "list.done": "Gotowe",
   "list.edit": "Zmień: {name}",
+  "list.insert": "Wstaw pod: {name}",
   "list.remove": "Usuń: {name}",
   "list.move": "Przesuń: {name}",
   "list.key": "Nazwa",

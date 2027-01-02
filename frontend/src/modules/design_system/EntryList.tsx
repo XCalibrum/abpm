@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
-import { GripVertical, Pencil, Plus, X } from "lucide-react";
+import { GripVertical, ListPlus, Pencil, Plus, X } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { useT } from "@/shared/i18n";
 import { Button } from "./Button";
@@ -24,9 +24,10 @@ export const onEnter = (action: () => void) => (e: KeyboardEvent) => {
 
 /**
  * Lista pozycji z dodawaniem, zmianą, usuwaniem i kolejnością (przeciąganie albo strzałki na uchwycie).
- * Samo okno pozycji daje wywołujący: `onAdd` i `onEdit` je otwierają.
+ * Samo okno pozycji daje wywołujący: `onAdd` i `onEdit` je otwierają. Z `onInsert` każda pozycja ma przycisk, który dodaje
+ * następną zaraz pod nią.
  */
-export function EntryList<T>({ label, showLabel, items, nameOf, render, onChange, onAdd, onEdit, addLabel, max }: { label: string; showLabel?: boolean; items: T[]; nameOf: (item: T) => string; render: (item: T) => ReactNode; onChange: (next: T[]) => void; onAdd: () => void; onEdit: (index: number) => void; addLabel: string; max?: number }) {
+export function EntryList<T>({ label, showLabel, items, nameOf, render, onChange, onAdd, onEdit, onInsert, addLabel, max }: { label: string; showLabel?: boolean; items: T[]; nameOf: (item: T) => string; render: (item: T) => ReactNode; onChange: (next: T[]) => void; onAdd: () => void; onEdit: (index: number) => void; /** nowa pozycja pod tą o podanym numerze */ onInsert?: (after: number) => void; addLabel: string; max?: number }) {
   const t = useT();
   const [dragged, setDragged] = useState<number | null>(null);
   return (
@@ -68,6 +69,11 @@ export function EntryList<T>({ label, showLabel, items, nameOf, render, onChange
               <button type="button" onClick={() => onEdit(index)} className="min-w-0 flex-1 break-words rounded-md px-1 py-0.5 text-left hover:bg-raised">
                 {render(item)}
               </button>
+              {onInsert && (max === undefined || items.length < max) && (
+                <button type="button" aria-label={t("list.insert", { name: nameOf(item) })} title={t("list.insert", { name: nameOf(item) })} onClick={() => onInsert(index)} className={ICON_BUTTON}>
+                  <ListPlus size={14} aria-hidden />
+                </button>
+              )}
               <button type="button" aria-label={t("list.edit", { name: nameOf(item) })} title={t("list.edit", { name: nameOf(item) })} onClick={() => onEdit(index)} className={ICON_BUTTON}>
                 <Pencil size={14} aria-hidden />
               </button>

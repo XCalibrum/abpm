@@ -1,7 +1,7 @@
 # CHANGELOG — F02 settings
 
 ## 0.40.0 (2027-01-02)
-- Przełącznik „Fotorealistyczne” dla motywu, stylu stron i stylu schematu procesu, widoczny tam, gdzie są już zdjęcia (motywy morski i Pingwiny).
+- Przełącznik „Fotorealistyczne” dla motywu, stylu stron i stylu schematu procesu, zdjęcia są dla wszystkich motywów, stylów stron i stylów schematu.
 
 ## 0.39.0 (2027-01-02)
 - Przełącznik „Fotorealistyczne” przy motywie (na razie Pingwiny): zdjęcia pisklęcia, tła i ryby zamiast rysunków.

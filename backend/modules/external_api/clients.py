@@ -71,6 +71,7 @@ SCOPES: dict[str, str] = {
     "files.write": "Dołączać pliki i obrazy do uruchamianych procesów",
     "agents.chat": "Rozmawiać w Twoim imieniu z agentami udostępnionymi w aplikacji",
     "pilots.use": "Widzieć Twoje piloty i naciskać ich przyciski w Twoim imieniu",
+    "tester.control": "Wykonywać testy na tym komputerze, gdy włączysz na nim Kontrolę",
 }
 
 
@@ -88,6 +89,8 @@ class AddonAccess:
 
 ADDON_ACCESS: dict[str, AddonAccess] = {
     "pilot": AddonAccess("pilot", "pilots.use", Permission.REMOTE_VIEW),
+    # maszyna testowa: trasy dodatku sprawdzają jeszcze podpis klucza komputera i jego dopuszczenie
+    "tester": AddonAccess("tester", "tester.control", Permission.TESTER_RUN, channels=("desktop",)),
 }
 DEFAULT_SCOPES = ("processes.read", "runs.start", "runs.read")
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "[::1]"})

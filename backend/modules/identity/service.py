@@ -97,6 +97,8 @@ class Permission(StrEnum):
     TESTER_VIEW = "tester.view"
     TESTER_MANAGE = "tester.manage"
     TESTER_RUN = "tester.run"
+    #: dopuszczanie komputerów, na których testy klikają same
+    TESTER_MACHINES = "tester.machines"
 
 
 class Role(StrEnum):
@@ -229,6 +231,7 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.SERVER_EXECUTE,
         Permission.SERVER_FILES,
         Permission.SECURITY_KEYS,
+        Permission.TESTER_MACHINES,
     ),
 }
 

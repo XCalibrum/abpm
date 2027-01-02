@@ -195,3 +195,15 @@ async def test_agent_follows_app_switches(client, container, fake_cli):
     run_id = r.json()["run_id"]
     seen = (await client.get(f"{BASE}/activity/agent/{run_id}", headers=head)).json()["activity"]
     assert seen["id"] == run_id and "tools" in seen and json.dumps(seen)
+
+
+async def test_tester_needs_its_own_scope_and_run_permission(client, container):
+    """Zakres Kontroli jest osobny: zwykłe logowanie aplikacji nie otwiera tras maszyny testowej."""
+    r = await client.post("/api/addons/upload", content=package("tester"))
+    assert r.status_code == 200, r.text
+    url = "/api/ext/v1/addons/tester/pilots"
+    usual = await _head(client)
+    assert (await client.get(url, headers=usual)).json()["error"]["code"] == "ext.scope"
+    head = await _head(client, f"{PILOT} tester.control")
+    assert (await client.get("/api/ext/v1/me", headers=head)).json()["features"]["tester"] is True
+    assert (await client.get(url, headers=head)).status_code == 200

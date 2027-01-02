@@ -1,7 +1,7 @@
 {
   "id": "A35",
   "name": "external_api",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "status": "IN PROGRESS",
   "source": "nowy (todo/plugin-PLAN.md, Etap 0)",
   "provides": [
@@ -14,7 +14,7 @@
     "API /api/ext/v1 (Bearer z zakresem): GET /me, GET /processes (kanał klienta), POST /runs, GET /runs, GET /runs/{id}, GET /runs/{id}/events (SSE), GET /tasks (`tasks.read`, otwarte zadania osoby z linkiem do zadania, dla powiadomień), GET /objects/{id}/records/{id} (`data.read`), GET /openapi.json",
     "„Biorę to” z aplikacji: POST i DELETE /api/ext/v1/tasks/{id}/claim, POST /api/ext/v1/tasks/{id}/claim/renew (nie bierze zadania ponownie), `claim` i `shared` w zadaniach, komunikaty 409 po polsku albo angielsku (Accept-Language)",
     "rozmowy z agentami w aplikacji na pulpicie (`agents.chat`, przełącznik `external_api.desktop.agents` i `spec.desktop` agenta): GET /v1/agents (szukanie, strony), POST /v1/agents/{id}/conversations, GET /v1/conversations (historia), GET/PATCH/DELETE /v1/conversations/{id}, POST /v1/conversations/{id}/messages (pliki z POST /v1/files), POST /v1/conversations/{id}/cancel, GET /v1/conversations/{id}/messages/{run}/events (SSE: text, tool, done), zużycie AI ze źródłem `desktop`",
-    "Dodatki w API aplikacji (`pilots.use`, `features.pilot`): GET i POST /api/ext/v1/addons/{id}/... przekazywane do `router.client_api` dodatku po sprawdzeniu zakresu i uprawnienia",
+    "Dodatki w API aplikacji (`pilots.use`, `features.pilot`; `tester.control`, `features.tester`): GET i POST /api/ext/v1/addons/{id}/... przekazywane do `router.client_api` dodatku po sprawdzeniu zakresu i uprawnienia",
     "„Połączone aplikacje”: GET /api/ext/grants, DELETE /api/ext/grants/{id}",
     "most: /api/bridge/ext/oauth/token, /revoke, /v1/* i /api/bridge/.well-known/... (przełącznik `external_api.bridge`)",
     "CORS z listy `external_api.cors_origins` (`ExtCorsMiddleware`)"

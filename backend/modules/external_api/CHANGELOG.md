@@ -1,5 +1,8 @@
 # CHANGELOG A35 external_api
 
+## 0.12.0 (2027-01-02)
+- Dodatek Tester w API aplikacji na pulpicie: zakres `tester.control`, uprawnienie `tester.run`, `features.tester` w `/me`. Aplikacja prosi o ten zakres dopiero, gdy osoba włączy Kontrolę.
+
 ## 0.11.0 (2026-12-30)
 - `GET /me` zwraca `look` (styl graficzny), żeby aplikacje pokazały tę samą maskotkę co XBPM.
 

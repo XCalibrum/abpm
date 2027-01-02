@@ -123,6 +123,7 @@ async def test_mobile_signs_in_only_with_its_fixed_address(client):
         "agents": False,
         "push": False,
         "pilot": False,
+        "tester": False,
     }
 
 

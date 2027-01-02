@@ -72,7 +72,13 @@ async def test_vscode_has_own_name_on_consent_and_behaves_like_desktop(client, c
     assert asked.json()["client"] == {"id": VSCODE, "name": "XBPM w VS Code"}
     tokens = await _login(client)
     me = (await client.get("/api/ext/v1/me", headers=bearer(tokens))).json()
-    assert me["client"] == VSCODE and set(me["features"]) == {"tasks", "files", "agents", "pilot"}
+    assert me["client"] == VSCODE and set(me["features"]) == {
+        "tasks",
+        "files",
+        "agents",
+        "pilot",
+        "tester",
+    }
     grants = (await client.get("/api/ext/grants")).json()["items"]
     assert [g["name"] for g in grants] == ["XBPM w VS Code"]
     run = await _finished_run(client, container, tokens)

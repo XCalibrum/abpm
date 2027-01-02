@@ -1,5 +1,8 @@
 # CHANGELOG — A03 identity
 
+## 0.23.0 (2027-01-02)
+- Uprawnienie `tester.machines` (dodatek Tester, grupa Administracja): dopuszczanie komputerów, na których testy klikają same. Domyślnie tylko administrator.
+
 ## 0.22.0 (2027-01-02)
 - Uprawnienia `tester.view`, `tester.manage` i `tester.run` (dodatek Tester, grupa Praca). Domyślnie tworzy i wykonuje autor procesów.
 

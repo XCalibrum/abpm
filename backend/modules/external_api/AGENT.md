@@ -56,7 +56,8 @@ zalogowanej osoby. Osoba loguje się w przeglądarce, widzi ekran zgody i może 
    audyt `chat.message`), dodatkowo audyt `ext.chat_start`, `ext.chat_message`, `ext.chat_cancel`, a zużycie AI ma
    źródło `desktop`. Rozmowy ze stron i asystenta zadania zostają w XBPM.
 5c. Dodatki (`addon_api.py`): `GET/POST /v1/addons/{id}/...` dla dodatków z `clients.ADDON_ACCESS` (dziś Pilot: zakres
-   `pilots.use`, uprawnienie `remote.view`, kanały desktop i mobile). `features.pilot` w `/me`. Trasę daje
+   `pilots.use`, uprawnienie `remote.view`, kanały desktop i mobile, oraz Tester: zakres
+   `tester.control`, uprawnienie `tester.run`, kanał desktop). `features.pilot` i `features.tester` w `/me`. Trasę daje
    `router.client_api` dodatku, a reguły kanału („Dostępny w”, przełączniki) egzekwuje `Host` (`modules/addons/client.py`).
    Kształt odpowiedzi Pilota: README dodatku `xbpm-pilot`.
 5d. API danych (`data_api.py`, `data_router.py`, `data_clients.py`): rekordy obiektów z włączonym API

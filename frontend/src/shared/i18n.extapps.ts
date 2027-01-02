@@ -41,6 +41,7 @@ export const EXTAPPS_PL: Record<string, string> = {
   "oauth.scope.files.write": "Dołączać pliki i obrazy do uruchamianych procesów",
   "oauth.scope.agents.chat": "Rozmawiać w Twoim imieniu z agentami udostępnionymi w aplikacji",
   "oauth.scope.pilots.use": "Widzieć Twoje piloty i naciskać ich przyciski w Twoim imieniu",
+  "oauth.scope.tester.control": "Wykonywać testy na tym komputerze, gdy włączysz na nim Kontrolę",
 
   "ext.app.xbpm-desktop": "XBPM na pulpicie",
   "ext.app.xbpm-desktop-web": "XBPM Desktop w przeglądarce",
@@ -174,6 +175,7 @@ export const EXTAPPS_EN: Record<string, string> = {
   "oauth.scope.files.write": "Attach files and images to the processes you start",
   "oauth.scope.agents.chat": "Chat on your behalf with the agents made available in the app",
   "oauth.scope.pilots.use": "See your remotes and press their buttons on your behalf",
+  "oauth.scope.tester.control": "Run tests on this computer once you turn Control on",
 
   "ext.app.xbpm-desktop": "XBPM Desktop",
   "ext.app.xbpm-desktop-web": "XBPM Desktop in the browser",

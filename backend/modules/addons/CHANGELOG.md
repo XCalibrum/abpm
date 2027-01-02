@@ -1,5 +1,8 @@
 # addons
 
+## 0.20.1 (2027-01-02)
+- Opis X-Render w katalogu: zdjęcia z opisu.
+
 ## 0.20.0 (2027-01-02)
 - Katalog: X-Render (grafiki i dokumenty z ikonami 3D).
 

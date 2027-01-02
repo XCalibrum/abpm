@@ -1,5 +1,8 @@
 # CHANGELOG — A21 builder
 
+## 0.98.0 (2027-01-02)
+- Przewodnik opisuje `generate_image` dodatku X-Render (zdjęcia z opisu).
+
 ## 0.97.0 (2027-01-02)
 - Przewodnik opisuje dodatek X-Render (ikony 3D, grafiki i dokumenty).
 

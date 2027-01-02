@@ -109,9 +109,9 @@ CATALOG: dict[str, dict[str, Any]] = {
         "name": "X-Render",
         "description": {
             "pl": "Grafiki i dokumenty z ikonami 3D dla agentów: ikony, sceny i strony z kartami jako PNG, JPG "
-            "albo PDF. Renderuje Blender w osobnym procesie.",
+            "albo PDF. Renderuje Blender w osobnym procesie. Zdjęcia z opisu z własnego serwera obrazów.",
             "en": "Images and documents with 3D icons for agents: icons, scenes and card pages as PNG, JPG or PDF. "
-            "Blender renders them in a separate process.",
+            "Blender renders them in a separate process. Pictures from a description via your own image server.",
         },
         "url": "https://github.com/XCalibrum/x-render/releases/latest/download/x-render.zip",
         "homepage": "https://github.com/XCalibrum/x-render",

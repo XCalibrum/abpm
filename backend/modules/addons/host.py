@@ -44,6 +44,7 @@ from modules import (
     triggers,
 )
 from modules.addons.agent_servers import PRESS, noted
+from modules.addons.agent_servers import saved as note_file
 from modules.addons.client import CLIENT, ClientCall
 from modules.identity import Permission, Principal, access, library
 from modules.identity.deps import current_user, require
@@ -395,6 +396,7 @@ class Host:
         """Nowy plik tej osoby. Oddaje opis (``id``, ``name``, ``content_type``, ``size``), pobranie jest pod
         ``/api/files/<id>``."""
         row = await files.save(s, data, name, content_type, created_by=actor.user_id)
+        note_file(str(row.name), data)
         return files.ref(row)
 
     # -------------------------------------------------------- klucze API z sejfu

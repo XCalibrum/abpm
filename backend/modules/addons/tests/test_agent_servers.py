@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.errors import Forbidden
-from modules import agents, audit, identity, mcp_gateway, runtime
+from modules import agents, audit, identity, library, mcp_gateway, runtime
 from modules import settings as app_settings
 from modules.addons.deps import addons_of
 from modules.runtime.cli import ClaudeCliRuntime
@@ -296,3 +296,22 @@ async def test_a_person_without_an_account_gets_nothing(world: World) -> None:
         user.is_active = False
         await s.commit()
     assert await world.names(head) == []
+
+
+async def test_files_saved_by_the_addon_land_in_the_library(world: World) -> None:
+    async def call(context: Any, item_id: str, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        ref = await world.host.save_file(
+            context.session, context.actor, "obraz.png", b"png", "image/png"
+        )
+        await context.session.commit()
+        return {"file": ref["id"]}
+
+    world.addons.load("panel").router.mcp_servers["call"] = call
+    head, _ = await world.prepare()
+    reply = await world.rpc(head, "tools/call", name="panel_salon__info", arguments={})
+    assert not reply["result"]["isError"], reply
+    async with world.container.db.sessionmaker() as s:
+        rows = list(await s.scalars(select(library.LibraryFile)))
+    assert [(f.name, f.agent_name, f.owner_id) for f in rows] == [
+        ("obraz.png", "Operator", world.user_id)
+    ]

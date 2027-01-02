@@ -1,7 +1,7 @@
 {
   "id": "A42",
   "name": "addons",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "status": "REVIEW",
   "source": "nowy",
   "provides": [
@@ -11,7 +11,7 @@
     "`connect_triggers` (węzeł „primary”): usługi wyzwalające `addon` czytają zdarzenia z `router.trigger_stream` dodatku",
     "API: GET /api/addons, GET /api/addons/updates (`server.execute`), POST /api/addons/{id}/install, POST /api/addons/upload, DELETE /api/addons/{id}, POST /api/addons/{id}/enable i /disable (`server.execute`), GET /api/addons/{id}/web/{plik}, trasy dodatku pod /api/x/{id}"
   ],
-  "requires": ["A03", "A04", "A05", "A07", "A08", "A09", "A10", "A14", "A15", "A19", "A23", "A25", "A30", "A33", "A06", "A28", "A36", "A52", "core (errors, outbound, redaction, taint, world)"],
+  "requires": ["A03", "A04", "A05", "A07", "A08", "A09", "A10", "A14", "A15", "A19", "A23", "A25", "A30", "A33", "A06", "A28", "A36", "A37", "A52", "core (errors, outbound, redaction, taint, world)"],
   "api_requires": ["A03 (deps: current_user, require)", "A04"],
   "tests": "pytest modules/addons"
 }

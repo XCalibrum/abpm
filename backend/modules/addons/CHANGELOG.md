@@ -1,5 +1,8 @@
 # addons
 
+## 0.21.0 (2027-01-02)
+- Pliki, które dodatek zapisuje na prośbę agenta (np. obrazy X-Render), trafiają też do Biblioteki.
+
 ## 0.20.1 (2027-01-02)
 - Opis X-Render w katalogu: zdjęcia z opisu.
 

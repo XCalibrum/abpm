@@ -19,9 +19,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import tempfile
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select
@@ -30,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import utcnow
 from app.core.errors import DomainError
 from app.core.taint import CLEAN, Mark
-from modules import audit, engine, identity, mcp_gateway, runtime, settings
+from modules import agents, audit, engine, identity, library, mcp_gateway, runtime, settings
 from modules.services import ToolShape
 
 log = logging.getLogger(__name__)
@@ -58,6 +60,8 @@ class Press:
     depth: int
     #: pochodzenie tego, co działanie oddało agentowi
     marks: list[Mark] = field(default_factory=list)
+    #: pliki zapisane przez dodatek w tym działaniu (nazwa, treść): trafiają do Biblioteki
+    files: list[tuple[str, bytes]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -77,6 +81,12 @@ def noted(mark: Mark) -> None:
     """``Host`` zgłasza pochodzenie danych, które trafią do agenta w wyniku narzędzia."""
     if (press := PRESS.get()) is not None and mark != CLEAN:
         press.marks.append(mark)
+
+
+def saved(name: str, data: bytes) -> None:
+    """``Host`` zgłasza plik zapisany przez dodatek."""
+    if (press := PRESS.get()) is not None:
+        press.files.append((name, data))
 
 
 async def chain_depth(s: AsyncSession, run: runtime.AgentRun) -> int:
@@ -279,11 +289,45 @@ class AgentServers:
                     ) from None
                 finally:
                     PRESS.reset(token)
+            await self._keep(press)
             if withheld := await self._mark(press):
                 raise _denied(withheld)
             return value
 
         return call
+
+    async def _keep(self, press: Press) -> None:
+        """Pliki od dodatku (np. wygenerowane obrazy) lądują w Bibliotece jak inne pliki agenta. Biblioteka to
+        dodatek do wyniku: jej błąd nie psuje narzędzia."""
+        if not press.files:
+            return
+        try:
+            async with self.sessionmaker() as s:
+                run = await s.get(runtime.AgentRun, press.run_id)
+                if run is None:
+                    return
+                agent = await s.get(agents.Agent, run.agent_id)
+                ref = run.conversation_id if run.kind == "chat" else run.context_ref
+                with tempfile.TemporaryDirectory() as tmp:
+                    for number, (name, data) in enumerate(press.files):
+                        path = Path(tmp) / str(number)
+                        await asyncio.to_thread(path.write_bytes, data)
+                        await library.add_file(
+                            s,
+                            self.addons.root.parent,
+                            path,
+                            owner_id=run.owner_id,
+                            name=name,
+                            source=library.source_of(run.kind),
+                            run_id=run.id,
+                            source_ref=ref or run.id,
+                            agent_id=run.agent_id,
+                            agent_name=agent.name if agent else "",
+                            origin_path=name,
+                        )
+                await s.commit()
+        except Exception:
+            log.exception("Plików od dodatku nie udało się dodać do Biblioteki")
 
     async def _mark(self, press: Press) -> str:
         """Pochodzenie wyniku trafia na przebieg. Niepusty tekst: wyniku nie wolno oddać agentowi."""

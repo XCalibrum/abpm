@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
 import { useId, type ReactNode } from "react";
 import { cn } from "./cn";
+import { photoUrl, usePhoto } from "./look";
 
 /**
  * Pingwin stylu `penguins`. Rysunek leży w tych samych współrzędnych co ośmiornica agenta (oczy w (67,56) i (93,56),
@@ -43,6 +44,26 @@ export function Penguin({ color, mood = "idle", gaze, eyes, hidePupils = false, 
   const eye = mood === "look-down" ? { x: 0, y: 3 } : mood === "happy" ? { x: 0, y: -1 } : (gaze ?? { x: 0, y: 0 });
   const flap = flapSec ?? (mood === "busy" ? 0.45 : mood === "happy" ? 0.7 : undefined);
   const move = still ? "" : "peng-";
+  if (usePhoto()) {
+    const pose = mood === "shy" ? "shy" : mood === "happy" ? "happy" : "idle";
+    return (
+      <svg viewBox={viewBox} {...box} aria-hidden className={cn("peng select-none overflow-visible", className)} data-mood={mood} data-penguin="photo" {...rest}>
+        <ellipse cx={80} cy={170} rx={44} ry={5} fill="#0b2a45" opacity={0.22} />
+        <g className={move ? `${move}bounce` : undefined}>
+          <g className={mood === "oops" && !still ? "peng-no" : undefined}>
+            {/* kadr zdjęć: stopy w y=172, czubek głowy w y=8, jak w rysunku */}
+            <image href={photoUrl(pose)} x={-14.2} y={-7.6} width={188.4} height={188.4} />
+            <g data-testid="penguin-scarf" transform="translate(80 45) scale(0.6) translate(-80 -90)">
+              <path d="M 49 84 Q 80 98, 111 84 L 114 93 Q 80 110, 46 93 Z" fill={color} />
+              <path d="M 96 97 L 108 94 L 112 124 L 100 127 Z" fill={color} />
+            </g>
+            {/* dodatki rysowane pod oczy rysunku (y=56) przesunięte na oczy ze zdjęcia */}
+            {children && <g transform="translate(80 29) scale(0.6) translate(-80 -56)">{children}</g>}
+          </g>
+        </g>
+      </svg>
+    );
+  }
   return (
     <svg viewBox={viewBox} {...box} aria-hidden className={cn("peng select-none overflow-visible", className)} data-mood={mood} data-penguin="" {...rest}>
       <defs>

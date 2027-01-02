@@ -64,6 +64,51 @@ export function setLook(look: Look): void {
   listeners.forEach((cb) => cb());
 }
 
+/** Fotorealistyczne grafiki zamiast rysunków (`ui.look_photo`). Pliki w `public/photo/<styl>/`. */
+export const PHOTO_KEY = "ui.look_photo";
+export const PHOTO_LOOKS: readonly Look[] = ["penguins"];
+const PHOTO_CACHE = "abpm.photo.cache";
+let photo = (() => {
+  try {
+    return localStorage.getItem(PHOTO_CACHE) === "1";
+  } catch {
+    return false;
+  }
+})();
+
+export const readPhoto = (): boolean => photo && PHOTO_LOOKS.includes(current);
+export const photoUrl = (name: string): string => `/photo/penguins/${name}.webp`;
+
+const images = new Map<string, HTMLImageElement>();
+/** Obraz do rysowania na canvasie; `null`, dopóki się wczytuje. */
+export function photoImage(name: string): HTMLImageElement | null {
+  let image = images.get(name);
+  if (!image) {
+    image = new Image();
+    image.src = photoUrl(name);
+    images.set(name, image);
+  }
+  return image.complete && image.naturalWidth > 0 ? image : null;
+}
+
+export function setPhoto(next: boolean): void {
+  if (next === photo) return;
+  photo = next;
+  try {
+    localStorage.setItem(PHOTO_CACHE, next ? "1" : "0");
+  } catch {
+    /* tylko na tę sesję */
+  }
+  listeners.forEach((cb) => cb());
+}
+
+export function usePhoto(): boolean {
+  useEffect(() => {
+    void syncLook();
+  }, []);
+  return useSyncExternalStore(subscribe, readPhoto, () => false);
+}
+
 let loading: Promise<void> | null = null;
 
 /** Styl schematu procesu: ustawienie systemowe `ui.canvas_style` (Ustawienia, Procesy), wspólne dla wszystkich. */
@@ -156,9 +201,10 @@ export function useCanvasDirection(): CanvasDirection {
 export function syncLook(force = false): Promise<void> {
   if (loading && !force) return loading;
   void syncTranslations();
-  loading = api<{ look?: string; canvas?: string; page_style?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
+  loading = api<{ photo?: boolean; look?: string; canvas?: string; page_style?: string; direction?: string; logo?: string; season?: string; theme?: string }>("/settings/public").then(
     (r) => {
       if (isLook(r.look)) setLook(r.look);
+      if (typeof r.photo === "boolean") setPhoto(r.photo);
       if (isCanvasStyle(r.canvas)) setCanvasStyle(r.canvas);
       setSystemPageLook(toPageLook(r.page_style));
       if (isCanvasDirection(r.direction)) setCanvasDirection(r.direction);

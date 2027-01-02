@@ -954,6 +954,8 @@ const PL: Record<string, string> = {
   "auth.classic.tagline.decide": "Ty decydujesz.",
   "auth.classic.forgot_help": "Reset hasła przez e-mail nie jest włączony. Poproś administratora o nowy link do ustawienia hasła.",
   "auth.classic.account": "Rodzaj konta",
+  "settings.look.photo": "Fotorealistyczne",
+  "settings.look.photo.info": "Zdjęcia zamiast rysunków, dla wszystkich. Na razie w motywie Pingwiny.",
   "settings.login_ships": "Pokazuj statki pływające na ekranie logowania (ustawienie tej przeglądarki)",
   "sso.title": "Logowanie domenowe",
   "sso.enabled": "Włączone",

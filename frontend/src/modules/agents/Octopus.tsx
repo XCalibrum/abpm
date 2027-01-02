@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { calmColor } from "@/shared/calm";
 import { cn } from "@/shared/cn";
 import { TowerIcon } from "@/shared/drones";
-import { isCritterLook, useLook, type CritterLook } from "@/shared/look";
+import { isCritterLook, photoUrl, useLook, usePhoto, type CritterLook } from "@/shared/look";
 import { CRITTERS } from "@/shared/worlds";
 import { Shapes } from "@/shared/worlds/Mascot";
 import { TASKS, type WorldId } from "@/shared/worlds/mascots";
@@ -370,13 +370,20 @@ const BADGES = [[14, 82], [146, 82], [8, 111], [152, 111], [13, 140], [147, 140]
 
 /** Zadania jako ryby: małe rybki płyną od krawędzi do pingwina (do sześciu naraz). */
 function Fishes({ count }: { count: number }) {
+  const photo = usePhoto();
   const from = [[-8, 30], [-8, 110], [168, 40], [168, 120], [30, 182], [130, 182]] as const;
   return (
     <g aria-hidden data-testid="octo-ships">
       {from.slice(0, Math.min(6, Math.max(0, count))).map(([x, y], i) => (
         <g key={i} className="octo-ship" style={{ ["--sx" as string]: `${x - 80}px`, ["--sy" as string]: `${y - 80}px`, animationDelay: `${i * 0.6}s` }}>
-          <path d="M 73 80 C 77 75, 84 75, 88 80 C 84 85, 77 85, 73 80 Z M 74 80 L 68 76 L 68 84 Z" fill="#f59f1b" stroke="#b96d00" strokeWidth={0.8} />
-          <circle cx={84} cy={79} r={1} fill="#10131c" />
+          {photo ? (
+            <image href={photoUrl("fish")} x={62} y={73} width={36} height={12.7} />
+          ) : (
+            <>
+              <path d="M 73 80 C 77 75, 84 75, 88 80 C 84 85, 77 85, 73 80 Z M 74 80 L 68 76 L 68 84 Z" fill="#f59f1b" stroke="#b96d00" strokeWidth={0.8} />
+              <circle cx={84} cy={79} r={1} fill="#10131c" />
+            </>
+          )}
         </g>
       ))}
     </g>

@@ -21,6 +21,7 @@ from modules.settings.registry import (
     CURSOR_CLI_PATH,
     LOGO,
     LOOK,
+    LOOK_PHOTO,
     OPENHANDS_PYTHON,
     PAGE_LOOK,
     REGISTRY,
@@ -47,6 +48,7 @@ async def public_settings(s: AsyncSession = Depends(db_session)) -> dict[str, An
     """Bez logowania: ustawienia potrzebne ekranowi logowania (styl graficzny, logo firmy) i schematowi procesu."""
     return {
         "look": str(await service.get_value(s, LOOK)),
+        "photo": bool(await service.get_value(s, LOOK_PHOTO)),
         "canvas": str(await service.get_value(s, CANVAS_STYLE)),
         "page_style": str(await service.get_value(s, PAGE_LOOK)),
         "direction": str(await service.get_value(s, CANVAS_DIRECTION)),

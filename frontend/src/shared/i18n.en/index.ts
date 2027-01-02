@@ -913,6 +913,8 @@ export const EN: Record<string, string> = {
   "auth.classic.tagline.decide": "You decide.",
   "auth.classic.forgot_help": "E-mail password reset is not enabled. Ask an administrator for a new link to set your password.",
   "auth.classic.account": "Account type",
+  "settings.look.photo": "Photorealistic",
+  "settings.look.photo.info": "Photos instead of drawings, for everyone. For now in the Penguins theme.",
   "settings.login_ships": "Show sailing ships on the sign-in screen (this browser only)",
   "sso.title": "Domain sign-in",
   "sso.enabled": "Enabled",

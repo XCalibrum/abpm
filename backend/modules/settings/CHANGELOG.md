@@ -1,5 +1,8 @@
 # CHANGELOG — A05 settings
 
+## 0.35.0 (2027-01-02)
+- Ustawienie `ui.look_photo`: fotorealistyczne grafiki w motywie, widoczne też przed zalogowaniem.
+
 ## 0.34.0 (2027-01-01)
 - Ustawienie `services.catalog_commands`: zmienione polecenia listy tabel i kolumn (`<system>/<polecenie>` i treść).
 

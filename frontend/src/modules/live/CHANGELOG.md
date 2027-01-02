@@ -1,5 +1,8 @@
 # CHANGELOG — live
 
+## 0.22.0 (2027-01-02)
+- Zatoka i scena w czacie w trybie fotorealistycznym rysują zdjęcie morza, ryby i pingwiny.
+
 ## 0.21.1 (2027-01-01)
 - Święta: Mikołaj w saniach ma oczy i usta.
 

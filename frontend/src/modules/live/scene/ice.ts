@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-ABPM
+import { photoImage, readPhoto } from "@/shared/look";
 /** Rysunek Zatoki w stylu `penguins`: lodowe morze, ryby (zadania), śnieżki i pingwiny w oddali. */
 
 /** Woda, góry lodowe na horyzoncie, dryfujący lód i śnieg. */
 export function drawIceSea(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, compact: boolean): void {
+  const bay = readPhoto() ? photoImage("bay") : null;
+  if (bay) {
+    // kadr wypełnia scenę, przycięty z boków albo z dołu, horyzont zostaje u góry
+    const k = Math.max(w / bay.naturalWidth, h / bay.naturalHeight);
+    ctx.drawImage(bay, (w - bay.naturalWidth * k) / 2, 0, bay.naturalWidth * k, bay.naturalHeight * k);
+    return;
+  }
   const line = compact ? h * 0.2 : h * 0.24;
   const sky = ctx.createLinearGradient(0, 0, 0, line);
   sky.addColorStop(0, "#0a1b36");
@@ -68,6 +76,19 @@ export function drawIceSea(ctx: CanvasRenderingContext2D, w: number, h: number, 
 
 /** Ryba w punkcie (0, 0), płynąca w stronę `dir`, długości `L`; `alert` to otwarty pyszczek w trakcie ataku. */
 export function drawFish(ctx: CanvasRenderingContext2D, L: number, dir: 1 | -1, color: string, time: number, moving: boolean, alert: boolean): void {
+  const fish = readPhoto() ? photoImage("fish") : null;
+  if (fish) {
+    ctx.save();
+    ctx.scale(dir, 1);
+    ctx.translate(0, -L * 0.16);
+    // kolor przebiegu (po nim rozróżnia się zadania) jako kreska pod rybą, czerwona przy alarmie
+    ctx.fillStyle = alert ? "#ef4444" : color;
+    ctx.fillRect(-L * 0.2, L * 0.23, L * 0.4, Math.max(2, L * 0.05));
+    ctx.rotate(Math.sin(time * (moving ? 11 : 4)) * 0.06);
+    ctx.drawImage(fish, -L * 0.5, -L * 0.18, L, (L * fish.naturalHeight) / fish.naturalWidth);
+    ctx.restore();
+    return;
+  }
   const wag = Math.sin(time * (moving ? 11 : 4)) * L * 0.07;
   ctx.save();
   ctx.scale(dir, 1);

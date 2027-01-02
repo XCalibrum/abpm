@@ -1,5 +1,8 @@
 # CHANGELOG — F02 settings
 
+## 0.39.0 (2027-01-02)
+- Przełącznik „Fotorealistyczne” przy motywie (na razie Pingwiny): zdjęcia pisklęcia, tła i ryby zamiast rysunków.
+
 ## 0.38.0 (2027-01-01)
 - Karty „Pomoc AI w zapytaniach” i „Polecenia listy tabel” przeniesione do ustawień dodatku, który daje systemy.
 

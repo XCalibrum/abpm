@@ -71,6 +71,7 @@ async def test_put_rejects_invalid_value_and_unknown_key_with_human_message(clie
 async def test_look_is_a_system_setting_visible_without_login(client):
     assert (await client.get("/api/settings/public")).json() == {
         "look": "sea",
+        "photo": False,
         "canvas": "standard",
         "page_style": "plain",
         "direction": "vertical",
@@ -81,6 +82,7 @@ async def test_look_is_a_system_setting_visible_without_login(client):
     assert (await client.put("/api/settings/ui.look", json={"value": "neuro"})).status_code == 200
     assert (await client.get("/api/settings/public")).json() == {
         "look": "neuro",
+        "photo": False,
         "canvas": "standard",
         "page_style": "plain",
         "direction": "vertical",

@@ -9,7 +9,7 @@ import { useSearchParams } from "react-router-dom";
 import { Alert, Card, ChoiceField, InfoTip, Page, RichTextField, Segmented, Switch, Tabs, TextField, type TabItem, EntityFilter } from "@/modules/design_system";
 import { processSource } from "@/modules/process_editor/processApi";
 import { AdvancedOnly, readLoginShips, saveLoginShips, useAdvancedView, useCurrentUser } from "@/modules/shell";
-import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, setCanvasDirection, setCanvasStyle, setLook, setSystemPageLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
+import { CANVAS_DIRECTIONS, CANVAS_KEY, CANVAS_STYLES, DIRECTION_KEY, isCanvasDirection, isCanvasStyle, LOOK_KEY, PHOTO_KEY, PHOTO_LOOKS, setPhoto, setCanvasDirection, setCanvasStyle, setLook, setSystemPageLook, isLook, LOOKS, type CanvasDirection, type CanvasStyle, type Look } from "@/shared/look";
 import { isSeason, SEASON_KEY, SEASONS, setSeason, type Season } from "@/shared/season";
 import { api } from "@/shared/api";
 import { useT } from "@/shared/i18n";
@@ -317,6 +317,9 @@ export function SettingsPage() {
                 />
               </Row>
               {look === "sea" && <Switch checked={loginShips} onChange={(on) => { saveLoginShips(on); setLoginShips(on); }} label={t("settings.login_ships")} />}
+              {PHOTO_LOOKS.includes(look) && (
+                <Switch checked={items[PHOTO_KEY]?.value === true} onChange={(on) => void save(PHOTO_KEY, on).then((ok) => ok && setPhoto(on))} label={t("settings.look.photo")} info={t("settings.look.photo.info")} />
+              )}
               <Switch checked={advanced} onChange={setAdvanced} label={t("shell.advanced")} info={t("shell.advanced.info")} />
             </div>
             <LookPreview theme={theme} pageLook={toPageLook(items[PAGE_LOOK_KEY]?.value)} />

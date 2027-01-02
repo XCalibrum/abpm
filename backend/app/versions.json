@@ -515,6 +515,12 @@
       "date": "2027-01-01",
       "pl": "Administrator zmienia polecenia, którymi operacja „Lista tabel i kolumn” czyta bazę (SQL, Redis, Mongo, Elasticsearch).",
       "en": "An administrator changes the commands the operation “List of tables and columns” uses to read a database (SQL, Redis, Mongo, Elasticsearch)."
+    },
+    {
+      "commits": 860,
+      "date": "2027-01-02",
+      "pl": "Dodatek X-Render potrafi robić zdjęcia z opisu przez własny serwer obrazów",
+      "en": "The X-Render add-on can make pictures from a description through your own image server"
     }
   ]
 }
